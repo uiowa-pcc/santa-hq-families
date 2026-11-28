@@ -17,15 +17,18 @@ function editFamilyGift(id){
  modalOpen('Edit gift details',`<form id="mfGiftEdit" class="mf-edit-form"><p class="mf-edit-help">Edit this gift without leaving the Family List. Gift names, recipients and shopping links for shared gift ideas are visible to relatives after publishing. Other planning details remain private.</p>
  <label>Gift name<input name="name" required maxlength="160" value="${E(g.name)}"></label>
  <div class="mf-edit-grid"><label>For<select name="kid">${select(recipients,g.kid)}</select></label><label>Gift status<select name="status">${select(stages.map(x=>[x,x]),g.status)}</select></label></div>
- <label>Product link (shared with gift ideas)<input name="link" type="url" value="${E(g.link)}" placeholder="https://…"></label>
+ ${giftLinkField('mfGiftLink',g.link,true)}<small>Product links are shared only with published gift ideas.</small>
  <div class="mf-edit-grid"><label>Price (private)<input name="price" type="number" min="0" step="0.01" value="${E(g.price??'')}"></label><label>Store (private)<input name="store" value="${E(g.store)}" maxlength="160"></label></div>
  <label>Notes (private)<textarea name="notes" rows="3">${E(g.notes)}</textarea></label></form>`,`<button type="button" class="secondary" data-action="close">Cancel</button><button class="primary" type="submit" form="mfGiftEdit">Save changes</button>`);
- const form=document.getElementById('mfGiftEdit');form.querySelector('[name="name"]').focus();
+ const form=document.getElementById('mfGiftEdit');let familyImage=g.image||'';
+ bindGiftLinkLookup(form,{link:'#mfGiftLink',name:'[name="name"]',price:'[name="price"]',store:'[name="store"]',getImage:()=>familyImage,setImage:v=>{familyImage=v;}});
+ form.querySelector('[name="name"]').focus();
  form.addEventListener('submit',async e=>{e.preventDefault();const fields=new FormData(form),value=k=>String(fields.get(k)||'').trim(),old=appState.gifts.find(x=>x.id===id);if(!old)return;
  const name=value('name'),kid=value('kid'),status=value('status'),link=safeLink(value('link'));if(!name||!validRecipient(kid)||!stages.includes(status)||(value('link')&&!link)){showToast('Check the gift details.');return;}
- const next={...old,name,kid,status,link,price:value('price')===''?null:cents(value('price')),store:value('store'),notes:value('notes'),updatedAt:new Date().toISOString()};
+ const next={...old,name,kid,status,link,image:familyImage,price:value('price')===''?null:cents(value('price')),store:value('store'),notes:value('notes'),updatedAt:new Date().toISOString()};
  if(next.price!==old.price)next.priceCheckedAt=next.updatedAt;
  if(next.link!==old.link){next.dealLatestPrice=null;next.dealPriceCheckedAt='';next.dealPriceSource='';}
+ const quote=form.amazonQuote;if(quote?.link===link&&Number.isFinite(quote.price)){next.dealLatestPrice=quote.price;next.dealPriceCheckedAt=quote.checkedAt;next.dealPriceSource=quote.source;}
  if(status!==old.status)next.lockedIn=status==='Idea'?false:(giftPlacement(old)!=='undecided'&&(old.lockedIn!==false||status==='To buy'));
  const submit=document.querySelector('[form="mfGiftEdit"][type="submit"]');if(submit)submit.disabled=true;
  try{await putGift(next);appState.gifts=appState.gifts.map(x=>x.id===id?next:x);current.dirty=true;modalClose();render();showToast('Gift updated. Publish to update the shared list.');await cloudPutGift(next)}catch(err){showToast('Could not save gift details.');if(submit)submit.disabled=false;console.error(err)}
