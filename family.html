@@ -44,8 +44,59 @@ body.santa-family-list{background:#fcf7f6;color:#482b39;font-family:'DM Sans',sy
 .santa-family-list .gift-shop:hover{background:#fae8ef}.santa-family-list .gift-shop:focus-visible{outline:3px solid #b95770;outline-offset:2px}
 .santa-family-list .gift-list-actions button{min-height:44px}.santa-family-list .gift-list-actions:empty{display:none}
 @media(max-width:480px){.santa-family-list .gift-list .gift strong{flex-basis:100%}.santa-family-list .gift-list-actions{justify-content:flex-start}}
+</style><style id="family-readable-v1">
+/* Public, mobile-first gift list. Keep the private app styles untouched. */
+body.santa-family-list{font-size:17px;line-height:1.55;background:#fbf6f4;color:#482b39}
+.santa-family-list .shell{max-width:940px;padding:22px 22px 64px}
+.santa-family-list .top{padding:0 0 18px;flex-wrap:wrap;gap:10px}
+.santa-family-list .top a{font-size:14px;min-height:44px;display:inline-flex;align-items:center}
+.santa-family-list .hero{margin:0 0 20px;padding:27px 24px;background:radial-gradient(ellipse at 95% 10%,#fff5de,transparent 56%),linear-gradient(125deg,#f5d8df,#fff2ea)}
+.santa-family-list .hero h1{font-size:clamp(33px,5vw,49px)!important;overflow-wrap:anywhere;padding-right:24px}
+.santa-family-list .hero p{font-size:17px;line-height:1.5;max-width:100%;margin:10px 0 0;color:#684251}
+.santa-family-list .eyebrow{font-size:12px;color:#805063;letter-spacing:1.2px}
+.santa-family-list .family-nav{position:sticky;top:0;z-index:5;background:#fbf6f4f7;border:1px solid #ead7dd;border-radius:17px;padding:12px;margin:0 0 20px;box-shadow:0 6px 18px #602b4210;max-height:40vh;overflow:auto}
+.santa-family-list .family-nav-label{font-size:14px;font-weight:800;color:#6e354a;display:block;margin:0 0 8px}
+.santa-family-list .family-nav-buttons{display:flex;gap:8px;flex-wrap:wrap}
+.santa-family-list .family-nav button{font:700 16px/1.25 'DM Sans',system-ui,sans-serif;color:#762c46;background:#fff;border:1px solid #e3cbd3;border-radius:12px;min-height:46px;padding:10px 15px;max-width:100%;overflow-wrap:anywhere;cursor:pointer}
+.santa-family-list .family-nav button[aria-pressed="true"]{background:#892342;color:#fff;border-color:#892342}
+.santa-family-list .child-list-card[hidden]{display:none!important}
+.santa-family-list .child-lists{gap:20px}
+.santa-family-list .child-list-card{padding:23px;border-radius:22px}
+.santa-family-list .child-list-head{align-items:center;padding:0 0 15px;gap:14px}
+.santa-family-list .child-list-head h2{font-size:29px!important;line-height:1.15;overflow-wrap:anywhere}
+.santa-family-list .child-list-head p{font-size:16px;color:#705363;line-height:1.35}
+.santa-family-list .child-list-icon,.santa-family-list .child-list-icon.elf-avatar{width:54px!important;height:54px!important;border-radius:16px}
+.santa-family-list .child-list-columns{grid-template-columns:minmax(0,1fr);gap:13px;margin-top:15px}
+.santa-family-list .child-gift-section{padding:17px;background:#fff;border:1px solid #eadce0;border-radius:17px}
+.santa-family-list .child-gift-section h3{font-size:24px!important;line-height:1.2;margin:0}
+.santa-family-list .child-gift-section>p{font-size:16px;color:#705361;margin:6px 0 13px;line-height:1.45}
+.santa-family-list .gift-list{gap:10px}
+.santa-family-list .gift-list .gift{display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding:15px;border:1px solid #eadddf!important;border-radius:14px;background:#fffdfb;min-height:60px}
+.santa-family-list .gift-list .gift strong{font-size:18px;line-height:1.35;font-weight:750;flex:1 1 190px;overflow-wrap:anywhere;color:#49313e}
+.santa-family-list .gift-list .gift.is-claimed{background:#f7f4f3}
+.santa-family-list .gift-list-actions{gap:9px;flex-wrap:wrap;justify-content:flex-end}
+.santa-family-list .gift-list-actions button,.santa-family-list .gift-shop{font:750 16px/1.25 'DM Sans',system-ui,sans-serif;min-height:48px;padding:12px 16px;border-radius:12px;white-space:normal;cursor:pointer;text-align:center}
+.santa-family-list .gift-list-actions button{background:#922344;color:#fff;border:1px solid #922344}
+.santa-family-list .gift-shop{background:#fff;color:#862345;border-color:#d8b6c2}
+.santa-family-list .gift-list-actions .claim-state{font-size:15px;text-align:left;font-weight:700;color:#325844;background:#e9f2eb;padding:8px 11px;border-radius:10px;overflow-wrap:anywhere;max-width:100%}
+.santa-family-list .gift-list-actions button:disabled{opacity:.65;cursor:wait}
+.santa-family-list .family-detail{margin-top:14px;border:1px solid #e8d8dc;border-radius:15px;background:#fffaf8;padding:0 15px}
+.santa-family-list .family-detail>summary{cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:17px;font-weight:800;color:#74344d;min-height:52px;padding:12px 0}
+.santa-family-list .family-detail>summary::-webkit-details-marker{display:none}
+.santa-family-list .family-detail>summary::after{content:'+';font-size:24px;font-weight:500;line-height:1;flex:none}
+.santa-family-list .family-detail[open]>summary::after{content:'−'}
+.santa-family-list .family-detail .detail-hint{font-size:16px;color:#705361;margin:0 0 12px}
+.santa-family-list .family-detail .gift-list{padding-bottom:14px}
+.santa-family-list .child-profile{margin:0 0 14px;gap:10px}
+.santa-family-list .child-profile b{font-size:13px;letter-spacing:.3px;color:#753651}
+.santa-family-list .child-profile p{font-size:16px;color:#583e4b;line-height:1.5}
+.santa-family-list .empty,.santa-family-list .status{font-size:15px;color:#705361;line-height:1.5}
+.santa-family-list .family-detail summary:focus-visible{outline:3px solid #98284b;outline-offset:3px}
+.santa-family-list .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+@media(max-width:650px){.santa-family-list .shell{padding:14px 13px 45px}.santa-family-list .hero{padding:23px 19px}.santa-family-list .child-list-card{padding:15px}.santa-family-list .child-list-head h2{font-size:26px!important}.santa-family-list .child-gift-section{padding:12px}.santa-family-list .gift-list .gift{padding:12px;gap:10px}.santa-family-list .gift-list .gift strong{flex-basis:100%}.santa-family-list .gift-list-actions{justify-content:flex-start;flex:1 1 100%;width:100%}.santa-family-list .gift-list-actions button,.santa-family-list .gift-shop{flex:1 1 125px;padding:12px 9px}.santa-family-list .family-nav{padding:10px}.santa-family-list .family-nav button{padding:9px 12px}.santa-family-list .child-profile{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:350px){.santa-family-list .shell{padding-inline:10px}.santa-family-list .gift-list-actions button,.santa-family-list .gift-shop{flex-basis:100%}}
 </style></head>
-<body class="santa-family-list"><main class="shell"><header class="top"><div class="brand">santa hq<span>.</span></div><a href="./">Make your own Santa HQ</a></header><div id="area">Opening this family's gift list…</div><p class="status">Only gifts approved by the family are shown here. Private Santa HQ plans stay private.</p></main>
+<body class="santa-family-list"><main class="shell"><header class="top"><div class="brand">santa hq<span>.</span></div><a href="./">Make your own Santa HQ</a></header><div id="area">Opening this family's gift list…</div><div id="family-announcement" class="sr-only" role="status" aria-live="polite"></div><p class="status">Only gifts approved by the family are shown here. Private Santa HQ plans stay private.</p></main>
 <script>
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const id=new URLSearchParams(location.hash.slice(1)).get('list')||'';
@@ -65,10 +116,10 @@ function groupGifts(gifts,claims,allowClaims){
  if(!gifts.length)return `<p class="empty">${allowClaims?'No gift ideas shared yet.':"Nothing in Santa’s Bag yet."}</p>`;
  return `<div class="gift-list">${gifts.map(g=>{
    const claim=claims.get(g.id);
-   const controls=!allowClaims?'':claim?`<small class="claim-state">Claimed by ${esc(claim)}</small>`:`<button type="button" data-claim="${esc(g.id)}">I can get this</button>`;
+   const controls=!allowClaims?'':claim?`<small class="claim-state">✓ Claimed by ${esc(claim)}</small>`:`<button type="button" data-claim="${esc(g.id)}">Claim gift</button>`;
    const link=allowClaims?shoppingLink(g.link):'';
    const shop=link?`<a class="gift-shop" href="${esc(link)}" target="_blank" rel="noopener noreferrer" aria-label="Shop ${esc(g.name)} (opens in a new tab)">Shop gift <svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M7 7h10v10"/></svg></a>`:'';
-   return `<div class="gift"><strong>${esc(g.name)}</strong><div class="gift-list-actions">${shop}${controls}</div></div>`;
+   return `<div class="gift${claim&&allowClaims?' is-claimed':''}" data-gift-id="${esc(g.id)}"><strong>${esc(g.name)}</strong><div class="gift-list-actions">${shop}${controls}</div></div>`;
  }).join('')}</div>`;
 }
 function profileFor(child,list){
@@ -76,35 +127,61 @@ function profileFor(child,list){
  if(!profile)return '';
  const rows=[['Favorite colors',profile.favoriteColors],['Favorite characters',profile.favoriteCharacters],['Favorite activities',profile.favoriteActivities],['Favorite things',profile.favoriteThings],['Previous interests',profile.interests],['Previous favorites',profile.favorites]].filter(([,v])=>String(v||'').trim());
  if(!rows.length)return '';
- return `<div class="child-profile">${rows.map(([label,value])=>`<div><b>${esc(label)}</b><p>${esc(value)}</p></div>`).join('')}</div>`;
+ return `<details class="family-detail" data-detail="favorites"><summary>Interests &amp; favorites</summary><div class="child-profile">${rows.map(([label,value])=>`<div><b>${esc(label)}</b><p>${esc(value)}</p></div>`).join('')}</div></details>`;
 }
-function childList(child,ideas,bag,claims,list){
+function childList(child,ideas,bag,claims,list,key){
  const displayIcon=childIcons[child.icon]||'✦';
  const avatar=elfIcons[child.icon]?`<span class="child-list-icon elf-avatar" data-elf="${esc(child.icon)}" aria-hidden="true"></span>`:`<span class="child-list-icon" data-child-icon="${esc(child.icon||'sparkle')}" aria-hidden="true">${displayIcon}</span>`;
- return `<section class="child-list-card" aria-label="Gift list for ${esc(child.name)}">
-  <header class="child-list-head">${avatar}<div><h2>${child.id==='both'?'Shared family gifts':child.id==='other'?'Other gift ideas':`${esc(child.name)}'s list`}</h2><p>${ideas.length} gift idea${ideas.length===1?'':'s'} · ${bag.length} in Santa's Bag</p></div></header>
+ const available=ideas.filter(g=>!claims.has(g.id)).length;
+ return `<section class="child-list-card" data-child-key="${key}" aria-label="Gift list for ${esc(child.name)}">
+  <header class="child-list-head">${avatar}<div><h2>${child.id==='both'?'Shared family gifts':child.id==='other'?'Other gift ideas':`${esc(child.name)}'s list`}</h2><p>${available} available · ${ideas.length-available} claimed</p></div></header>
   ${profileFor(child,list)}
-  <div class="child-list-columns"><section class="child-gift-section"><h3>Gift ideas</h3><p>Shop gift ideas and claim the ones you plan to buy</p>${groupGifts(ideas,claims,true)}</section>
-  <section class="child-gift-section"><h3>In Santa's Bag</h3><p>Surprises already taken care of</p>${groupGifts(bag,claims,false)}</section></div>
+  <div class="child-list-columns"><section class="child-gift-section"><h3>Gift ideas</h3><p>Choose a gift, open its shopping link if available, and claim it so others know.</p>${groupGifts(ideas,claims,true)}</section></div>
+  <details class="family-detail" data-detail="bag"><summary>In Santa’s Bag (${bag.length})</summary><p class="detail-hint">Gifts already taken care of. No need to shop for these!</p>${groupGifts(bag,claims,false)}</details>
  </section>`;
 }
+let selectedChild='all';
 function familyLists(list,claims){
  const kids=childrenFor(list),ideas=Array.isArray(list.ideas)?list.ideas:[],bag=Array.isArray(list.bag)?list.bag:[];
- const cards=kids.map(c=>childList(c,ideas.filter(g=>String(g.recipient)===String(c.id)),bag.filter(g=>String(g.recipient)===String(c.id)),claims,list));
+ const groups=kids.map(c=>({child:c,ideas:ideas.filter(g=>String(g.recipient)===String(c.id)),bag:bag.filter(g=>String(g.recipient)===String(c.id))}));
  const sharedIdeas=ideas.filter(g=>g.recipient==='both'),sharedBag=bag.filter(g=>g.recipient==='both');
- if(sharedIdeas.length||sharedBag.length)cards.push(childList({id:'both',name:'Shared family',icon:'sparkle'},sharedIdeas,sharedBag,claims,list));
+ if(sharedIdeas.length||sharedBag.length)groups.push({child:{id:'both',name:'Shared gifts',icon:'sparkle'},ideas:sharedIdeas,bag:sharedBag});
  const assigned=new Set([...kids.map(c=>String(c.id)),'both']);
  const otherIdeas=ideas.filter(g=>!assigned.has(String(g.recipient))),otherBag=bag.filter(g=>!assigned.has(String(g.recipient)));
- if(otherIdeas.length||otherBag.length)cards.push(childList({id:'other',name:'Other',icon:'sparkle'},otherIdeas,otherBag,claims,list));
- return `<div class="child-lists">${cards.join('')}</div>`;
+ if(otherIdeas.length||otherBag.length)groups.push({child:{id:'other',name:'Other gifts',icon:'sparkle'},ideas:otherIdeas,bag:otherBag});
+ const choices=[['all','Everyone'],...groups.map((g,i)=>[String(i),g.child.name])];
+ if(!choices.some(([k])=>k===selectedChild))selectedChild='all';
+ const nav=`<div id="family-nav-start" aria-hidden="true"></div><nav class="family-nav" aria-label="Choose whose gifts to browse"><span class="family-nav-label">Shop by child</span><div class="family-nav-buttons">${choices.map(([key,name])=>`<button type="button" data-child-filter="${key}" aria-pressed="${key===selectedChild}" aria-controls="family-child-lists">${esc(name)}</button>`).join('')}</div></nav>`;
+ return nav+`<div class="child-lists" id="family-child-lists">${groups.map((g,i)=>childList(g.child,g.ideas,g.bag,claims,list,String(i))).join('')}</div>`;
+}
+function applyChildFilter(){
+ document.querySelectorAll('[data-child-key]').forEach(card=>{card.hidden=selectedChild!=='all'&&card.dataset.childKey!==selectedChild});
+ document.querySelectorAll('[data-child-filter]').forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.childFilter===selectedChild)));
 }
 let info;
 async function refresh(){
  try{
+  const opened=new Set(Array.from(document.querySelectorAll('[data-child-key] details[open]'),d=>d.closest('[data-child-key]').dataset.childKey+':'+d.dataset.detail));
   info=await request('/api/public/list?share='+encodeURIComponent(id));const l=info.list,claimed=new Map(info.claims.map(c=>[c.gift_id,c.name]));
-  document.getElementById('area').innerHTML=`<section class="hero"><span class="eyebrow">A LITTLE CHRISTMAS MAGIC</span><h1>${esc(l.familyName)}'s Christmas list</h1><p>Browse each child's gift ideas, shop available links, and claim gifts to avoid duplicates.</p></section>${familyLists(l,claimed)}`;
- }catch(err){document.getElementById('area').innerHTML=`<p class="error">${esc(err.message)}</p>`}
+  document.getElementById('area').innerHTML=`<section class="hero"><span class="eyebrow">A LITTLE CHRISTMAS MAGIC</span><h1>${esc(l.familyName)}'s Christmas list</h1><p>Find a gift they’ll love. Choose a child, shop the gift ideas, and claim what you plan to buy to avoid duplicates.</p></section>${familyLists(l,claimed)}`;
+  applyChildFilter();
+  document.querySelectorAll('[data-child-key] details').forEach(d=>{d.open=opened.has(d.closest('[data-child-key]').dataset.childKey+':'+d.dataset.detail)});
+  return true;
+ }catch(err){document.getElementById('area').innerHTML=`<p class="error">${esc(err.message)}</p>`;return false;}
 }
-document.addEventListener('click',async e=>{const b=e.target.closest('[data-claim]');if(!b)return;const name=prompt('Your first name, so the family knows who claimed this gift:');if(!name?.trim())return;b.disabled=true;try{await request('/api/public/claim',{share:id,giftId:b.dataset.claim,name:name.trim()});await refresh()}catch(err){alert(err.message);b.disabled=false}});
+document.addEventListener('click',async e=>{
+ const filter=e.target.closest('[data-child-filter]');
+ if(filter){selectedChild=filter.dataset.childFilter;applyChildFilter();const marker=document.getElementById('family-nav-start');if(marker.getBoundingClientRect().top<0)marker.scrollIntoView({block:'start'});return;}
+ const b=e.target.closest('[data-claim]');if(!b)return;
+ const name=prompt('Your first name, so the family knows who claimed this gift:');if(!name?.trim())return;
+ const giftId=b.dataset.claim; const childKey=b.closest('[data-child-key]').dataset.childKey;
+ b.disabled=true;try{await request('/api/public/claim',{share:id,giftId,name:name.trim()});const updated=await refresh();
+ if(!updated){document.getElementById('family-announcement').textContent='Gift claimed, but the list could not refresh. Reload the page to see the claim.';return;}
+ const card=Array.from(document.querySelectorAll('[data-child-key]')).find(c=>c.dataset.childKey===childKey);
+ const gift=Array.from(card?.querySelectorAll('[data-gift-id]')||[]).find(g=>g.dataset.giftId===giftId);
+ if(gift){gift.tabIndex=-1;gift.focus({preventScroll:true});}
+ document.getElementById('family-announcement').textContent='Gift claimed. Thank you!';
+ }catch(err){alert(err.message);b.disabled=false;}
+});
 refresh();
 </script></body></html>

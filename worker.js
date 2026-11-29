@@ -389,6 +389,9 @@ function decemberCards(characters=[],seed=''){
   // Reuse the existing expiry column; a sentinel means the host will end it manually.
   const NO_MEGA_DEADLINE=253402300799999;
   const megaEnded=(room,now=Date.now())=>publicHuntMode(room)==='mega'&&room.expires_at<=now;
+  const megaStartAt=room=>{if(publicHuntMode(room)!=='mega')return null;try{const value=JSON.parse(decodeURIComponent(String(room.seed).split('~')[1]||'')).startAt;return Number.isSafeInteger(value)&&value>0?value:null}catch{return null}};
+  const megaPending=(room,now=Date.now())=>!megaEnded(room,now)&&megaStartAt(room)>now;
+  const pendingError=()=>error('The Mega Hunt has not started yet. Come back when the countdown ends.',409);
   const megaEndAt=room=>publicHuntMode(room)==='mega'&&room.expires_at<NO_MEGA_DEADLINE?room.expires_at:null;
   const validMegaDeadline=(value,now)=>value===null||value===''?NO_MEGA_DEADLINE:Number.isSafeInteger(value)&&value>now&&value<NO_MEGA_DEADLINE?value:null;
   const allowChanges=(room,collection,now)=>room.expires_at>now&&!collection?.archived_at;
@@ -401,7 +404,7 @@ function decemberCards(characters=[],seed=''){
       return {photoMode:payload.photoMode===true,characters:characters.length===5?characters:[],goal:isDecemberMega(seed)?100:30,clueCount:isDecemberMega(seed)?125:30};
     }catch{return {photoMode:false,characters:[]}}
   };
-  const huntPublic=(room,collection)=>({id:room.id,mode:publicMode(room,collection),seed:room.seed,expiresAt:room.expires_at,title:collection?.title|| (publicHuntMode(room)==='mega'?'Mega Lights Hunt':'Christmas Lights Hunt'),theme:collection?.theme||'',playMode:collection?.play_mode||'competition',archived:!!collection?.archived_at||megaEnded(room),ended:megaEnded(room),endAt:megaEndAt(room),clues:collection?.kind==='standalone'?JSON.parse(collection.clues_json||'[]'):[],...huntOptions(room),clueCount:collection?.kind==='standalone'?JSON.parse(collection.clues_json||'[]').length:(publicHuntMode(room)==='mega'?(isDecemberMega(room.seed)?125:30):room.mode==='family'?16:9)});
+  const huntPublic=(room,collection)=>({id:room.id,mode:publicMode(room,collection),seed:room.seed,expiresAt:room.expires_at,title:collection?.title|| (publicHuntMode(room)==='mega'?'Mega Lights Hunt':'Christmas Lights Hunt'),theme:collection?.theme||'',playMode:collection?.play_mode||'competition',archived:!!collection?.archived_at||megaEnded(room),ended:megaEnded(room),startAt:megaStartAt(room),pending:megaPending(room)&&!collection?.archived_at,serverNow:Date.now(),endAt:megaEndAt(room),clues:collection?.kind==='standalone'?JSON.parse(collection.clues_json||'[]'):[],...huntOptions(room),clueCount:collection?.kind==='standalone'?JSON.parse(collection.clues_json||'[]').length:(publicHuntMode(room)==='mega'?(isDecemberMega(room.seed)?125:30):room.mode==='family'?16:9)});
   function finaleAwards(room,rows){
     const modern=isDecemberMega(room.seed),cards=modern?decemberCards(huntOptions(room).characters,room.seed):[];
     const scores=rows.map(p=>{const found=safeFound(p.found_json,modern?125:30);return {nickname:p.nickname,total:found.length,rare:found.filter(i=>['rare','legendary'].includes(cards[i]?.tier)).length,variety:new Set(found.map(i=>cards[i]).filter(Boolean).map(decGroupFor)).size}});
@@ -491,6 +494,7 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
       return json({ok:true,night:{id:idNew,theme,title:spec.title,clues,createdAt:now}});
     }
     if(method==='POST'&&nightId){
+      if(megaPending(room,now))return pendingError();
       if(!await guardLimit(db,'hunt-night-progress',ip+':'+huntId,240,3600000))return error('Too many updates. Try shortly.',429);
       const night=await db.prepare('SELECT clues_json FROM hunt_nights WHERE id=? AND hunt_id=?').bind(nightId,huntId).first();if(!night)return error('Themed night not found.',404);
       const b=await bodyJSON(request),clues=JSON.parse(night.clues_json||'[]');
@@ -548,7 +552,7 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
     const owner=await session(request,db);if(!owner)return error('Sign in to see your hunts.',401);
     const results=await db.prepare(`SELECT h.id,h.mode,h.seed,h.created_at,h.expires_at,c.title,c.kind,c.theme,c.play_mode,c.archived_at,c.clues_json
       FROM hunts h LEFT JOIN hunt_collections c ON c.hunt_id=h.id WHERE h.household_id=? ORDER BY h.created_at DESC LIMIT 100`).bind(owner.household_id).all();
-    return json({hunts:(results.results||[]).map(r=>({id:r.id,mode:r.kind&&r.kind!=='legacy'?r.kind:publicHuntMode(r),title:r.title||(publicHuntMode(r)==='mega'?'Mega Lights Hunt':'Classic Lights Hunt'),theme:r.theme||'',playMode:r.play_mode||'competition',archived:!!r.archived_at,ended:megaEnded(r),endAt:megaEndAt(r),createdAt:r.created_at,expiresAt:r.expires_at,photoMode:huntOptions(r).photoMode,clueCount:huntClueCount(r,r),goal:isDecemberMega(r.seed)?100:publicHuntMode(r)==='mega'?30:undefined}))});
+    return json({hunts:(results.results||[]).map(r=>({id:r.id,mode:r.kind&&r.kind!=='legacy'?r.kind:publicHuntMode(r),title:r.title||(publicHuntMode(r)==='mega'?'Mega Lights Hunt':'Classic Lights Hunt'),theme:r.theme||'',playMode:r.play_mode||'competition',archived:!!r.archived_at,ended:megaEnded(r),startAt:megaStartAt(r),pending:megaPending(r)&&!r.archived_at,endAt:megaEndAt(r),createdAt:r.created_at,expiresAt:r.expires_at,photoMode:huntOptions(r).photoMode,clueCount:huntClueCount(r,r),goal:isDecemberMega(r.seed)?100:publicHuntMode(r)==='mega'?30:undefined}))});
   }
   const manageRoute=path.match(/^\/api\/hunts\/([a-f0-9]{32})\/manage$/);
   if(manageRoute&&method==='POST'){
@@ -567,6 +571,7 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
       if(collection?.archived_at)return error('Restore the hunt before changing its end date.',409);
       const deadline=body.action==='end'?now:validMegaDeadline(body.endAt,now);
       if(deadline===null)return error('Choose an end date in the future.',400);
+      if(body.action==='deadline'&&megaStartAt(room)>=deadline)return error('Choose an end date after the start date.',400);
       const result=await db.prepare('UPDATE hunts SET expires_at=? WHERE id=? AND expires_at>?').bind(deadline,huntId,now).run();
       if(!result.meta?.changes)return error('This hunt has already ended.',409);
       return json({ok:true,expiresAt:deadline,endAt:deadline===NO_MEGA_DEADLINE?null:deadline,ended:body.action==='end'});
@@ -742,6 +747,7 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
         try{await db.batch([db.prepare('INSERT INTO hunt_access(player_id,hunt_id,name_key,salt,pin_hash) VALUES(?,?,?,?,?)').bind(player.id,huntId,key,salt,hash),db.prepare('UPDATE hunt_players SET nickname=? WHERE id=?').bind(nickname,player.id)])}catch{return error('That name is already used or a PIN has already been set.',409)}
         return json({ok:true,nickname});
       }
+      if(megaPending(room,now))return pendingError();
       if(!prior)return json({ok:true});
       const a=b.adventure,completions=b.completions||{};
       if(a&&(!THEME_DEFS.some(t=>t[0]===a.theme)||!Array.isArray(a.indices)||a.indices.length>8||!a.indices.length||a.indices.some(i=>!Number.isInteger(i)||i<0||i>=huntClueCount(room,collection))))return error('Invalid adventure.');
@@ -770,6 +776,7 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
       return json({playerId,playerToken:token,nickname:name});
     }
     if(method==='POST'&&action==='progress'){
+      if(megaPending(room,now))return pendingError();
       if(!allowChanges(room,collection,now))return error('This hunt is archived or has ended.',409);
       if(!await guardLimit(db,'hunt-progress',ip+':'+huntId,240,3600000))return error('Too many updates. Try again in a moment.',429);
       const b=await bodyJSON(request),token=String(b.playerToken||''),maximum=huntClueCount(room,collection);
@@ -878,6 +885,7 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
     }
     if(!player)return error('Join this hunt to manage your photos.',401);
     if(action==='upload'&&method==='POST'){
+      if(megaPending(room,now))return pendingError();
       if(!allowChanges(room,collection,now))return error('This hunt is archived or has ended.',409);
       if(!env.MEDIA)return error('Private R2 media storage must be configured first.',503);
       if(!(request.headers.get('Content-Type')||'').toLowerCase().startsWith('multipart/form-data'))return error('Upload a photo.',415);
@@ -918,6 +926,7 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
       return json({ok:true,photoId:newId,clueIndex:clue,shared:share});
     }
     if(['visibility','delete'].includes(action)&&method==='POST'){
+      if(megaPending(room,now))return pendingError();
       if(!photoId)return error('Photo ID required.',400);
       let isNight=false,row=await db.prepare('SELECT player_id,object_key,shared FROM hunt_photos WHERE hunt_id=? AND id=?').bind(huntId,photoId).first();
       if(!row&&publicHuntMode(room)==='mega'){
@@ -1035,7 +1044,9 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
     const seasonYear=new Date(now-6*3600000).getUTCFullYear(),seasonMonth=new Date(now-6*3600000).getUTCMonth();
     const expiresAt=mode==='mega'?validMegaDeadline(b.endAt??null,now):now+30*86400000;
     if(expiresAt===null)return error('Choose an end date in the future.',400);
-    const seed=mode==='mega'?'mega-v4-'+raw+'~'+encodeURIComponent(JSON.stringify({characters,photoMode})):(photoMode?'photo-v1-':'')+raw;
+    const startAt=mode==='mega'?(b.startAt??null):null;
+    if(startAt!==null&&(!Number.isSafeInteger(startAt)||startAt<=now||startAt>=expiresAt))return error('Choose a future start date before the end date.',400);
+    const seed=mode==='mega'?'mega-v4-'+raw+'~'+encodeURIComponent(JSON.stringify({characters,photoMode,...(startAt?{startAt}:{})})):(photoMode?'photo-v1-':'')+raw;
     const storedMode=mode==='mega'?'family':mode==='standalone'?'easy':mode;
     const clues=mode==='standalone'?themedClues(theme,raw,[]).map(({megaIndex,...c})=>c):[];
     const insertHunt=db.prepare('INSERT INTO hunts(id,household_id,mode,seed,created_at,expires_at) VALUES(?,?,?,?,?,?)')
@@ -1045,7 +1056,7 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
         .bind(huntId,title,mode,theme,playMode,JSON.stringify(clues),now);
       await db.batch([insertHunt,insertCollection]); // atomic: no orphan hunt if migration missing
     }else await insertHunt.run();
-    return json({ok:true,hunt:{id:huntId,mode,title,theme,playMode,seed,photoMode,characters,clues,expiresAt,endAt:mode==='mega'&&expiresAt!==NO_MEGA_DEADLINE?expiresAt:null,ended:false,clueCount:mode==='mega'?125:mode==='standalone'?clues.length:mode==='family'?16:9,goal:mode==='mega'?100:undefined}});
+    return json({ok:true,hunt:{id:huntId,mode,title,theme,playMode,seed,photoMode,characters,clues,expiresAt,startAt,pending:!!startAt,serverNow:now,endAt:mode==='mega'&&expiresAt!==NO_MEGA_DEADLINE?expiresAt:null,ended:false,clueCount:mode==='mega'?125:mode==='standalone'?clues.length:mode==='family'?16:9,goal:mode==='mega'?100:undefined}});
   }
   const family=me.household_id;
   if(path==='/api/auth/logout'&&method==='POST'){
