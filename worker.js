@@ -549,6 +549,12 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
     'spongebob-squarepants','patrick-star','minion','mario','pikachu','yoshi'
   ].map(id=>'lights:'+id));
   const teamLabel=(value,max)=>typeof value==='string'?value.trim().replace(/\s+/g,' ').slice(0,max):'';
+  function teamRoster(row){
+    try{
+      const saved=JSON.parse(row?.members_json||'[]');
+      return Array.isArray(saved)?{members:saved,shareMembers:false}:saved;
+    }catch{return {members:[],shareMembers:false}}
+  }
   async function ensureTeamProfiles(){
     await db.prepare(`CREATE TABLE IF NOT EXISTS hunt_team_profiles (
       player_id TEXT PRIMARY KEY REFERENCES hunt_players(id) ON DELETE CASCADE,
@@ -723,10 +729,11 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
       if(!player)return error('Resume your hunt before editing your profile.',401);
       const name=teamLabel(body.name,32),avatar=(teamIcons.has(body.avatar)||teamCharacters.has(body.avatar))?body.avatar:'';
       const members=Array.isArray(body.members)?body.members.slice(0,10).map(value=>teamLabel(value,24)).filter(Boolean):[];
+      const shareMembers=body.shareMembers===true;
       await ensureTeamProfiles();
       await db.prepare(`INSERT INTO hunt_team_profiles(player_id,team_name,members_json,avatar) VALUES(?,?,?,?)
-        ON CONFLICT(player_id) DO UPDATE SET team_name=excluded.team_name,members_json=excluded.members_json,avatar=excluded.avatar`).bind(player.id,name,JSON.stringify(members),avatar).run();
-      return json({teamProfile:{name,members,avatar}});
+        ON CONFLICT(player_id) DO UPDATE SET team_name=excluded.team_name,members_json=excluded.members_json,avatar=excluded.avatar`).bind(player.id,name,JSON.stringify({members,shareMembers}),avatar).run();
+      return json({teamProfile:{name,members,avatar,shareMembers}});
     }
     if(method==='GET'&&!action){
       const profiles=new Map();
@@ -737,7 +744,12 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
           for(const profile of saved.results||[])profiles.set(profile.player_id,profile);
         }catch(e){console.error('Team profiles unavailable:',e.message)}
       }
-      const display=(id,nickname)=>({nickname:profiles.get(id)?.team_name||nickname,avatar:profiles.get(id)?.avatar||''});
+      const authPlayer=await huntPlayer(huntId,request.headers.get('Authorization'));
+      const display=(id,nickname)=>{
+        const profile=profiles.get(id),roster=teamRoster(profile);
+        return {nickname:profile?.team_name||nickname,avatar:profile?.avatar||'',
+          members:authPlayer&&(authPlayer.id===id||roster.shareMembers)?roster.members:[]};
+      };
       const rows=await db.prepare('SELECT id,nickname,found_json,finished_at,updated_at FROM hunt_players WHERE hunt_id=?').bind(huntId).all();
       const maximum=huntClueCount(room,collection);
       const leaders=(rows.results||[]).map(p=>{
@@ -755,10 +767,9 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
           for(const rows of Object.values(nightLeaders))rows.sort((a,b)=>b.score-a.score||a.updatedAt-b.updatedAt);
         }catch(e){console.error('Hunt HQ migration unavailable:',e.message)}
       }
-      const authPlayer=await huntPlayer(huntId,request.headers.get('Authorization'));
       if(authPlayer){
         const team=profiles.get(authPlayer.id);
-        teamProfile=team?{name:team.team_name,members:JSON.parse(team.members_json),avatar:team.avatar}:{name:'',members:[],avatar:''};
+        teamProfile=team?{name:team.team_name,avatar:team.avatar,...teamRoster(team)}:{name:'',members:[],avatar:'',shareMembers:false};
         const own=await db.prepare('SELECT found_json FROM hunt_players WHERE id=? AND hunt_id=?').bind(authPlayer.id,huntId).first();
         let direct=own?.found_json||'[]',nightFound={};
         if(publicHuntMode(room)==='mega'){
