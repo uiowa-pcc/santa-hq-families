@@ -1,0 +1,52 @@
+import { colorsFor, interestsFor, noteFields, webLink, artKeys } from './family-guide-data.js';
+export const guideEscape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const e=guideEscape;
+export const guideArt=entry=>{
+ if(artKeys.includes(entry.art))return entry.art;
+ const name=entry.label.toLowerCase();
+ return [
+ ['skates',/\b(ice skating|ice skates?)\b/],['dance',/\b(ballet|danc\w*|tap shoes)\b/],['animals',/\b(fox\w*|animals?|pets?|dogs?|cats?|horses?|birds?|wildlife|puppies|kittens)\b/],
+ ['science',/\b(science|experiments?|chemistry|stem)\b/],['space',/\b(space|planets?|astronaut\w*|astronomy|rockets?)\b/],
+ ['dinosaurs',/\b(dino\w*|t rex|jurassic)\b/],['unicorns',/\bunicorn\w*\b/],['fairies',/\b(fairy|fairies)\b/],
+ ['princesses',/\b(princess\w*|tiara|royal)\b/],['characters',/\b(disney|bluey|pokemon|pokémon|elsa|mickey|superheroes?|characters?|hello kitty|frozen|spider.?man|kpop|k-pop)\b/],
+ ['music',/\b(music\w*|piano|singing|guitar|drums?)\b/],['nature',/\b(nature|garden\w*|hiking|outdoors|forest|plants?)\b/],
+ ['pretend',/\b(imagin\w*|pretend|dress.?up|forts?|tents?)\b/]
+ ].find(([,pattern])=>pattern.test(name))?.[0]||thumbnailKey({name});
+};
+const artwork=key=>'./thumbnail-art/'+key+'.webp';
+export const guideAvatar=(child,photo='')=>photo?`<img class="fg-avatar" src="${e(photo)}" alt="">`:/^elf-[a-z-]+$/.test(child.icon)?`<span class="fg-avatar elf-avatar" data-elf="${e(child.icon)}" aria-hidden="true"></span>`:`<span class="fg-avatar fg-initial" aria-hidden="true">${e(child.name?.charAt(0)||'✦')}</span>`;
+export function guideMarkup(list,claims,selected,preview=false,availableOnly=false){
+ const kids=list.children?.length?list.children:[{id:'1',name:list.child1||'Child 1'},{id:'2',name:list.child2||'Child 2'}];
+ const ideas=list.ideas||[],bag=list.bag||[];
+ const groups=[...kids];
+ for(const [id,name] of [['both','Shared gifts'],['unassigned','Other gifts']]){
+  if([...ideas,...bag].some(g=>id==='both'?g.recipient===id:!kids.some(c=>c.id===g.recipient)&&g.recipient!=='both'))groups.push({id,name});
+ }
+ const child=groups.find(c=>c.id===selected)||groups[0];
+ const belonging=g=>child.id==='unassigned'?!kids.some(c=>c.id===g.recipient)&&g.recipient!=='both':String(g.recipient)===String(child.id);
+ const profile=(list.profiles||[]).find(p=>String(p.id)===String(child.id)||!p.id&&p.name===child.name)||{};
+ const colors=colorsFor(profile),interests=interestsFor(profile);
+ const mood=x=>`<li><img src="${e(x.photo||artwork(guideArt(x)))}" alt="" loading="lazy"><span>${e(x.label)}</span></li>`;
+ const gift=g=>{
+  const claimed=claims.has(g.id),link=webLink(g.link),fallback=artwork(thumbnailKey(g));
+  return `<article class="fg-gift ${claimed?'fg-claimed':''}"><img class="fg-product ${g.image?'':'fg-art'}" src="${e(g.image||fallback)}" ${g.image?`data-illustration-fallback="${e(fallback)}"`:''} alt="" loading="lazy" referrerpolicy="no-referrer"><h3>${e(g.name)}</h3><div class="fg-gift-meta">${Number.isFinite(g.price)?`<strong>${new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(g.price)}</strong>`:''}<span>${claimed?'✓ Claimed':'Available'}</span></div><div class="fg-actions">${link?`<a class="fg-shop" href="${e(link)}" target="_blank" rel="noopener noreferrer">Shop <span class="fg-sr">${e(g.name)} (new tab)</span></a>`:''}<button type="button" data-guide-claim="${e(g.id)}" ${claimed||preview?'disabled':''}>${claimed?'Claimed':'Claim gift'}<span class="fg-sr"> ${e(g.name)}</span></button></div></article>`;
+ };
+ const all=ideas.filter(belonging),shown=availableOnly?all.filter(g=>!claims.has(g.id)):all,taken=bag.filter(belonging);
+ const [tint='#f2a2bc',second='#9adac2']=colors.filter(x=>/^#[0-9a-f]{6}$/i.test(x.color)).map(x=>x.color);
+ return `<div class="fg-guide" style="--fg-tint:${tint};--fg-second:${second}">
+ <nav class="fg-tabs" aria-label="Choose a child">${groups.map(c=>`<button type="button" data-guide-child="${e(c.id)}" aria-pressed="${c.id===child.id}">${e(c.name)}</button>`).join('')}</nav>
+ <header class="fg-intro">${guideAvatar(child,profile.photo)}<div><h1>${e(child.name)}${['both','unassigned'].includes(child.id)?'':'’s gift guide'}</h1>${profile.age?`<p>Age ${e(profile.age)}</p>`:''}${profile.intro?`<p>${e(profile.intro)}</p>`:''}${all.length?`<button class="fg-jump" type="button" data-guide-jump>Jump to gift ideas ↓</button>`:''}</div></header>
+ <div class="fg-profile"><div>${interests.length?`<h2>Things I love</h2><ul class="fg-interests">${interests.slice(0,4).map(mood).join('')}</ul>${interests.length>4?`<details><summary>See ${interests.length-4} more interests</summary><ul class="fg-interests">${interests.slice(4).map(mood).join('')}</ul></details>`:''}`:''}</div>
+ <aside>${colors.length?`<h2>Favorite colors</h2><ul class="fg-colors">${colors.map(({label,color})=>`<li>${color?`<i style="background:${e(color)}" aria-hidden="true"></i>`:''}${e(label)}</li>`).join('')}</ul>`:''}<dl class="fg-sizes">${noteFields.slice(0,2).filter(([key])=>profile[key]).map(([key,label])=>`<div><dt>${label}</dt><dd>${e(profile[key])}</dd></div>`).join('')}</dl><dl>${noteFields.slice(2).filter(([key])=>profile[key]).map(([key,label])=>`<div><dt>${label}</dt><dd>${e(profile[key])}</dd></div>`).join('')}</dl></aside></div>
+ <section class="fg-wishes" tabindex="-1"><div class="fg-wish-head"><h2>Gift ideas</h2>${all.some(g=>claims.has(g.id))?`<label><input type="checkbox" data-guide-available ${availableOnly?'checked':''}> Available only</label>`:''}</div>${shown.length?`<div class="fg-gallery">${shown.map(gift).join('')}</div>`:availableOnly?'<p>No unclaimed ideas right now.</p>':'<p>No gift ideas shared yet.</p>'}</section>
+ ${taken.length?`<details class="fg-bag"><summary>In Santa’s Bag (${taken.length})</summary><ul>${taken.map(g=>`<li>${e(g.name)}</li>`).join('')}</ul></details>`:''}</div>`;
+}
+
+// Delegate to the nearest guide so the same control works inside the editor.
+document.addEventListener('click',event=>{
+ const button=event.target.closest('[data-guide-jump]');
+ const section=button?.closest('.fg-guide')?.querySelector('.fg-wishes');
+ if(!section)return;
+ section.focus({preventScroll:true});
+ section.scrollIntoView({block:'start'});
+});

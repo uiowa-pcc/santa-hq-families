@@ -1,8 +1,5 @@
-// Only ordinary web product links can be published; never expose URL credentials.
-function publicShoppingLink(value){
-  if(typeof value!=='string'||value.length>2048)return '';
-  try{const u=new URL(value);return ['https:','http:'].includes(u.protocol)&&u.hostname&&!u.username&&!u.password?u.href:'';}catch{return '';}
-}
+import { handleKids, retireKidsSession, kidToken } from "./kid-api.js";
+import { projectGuide } from "./family-guide-data.js";
 /** Santa HQ — shared website, private household accounts. Deploy with wrangler.json and a NEW D1. */
 const MAX_BODY=850000;
 const MAX_PRIVATE_MEDIA=15*1024*1024;
@@ -14,7 +11,13 @@ const RESET_LIFE=45*60*1000;
 // Cloudflare Workers WebCrypto caps PBKDF2 at 100,000 iterations.
 // Keep this at or below 100,000 for both registration and sign-in.
 const PBKDF2_ITERATIONS=100000;
-const json=(body,status=200,headers={})=>new Response(JSON.stringify(body),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff',...headers}});
+const json=(body,status=200,extra={})=>{
+ const headers=new Headers(extra);
+ headers.set('Content-Type','application/json; charset=utf-8');
+ headers.set('Cache-Control','no-store');
+ headers.set('X-Content-Type-Options','nosniff');
+ return new Response(JSON.stringify(body),{status,headers});
+};
 const error=(message,status=400)=>json({error:message},status);
 const id=()=>crypto.randomUUID();
 const bytes=n=>crypto.getRandomValues(new Uint8Array(n));
@@ -50,6 +53,7 @@ async function changePassword(db,userId,password,pepper){
   await db.batch([
     db.prepare('UPDATE users SET salt=?,password_hash=?,failed_attempts=0,locked_until=0,recovery_hash=NULL WHERE id=?').bind(salt,hash,userId),
     db.prepare('DELETE FROM sessions WHERE user_id=?').bind(userId),
+    db.prepare('DELETE FROM kid_sessions WHERE user_id=?').bind(userId),
     db.prepare('DELETE FROM account_tokens WHERE user_id=?').bind(userId)
   ]);
 }
@@ -61,6 +65,7 @@ async function sendVerification(db,env,url,user){
 function validateBody(body){if(!body||typeof body!=='object'||Array.isArray(body))throw Error('Invalid request body.');return body}
 async function bodyJSON(request){const size=Number(request.headers.get('content-length')||0);if(size>MAX_BODY)throw Error('Request is too large.');const text=await request.text();if(text.length>MAX_BODY)throw Error('Request is too large.');return validateBody(JSON.parse(text))}
 async function session(request,db){
+  if(kidToken(request))return null;
   const token=(request.headers.get('Cookie')||'').match(/(?:^|;\s*)__Host-santa_session=([a-f0-9]{64})(?:;|$)/)?.[1];
   if(!token)return null;
   const tokenHash=await digest(token),now=Date.now();
@@ -271,6 +276,26 @@ async function ensureHuntHQTables(db){
   ].map(sql=>db.prepare(sql)));
 }
 
+async function uploadMailMedia(request,env,me){
+    if(!env.MEDIA)return error('The site owner must create the private Santa media bucket first.',503);
+    const mime=String(request.headers.get('Content-Type')||'').split(';')[0].trim().toLowerCase();
+    if(!MEDIA_MIMES.has(mime))return error('Choose a JPEG, PNG, WebP, MP4, MOV, or WebM file.',415);
+    const announced=Number(request.headers.get('Content-Length')||0);
+    if(announced>MAX_PRIVATE_MEDIA)return error('Choose a photo or video smaller than 15 MB.',413);
+    const buffer=await request.arrayBuffer();
+    if(!buffer.byteLength||buffer.byteLength>MAX_PRIVATE_MEDIA)return error('Choose a file smaller than 15 MB.',413);
+    const mark=new Uint8Array(buffer.slice(0,16));
+    const ascii=(start,len)=>String.fromCharCode(...mark.slice(start,start+len));
+    const valid=mime==='image/jpeg'?mark[0]===255&&mark[1]===216&&mark[2]===255:
+      mime==='image/png'?mark[0]===137&&ascii(1,3)==='PNG':
+      mime==='image/webp'?ascii(0,4)==='RIFF'&&ascii(8,4)==='WEBP':
+      mime==='video/webm'?mark[0]===26&&mark[1]===69&&mark[2]===223&&mark[3]===163:
+      ascii(4,4)==='ftyp';
+    if(!valid)return error('This file does not match its photo/video format.',415);
+    const mediaId=id(),key=`${me.household_id}/mail/${mediaId}`;
+    await env.MEDIA.put(key,buffer,{httpMetadata:{contentType:mime},customMetadata:{mime,uploadedBy:me.user_id,householdId:me.household_id}});
+    return json({ok:true,mediaId,mime,format:mime.startsWith('image/')?'photo':'video'});
+}
 async function handleApi(request,env,url){
   if(!env.DB||!env.PASSWORD_PEPPER)return error('Server setup is incomplete. Ask the site administrator to configure DB and PASSWORD_PEPPER.',503);
   const db=env.DB,path=url.pathname,method=request.method;
@@ -278,9 +303,10 @@ async function handleApi(request,env,url){
   if(method==='POST'){
     // Cookie-authenticated writes must originate from THIS website; no cross-origin credential APIs.
     if(request.headers.get('Origin')!==url.origin)return error('Origin check failed.',403);
-    if(path!=='/api/private/media'&&!/^\/api\/hunts\/[a-f0-9]{32}\/photos\/upload$/.test(path)&&!(request.headers.get('Content-Type')||'').startsWith('application/json'))return error('JSON required.',415);
+    if(path!=='/api/private/media'&&path!=='/api/kids/media-message'&&!/^\/api\/hunts\/[a-f0-9]{32}\/photos\/upload$/.test(path)&&!(request.headers.get('Content-Type')||'').startsWith('application/json'))return error('JSON required.',415);
   }
   const ip=request.headers.get('CF-Connecting-IP')||'local';
+  if(path.startsWith('/api/kids/'))return handleKids(request,env,url,{json,error,session,digest,hex,bytes,bodyJSON,profile,id,guardLimit,expireCookie,uploadMailMedia,ip});
   if(path==='/api/auth/capabilities'&&method==='GET')return json({emailEnabled:emailReady(env),recoveryCodes:true});
   if(path==='/api/auth/verify'&&method==='POST'){
     const b=await bodyJSON(request),token=String(b.token||'');
@@ -338,9 +364,10 @@ async function handleApi(request,env,url){
     if(!/^[0-9a-f-]{36}$/i.test(share))return error('Invalid link.',404);
     const r=await db.prepare('SELECT data,household_id FROM public_lists WHERE share_id=?').bind(share).first();
     if(!r)return error('This family list is not available.',404);
-    const claims=await db.prepare('SELECT gift_id,name FROM public_claims WHERE household_id=?').bind(r.household_id).all();
+    const claims=await db.prepare('SELECT gift_id FROM public_claims WHERE household_id=?').bind(r.household_id).all();
     const list=JSON.parse(r.data);for(const key of ['ideas','bag'])if(Array.isArray(list[key]))list[key]=list[key].map(({category,...gift})=>gift);
-    return json({list,claims:claims.results||[]});
+    const visible=new Set((list.ideas||[]).map(g=>g.id));
+    return json({list,claims:(claims.results||[]).filter(c=>visible.has(c.gift_id))});
   }
   if(path==='/api/public/claim'&&method==='POST'){
     if(!await guardLimit(db,'claim',ip,20,3600000))return error('Too many requests. Try again later.',429);
@@ -847,7 +874,9 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
     if(!preferred)return error('Account has no family.',403);
     const token=await makeSession(db,user.id,preferred.household_id);
     const cur=await session(new Request(url.origin,{headers:{Cookie:`__Host-santa_session=${token}`}}),db);
-    return json({ok:true,...await who(db,cur)},200,{'Set-Cookie':cookie(token)});
+    const headers=new Headers({'Set-Cookie':cookie(token)});
+    await retireKidsSession(request,db,digest,headers);
+    return json({ok:true,...await who(db,cur)},200,headers);
   }
   // Photo Hunt is capability-link based: guest player tokens grant rights to THEIR
   // own photos, not parent-account gifts, mail, or anyone else's private photos.
@@ -947,7 +976,7 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
     return error('Not found.',404);
   }
   const me=await session(request,db);
-  if(path==='/api/auth/me'&&method==='GET')return me?json({authenticated:true,...await who(db,me)}):json({authenticated:false});
+  if(path==='/api/auth/me'&&method==='GET')return me?json({authenticated:true,...await who(db,me)}):json({authenticated:false,kidsMode:!!kidToken(request)});
   if(!me)return error('Please sign in to your family.',401);
   // Kid photos and videos live in a PRIVATE R2 bucket, not in D1 or the relatives' list.
   // The ID is random, and the object key is scoped to the authenticated household.
@@ -969,25 +998,8 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
     return new Response(object.body,{status,headers});
   }
   if(path==='/api/private/media'&&method==='POST'){
-    if(!env.MEDIA)return error('The site owner must create the private Santa media bucket first.',503);
-    const mime=String(request.headers.get('Content-Type')||'').split(';')[0].trim().toLowerCase();
-    if(!MEDIA_MIMES.has(mime))return error('Choose a JPEG, PNG, WebP, MP4, MOV, or WebM file.',415);
     if(!await guardLimit(db,'private-media-upload',me.user_id,40,86400000))return error('Too many media uploads today. Please try tomorrow.',429);
-    const announced=Number(request.headers.get('Content-Length')||0);
-    if(announced>MAX_PRIVATE_MEDIA)return error('Choose a photo or video smaller than 15 MB.',413);
-    const buffer=await request.arrayBuffer();
-    if(!buffer.byteLength||buffer.byteLength>MAX_PRIVATE_MEDIA)return error('Choose a file smaller than 15 MB.',413);
-    const mark=new Uint8Array(buffer.slice(0,16));
-    const ascii=(start,len)=>String.fromCharCode(...mark.slice(start,start+len));
-    const valid=mime==='image/jpeg'?mark[0]===255&&mark[1]===216&&mark[2]===255:
-      mime==='image/png'?mark[0]===137&&ascii(1,3)==='PNG':
-      mime==='image/webp'?ascii(0,4)==='RIFF'&&ascii(8,4)==='WEBP':
-      mime==='video/webm'?mark[0]===26&&mark[1]===69&&mark[2]===223&&mark[3]===163:
-      ascii(4,4)==='ftyp';
-    if(!valid)return error('This file does not match its photo/video format.',415);
-    const mediaId=id(),key=`${me.household_id}/mail/${mediaId}`;
-    await env.MEDIA.put(key,buffer,{httpMetadata:{contentType:mime},customMetadata:{mime,uploadedBy:me.user_id,householdId:me.household_id}});
-    return json({ok:true,mediaId,mime,format:mime.startsWith('image/')?'photo':'video'});
+    return uploadMailMedia(request,env,me);
   }
   if(path==='/api/private/media/abandon'&&method==='POST'){
     const b=await bodyJSON(request),mediaId=String(b.mediaId||'');
@@ -1142,22 +1154,13 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
     const current=await db.prepare("SELECT id,data FROM records WHERE household_id=? AND kind='gift' AND deleted=0").bind(family).all();
     const gifts=new Map((current.results||[]).map(r=>[r.id,JSON.parse(r.data)]));
     const p=await profile(db,family);
-    const make=(ids,stages)=>Array.from(new Set(ids.filter(x=>typeof x==='string'))).map(x=>gifts.get(x)).filter(g=>g&&stages.includes(g.status)).map(g=>({id:String(g.id).slice(0,160),name:String(g.name||'Gift').slice(0,160),recipient:(Array.isArray(p.children)?p.children.map(c=>String(c.id)):['1','2']).includes(String(g.kid))?String(g.kid):g.kid==='both'?'both':'unassigned'}));
-    const visibleIdeas=make(ideas,['Idea','To buy']).map(g=>{
-      const link=publicShoppingLink(gifts.get(g.id)?.link);
-      if(!link)return g;
-      const image=b.includeProductPhotos===true?publicShoppingLink(gifts.get(g.id)?.image):'';
-      // Images from uploaded/Santa Mail files are data URLs, never publish them.
-      return {...g,link,...(image.startsWith('https://')?{image}:{})};
-    });
-    const visibleBag=make(bag,['Bought','Ordered','Arrived','Wrapped']);
-    const data={familyName:String(p.familyName||'A Santa HQ family').slice(0,70),child1:String(p.child1||'Child 1').slice(0,50),child2:String(p.child2||'Child 2').slice(0,50),children:Array.isArray(p.children)?p.children.map(c=>({id:String(c.id).slice(0,2),name:String(c.name||'Child').slice(0,50),icon:['star','heart','flower','moon','sparkle','snow','elf-purple-girl','elf-pink-girl','elf-red-girl','elf-lilac-girl','elf-green-boy','elf-blue-boy','elf-teal-boy','elf-navy-boy','elf-gold','elf-mint','elf-coral','elf-classic'].includes(c.icon)?c.icon:'star'})):undefined,profiles:(Array.isArray(p.children)?p.children:[]).filter(c=>c&&c.shareFavorites===true).map(c=>({id:String(c.id||'').slice(0,2),name:String(c.name||'Child').slice(0,50),interests:String(c.interests||'').slice(0,350),favorites:String(c.favorites||'').slice(0,350),favoriteColors:String(c.favoriteColors||'').trim().slice(0,120),favoriteCharacters:String(c.favoriteCharacters||'').trim().slice(0,120),favoriteActivities:String(c.favoriteActivities||'').trim().slice(0,120),favoriteThings:String(c.favoriteThings||'').trim().slice(0,120),favoriteBooks:String(c.favoriteBooks||'').trim().slice(0,160),giftSizes:String(c.giftSizes||'').trim().slice(0,120),giftInspiration:String(c.giftInspiration||'').trim().slice(0,160),giftExperiences:String(c.giftExperiences||'').trim().slice(0,160),giftAvoid:String(c.giftAvoid||'').trim().slice(0,160)})).filter(c=>c.name&&(c.interests||c.favorites||c.favoriteColors||c.favoriteCharacters||c.favoriteActivities||c.favoriteThings||c.favoriteBooks||c.giftSizes||c.giftInspiration||c.giftExperiences||c.giftAvoid)).slice(0,6),includeProductPhotos:b.includeProductPhotos===true,ideas:visibleIdeas,bag:visibleBag,updatedAt:new Date().toISOString()};
+    const data={...projectGuide(p,gifts,{...b,ideas,bag}),updatedAt:new Date().toISOString()};
     const existing=await db.prepare('SELECT share_id FROM public_lists WHERE household_id=?').bind(family).first();
     const shareId=existing?.share_id||id();
     await db.prepare(`INSERT INTO public_lists(household_id,share_id,data,updated_at) VALUES(?,?,?,?) ON CONFLICT(household_id) DO UPDATE SET data=excluded.data,updated_at=excluded.updated_at`).bind(family,shareId,JSON.stringify(data),Date.now()).run();
     // Claims are attached to wishlist items only. Remove obsolete claims when unpublished.
     const oldClaims=await db.prepare('SELECT gift_id FROM public_claims WHERE household_id=?').bind(family).all();
-    const allowed=new Set(visibleIdeas.map(g=>g.id));
+    const allowed=new Set(data.ideas.map(g=>g.id));
     for(const claim of oldClaims.results||[]){if(!allowed.has(claim.gift_id))await db.prepare('DELETE FROM public_claims WHERE household_id=? AND gift_id=?').bind(family,claim.gift_id).run();}
     return json({ok:true,shareId,list:data});
   }

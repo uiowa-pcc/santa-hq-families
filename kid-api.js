@@ -1,0 +1,108 @@
+const COOKIE='__Host-santa_kid';
+const TTL=12*3600;
+const decorationKeys=new Set(['bow','star','heart','flake','peppermint','bell']);
+const toyColor=value=>[0,1,2].includes(value)?value:0;
+function decorations(value){
+ return (Array.isArray(value)?value:[]).slice(0,40).filter(p=>p&&decorationKeys.has(p.key)&&Number.isFinite(p.x)&&Number.isFinite(p.y)).map(({key,x,y})=>({key,x:Math.max(14,Math.min(86,x)),y:Math.max(14,Math.min(84,y))}));
+}
+const formats=new Set(['audio','drawing','text']);
+const kidCookie=(value,age)=>`${COOKIE}=${value}; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=${age}`;
+export function kidToken(request){
+ return (request.headers.get('Cookie')||'').match(/(?:^|;\s*)__Host-santa_kid=([a-f0-9]{64})(?:;|$)/)?.[1]||'';
+}
+export async function handleKids(request,env,url,helpers){
+ const {json,error,session,digest,hex,bytes,bodyJSON,profile,id,guardLimit,expireCookie,uploadMailMedia,ip}=helpers;
+ const path=url.pathname,method=request.method,db=env.DB,now=Date.now();
+ if(path==='/api/kids/enter'&&method==='POST'){
+  const parent=await session(request,db);
+  if(!parent)return error('A grown-up must sign in first.',401);
+  const token=hex(bytes(32)),tokenHash=await digest(token);
+  await db.batch([
+   db.prepare('DELETE FROM kid_sessions WHERE expires_at<=?').bind(now),
+   db.prepare('INSERT INTO kid_sessions(token_hash,household_id,user_id,expires_at) SELECT ?,household_id,user_id,? FROM sessions WHERE token_hash=? AND expires_at>?').bind(tokenHash,now+TTL*1000,parent.token_hash,now),
+   db.prepare('DELETE FROM sessions WHERE token_hash=?').bind(parent.token_hash)
+  ]);
+  const headers=new Headers();headers.append('Set-Cookie',kidCookie(token,TTL));headers.append('Set-Cookie',expireCookie);
+  return json({ok:true},200,headers);
+ }
+ const token=kidToken(request);
+ const childSession=token&&await db.prepare('SELECT k.household_id,k.user_id FROM kid_sessions k JOIN memberships m ON m.household_id=k.household_id AND m.user_id=k.user_id WHERE k.token_hash=? AND k.expires_at>?').bind(await digest(token),now).first();
+ if(!childSession)return error('Ask a grown-up to open Kids View.',401);
+ const household=childSession.household_id;
+ const p=await profile(db,household);
+ const children=(Array.isArray(p.children)&&p.children.length?p.children:[{id:'1',name:p.child1,icon:'elf-pink-girl'},{id:'2',name:p.child2,icon:'elf-green-boy'}])
+  .filter(c=>c&&/^[1-6]$/.test(String(c.id))).slice(0,6).map(c=>({id:String(c.id),name:String(c.name||'Little elf').slice(0,50),icon:/^elf-[a-z-]+$/.test(c.icon)?c.icon:'elf-mint'}));
+ const hasChild=value=>children.some(c=>c.id===value);
+ if(path==='/api/kids/view'&&method==='GET'){
+  const selected=url.searchParams.get('child')||children[0]?.id;
+  if(!hasChild(selected))return error('Choose a traveler.',400);
+  const {results=[]}=await db.prepare(`SELECT r.id,r.updated_at,json_extract(r.data,'$.reply') AS reply, o.reply AS opened
+   FROM records r LEFT JOIN kid_opened_letters o ON o.household_id=r.household_id AND o.message_id=r.id
+   WHERE r.household_id=? AND r.kind='mail' AND r.deleted=0 AND CAST(json_extract(r.data,'$.kid') AS TEXT)=?
+   AND json_type(r.data,'$.reply')='text' AND length(trim(json_extract(r.data,'$.reply')))>0 ORDER BY r.updated_at DESC`).bind(household,selected).all();
+  const deliveries=await db.prepare(`SELECT json_extract(data,'$.type') AS status FROM records
+   WHERE household_id=? AND kind='mail' AND deleted=0 AND CAST(json_extract(data,'$.kid') AS TEXT)=?
+   AND json_extract(data,'$.type') IN ('Toy creation awaiting approval','Toy creation delivered to Santa')
+   ORDER BY updated_at DESC LIMIT 1`).bind(household,selected).first();
+  const saved=await db.prepare('SELECT data FROM kid_preferences WHERE household_id=? AND child_id=?').bind(household,selected).first();
+  return json({children,selected,toyDelivery:deliveries?.status||'',scope:(await digest('kid-activity|'+household)).slice(0,32),letters:results.map(r=>({id:r.id,date:r.updated_at,text:r.reply.slice(0,650),unread:r.opened!==r.reply})),preferences:saved?JSON.parse(saved.data):{}});
+ }
+ if(path==='/api/kids/preferences'&&method==='POST'){
+  const body=await bodyJSON(request);
+  if(!hasChild(body.child))return error('Choose a traveler.',400);
+  const data={color:toyColor(body.color),bow:body.bow===true,star:body.star===true,feed:body.feed===true,brush:body.brush===true,sound:body.sound===true,story:[0,1,2].includes(body.story)?body.story:-1};
+  if(Array.isArray(body.pieces))data.pieces=decorations(body.pieces);
+  data.toys=(Array.isArray(body.toys)?body.toys:[]).slice(0,20).filter(t=>t&&typeof t==='object').map(t=>({color:toyColor(t.color),pieces:decorations(t.pieces)}));
+  data.water=body.water===true;data.pet=body.pet===true;
+  data.accessory=['bow','bell'].includes(body.accessory)?body.accessory:'';
+  await db.prepare('INSERT INTO kid_preferences(household_id,child_id,data) VALUES(?,?,?) ON CONFLICT(household_id,child_id) DO UPDATE SET data=excluded.data').bind(household,body.child,JSON.stringify(data)).run();
+  return json({ok:true});
+ }
+ if(path==='/api/kids/open-letter'&&method==='POST'){
+  const body=await bodyJSON(request);
+  if(!hasChild(body.child))return error('Choose a traveler.',400);
+  const message=await db.prepare(`SELECT json_extract(data,'$.reply') AS reply FROM records WHERE household_id=? AND kind='mail' AND id=? AND deleted=0 AND CAST(json_extract(data,'$.kid') AS TEXT)=?`).bind(household,String(body.id||''),body.child).first();
+  if(typeof message?.reply!=='string'||!message.reply.trim())return error('This letter is unavailable.',404);
+  await db.prepare('INSERT INTO kid_opened_letters(household_id,message_id,reply) VALUES(?,?,?) ON CONFLICT(household_id,message_id) DO UPDATE SET reply=excluded.reply').bind(household,body.id,message.reply).run();
+  return json({text:message.reply.slice(0,650)});
+ }
+ if(['/api/kids/message','/api/kids/media-message'].includes(path)&&method==='POST'){
+  const binary=path.endsWith('/media-message');
+  const body=binary?{child:request.headers.get('X-Santa-Child')}:await bodyJSON(request);
+  if(!hasChild(body.child))return error('Choose a traveler.',400);
+  if(!await guardLimit(db,'kids-message',household,60,86400000))return error('The mailbox is full today. Try again tomorrow.',429);
+  const messageId=id();
+  const message={id:messageId,kid:body.child,type:'Say hello',text:'',format:'text',media:'',mediaId:'',mediaMime:'',createdAt:new Date(now).toISOString(),read:false,reply:''};
+  if(binary){
+   const uploaded=await uploadMailMedia(request,env,childSession);
+   if(!uploaded.ok)return uploaded;
+   const m=await uploaded.json();
+   Object.assign(message,{format:m.format,mediaId:m.mediaId,mediaMime:m.mime});
+  }else{
+   if(!formats.has(body.format))return error('Choose a message type.',400);
+   message.format=body.format;
+   if(body.format==='text'){
+    message.text=String(body.text||'').trim().slice(0,450);
+    if(!message.text)return error('Write a message first.',400);
+   }else{
+    const mime=body.format==='drawing'?/^data:image\/(png|webp|jpeg);base64,[a-z0-9+/=]+$/i:/^data:audio\/(mp4|x-m4a|webm|ogg|mpeg|wav|aac)(;codecs=[a-z0-9.-]+)?;base64,[a-z0-9+/=]+$/i;
+    if(typeof body.media!=='string'||body.media.length>700000||!mime.test(body.media))return error('This recording or drawing could not be saved.',400);
+    message.media=body.media;
+    if(body.format==='drawing'&&body.toyRequest===true)message.type='Toy creation awaiting approval';
+   }
+  }
+  try{
+   await db.prepare("INSERT INTO records(household_id,kind,id,data,deleted,updated_at) VALUES(?,'mail',?,?,0,?)").bind(household,messageId,JSON.stringify(message),now).run();
+  }catch(error){
+   if(message.mediaId)await env.MEDIA.delete(`${household}/mail/${message.mediaId}`).catch(()=>{});
+   throw error;
+  }
+  return json({ok:true,id:messageId},201);
+ }
+ return error('Not found.',404);
+}
+export async function retireKidsSession(request,db,hash,headers){
+ const token=kidToken(request);if(!token)return;
+ await db.prepare('DELETE FROM kid_sessions WHERE token_hash=?').bind(await hash(token)).run();
+ headers.append('Set-Cookie',kidCookie('',0));
+}

@@ -1,0 +1,181 @@
+/* Plans and Shopping share a quiet, editorial peppermint stationery layout. */
+.pp-page,.pp-nav {
+ --pp-ink:#173f36;--pp-muted:#4d645c;--pp-red:#a91b37;--pp-pink:#f8e4e8;--pp-mint:#e1f0e7;--pp-ice:#e9f2f7;--pp-rule:#dce7df;--pp-paper:#fffdf7;
+ color:var(--pp-ink);
+ max-width:1160px;
+ margin-inline:auto;
+}
+.pp-nav {display:flex;gap:6px;flex-wrap:wrap;align-items:center;border-bottom:1px solid var(--pp-rule);padding:0 0 6px;margin-bottom:18px}
+.pp-nav button,.pp-page button {font:inherit}
+.pp-nav button,.pp-page .pp-text,.pp-page .pp-primary {min-height:44px;padding:6px 13px;border:0;border-radius:24px;color:var(--pp-ink);background:none;font-weight:700}
+.pp-nav button[aria-pressed=true] {color:var(--pp-red);background:var(--pp-pink)}
+.pp-nav button:hover,.pp-page .pp-text:hover {background:var(--pp-mint)}
+.pp-page button:focus-visible,.pp-nav button:focus-visible,.pp-page :is(summary,select,input,a):focus-visible {outline:2px solid var(--pp-red);outline-offset:3px}
+.pp-title,.pp-section-title {display:flex;justify-content:space-between;align-items:center;gap:10px}
+.pp-title {padding:4px 0 18px}
+.pp-page h1,.pp-page h2,.pp-day-agenda {margin:0}
+.pp-page h1,.pp-page h2 {color:var(--pp-ink);font-family:Outfit,system-ui,sans-serif;font-style:normal;letter-spacing:-.045em}
+.pp-page h1 {font-size:clamp(35px,5.2vw,68px);line-height:.98}
+.pp-page h2 {font-size:clamp(24px,3.3vw,37px);line-height:1.07}
+.pp-page h3 {margin:13px 0 4px;font-size:14px;line-height:1.2;color:var(--pp-muted)}
+.pp-page .pp-primary {background:var(--pp-red);color:white;white-space:nowrap;font-size:13px}
+.pp-planner-spread {display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);align-items:start;gap:clamp(14px,3vw,40px)}
+.pp-page .pp-calendar {margin:0;padding:10px 13px 15px;min-width:0;border:0;border-top:2px solid #b72b46;border-radius:0;background:var(--pp-paper);box-shadow:none}
+.pp-month {display:grid;grid-template-columns:44px 1fr 44px;align-items:center;text-align:center;gap:5px;margin-bottom:6px}
+.pp-month button {height:44px;border:0;border-radius:50%;background:var(--pp-ice);color:var(--pp-ink);font-size:25px}
+.pp-month h2 {font-size:clamp(22px,3.5vw,34px)}
+.pp-week,.pp-days {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));text-align:center}
+.pp-week {margin:7px 0;color:var(--pp-muted);font-size:11px;font-weight:700}
+.pp-day {position:relative;min-width:0;min-height:59px;display:grid;align-content:start;justify-items:center;gap:3px;padding:4px 1px;border:0;border-top:1px solid var(--pp-rule);background:none;color:var(--pp-ink)}
+.pp-day:hover,.pp-day.tp-hover {background:var(--pp-mint)}
+.pp-day.pp-outside {color:#687b75;background:#f4f6f4;font-weight:400}
+.pp-day.pp-holiday>span:first-child {color:var(--pp-red);font-weight:800}
+.pp-day.pp-today>span:first-child {text-decoration:underline;text-underline-offset:3px}
+.pp-day-event {min-width:0;max-width:100%;padding:2px 4px;border-radius:5px;background:var(--pp-mint);font-size:10px;display:flex;gap:2px;align-items:center}
+.pp-day-event>span {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pp-day-event small {color:var(--pp-ink);font-size:9px}
+.pp-day-event.is-done {background:var(--pp-ice);text-decoration:line-through}
+.pp-schedule-prompt {background:var(--pp-mint);padding:4px 8px;line-height:1.25}
+.pp-schedule-prompt button {min-height:44px;color:var(--pp-red);border:0;background:none;font-weight:700}
+.pp-agenda {border-top:1px solid var(--pp-rule);margin-top:1px;padding-top:3px}
+.pp-agenda ul,.pp-shop-section ul {list-style:none;margin:0;padding:0}
+.pp-agenda li {display:grid;grid-template-columns:55px minmax(0,1fr) auto;align-items:center;gap:7px;font-size:12px;border-bottom:1px solid #eef0e9}
+.pp-event-name {min-width:0;min-height:44px;text-align:left;font-weight:700!important;color:var(--pp-ink,#173f36);border:0;background:none;padding:2px 0;overflow-wrap:anywhere}
+.pp-event-name:hover {text-decoration:underline}
+.pp-agenda time,.pp-agenda li small {color:var(--pp-muted)}
+.pp-agenda li.is-done .pp-event-name {text-decoration:line-through}
+.pp-agenda p,.pp-collection>p {font-size:14px;color:var(--pp-muted);margin:6px 0 0}
+.pp-collection {min-width:0;padding:6px 0}
+.pp-tradition {display:grid;grid-template-columns:clamp(56px,8vw,91px) minmax(0,1fr) auto;align-items:center;gap:8px;border-bottom:1px solid var(--pp-rule);padding:7px 0}
+.pp-tradition>img {display:block;width:100%;height:clamp(56px,8vw,83px);object-fit:contain}
+.pp-tradition-copy {min-width:0}
+.pp-tradition-copy strong {display:block;font-size:15px;line-height:1.13;overflow-wrap:anywhere}
+.pp-tradition-meta {display:flex;align-items:center;gap:5px 10px;flex-wrap:wrap;color:var(--pp-muted);font-size:12px}
+.pp-tradition-meta button {padding:0;min-height:36px;border:0;color:var(--pp-red);background:none;text-decoration:underline;text-underline-offset:3px}
+.pp-tradition-copy p {font-size:12px;color:var(--pp-muted);margin:5px 0 0;overflow-wrap:anywhere}
+.pp-tradition .pp-text {padding:0;min-height:40px;color:var(--pp-ink);font-size:13px}
+.pp-tradition .pp-text[aria-pressed=true] {color:var(--pp-red)}
+.pp-tradition-tools {display:grid;justify-items:center}
+.pp-tradition-tools input,.pp-check-target input,.pp-page .cp-check {width:21px;height:21px;accent-color:#166449;cursor:pointer;margin:8px}
+.pp-page .task-options {flex:none}
+.app #content .pp-page .task-options summary {min-width:38px;min-height:38px;background:transparent;border:0;color:var(--pp-ink);font-size:19px;letter-spacing:.04em}
+.pp-tradition.is-done .pp-tradition-copy strong {text-decoration:line-through}
+.pp-drawer {border-top:1px solid var(--pp-rule);margin-top:9px}
+.pp-drawer summary {min-height:44px;padding:10px 0;cursor:pointer;font-weight:700}
+.pp-drawer summary span {margin-left:5px;color:var(--pp-muted)}
+.pp-ideas {display:flex;flex-wrap:wrap;gap:4px 8px}
+.pp-ideas button {min-height:44px;border:0;background:var(--pp-mint);color:var(--pp-ink);border-radius:20px;padding:5px 10px}
+.pp-checklist {margin-top:22px;padding:13px 0;border-top:1px solid var(--pp-rule)}
+.app #content .pp-page .cp-item,.app #content .pp-page .cp-item.is-done {background:transparent!important;border:0!important;border-bottom:1px solid var(--pp-rule)!important;border-radius:0!important;box-shadow:none!important;padding:6px 0!important;min-height:48px;align-items:center}
+.pp-page .cp-task-name {color:var(--pp-ink)}
+.pp-page .cp-detail {color:var(--pp-muted)}
+.pp-page .cp-empty {padding:5px 0;color:var(--pp-muted);background:none;border:0}
+.pp-phases {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(18px,3vw,44px)}
+.pp-phase {min-width:0}
+.pp-phase header {display:grid;grid-template-columns:clamp(75px,11vw,125px) minmax(0,1fr) auto;gap:8px;align-items:center;min-height:145px;padding:8px 5px;border-bottom:1px solid var(--pp-rule)}
+.pp-phase-eve header {background:radial-gradient(ellipse at 18% 60%,#f5d8e1,transparent 74%)}
+.pp-phase-morning header {background:radial-gradient(ellipse at 18% 60%,#d8ece4,transparent 74%)}
+.pp-phase header img {width:100%;max-height:112px;object-fit:contain}
+.pp-phase time {display:block;color:var(--pp-muted);font-size:12px;font-weight:750;margin-bottom:4px}
+.pp-phase header .pp-text {font-size:13px;white-space:nowrap}
+.pp-endlinks {display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:12px}
+.pp-shopping {max-width:825px}
+.pp-shop-bar {display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.pp-segments {display:flex;padding:2px;gap:2px;background:var(--pp-mint);border-radius:24px}
+.pp-segments button {min-height:44px;padding:0 12px;border:0;border-radius:22px;background:none;color:var(--pp-ink);font-weight:750}
+.pp-segments button[aria-pressed=true] {background:var(--pp-ink);color:white}
+.pp-segments span {margin-left:2px;font-size:.85em}
+.pp-recipient select {min-height:44px;min-width:120px;max-width:100%;border:1px solid #b5c9bf;border-radius:22px;padding:4px 10px;color:var(--pp-ink);background:#fffdfa}
+.pp-shop-total {border-bottom:1px solid var(--pp-rule);padding:9px 0 12px;color:var(--pp-muted);font-size:14px;margin:0 0 12px}
+.pp-shop-total strong {color:var(--pp-ink);font-variant-numeric:tabular-nums;margin-left:4px}
+.pp-shop-section {margin-bottom:16px}
+.pp-shop-section h2 {font-size:clamp(22px,3.2vw,30px);margin:3px 0 5px}
+.pp-shop-row {display:grid;grid-template-columns:44px clamp(39px,10vw,60px) minmax(0,1fr) auto 38px;align-items:center;gap:8px;min-height:67px;border-bottom:1px solid var(--pp-rule);padding:6px 0}
+.pp-shop-row>details {grid-column:5}
+.pp-shop-row.is-bought {background:#e4f0e844}
+.pp-shop-row.is-bought strong {text-decoration:line-through}
+.pp-check-target {display:grid;place-items:center;min-height:44px;min-width:44px;cursor:pointer}
+.pp-thumb {display:block;width:100%;aspect-ratio:1;object-fit:cover;border-radius:7px}
+.pp-thumb.pp-thumbnail-fallback,.pp-thumb.pp-supply-thumb {object-fit:contain}
+.pp-product {min-width:0}
+.pp-product strong {display:block;color:var(--pp-ink);font-size:15px;line-height:1.18;overflow-wrap:anywhere}
+.pp-product small {display:block;color:var(--pp-muted);font-size:12px;margin-top:2px}
+.pp-product a {display:inline-flex;align-items:center;min-height:32px;color:var(--pp-red);font-weight:750;font-size:12px;text-decoration:none}
+.pp-product a:hover {text-decoration:underline}
+.pp-price {font-size:13px;font-weight:750;white-space:nowrap;font-variant-numeric:tabular-nums}
+.pp-shop-empty {padding:15px 0;color:var(--pp-muted)}
+.app #content .pp-watch .dw-section {background:transparent;border:0;box-shadow:none;padding:6px 0}
+@media(max-width:760px){
+ .pp-nav {gap:1px;margin-bottom:13px}
+ .pp-nav button {padding:4px 7px;font-size:12px}
+ .pp-title {padding-bottom:14px}
+ .pp-planner-spread,.pp-phases {grid-template-columns:1fr}
+ .pp-planner-spread {gap:21px}
+ .pp-page .pp-calendar {padding:7px 7px 11px}
+ .pp-day {min-height:44px;font-size:13px}
+ .pp-day-event {max-width:100%;padding:2px 4px}
+ .pp-day-event>span {width:6px;height:6px;background:#347961;border-radius:50%;font-size:0}
+ .pp-day-event.is-done>span {background:transparent;border:1px solid #347961}
+ .pp-agenda li {grid-template-columns:48px minmax(0,1fr) auto}
+ .pp-tradition {grid-template-columns:61px minmax(0,1fr) auto}
+ .pp-phase header {min-height:111px}
+ .pp-shop-row {gap:5px;grid-template-columns:41px 40px minmax(0,1fr) auto 34px}
+ .pp-shop-row>details summary {min-width:34px!important}
+ .pp-product strong {font-size:14px}
+ .pp-segments button {padding:0 8px;font-size:13px}
+ .pp-recipient select {min-width:105px;font-size:13px}
+}
+/* At tablet widths the shared shell hides its sidebar. Give this spread the full grid. */
+.app:has(.pp-page)>.main {grid-column:1/-1}
+.app #content .pp-page .pp-calendar {border:0;border-top:2px solid #b72b46;border-radius:0;box-shadow:none}
+.pp-recipient .sr-only {position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.app #content .pp-page .completed-drawer {border:0;border-top:1px solid var(--pp-rule);border-radius:0;background:none;padding:4px 0}
+.app #content .pp-page .cp-check:checked {background:#166449;border-color:#166449}
+
+.pp-page h1 {font-size:clamp(29px,4.5vw,48px)}
+.pp-page h2 {font-size:clamp(21px,3vw,30px)}
+.pp-collection h3 {font-weight:600}
+.pp-tradition-list {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 10px;margin:6px 0 14px}
+.pp-tradition {display:flex;flex-direction:column;align-items:center;position:relative;border:0;text-align:center;gap:3px}
+.pp-tradition>img {width:90%;height:clamp(61px,9vw,105px)}
+.pp-tradition-copy {width:100%}
+.pp-tradition-meta {justify-content:center;gap:0 4px}
+.pp-tradition-meta button {min-height:28px}
+.pp-tradition-tools {display:flex;align-items:center;justify-content:center;gap:8px}
+.pp-page .pp-tradition-tools summary {height:44px}
+.pp-tradition-copy strong {font-size:clamp(12px,2.9vw,15px)}
+.pp-day[aria-pressed=true] {background:#f7dfe6;box-shadow:inset 0 -2px #b72b46}
+.pp-day.pp-festive-24>span:first-child {color:#9c1d3b;background:#fae0e7;border-radius:12px;padding:0 3px}
+.pp-day.pp-festive-25>span:first-child {color:#185740;background:#d9eee3;border-radius:12px;padding:0 3px}
+.pp-day i {font:normal 8px Georgia;margin-left:1px;vertical-align:top}
+.pp-event-todo {--event-color:#e4eff8}
+.pp-event-tradition {--event-color:#e1f0e7}
+.pp-day-event {background:var(--event-color)}
+.pp-agenda li {background:var(--event-color);padding:0 6px}
+.pp-agenda .pp-selected-events li {grid-template-columns:minmax(0,1fr) auto}
+.pp-agenda .pp-section-title .pp-text {font-size:13px}
+.pp-upcoming summary {font-size:13px}
+.pp-phase {scroll-margin-top:75px}
+.pp-morning-gifts {margin-top:12px;border-top:1px solid var(--pp-rule)}
+.pp-morning-gifts ul {list-style:none;padding:0;margin:0}
+.pp-morning-gifts li {display:flex;align-items:center;justify-content:space-between;gap:10px;border-bottom:1px solid var(--pp-rule)}
+.pp-morning-gifts small {color:var(--pp-muted)}
+.pp-check-target {min-width:44px}
+.pp-shop-row.is-bought {background:#e4f0e865}
+.pp-shop-row.is-bought .pp-product small {color:#36594d}
+.app #content input[type=checkbox] {appearance:none!important;flex:none;display:inline-grid;place-content:center;width:22px!important;height:22px!important;border:1.5px solid #708d80!important;border-radius:6px!important;background:#fffdfa!important;vertical-align:middle;cursor:pointer}
+.app #content input[type=checkbox]:checked {background:#17614c!important;border-color:#17614c!important}
+.app #content input[type=checkbox]:checked::after {content:'✓';color:white;font:800 14px/1 sans-serif}
+.app #content input[type=checkbox]:focus-visible {outline:2px solid #a91b37;outline-offset:3px}
+@media(max-width:760px){
+ .pp-day {min-height:36px;padding:2px 0;gap:1px}
+ .pp-tradition-list {grid-template-columns:repeat(2,minmax(0,1fr))}
+ .pp-tradition:nth-child(2n+1) .task-options-menu {right:auto;left:0}
+ .pp-shop-row {grid-template-columns:44px 43px minmax(0,1fr) auto 34px;gap:4px}
+}
+.pp-thumb.item-illustration,.studio-photo img.item-illustration {object-fit:contain}
+.studio-photo img.item-illustration {width:74%;height:74%;inset:13%}
+.pp-task-image {width:34px;height:34px;object-fit:contain;flex:none}
+.pp-morning-gifts .pp-event-name {flex:1}
+.thumbnail-choice {display:grid;gap:4px;margin:8px 0;font-weight:650}
+.thumbnail-choice select {min-height:44px}

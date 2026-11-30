@@ -32,7 +32,7 @@ const b=await api('/api/auth/register',{email:'b@example.org',password:'another-
 assert.equal(b.status,201,JSON.stringify(b));assert(b.token);
 assert.notEqual(a.data.family.id,b.data.family.id);
 const rejected=await api('/api/private/state');assert.equal(rejected.status,401);
-assert.equal((await api('/api/private/write',{kind:'gift',id:'both-households-same-id',data:{id:'both-households-same-id',name:'Alpha Secret',price:99,notes:'Secret hiding place'},deleted:false},a.token)).status,200);
+assert.equal((await api('/api/private/write',{kind:'gift',id:'both-households-same-id',data:{id:'both-households-same-id',name:'Alpha Secret',status:'Idea',price:99,notes:'Secret hiding place'},deleted:false},a.token)).status,200);
 assert.equal((await api('/api/private/write',{kind:'gift',id:'both-households-same-id',data:{id:'both-households-same-id',name:'Beta Secret',price:22},deleted:false},b.token)).status,200);
 let x=await api('/api/private/state',undefined,a.token);assert.equal(x.data.records.find(r=>r.kind==='gift').data.name,'Alpha Secret');
 x=await api('/api/private/state',undefined,b.token);assert.equal(x.data.records.find(r=>r.kind==='gift').data.name,'Beta Secret');
@@ -46,12 +46,60 @@ assert.equal((await api('/api/auth/invite',{},c.token)).status,403);
 const p=await api('/api/family/publish',{ideas:['both-households-same-id'],bag:[]},a.token);assert.equal(p.status,200,JSON.stringify(p));
 const publicResult=await api('/api/public/list?share='+p.data.shareId);
 assert.equal(publicResult.status,200);assert.equal(publicResult.data.list.ideas[0].name,'Alpha Secret');
-assert(!JSON.stringify(publicResult.data).includes('99'));assert(!JSON.stringify(publicResult.data).includes('Secret hiding place'));
+assert(!JSON.stringify(publicResult.data).includes('99'));
+const withPrice=await api('/api/family/publish',{ideas:['both-households-same-id'],includePrices:true},a.token);
+assert.equal(withPrice.data.shareId,p.data.shareId);
+assert.equal(withPrice.data.list.ideas[0].price,99);
+assert(!JSON.stringify(withPrice.data.list).includes('Secret hiding place'));
+assert(!JSON.stringify(publicResult.data).includes('Secret hiding place'));
 const claim=await api('/api/public/claim',{share:p.data.shareId,giftId:'both-households-same-id',name:'Grandma'});assert.equal(claim.status,200,JSON.stringify(claim));
 assert.equal((await api('/api/public/claim',{share:p.data.shareId,giftId:'both-households-same-id',name:'Aunt'})).status,409);
+const claimedGuide=await api('/api/public/list?share='+p.data.shareId);
+assert.deepEqual(claimedGuide.data.claims,[{gift_id:'both-households-same-id'}]);
+
 assert.equal((await api('/api/family/list',undefined,b.token)).data.list,null);
 const settingsWrite=await api('/api/private/write',{kind:'profile',id:'main',data:{familyName:'Family Alpha',child1:'Riley',child2:'Quinn',budget1:250,budget2:200,traditions:[{id:'t1',name:'Gingerbread house'}]},deleted:false},a.token);
 assert.equal(settingsWrite.status,200);
+// The editor and publish endpoint share the projection, and the public endpoint
+// serves only the last published snapshot.
+const guidePhoto='data:image/jpeg;base64,/9j/AA==';
+const profileDraft={familyName:'Family Alpha',budget1:250,grownupPin:'7539',children:[
+ {id:'1',name:'Riley',shareFavorites:true,guideSharePhotos:true,guideAge:'7',guideIntro:'Public draft bio',guidePhoto,guideInterests:[{label:'Ballet',photo:guidePhoto}],guideColors:[{label:'Rose'}],clothingSize:'7–8',privateNote:'Private profile note'},
+ {id:'2',name:'Quinn',shareFavorites:false,guideIntro:'Hidden sibling bio'}]};
+const guideGift={id:'photo-test',status:'Idea',name:'Visible test gift',kid:'1',image:'https://example.org/photo.webp',price:23,link:'https://example.org/shop',notes:'Hidden buyer note',store:'Private store'};
+assert.equal((await api('/api/private/write',{kind:'profile',id:'main',data:{...profileDraft,traditions:[{id:'t1',name:'Gingerbread house'}]},deleted:false},a.token)).status,200);
+assert.equal((await api('/api/private/write',{kind:'gift',id:guideGift.id,data:guideGift,deleted:false},a.token)).status,200);
+let snapshot=(await api('/api/public/list?share='+p.data.shareId)).data.list;
+assert(!snapshot.profiles.length);
+assert(!snapshot.ideas.some(g=>g.id===guideGift.id));
+assert.equal((await api('/api/public/claim',{share:p.data.shareId,giftId:guideGift.id,name:'Test Relative'})).status,404);
+const published=await api('/api/family/publish',{ideas:[guideGift.id],includePrices:true,includeProductPhotos:true},a.token);
+assert.equal(published.data.shareId,p.data.shareId);
+snapshot=(await api('/api/public/list?share='+p.data.shareId)).data.list;
+assert.deepEqual(snapshot,published.data.list);
+assert.equal(snapshot.profiles[0].photo,guidePhoto);
+assert.equal(snapshot.profiles[0].guideInterests[0].photo,guidePhoto);
+assert.equal(snapshot.ideas[0].price,23);
+assert.equal(snapshot.ideas[0].image,guideGift.image);
+assert.equal(snapshot.profiles.length,1);
+for(const secret of ['Hidden sibling bio','Hidden buyer note','Private profile note','Private store','7539','budget1','traditions'])assert(!JSON.stringify(snapshot).includes(secret));
+profileDraft.children[0].guideSharePhotos=false;
+assert.equal((await api('/api/private/write',{kind:'profile',id:'main',data:{...profileDraft,traditions:[{id:'t1',name:'Gingerbread house'}]},deleted:false},a.token)).status,200);
+assert.equal((await api('/api/public/list?share='+p.data.shareId)).data.list.profiles[0].photo,guidePhoto);
+await api('/api/family/publish',{ideas:[guideGift.id]},a.token);
+snapshot=(await api('/api/public/list?share='+p.data.shareId)).data.list;
+assert.deepEqual(snapshot.ideas,[{id:guideGift.id,name:guideGift.name,recipient:'1',link:guideGift.link}]);
+assert.equal(snapshot.profiles[0].photo,'');
+assert.equal(snapshot.profiles[0].guideInterests[0].photo,'');
+profileDraft.children[0].shareFavorites=false;
+assert.equal((await api('/api/private/write',{kind:'profile',id:'main',data:{...profileDraft,traditions:[{id:'t1',name:'Gingerbread house'}]},deleted:false},a.token)).status,200);
+await api('/api/family/publish',{ideas:[]},a.token);
+snapshot=(await api('/api/public/list?share='+p.data.shareId)).data.list;
+assert.deepEqual(snapshot.profiles,[]);
+assert.deepEqual(snapshot.ideas,[]);
+assert.equal((await api('/api/family/list')).status,401);
+assert.equal((await api('/api/private/media/00000000-0000-0000-0000-000000000000')).status,401);
+console.log('PASS: unpublished drafts, exclusions, profile and interest photo consent, and stable sharing link.');
 const settingsA=(await api('/api/private/state',undefined,a.token)).data.records.find(x=>x.kind==='profile');
 const settingsB=(await api('/api/private/state',undefined,b.token)).data.records.find(x=>x.kind==='profile');
 assert.equal(settingsA.data.traditions[0].name,'Gingerbread house');
@@ -62,6 +110,14 @@ assert.equal((await api('/api/auth/login',{email:'a@example.org',password:'very-
 assert.equal((await api('/api/auth/login',{email:'a@example.org',password:'wrongpass'})).status,401);
 assert(sql.prepare('SELECT * FROM users WHERE email=?').get('a@example.org').password_hash!=='very-secure-strong-password');
 console.log('PASS: two family registrations, privacy isolation, invite, cookies, origin protection, profile and traditions isolation, published list sanitization, claims, sign-out and login.');
+
+// Apply the new schema after exercising populated existing family records.
+const snapshotTables=['users','households','memberships','records','public_lists'];
+const snapshotExisting=()=>snapshotTables.map(table=>sql.prepare('SELECT * FROM '+table).all());
+const beforeKidMigration=snapshotExisting();
+sql.exec(readFileSync(path.join(root,'0007_kid_sessions.sql'),'utf8'));
+assert.deepEqual(snapshotExisting(),beforeKidMigration);
+console.log('PASS: Kids View migration retained the exact existing account, household, record and public list rows.');
 
 // Account-security regression: existing accounts survive; credentials never leak across families.
 const messages=[];
@@ -93,3 +149,28 @@ assert.equal((await api('/api/private/state',undefined,b.token)).status,401);
 assert.equal((await api('/api/auth/login',{email:'b@example.org',password:'recovered-without-email-2026'})).status,200);
 assert.equal((await api('/api/auth/forgot',{email:'nonexistent@example.org'})).status,200);
 console.log('PASS: additive migration, verified signup, verification expiry/one-time use, email password reset, session revocation, recovery code reset, invalid/reused code rejection, original account login.');
+
+const childParent=await api('/api/auth/login',{email:'b@example.org',password:'recovered-without-email-2026'});
+const kidsRequest=(route,cookie,body)=>worker.fetch(new Request(BASE+route,{
+ method:body===undefined?'GET':'POST',
+ headers:{Cookie:cookie,Origin:BASE,'Content-Type':'application/json'},
+ body:body===undefined?undefined:JSON.stringify(body)
+}),env);
+const originalCookie='__Host-santa_session='+childParent.token;
+const entered=await kidsRequest('/api/kids/enter',originalCookie,{});
+assert.equal(entered.status,200);
+const childCookie=entered.headers.getSetCookie().find(value=>value.startsWith('__Host-santa_kid=')).split(';')[0];
+assert.equal((await kidsRequest('/api/private/state',originalCookie)).status,401);
+assert.equal((await kidsRequest('/api/private/state',childCookie)).status,401);
+assert.equal((await kidsRequest('/api/private/media/00000000-0000-0000-0000-000000000000',childCookie)).status,401);
+assert.equal((await kidsRequest('/api/kids/view',childCookie)).status,200);
+assert.equal((await kidsRequest('/api/kids/view?child=99',childCookie)).status,400);
+const sent=await kidsRequest('/api/kids/message',childCookie,{child:'1',format:'text',text:'Hello, Santa!',reply:'This is not parent-approved.'});
+assert.equal(sent.status,201);
+const childMessage=await sent.json();
+assert.equal((await kidsRequest('/api/kids/open-letter',childCookie,{child:'1',id:childMessage.id})).status,404);
+assert.equal((await kidsRequest('/api/auth/login',childCookie,{email:'b@example.org',password:'wrong-password'})).status,401);
+assert.equal((await kidsRequest('/api/kids/view',childCookie)).status,200);
+assert.equal((await kidsRequest('/api/auth/login',childCookie,{email:'b@example.org',password:'recovered-without-email-2026'})).status,200);
+assert.equal((await kidsRequest('/api/kids/view',childCookie)).status,401);
+console.log('PASS: child session exchange, parent denial, child scoping, reply spoof rejection, and credential-checked exit.');
