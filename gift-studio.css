@@ -573,15 +573,33 @@ body.kid-open #studioShell { display: none; }
 }
 .holiday-destinations { grid-area:tiles; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
 .holiday-destination {
-  display:grid; grid-template-rows:minmax(0,1fr) auto; place-items:center;
-  width:100%; min-height:0; aspect-ratio:1.62; padding:10px 10px 13px;
-  border:1px solid #fff; border-radius:clamp(14px,2.4vw,28px);
-  color:var(--peppermint-pine)!important; background:#fbe7e3; box-shadow:0 1px 3px #53332615;
+  display:grid;
+  grid-template-rows:minmax(0,1fr) auto;
+  place-items:center;
+  gap:4px;
+  width:100%;
+  min-height:0;
+  aspect-ratio:1.62;
+  padding:2px 4px 7px;
+  border:0;
+  background:none;
+  color:var(--peppermint-pine)!important;
 }
-.holiday-destination[data-destination="plans"] { background:#f1f2e8; }
-.holiday-destination[data-destination="hunt"] { background:#eaf3ec; }
-.holiday-destination[data-destination="shopping"] { background:#fff2e1; }
-.holiday-destination img { width:100%; height:100%; min-height:0; object-fit:contain; }
+.peppermint-window {
+  display:block;
+  width:auto;
+  max-width:100%;
+  height:100%;
+  min-height:0;
+  aspect-ratio:170 / 112;
+  border-radius:46% 46% 12% 12% / 25% 25% 12% 12%;
+  background:url('./peppermint-art/original-window-concept.webp') var(--window-x) var(--window-y) / 470.588% 475.893% no-repeat;
+  box-shadow:0 3px 6px #633a3226;
+}
+.holiday-destination[data-destination="gifts"] { --window-x:7.14%; --window-y:31.59%; }
+.holiday-destination[data-destination="plans"] { --window-x:33.81%; --window-y:31.59%; }
+.holiday-destination[data-destination="hunt"] { --window-x:7.14%; --window-y:65.08%; }
+.holiday-destination[data-destination="shopping"] { --window-x:33.81%; --window-y:65.08%; }
 .peppermint-destination-label { text-align:center; font:650 clamp(17px,2.3vw,29px)/1.15 var(--studio-title); letter-spacing:-.025em; }
 .holiday-kids { grid-area:door; align-self:end; position:relative; isolation:isolate; display:block; width:100%; background:none; border:0; padding:0; color:var(--peppermint-cherry)!important; }
 .holiday-kids::before { content:''; position:absolute; z-index:-1; inset:20% 4% 0; background:radial-gradient(ellipse,#ffd47988,transparent 68%); animation:peppermint-shimmer 6s ease-in-out infinite alternate; }
