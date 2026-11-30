@@ -451,3 +451,8 @@
   .gift-board-grip{width:40px}
   .gift-simple-pile .gift-confirm-toggle{min-width:0;padding-inline:5px;gap:5px}
 }
+
+.mail-awaiting {
+ color:#684626;background:#fff0de;padding:3px 8px;border-radius:12px;
+ line-height:1.35;font-size:.79rem;font-weight:700;
+}

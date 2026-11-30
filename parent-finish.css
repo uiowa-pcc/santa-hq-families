@@ -1,0 +1,79 @@
+/* Shared parent controls and compact inbox. */
+:root{--finish-ink:#173f35;--finish-red:#b20c36;--finish-mint:#e9f6ef;--finish-line:#cde2d8}
+[data-page=settings] :is(h1,h2,h3),[data-page=mailbox] :is(h1,h2,h3),
+.album-game .village-open-book .album-collection-name,.album-game #huntFinale h2{
+ font-family:Outfit,system-ui,sans-serif;font-style:normal;color:var(--finish-ink)
+}
+[data-page=settings] .settings-grid{gap:14px;max-width:1060px;margin-inline:auto;align-items:start}
+[data-page=settings] .settings-card{background:#fffdf9;border:1px solid var(--finish-line);border-radius:20px;box-shadow:none;padding:clamp(15px,3vw,25px)}
+[data-page=settings] .settings-card:first-child{background:#eff8f2}
+[data-page=settings] .fa-settings-child{background:transparent;border-color:var(--finish-line);box-shadow:none}
+[data-page=settings] .fa-legacy-picker summary,[data-page=settings] .settings-advanced summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:var(--finish-ink);font-weight:700}
+[data-page=settings] :is(.actions-inline,#familyForm){row-gap:8px}
+[data-page=settings] :is(.primary,.secondary,.plain-btn),[data-page=mailbox] :is(.primary,.secondary,.plain-btn){
+ min-height:44px;box-shadow:none;border-radius:22px;font-family:inherit
+}
+[data-page=settings] .primary,[data-page=mailbox] .primary{background:var(--finish-red);color:white}
+[data-page=settings] .secondary,[data-page=mailbox] .secondary{background:var(--finish-mint);color:var(--finish-ink);border:1px solid var(--finish-line)}
+[data-page=mailbox] .mail-list{display:grid;gap:0;max-width:940px;margin:auto}
+[data-page=mailbox] .mail-card{display:block;border:0;border-bottom:1px solid var(--finish-line);border-radius:0;padding:0;box-shadow:none;background:transparent}
+.mail-summary{display:grid;grid-template-columns:48px minmax(0,1fr) 25px;align-items:center;gap:10px;min-height:64px;padding:8px 4px;cursor:pointer;list-style:none}
+.mail-summary::-webkit-details-marker{display:none}
+.mail-summary .mail-meta{display:flex;align-items:center;flex-wrap:wrap;gap:3px 9px}
+.mail-summary .mail-meta>strong{margin:0}
+.mail-summary .mail-avatar{width:44px;height:44px;display:grid;place-items:center;background:var(--finish-mint);box-shadow:none}
+.mail-summary .mail-avatar .elf-avatar{width:100%;height:100%}
+.mail-summary .mail-new,.mail-summary .mail-awaiting{background:var(--finish-mint);color:var(--finish-ink);font-size:.74rem}
+.mail-summary .mail-new{background:#fae2e9;color:#972344}
+.mail-chevron{justify-self:end;font-size:23px}
+.mail-card[open] .mail-chevron{transform:rotate(180deg)}
+[data-page=mailbox] .mail-content{padding:3px 8px 16px 61px}
+[data-page=mailbox] .mail-content .santa-reply{background:#edf8f2;border:0;box-shadow:none;color:var(--finish-ink)}
+[data-page=mailbox] .mail-content .mail-actions{display:flex;flex-wrap:wrap;gap:5px 8px}
+[data-page=mailbox] :is(img,video).mail-media{max-height:260px;object-fit:contain}
+.hunt-parent-nav{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.hunt-parent-nav a{display:grid;place-items:center;min-height:44px;padding:0 10px;border-radius:20px;color:var(--finish-ink);font-weight:750;text-decoration:none}
+.hunt-parent-nav a[aria-current]{background:var(--finish-mint);color:var(--finish-ink)}
+.hunt-parent-nav a:hover,.hunt-parent-nav a:focus-visible{background:#ffe9ef;color:var(--finish-red)}
+.album-game .village-shelf .award-caption{background:#fffdf4f5;border-radius:12px;padding:4px 6px;text-shadow:none;max-width:230px;margin:auto;overflow-wrap:anywhere}
+.album-game .village-shelf .award-caption :is(.award-winner,.award-score){background:none;margin:1px auto}
+.album-game #huntFinale .village-shelf .finale-grid{align-items:start;grid-template-rows:45% 1fr}
+.album-game .village-shelf .village-prize{height:clamp(46px,13vw,95px)}
+@media(max-width:650px){
+ .hunt-parent-nav{width:100%;justify-content:space-between}
+ .hunt-parent-nav a{font-size:13px;padding:0 6px}
+ .album-game .village-shelf .award-caption{padding:3px 4px;font-size:.82rem}
+}
+@media(max-width:380px){[data-page=mailbox] .mail-content{padding-inline:4px}}
+@media print{.hunt-parent-nav{display:none}}
+.hunt-parent-nav[hidden],.hunt-back[hidden]{display:none}
+#content [data-mail-row] .mail-avatar{width:44px;height:44px;background:var(--finish-mint);border:0;border-radius:14px}
+#content [data-mail-row] .mail-avatar .elf-avatar{width:42px!important;height:42px!important}
+#content [data-mail-row] .mail-content>p{color:var(--finish-ink)}
+#content [data-mail-row] .mail-actions :is(.primary,.secondary,.plain-btn){font-family:inherit;min-height:44px;border-radius:22px;box-shadow:none}
+
+/* The original shell has high-specificity legacy theme declarations. */
+.app #content:is([data-page=mailbox],[data-page=settings])>.headrow{
+ background:transparent!important;border:0!important;border-bottom:1px solid var(--finish-line)!important;
+ padding:10px 0 14px!important;min-height:0!important;border-radius:0!important;box-shadow:none!important
+}
+.app #content:is([data-page=mailbox],[data-page=settings])>.headrow::before,
+.app #content:is([data-page=mailbox],[data-page=settings])>.headrow::after{display:none!important}
+.app #content:is([data-page=mailbox],[data-page=settings]) :is(h1.heading,.settings-card h3),
+.app #content .pp-page :is(h1,h2),.app .modal-header h2{
+ font-family:Outfit,system-ui,sans-serif!important;font-weight:750!important;color:var(--finish-ink)!important
+}
+.app #content:is([data-page=mailbox],[data-page=settings])>.headrow .sub{color:#4a655c}
+.app #content[data-page=mailbox] .mail-card{
+ background:transparent!important;border:0!important;border-bottom:1px solid var(--finish-line)!important;
+ border-radius:0!important;box-shadow:none!important;padding:0!important
+}
+.app #content[data-page=mailbox] :is(.mail-meta strong,.mail-kind){color:var(--finish-ink)}
+.app #content[data-page=settings] .settings-card{
+ border:1px solid var(--finish-line)!important;border-radius:18px!important;background:#fffdf9!important;box-shadow:none!important
+}
+.app #content[data-page=settings] .fa-account{background:#eff8f2!important}
+.app #content:is([data-page=settings],[data-page=mailbox]) .secondary{
+ background:var(--finish-mint)!important;border-color:var(--finish-line)!important;color:var(--finish-ink)!important
+}
+.app #content:is([data-page=settings],[data-page=mailbox]) .primary{background:var(--finish-red)!important;color:#fff!important}

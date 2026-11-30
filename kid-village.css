@@ -1,0 +1,200 @@
+
+@font-face{font-family:Outfit;src:url(./guide-fonts/outfit-latin-wght-normal.woff2)}*{box-sizing:border-box}body{margin:0;color:#143d33;background:#eef7ff;font:18px Outfit,system-ui}button,input,textarea,select{font:inherit}button{color:inherit;cursor:pointer}button:focus-visible,textarea:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #96132d;outline-offset:4px}img{max-width:100%;display:block}button{min-height:48px}h1,h2,p{margin:0 0 10px}h1{font-size:clamp(32px,6vw,64px);letter-spacing:-.045em;line-height:1.02}h2{font-size:clamp(25px,4vw,37px)}[hidden]{display:none!important}header{position:relative;z-index:2;max-width:1120px;margin:auto;padding:12px clamp(9px,3vw,24px);display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap}header img{width:clamp(118px,20vw,205px)}header button,header select,.quiet,.primary{border:0;border-radius:25px;background:#fffefa;color:#153e34;padding:7px 14px;min-height:48px;font-weight:700}header select{padding:0 12px}header .toggles{display:flex;gap:4px}.primary{background:#b50a36;color:white}.quiet{background:#d9f3eb}.world{position:relative;overflow:hidden;isolation:isolate;background:#eaf5ff linear-gradient(180deg,#d0ecff,#f8f8ff);min-height:100vh}.world::before{content:'';position:absolute;inset:0;z-index:-1;background:url(./kid-art/desktop.webp) center top/max(1100px,100%) auto no-repeat;mask-image:linear-gradient(#000 42%,transparent 96%);pointer-events:none}.snow{position:absolute;inset:0;pointer-events:none;z-index:1;overflow:hidden}.snow i{position:absolute;left:var(--x);top:-14px;background:white;width:5px;height:5px;border-radius:50%;animation:fall var(--t) linear infinite;animation-delay:var(--d);opacity:.8}@keyframes fall{to{transform:translate(45px,110vh)}}.head{text-align:center;padding:10px 12px 0}.head p{font-size:16px}.village{max-width:1120px;margin:auto;display:grid;grid-template-columns:1.19fr 1fr 1fr;grid-template-areas:'post adventure clock' 'post workshop stables' 'house house house';gap:8px 20px;align-items:center;padding:10px 16px 28px}.spot{position:relative;display:grid;justify-items:center;gap:3px;background:none;border:0;text-align:center;padding:4px 2px;font-weight:750;isolation:isolate;transition:transform .22s}.spot:hover{transform:translateY(-4px)}.spot img{width:100%;height:clamp(100px,18vw,205px);object-fit:contain;object-position:center bottom;filter:drop-shadow(0 8px 6px #40566f3d)}.spot img:hover{filter:drop-shadow(0 2px 11px #ffc576)}.spot span{padding:5px 10px;text-shadow:0 1px 5px white,0 0 9px white;font-size:clamp(15px,2vw,20px);line-height:1.1}.spot--post{grid-area:post}.spot--post img{height:clamp(200px,37vw,425px)}.tower-count{position:absolute;top:44%;background:#fff6dfcc;color:#a31538;border-radius:50%;min-width:28px;padding:2px 5px;font-size:clamp(15px,3vw,32px)}.spot--adventure{grid-area:adventure}.spot--clock{grid-area:clock}.spot--workshop{grid-area:workshop}.spot--stables{grid-area:stables}.spot--house{grid-area:house;justify-self:center;width:min(55%,330px);margin-top:-10px}.spot--house img{height:clamp(130px,21vw,240px)}.spot .signal{color:#831330;min-height:0;background:#fff4ed;border-radius:20px;padding:4px 10px;font-size:14px}.spot--post.has-letter img{animation:glow 2.8s ease-in-out infinite alternate}@keyframes glow{to{filter:drop-shadow(0 0 15px #ff9932)}}.screen{max-width:900px;margin:auto;padding:0 12px 28px;text-align:center}.subbar{display:flex;justify-content:flex-start;margin:4px 0 13px}.subbar button{min-height:48px}.heroart{height:clamp(150px,31vw,330px);width:100%;object-fit:contain;margin:auto}.methods{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px auto}.methods button{border:0;border-radius:20px;min-height:108px;padding:6px;background:#fce3eb;font-weight:750;display:grid;justify-items:center;align-content:center;gap:4px}.methods button:nth-child(even){background:#daf3e7}.methods img{height:56px;width:65px;object-fit:contain}.letter-actions,.actions{display:flex;justify-content:center;gap:9px;flex-wrap:wrap;margin:12px 0}.desk{max-width:610px;margin:12px auto;padding:clamp(14px,3vw,28px);background:#fff9ef;border-radius:24px;text-align:center;box-shadow:0 7px 24px #28425612}.desk textarea{width:100%;min-height:110px;resize:vertical;border:1px solid #7e9d91;border-radius:12px;background:white;padding:9px}.desk canvas{width:100%;display:block;aspect-ratio:9/5;background:white;border:1px solid #799b89;border-radius:12px;touch-action:none}.desk audio,.desk video{width:100%;margin:10px auto;max-height:285px}.desk .preview-image{max-height:280px;object-fit:contain;margin:auto}.desk .copy{white-space:pre-wrap;text-align:left;overflow-wrap:anywhere}.letter{border:9px solid transparent;background:linear-gradient(#fff9ec,#fff9ec) padding-box,repeating-linear-gradient(125deg,#c30c3e 0 12px,#fff2dd 12px 23px) border-box}.letter-opening{animation:unfold .45s ease-out both}@keyframes unfold{from{opacity:.5;transform:translateY(15px) scale(.94)}to{opacity:1;transform:none}}.letter img{width:min(38%,155px);margin:10px auto 0}.delivery{position:relative;width:min(100%,500px);margin:auto}.delivery .heroart{height:clamp(225px,43vw,415px)}.delivery .envelope{position:absolute;top:35%;left:calc(50% - 33px);width:72px;animation:deliver .9s ease-in both}@keyframes deliver{from{transform:translate(-70px,40px) rotate(-14deg)}to{transform:translate(5px,28px) scale(.15);opacity:0}}.status{min-height:1.4em;color:#8e1b36;margin:4px}.screen select,.screen input{max-width:100%}.notice{font-size:15px}.stamp{font-size:clamp(44px,13vw,92px);font-weight:850;color:#9b1437}
+@media(max-width:630px){header img{width:105px}header button,header select{font-size:13px;padding:5px 9px}.world::before{background-size:auto 850px}.village{grid-template-columns:1fr 1fr;grid-template-areas:'post post' 'adventure clock' 'workshop stables' 'house house';padding:7px 9px 20px;gap:4px 8px}.spot--post img{height:clamp(165px,54vw,260px)}.spot img{height:clamp(100px,37vw,177px)}.spot--post img{height:clamp(174px,56vw,250px)}.spot--house{margin:0}.methods{grid-template-columns:1fr 1fr}.head p{font-size:14px}.spot--post .signal{position:absolute;top:8px;right:0}.letter-actions .primary{width:100%}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.delivery .envelope{display:none}.snow{display:none}}
+/* Freestanding landmarks share one illustrated terrain on each viewport. */
+.world{background:#c1e7ff;min-height:100dvh}
+.world::before{background-image:url(./kid-art/desktop.webp);background-size:cover;background-position:center;mask-image:none;opacity:.68}
+.world[data-scene=village]::before{display:none}
+.world>header{min-height:68px}
+.village-scene{position:relative;isolation:isolate;min-height:clamp(710px,64vw,1000px);padding:10px 0 0}
+.village-scene::before{position:absolute;content:'';inset:-70px 0 0;z-index:-1;background:url(./kid-art/desktop.webp) center/cover no-repeat}
+.village-scene .head{position:relative;z-index:3;display:grid;justify-items:center;padding:0 8px 5px}
+.village-scene .head h1{margin:0 0 4px;text-shadow:0 0 10px #f7fcff,0 0 17px #fff}
+.village-scene .head p{font-weight:650;color:#123d39;text-shadow:0 0 5px #fff}
+.village-scene .head .quiet{font-size:15px;background:#f7fffc;border:1px solid #78b5b6}
+.village{position:relative;width:min(100%,1350px);height:clamp(585px,54vw,845px);display:block;margin:auto;padding:0}
+.village .spot{position:absolute;display:block;width:var(--w);height:var(--h);left:var(--x);top:var(--y);padding:0;margin:0;min-width:48px;min-height:48px;border-radius:28px}
+.village .spot img{width:100%;height:100%;object-fit:contain;object-position:center bottom;filter:drop-shadow(0 10px 7px #344f6e40)}
+.village .spot:hover img,.village .spot:focus-visible img{filter:drop-shadow(0 0 13px #fff1b9)}
+.village .spot--post{--x:0%;--y:26%;--w:43%;--h:65%;z-index:3}
+.village .spot--adventure{--x:13%;--y:1%;--w:23%;--h:39%;z-index:1}
+.village .spot--clock{--x:38%;--y:0%;--w:22%;--h:48%;z-index:2}
+.village .spot--workshop{--x:63%;--y:0%;--w:31%;--h:49%;z-index:1}
+.village .spot--stables{--x:67%;--y:38%;--w:32%;--h:45%;z-index:2}
+.village .spot--house{--x:43%;--y:59%;--w:30%;--h:42%;z-index:3}
+.village .landmark-sign{position:absolute;left:50%;bottom:14%;transform:translateX(-50%) rotate(-3deg);white-space:normal;max-width:90%;width:max-content;padding:5px 11px;background:#fff6dd;border:2px solid #8e503c;border-radius:8px 9px 12px 10px;color:#153a31;box-shadow:0 3px 0 #60342180;text-shadow:none;font-size:clamp(14px,1.55vw,20px);line-height:1.12;pointer-events:none}
+.village .spot--post .landmark-sign{left:37%;bottom:22%}
+.village .spot--adventure .landmark-sign{bottom:55%;transform:translateX(-50%) rotate(4deg)}
+.village .spot--clock .landmark-sign{bottom:9%;transform:translateX(-50%)}
+.village .spot--house .landmark-sign{left:36%;bottom:13%}
+.village .spot .signal{position:absolute;top:11%;right:5%;pointer-events:none;box-shadow:0 0 19px #ffe592;background:#fff9ed;color:#841737}
+.village .tower-count{top:45%;left:50%;transform:translateX(-50%);background:transparent;color:#a01635;text-shadow:0 0 7px #fff;pointer-events:none}
+.twinkle{position:absolute;right:20%;top:29%;color:#fff6c8;font-size:24px;font-style:normal;pointer-events:none;text-shadow:0 0 9px #ff9e56;animation:twinkle 4.5s ease-in-out infinite alternate}
+.spot:nth-child(even) .twinkle{animation-delay:-2s}
+@keyframes twinkle{0%,35%{opacity:.2;scale:.7}75%,100%{opacity:.9;scale:1}}
+.post-office-scene{position:relative;width:min(100%,720px);height:clamp(260px,42vw,515px);margin:10px auto 0;isolation:isolate}
+.post-building{height:100%;width:100%;object-fit:contain;object-position:center bottom;filter:drop-shadow(0 14px 12px #1f4b6350)}
+.post-mailbox{position:absolute;bottom:10%;right:8%;max-width:60%;border:2px solid #fff7dc;background:#ae1237;color:white;font-weight:750;border-radius:23px;padding:7px 12px;box-shadow:0 0 16px #fbd586cc}
+.methods{max-width:760px;text-align:center}
+.methods img{height:clamp(70px,10vw,115px);width:clamp(65px,12vw,124px)}
+.methods button{min-height:117px}
+.studio-prop{width:clamp(98px,18vw,165px);height:clamp(90px,15vw,140px);object-fit:contain;margin:8px auto}
+.review-stage{position:relative;max-width:650px;margin:16px auto}
+.review-stage>img{height:clamp(96px,20vw,190px);object-fit:contain;margin:0 auto -8px;filter:drop-shadow(0 9px 6px #443d3f44)}
+.recorder-desk{background:#e2f8ef}
+.letter-reveal{position:relative;isolation:isolate;display:grid;max-width:670px;padding:0 clamp(0px,2vw,24px) clamp(98px,18vw,157px);margin:20px auto 0;justify-items:center}
+.letter-envelope{position:absolute;z-index:-1;bottom:0;width:85%;max-height:270px;object-fit:contain}
+.letter-reveal .letter{display:block;width:min(100%,470px);border-width:9px;border-radius:15px;box-shadow:0 4px 21px #687c9477;padding:clamp(13px,3vw,25px);text-align:left;transform-origin:center bottom}
+.letter-reveal .copy:first-child{color:#9e173b;font-weight:750;font-size:1.3em}
+.letter-santa{position:absolute;width:clamp(125px,30vw,255px);height:auto;bottom:0;right:-2%;filter:drop-shadow(0 5px 6px #2b465747)}
+.play-scene{position:relative;isolation:isolate;max-width:690px;min-height:320px;margin:14px auto 0;padding:10px 5px 15px;display:grid;justify-items:center;align-content:start}
+.play-scene .room-portrait{position:absolute;object-fit:contain;height:clamp(125px,25vw,250px);max-width:50%;opacity:.82;left:0;top:0;z-index:-1;pointer-events:none}
+.toy-model{position:relative;width:clamp(145px,33vw,285px);margin:10px 0 6px}
+.toy-model>img:first-child{width:100%;height:clamp(145px,30vw,270px);object-fit:contain;filter:hue-rotate(var(--toy-hue))}
+.toy-model .toy-bow,.toy-model .toy-star{position:absolute;object-fit:contain;width:27%;height:27%;top:32%;left:65%}
+.toy-model .toy-star{top:46%;left:34%}
+.play-tools,.book-shelf{display:flex;flex-wrap:wrap;justify-content:center;align-items:end;gap:6px 12px}
+.picture-action{background:none;border:0;min-width:52px;min-height:55px;display:grid;justify-items:center;align-content:center;gap:3px;padding:5px 6px;font-weight:750}
+.picture-action img{height:clamp(52px,10vw,105px);width:clamp(54px,11vw,117px);object-fit:contain;filter:drop-shadow(0 4px 3px #324a6033)}
+.picture-action span{font-size:15px;line-height:1.12;text-shadow:0 0 6px #fff}
+.picture-action[aria-pressed=true] span{text-decoration:underline 2px #a6153c;text-underline-offset:4px}
+.picture-action:hover img,.picture-action:focus-visible img{scale:1.06}
+.swatch-action i{width:36px;height:36px;border-radius:50%;background:var(--paint);border:2px solid white;box-shadow:0 0 0 1px #527968}
+#reindeer,.house-santa{width:clamp(155px,38vw,320px);height:clamp(140px,29vw,260px);object-fit:contain;margin:10px auto}
+#reindeer.nibble{animation:nibble .4s ease-in-out 2}
+#reindeer.brush{animation:brush .4s ease-in-out 2}
+@keyframes nibble{50%{transform:translateY(7px) rotate(3deg)}}@keyframes brush{50%{transform:rotate(-4deg);filter:brightness(1.12)}}
+.stable-notes{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+.story-page{background:#fff9ec;border-radius:10px 24px 20px 10px;max-width:490px;margin:8px auto;padding:14px;text-align:left}
+.daily-reveal img{height:72px;margin:3px auto}
+.daily-reveal {max-width:390px}
+.clock-room .heroart{height:clamp(132px,25vw,225px)}
+.clock-room .stamp{margin:0;font-size:clamp(42px,9vw,76px);line-height:1}
+@media(max-width:680px){
+ .world::before{background-image:url(./kid-art/mobile.webp)}
+ .village-scene{min-height:1150px}
+ .village-scene::before{background-image:url(./kid-art/mobile.webp);background-size:100% 100%}
+ .village{height:1060px}
+ .village .spot--adventure{--x:-2%;--y:0%;--w:48%;--h:20%}
+ .village .spot--clock{--x:53%;--y:1%;--w:42%;--h:22%}
+ .village .spot--post{--x:-2%;--y:18%;--w:84%;--h:29%;z-index:3}
+ .village .spot--workshop{--x:44%;--y:45%;--w:56%;--h:22%}
+ .village .spot--stables{--x:-1%;--y:59%;--w:60%;--h:23%}
+ .village .spot--house{--x:37%;--y:76%;--w:62%;--h:23%}
+ .village .spot .signal{top:17%;right:4%;font-size:13px}
+ .village .spot--post .landmark-sign{left:37%;bottom:16%}
+ .village .spot--clock .tower-count{top:47%}
+ .post-office-scene{height:clamp(222px,69vw,370px)}
+ .post-mailbox{right:3%;bottom:4%;font-size:14px}
+ .methods button{min-height:108px}
+ .book-shelf .picture-action{max-width:30%;padding-inline:3px}
+ .letter-reveal{margin-top:10px}
+}
+.village .spot--clock .tower-count{top:54%;font-size:clamp(17px,3.1vw,36px)}
+.village .spot--post .landmark-sign{bottom:36%}
+@media(max-width:680px){.village .spot--clock .tower-count{top:52%}.village .spot--post .landmark-sign{bottom:33%}}
+
+.village .spot--adventure{--x:10%;--y:0%;--w:23%;--h:31%}
+.village .spot--post .landmark-sign{bottom:43%;left:36%}
+.village .spot--workshop{--x:68%;--w:28%;--h:43%}
+.village .spot--house{--x:43%;--y:62%;--w:27%;--h:38%}
+.village .spot--stables{--x:72%;--y:43%;--w:27%;--h:39%}
+.village .spot .signal{right:9%;top:14%;width:38px;aspect-ratio:1;padding:8px 5px;box-shadow:0 0 11px #ffc977;font-size:17px}
+.world header .avatar-switch{position:relative}
+.avatar-switch summary{min-height:48px;display:flex;align-items:center;gap:7px;padding:3px 9px;background:#fffefa;border-radius:23px;font-weight:750;cursor:pointer}
+.avatar-switch .switch-options{position:absolute;background:#fffefa;padding:5px;min-width:145px;border-radius:12px;display:grid;z-index:5}
+.avatar-switch button{display:flex;gap:6px;align-items:center;text-align:left}
+.kid-avatar{display:inline-block;width:38px;height:38px;flex:none;border-radius:50%;background-image:url('./elf-avatars.webp');background-size:400% 300%;background-color:#eaefe0}
+.letter-santa{width:clamp(147px,38vw,295px)}
+.letter-reveal{padding-bottom:clamp(140px,21vw,214px)}
+.letter .copy{white-space:pre-wrap;overflow-wrap:anywhere}
+.screen>h1,.screen>p,.head>h1,.head>p{color:#153b32;text-shadow:0 0 6px white,0 0 12px white}
+.screen>p{padding-inline:8px}
+.fg-kid-letters{display:flex;flex-wrap:wrap;justify-content:center;gap:7px;max-width:780px;margin:15px auto}
+.room-reaction{animation:hop .45s ease-out}
+@keyframes hop{50%{transform:translateY(-8px) rotate(4deg)}}
+@media(max-width:680px){
+ .village .spot--adventure{--x:-2%;--y:0%;--w:48%;--h:20%}
+ .village .spot--workshop{--x:44%;--y:45%;--w:56%;--h:22%}
+ .village .spot--stables{--x:-1%;--y:59%;--w:60%;--h:23%}
+ .village .spot--house{--x:37%;--y:76%;--w:62%;--h:23%}
+ .village .spot--post .landmark-sign{bottom:33%}
+ .avatar-switch summary{font-size:13px}.kid-avatar{width:30px;height:30px}
+}
+@media(max-width:680px){
+ .village .spot--clock{z-index:4}
+}
+
+/* Playset surfaces stay scrollable around the areas that accept a gesture. */
+.hands-on{position:relative;isolation:isolate;padding:22px 10px 12px;border-radius:48% 48% 28% 28% / 36% 36% 12% 12%;background:radial-gradient(ellipse at 50% 57%,#fffcf075 35%,transparent 70%)}
+.hands-on .room-portrait{opacity:.86;top:4%;left:3%;width:38%;max-height:230px}
+.hands-on .toy-model,.deer-stage{position:relative;width:clamp(170px,52vw,330px);aspect-ratio:1}
+.hands-on .toy-model>img:first-child,.deer-stage>img{width:100%;height:100%;object-fit:contain;pointer-events:none}
+.deer-stage{margin:10px auto 0}
+.surface-hit{position:absolute;inset:0;width:100%;border:0;background:transparent;border-radius:36%;z-index:1}
+.placed-deco,.deer-accessory{position:absolute;left:var(--x);top:var(--y);width:clamp(34px,11vw,63px);aspect-ratio:1;transform:translate(-50%,-50%);z-index:2}
+.placed-deco{border:0;background:none;padding:4px;min-width:44px;min-height:44px;border-radius:50%}
+.placed-deco img,.deer-accessory img{width:100%;height:100%;object-fit:contain;pointer-events:none}
+.deer-accessory{--x:69%;--y:54%;pointer-events:none}
+.paint-row,.prop-shelf,.play-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
+.paint-pot{background:radial-gradient(circle at 32% 25%,#fff9,var(--paint) 35%);border:3px solid #fff;border-radius:50%;width:48px;min-height:48px;box-shadow:0 2px 3px #254b3c22}
+.paint-pot[aria-pressed=true],.play-prop[aria-pressed=true],.placed-deco[aria-pressed=true]{outline:2px solid #a3153d;outline-offset:1px}
+.prop-shelf{border-bottom:5px solid #fffdfb;max-width:100%;padding:4px 0 5px;filter:drop-shadow(0 5px 6px #437d7422)}
+.play-prop{border:0;background:transparent;border-radius:22px;display:grid;gap:2px;justify-items:center;align-content:end;padding:4px 3px;min-width:45px;min-height:62px;font-size:clamp(11px,3vw,14px);font-weight:700}
+.play-prop img{width:clamp(37px,10vw,61px);height:clamp(37px,10vw,61px);object-fit:contain;pointer-events:none}
+.play-prop,.placed-deco{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:grab}
+.play-prop:active,.placed-deco:active{cursor:grabbing}
+.play-prop img,.placed-deco img{-webkit-user-drag:none}
+.play-hint{text-wrap:balance}
+.play-actions{margin:6px auto 20px}
+.play-actions :disabled{opacity:.55}
+.toy-collection{max-width:690px;margin:10px auto;text-align:left}
+.toy-collection summary{cursor:pointer;padding:12px 6px;font-weight:750}
+.toy-shelf{display:grid;grid-template-columns:repeat(auto-fit,minmax(136px,1fr));gap:18px}
+.toy-shelf figure{margin:0;text-align:center;display:grid;justify-items:center;align-content:start;gap:4px}
+.toy-shelf .toy-model{width:100%;max-width:145px;aspect-ratio:1}
+.toy-shelf .toy-model>img:first-child{height:100%}
+.toy-shelf .placed-deco{width:21%;min-width:0;min-height:0;padding:0;pointer-events:none}
+.play-drag-ghost{position:fixed;z-index:999;left:0;top:0;width:56px;height:56px;pointer-events:none;filter:drop-shadow(0 5px 6px #12473450)}
+.play-drag-ghost img{width:100%;height:100%;object-fit:contain}
+.care-progress{min-height:1.4em;margin:6px auto;color:#145441;font-weight:700}
+.deer-reaction{position:absolute;right:0;top:22%;color:#b52253;font-size:32px;pointer-events:none;z-index:3}
+.deer-stage[data-reaction] .deer-reaction{animation:deer-sparkle .85s ease-out both}
+.deer-stage[data-reaction] img:first-child{animation:deer-happy .6s ease-out}
+.deer-stage[data-reaction=carrot]>img{transform-origin:67% 48%;animation:deer-chew .24s ease-in-out 4 alternate}
+.deer-stage.brushing::after{content:'✦';position:absolute;left:var(--groom-x);top:var(--groom-y);color:#9c1745;font-size:28px;pointer-events:none;filter:drop-shadow(0 0 4px white)}
+@keyframes deer-happy{35%{transform:translateY(-7px) rotate(-3deg)}70%{transform:translateY(1px) rotate(2deg)}}
+@keyframes deer-chew{to{transform:translateY(3px) rotate(3deg)}}
+@keyframes deer-sparkle{from{opacity:0;transform:scale(.6)}33%{opacity:1;transform:scale(1.1)}to{opacity:0;transform:translateY(-28px)}}
+@media(prefers-reduced-motion:reduce){.deer-stage[data-reaction] img:first-child,.deer-stage[data-reaction] .deer-reaction{animation:none}}
+
+.play-prop{min-width:48px;min-height:64px}
+.placed-deco{min-width:48px;min-height:48px}
+.deer-reaction{right:5%;top:14%;font-size:clamp(34px,10vw,68px);line-height:1;text-shadow:0 2px 0 #fff,0 0 13px #fff}
+.deer-stage[data-reaction] .deer-reaction{animation-duration:1.45s}
+.deer-stage[data-reaction=carrot]>img{animation-iteration-count:5}
+.deer-stage[data-reaction=water]>img{animation:deer-sip .48s ease-in-out 2 alternate}
+.deer-stage[data-reaction=bow] .deer-accessory,.deer-stage[data-reaction=bell] .deer-accessory{animation:deer-accessory-pop .6s ease-out}
+@keyframes deer-sip{to{transform:translateY(7px) rotate(4deg)}}
+@keyframes deer-accessory-pop{35%{transform:translate(-50%,-50%) scale(1.32) rotate(-14deg)}}
+@media(prefers-reduced-motion:reduce){.deer-stage[data-reaction] img:first-child,.deer-stage[data-reaction] .deer-reaction,.deer-stage[data-reaction] .deer-accessory{animation:none}}
+
+.hands-on{--room-side:0%;max-width:640px;padding:clamp(80px,13vw,125px) 12px 16px;min-height:0;overflow:clip;border-radius:clamp(30px,7vw,68px) clamp(30px,7vw,68px) 22px 22px;background:none}
+.hands-on::before{content:'';position:absolute;inset:0;z-index:-1;background:url(./kid-art/interiors.webp) var(--room-side) center / 200% 100% no-repeat}
+.hands-on .room-portrait{display:none}
+.hands-on.stables-room{--room-side:100%}
+.hands-on .prop-shelf{background:#fff8edeb;border:0;border-radius:30px;padding:4px 8px;gap:5px}
+.hands-on .toy-model,.deer-stage{filter:drop-shadow(0 10px 9px #82573735)}
+.hands-on .deer-stage{margin-top:0}
+.hands-on .care-progress{color:#173f35;margin-bottom:0}
+.placed-deco.just-placed img{animation:toy-snap .52s ease-out}
+.toy-collection.just-saved summary{animation:toy-saved 1.3s ease-out}
+@keyframes toy-snap{35%{transform:scale(1.33) rotate(-11deg);filter:drop-shadow(0 0 7px #fff)}}
+@keyframes toy-saved{35%{background:#c4f2dd}}
+@media(prefers-reduced-motion:reduce){
+ .placed-deco.just-placed img,.toy-collection.just-saved summary{animation:none}
+ .toy-collection.just-saved summary{background:#c4f2dd}
+}
+.world .village .spot--post .signal{top:auto;bottom:22%;right:25%;width:27px;height:27px;min-height:0;padding:0;display:grid;place-items:center;font-size:15px;border:1px solid #ffe5ad;background:#fff9df;box-shadow:0 0 13px 4px #ffc66b}
+.world .post-mailbox{display:grid;place-items:center;width:28px;height:28px;right:24%;bottom:21%;padding:0;background:#fff9df;color:#af1034;box-shadow:0 0 13px 4px #ffc66b}

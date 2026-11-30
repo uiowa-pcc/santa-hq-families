@@ -1,109 +1,33 @@
-<!doctype html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#fbf5ef"><meta name="referrer" content="no-referrer"><title>Santa HQ · Christmas gift guide</title><link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Fraunces:wght@500;600;700&display=swap" rel="stylesheet"><style>
-:root{font-family:'DM Sans',system-ui,sans-serif;color:#36292e;background:#fbf5ef;font-size:16px;--berry:#8e2648;--ink:#36292e;--muted:#735e66;--line:#eadcd6;--paper:#fffdf9}*{box-sizing:border-box}body{margin:0}button,a,input{font:inherit}button{cursor:pointer}a{color:inherit}button:focus-visible,a:focus-visible,summary:focus-visible,input:focus-visible{outline:3px solid #a95276;outline-offset:3px}[hidden]{display:none!important}.shell{max-width:1120px;margin:auto;padding:20px 24px 64px}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:24px}.brand{font:700 29px Fraunces,Georgia,serif;color:var(--berry);letter-spacing:-1.6px;white-space:nowrap}.brand span{color:#dc827f}.top a{font-size:13px;color:var(--muted);text-decoration:underline;text-underline-offset:3px}.hero{position:relative;overflow:hidden;background:#7c2344;color:#fff9ee;border-radius:28px;padding:36px 32px;margin-bottom:22px;display:grid;grid-template-columns:minmax(0,1fr) 145px;align-items:center;gap:20px}.hero:after{content:'';position:absolute;right:-80px;bottom:-110px;width:350px;height:350px;border:1px solid #ffffff28;border-radius:50%;pointer-events:none}.hero h1{font:600 clamp(31px,5vw,52px)/1.08 Fraunces,Georgia,serif;margin:12px 0 12px;letter-spacing:-1.4px;overflow-wrap:anywhere}.hero p{margin:0;line-height:1.55;font-size:17px;color:#f7e8e5;max-width:580px}.eyebrow{display:block;font-size:11px;text-transform:uppercase;letter-spacing:2px;font-weight:800;color:#f6d3a0}.hero-art{width:100%;max-width:145px;justify-self:end;position:relative;z-index:1}.family-nav{position:sticky;top:0;z-index:5;background:#fbf5eff5;padding:12px 0 16px;backdrop-filter:blur(10px);border-bottom:1px solid var(--line);margin-bottom:24px}.family-nav-label{font-size:12px;letter-spacing:1px;font-weight:800;text-transform:uppercase;color:var(--muted);display:block;margin-bottom:8px}.family-nav-buttons{display:flex;gap:8px;flex-wrap:wrap}.family-nav button{border:1px solid #e1d1cd;background:#fffdf9;color:#66374a;font-weight:700;padding:11px 16px;border-radius:100px;min-height:46px;font-size:16px}.family-nav button[aria-pressed=true]{background:var(--berry);border-color:var(--berry);color:white}.child-lists{display:grid;gap:38px}.child-list-card{--accent:#6b4aa5;--tint:#f1e8fc;min-width:0;scroll-margin-top:130px}.child-list-card[data-tone=heart]{--accent:#ab3d71;--tint:#fce5ef}.child-list-card[data-tone=snow]{--accent:#347397;--tint:#e2f2fa}.child-list-card[data-tone=sparkle]{--accent:#97612b;--tint:#fcf0d9}.child-list-head{display:flex;align-items:center;gap:14px;margin:0 0 18px;padding:0 0 16px;border-bottom:1px solid var(--line)}.child-list-head h2{font:600 clamp(27px,4vw,38px)/1.15 Fraunces,Georgia,serif;color:var(--ink);margin:0 0 4px;overflow-wrap:anywhere}.child-list-head p{font-size:15px;color:var(--muted);margin:0}.child-list-icon{width:60px;height:60px;flex:none;border-radius:19px;display:grid;place-items:center;background:var(--tint);color:var(--accent);font-size:36px}.elf-avatar{background-image:url('./elf-avatars.webp');background-size:400% 300%;background-repeat:no-repeat;font-size:0!important}.jump-gifts{margin-left:auto;flex:none;border:1px solid #d6b9c4;background:#fffdf9;color:#803452;border-radius:100px;padding:9px 12px;min-height:44px;font-weight:700;font-size:14px}.gift-section{scroll-margin-top:145px}.section-kicker{font-size:11px;color:var(--accent);letter-spacing:1.6px;text-transform:uppercase;font-weight:800}.mood-section{background:var(--paper);border:1px solid var(--line);border-radius:24px;padding:20px;margin:0 0 23px;box-shadow:0 8px 24px #6d314008}.section-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:13px}.section-head h3{font:600 26px/1.2 Fraunces,Georgia,serif;margin:3px 0;color:var(--ink)}.section-head p{margin:0;color:var(--muted);font-size:15px;line-height:1.4}.mood-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.mood-tile{background:var(--tile,#f7ecf8);color:#4d3547;border-radius:16px;min-width:0;padding:15px;min-height:126px;display:flex;flex-direction:column;align-items:flex-start;gap:9px}.mood-tile:nth-child(4n+1){--tile:#f3e7f8}.mood-tile:nth-child(4n+2){--tile:#fbe6e5}.mood-tile:nth-child(4n+3){--tile:#e9f0e3}.mood-tile:nth-child(4n+4){--tile:#f8edd5}.mood-tile h4{font-size:13px;margin:0;font-weight:800}.mood-symbol{font-size:27px;line-height:1.1}.mood-tags{display:flex;flex-wrap:wrap;gap:6px;align-items:center;width:100%}.mood-tag{font-size:15px;line-height:1.3;font-weight:700;padding:5px 8px;background:#ffffffa8;border-radius:9px;overflow-wrap:anywhere;max-width:100%}.swatch{display:inline-block;width:17px;height:17px;border-radius:50%;background:var(--swatch);border:1px solid #36292e40;vertical-align:middle;margin-right:6px}.mood-text{font-size:16px;line-height:1.45;margin:0;overflow-wrap:anywhere;white-space:pre-line}.shopping-notes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:12px}.shopping-note{padding:13px 15px;border:1px solid var(--line);border-radius:13px;min-width:0;display:grid;gap:5px;background:#fffaf4}.shopping-note b{font-size:13px;color:#735363}.shopping-note p{font-size:16px;line-height:1.45;white-space:pre-line;overflow-wrap:anywhere;margin:0}.shopping-note.avoid{background:#f8efed}.gift-section{margin-top:20px}.gift-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:stretch}.gift{background:var(--paper);border:1px solid var(--line);border-radius:19px;overflow:hidden;min-width:0;display:flex;flex-direction:column;box-shadow:0 6px 16px #63314408}.gift-media{aspect-ratio:1/1;background:var(--tint);display:grid;place-items:center;position:relative;overflow:hidden;color:var(--accent)}.gift:nth-child(3n+2) .gift-media{background:#f8e5da;color:#a45152}.gift:nth-child(3n+3) .gift-media{background:#e8f0e4;color:#46735c}.gift-media svg{width:43%;max-width:95px;height:auto}.gift-media img{width:100%;height:100%;position:absolute;inset:0;object-fit:contain;background:white;display:block}.gift-media img[hidden]{display:none!important}.gift-state{position:absolute;top:9px;left:9px;background:#fffdf9ed;color:#4d5e46;font-size:11px;font-weight:800;padding:6px 8px;border-radius:9px;z-index:1}.gift.is-claimed .gift-state{background:#e4ece0;color:#3d5c40}.gift-body{padding:13px;display:flex;flex:1;flex-direction:column;gap:12px}.gift strong{display:block;font-size:18px;line-height:1.35;overflow-wrap:anywhere;font-weight:750}.gift-list-actions{display:grid;gap:7px;margin-top:auto}.gift-list-actions button,.gift-shop{min-height:45px;display:flex;align-items:center;justify-content:center;gap:6px;text-align:center;border-radius:10px;padding:8px 7px;font-weight:750;font-size:15px;line-height:1.2;white-space:normal;overflow-wrap:anywhere;text-decoration:none}.gift-list-actions button{background:var(--berry);border:1px solid var(--berry);color:#fff}.gift-list-actions button:disabled{opacity:.6;cursor:wait}.gift-shop{background:#fff;border:1px solid #d6b9c4;color:#803452}.claim-state{color:#3d5c40;font-weight:700;font-size:14px;line-height:1.4;background:#eaf1e8;padding:9px;border-radius:9px;overflow-wrap:anywhere}.family-detail{margin-top:18px;border:1px solid var(--line);border-radius:17px;background:var(--paper);padding:14px 17px}.family-detail summary{cursor:pointer;min-height:32px;font-weight:800;font-size:17px;color:#694557}.family-detail .gift-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.family-detail .gift{box-shadow:none;border-radius:11px}.family-detail .gift strong{font-size:16px}.detail-hint,.empty,.status{color:var(--muted);font-size:15px;line-height:1.5}.status{margin-top:32px;text-align:center;font-size:13px}.error{padding:15px;border-radius:12px;background:#ffe9e8;color:#942744}.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}.hidden{display:none}.gift-filter{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:14px;font-weight:700;min-height:44px}.gift-filter input{width:20px;height:20px;accent-color:var(--berry)}.gift-filter-empty{grid-column:1/-1;margin:8px 0}.hero-art{transform:rotate(-5deg)}.hero-art svg{width:100%;height:auto;color:#f8dab2}
-@media(max-width:700px){.shell{padding:16px 14px 46px}.hero{padding:25px 20px;grid-template-columns:minmax(0,1fr) 80px;gap:6px;border-radius:22px}.hero p{font-size:16px}.hero h1{letter-spacing:-.7px}.hero-art{max-width:80px}.mood-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.gift-list{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.mood-section{padding:13px}.mood-tile{padding:11px;min-height:110px}.gift-body{padding:10px}.gift strong{font-size:16px}.family-nav{padding:10px 0 12px}.family-nav button{font-size:15px;padding:9px 13px}.shopping-notes{grid-template-columns:1fr}.section-head h3{font-size:24px}.child-list-head{gap:11px}.child-list-icon{width:53px;height:53px;font-size:30px}}
-.child-list-head>div{min-width:0;flex:1}@media(max-width:355px){.jump-gifts{font-size:12px;padding:6px 8px}.shell{padding-inline:10px}.hero{grid-template-columns:1fr}.hero-art{display:none}.gift-body{padding:8px}.mood-tile{padding:9px}.mood-tag{font-size:14px}.gift strong{font-size:16px}.gift-list-actions button,.gift-shop{font-size:14px}}
-.elf-avatar[data-elf="elf-purple-girl"]{background-position:0.00000% 0.00000%!important}
-.elf-avatar[data-elf="elf-pink-girl"]{background-position:33.33333% 0.00000%!important}
-.elf-avatar[data-elf="elf-red-girl"]{background-position:66.66667% 0.00000%!important}
-.elf-avatar[data-elf="elf-lilac-girl"]{background-position:100.00000% 0.00000%!important}
-.elf-avatar[data-elf="elf-green-boy"]{background-position:0.00000% 50.00000%!important}
-.elf-avatar[data-elf="elf-blue-boy"]{background-position:33.33333% 50.00000%!important}
-.elf-avatar[data-elf="elf-teal-boy"]{background-position:66.66667% 50.00000%!important}
-.elf-avatar[data-elf="elf-navy-boy"]{background-position:100.00000% 50.00000%!important}
-.elf-avatar[data-elf="elf-gold"]{background-position:0.00000% 100.00000%!important}
-.elf-avatar[data-elf="elf-mint"]{background-position:33.33333% 100.00000%!important}
-.elf-avatar[data-elf="elf-coral"]{background-position:66.66667% 100.00000%!important}
-.elf-avatar[data-elf="elf-classic"]{background-position:100.00000% 100.00000%!important}</style></head><body><main class="shell"><header class="top"><div class="brand">santa hq<span>.</span></div><a href="./">Make your own Santa HQ</a></header><div id="area">Opening your Christmas gift guide…</div><div id="family-announcement" class="sr-only" role="status" aria-live="polite"></div><p class="status">Only details approved for sharing appear here. Private Santa HQ plans stay private.</p></main><script>
-const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer"><title>Family gift guide · Santa HQ</title><link rel="stylesheet" href="./family-guide.css"></head>
+<body class="fg-public"><main class="fg-shell"><header class="fg-brand"><img src="./peppermint-art/santa-hq-wordmark.webp" alt="Santa HQ"></header>
+<div id="area">Opening your gift guide…</div><p id="guide-status" role="status"></p><footer><a href="./">Make your own Santa HQ</a></footer></main>
+<dialog id="claim-dialog"><form><h2>Claim this gift</h2><p>Your name is shared with the parent managing this guide.</p><label>First name <input name="name" required maxlength="60" autocomplete="given-name"></label><div class="fg-actions"><button type="button" data-cancel-claim>Cancel</button><button class="fg-shop">Confirm claim</button></div></form></dialog>
+<script src="./item-thumbnails.js"></script><script type="module">
+import { guideMarkup } from './family-guide-view.js';
 const id=new URLSearchParams(location.hash.slice(1)).get('list')||'';
-async function request(route,data){const r=await fetch(route,{method:data?'POST':'GET',credentials:'omit',cache:'no-store',headers:data?{'Content-Type':'application/json'}:{},...(data?{body:JSON.stringify(data)}:{})});const j=await r.json();if(!r.ok)throw Error(j.error||'Unable to load this list');return j}
-function childrenFor(list){
- const saved=Array.isArray(list.children)?list.children.filter(c=>c&&c.name):[];
- return saved.length?saved:[{id:'1',name:list.child1||'Child 1',icon:'star'},{id:'2',name:list.child2||'Child 2',icon:'heart'}];
+const area=document.querySelector('#area'),dialog=document.querySelector('#claim-dialog'),status=document.querySelector('#guide-status');
+let list,claims=new Set(),selected='',pending='',availableOnly=false;
+async function request(route,data){
+ const response=await fetch(route,{method:data?'POST':'GET',credentials:'omit',cache:'no-store',headers:data?{'Content-Type':'application/json'}:{},...(data?{body:JSON.stringify(data)}:{})});
+ const result=await response.json();if(!response.ok)throw Error(result.error||'Unable to load this guide');return result;
 }
-const childIcons={star:'★',heart:'♥',flower:'✿',moon:'☾',sparkle:'✦',snow:'❄'};
-const elfIcons={'elf-purple-girl':'Purple girl elf','elf-pink-girl':'Pink girl elf','elf-red-girl':'Red girl elf','elf-lilac-girl':'Lilac girl elf','elf-green-boy':'Green boy elf','elf-blue-boy':'Blue boy elf','elf-teal-boy':'Teal boy elf','elf-navy-boy':'Navy boy elf','elf-gold':'Golden elf','elf-mint':'Mint elf','elf-coral':'Coral elf','elf-classic':'Classic elf'};
-
-function shoppingLink(value){
- if(typeof value!=='string'||value.length>2048)return '';
- try{const u=new URL(value);return ['https:','http:'].includes(u.protocol)&&u.hostname&&!u.username&&!u.password?u.href:'';}catch{return '';}
-}
-const giftArt=`<svg aria-hidden="true" viewBox="0 0 100 100" fill="none"><rect x="16" y="35" width="68" height="49" rx="9" fill="currentColor" opacity=".15"/><rect x="20" y="42" width="60" height="42" rx="5" stroke="currentColor" stroke-width="3"/><rect x="13" y="29" width="74" height="16" rx="5" fill="currentColor" opacity=".25"/><rect x="13" y="29" width="74" height="16" rx="5" stroke="currentColor" stroke-width="3"/><path d="M50 30V84M50 29C20 28 23 10 35 15c8 3 15 14 15 14Zm0 0c30-1 27-19 15-14-8 3-15 14-15 14Z" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="M10 13v10M5 18h10M87 64v12M81 70h12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`;
-function groupGifts(gifts,claims,allowClaims){
- if(!gifts.length)return `<p class="empty">${allowClaims?'No gift ideas shared yet.':"Nothing in Santa’s Bag yet."}</p>`;
- return `<div class="gift-list">${gifts.map(g=>{
-   const claim=claims.get(g.id),link=allowClaims?shoppingLink(g.link):'',image=link?shoppingLink(g.image):'';
-   const controls=!allowClaims?'':claim?`<small class="claim-state">✓ Claimed by ${esc(claim)}</small>`:`<button type="button" data-claim="${esc(g.id)}">Claim gift</button>`;
-   const shop=link?`<a class="gift-shop" href="${esc(link)}" target="_blank" rel="noopener noreferrer" aria-label="Shop ${esc(g.name)} (opens in a new tab)">Shop gift ↗</a>`:'';
-   return `<article class="gift${claim&&allowClaims?' is-claimed':''}" data-gift-id="${esc(g.id)}">${allowClaims?`<div class="gift-media">${giftArt}${image.startsWith('https://')?`<img src="${esc(image)}" loading="lazy" referrerpolicy="no-referrer" alt="" onerror="this.hidden=true">`:''}<span class="gift-state">${claim?'Claimed':'Available'}</span></div>`:''}<div class="gift-body"><strong>${esc(g.name)}</strong>${allowClaims?`<div class="gift-list-actions">${shop}${controls}</div>`:''}</div></article>`;
- }).join('')}</div>`;
-}
-const swatches={purple:'#9571cf',lavender:'#c5ade8',lilac:'#ccb5e7',pink:'#ed91b9','hot pink':'#dc4388',red:'#cf414c',orange:'#e98c48',yellow:'#f5cb51',green:'#69a36b',teal:'#48a5a2',mint:'#a8d8c0',blue:'#5d91ca','light blue':'#a8d6f1',navy:'#26365f',white:'#fff',black:'#2f3035',brown:'#966b49',gold:'#c6a24c',silver:'#b9bec7',cream:'#f8ebd2',rainbow:'conic-gradient(#ec7779,#f2c254,#87bc83,#78b5e9,#ba8ed9,#ec7779)'};
-const moodValues=v=>String(v||'').split(/[,;\n]+/).map(x=>x.trim()).filter(Boolean);
-function profileFor(child,list){
- const profile=(Array.isArray(list.profiles)?list.profiles:[]).find(p=>p&&(p.id?String(p.id)===String(child.id):p.name===child.name));
- if(!profile)return '';
- const rows=[['🎨','Favorite colors',profile.favoriteColors,true],['✦','Favorite characters',profile.favoriteCharacters],['🪁','Favorite activities',profile.favoriteActivities],['🧸','Things they love',profile.favoriteThings],['📚','Books & stories',profile.favoriteBooks],['💫','Into right now',profile.giftInspiration],['🎟️','Experiences to share',profile.giftExperiences],['🌟','Interests',profile.interests],['💜','More favorites',profile.favorites]].filter(([, ,v])=>String(v||'').trim());
- const notes=[['Sizes to know',profile.giftSizes],['Things to skip',profile.giftAvoid]].filter(([,v])=>String(v||'').trim());
- if(!rows.length&&!notes.length)return '';
- return `<section class="mood-section" aria-label="${esc(child.name)}’s favorites"><div class="section-head"><div><span class="section-kicker">The little things they love</span><h3>${esc(child.name)}’s world</h3><p>Inspiration for finding a gift that feels just right.</p></div></div>${rows.length?`<div class="mood-grid">${rows.map(([icon,label,value,colors])=>`<article class="mood-tile"><span class="mood-symbol" aria-hidden="true">${icon}</span><h4>${label}</h4><div class="mood-tags">${moodValues(value).map(v=>{const c=colors&&Object.hasOwn(swatches,v.toLowerCase())&&swatches[v.toLowerCase()];return `<span class="mood-tag">${c?`<span class="swatch" style="--swatch:${c}" aria-hidden="true"></span>`:''}${esc(v)}</span>`}).join('')}</div></article>`).join('')}</div>`:''}${notes.length?`<div class="shopping-notes">${notes.map(([label,value],i)=>`<div class="shopping-note${label==='Things to skip'?' avoid':''}"><b>${label}</b><p>${esc(value)}</p></div>`).join('')}</div>`:''}</section>`;
-}
-function childList(child,ideas,bag,claims,list,key){
- const displayIcon=childIcons[child.icon]||'✦';
- const avatar=elfIcons[child.icon]?`<span class="child-list-icon elf-avatar" data-elf="${esc(child.icon)}" aria-hidden="true"></span>`:`<span class="child-list-icon" data-child-icon="${esc(child.icon||'sparkle')}" aria-hidden="true">${displayIcon}</span>`;
- const available=ideas.filter(g=>!claims.has(g.id)).length;
- return `<section class="child-list-card" data-child-key="${key}" data-tone="${esc(child.icon||'sparkle')}" aria-label="Gift list for ${esc(child.name)}">
-  <header class="child-list-head">${avatar}<div><h2>${child.id==='both'?'Shared family gifts':child.id==='other'?'Other gift ideas':`${esc(child.name)}'s list`}</h2><p>${available} available · ${ideas.length-available} claimed</p></div>${ideas.length?`<button class="jump-gifts" type="button" data-jump-gifts>Shop gifts ↓</button>`:''}</header>
-  ${profileFor(child,list)}
-  <section class="gift-section"><div class="section-head"><div><span class="section-kicker">The wish list</span><h3>Gift ideas</h3><p>Shop an idea or claim it to avoid duplicates.</p></div>${ideas.length?`<label class="gift-filter"><input type="checkbox" data-available-filter="${key}" ${availableOnly.has(key)?'checked':''}> Available only</label>`:''}</div>${groupGifts(ideas,claims,true)}<p class="empty gift-filter-empty" hidden>No unclaimed gifts right now.</p></section>
-  <details class="family-detail" data-detail="bag"><summary>In Santa’s Bag (${bag.length})</summary><p class="detail-hint">Gifts already taken care of. No need to shop for these!</p>${groupGifts(bag,claims,false)}</details>
- </section>`;
-}
-let selectedChild='all';const availableOnly=new Set();
-function applyAvailable(){document.querySelectorAll('[data-child-key]').forEach(card=>{const active=availableOnly.has(card.dataset.childKey);const gifts=[...card.querySelectorAll('.gift-section .gift')];gifts.forEach(g=>g.hidden=active&&g.classList.contains('is-claimed'));const empty=card.querySelector('.gift-filter-empty');if(empty)empty.hidden=!(active&&gifts.length&&gifts.every(g=>g.hidden));});}
-document.addEventListener('change',e=>{const t=e.target.closest('[data-available-filter]');if(!t)return;if(t.checked)availableOnly.add(t.dataset.availableFilter);else availableOnly.delete(t.dataset.availableFilter);applyAvailable();});
-function familyLists(list,claims){
- const kids=childrenFor(list),ideas=Array.isArray(list.ideas)?list.ideas:[],bag=Array.isArray(list.bag)?list.bag:[];
- const groups=kids.map(c=>({child:c,ideas:ideas.filter(g=>String(g.recipient)===String(c.id)),bag:bag.filter(g=>String(g.recipient)===String(c.id))}));
- const sharedIdeas=ideas.filter(g=>g.recipient==='both'),sharedBag=bag.filter(g=>g.recipient==='both');
- if(sharedIdeas.length||sharedBag.length)groups.push({child:{id:'both',name:'Shared gifts',icon:'sparkle'},ideas:sharedIdeas,bag:sharedBag});
- const assigned=new Set([...kids.map(c=>String(c.id)),'both']);
- const otherIdeas=ideas.filter(g=>!assigned.has(String(g.recipient))),otherBag=bag.filter(g=>!assigned.has(String(g.recipient)));
- if(otherIdeas.length||otherBag.length)groups.push({child:{id:'other',name:'Other gifts',icon:'sparkle'},ideas:otherIdeas,bag:otherBag});
- const choices=[['all','Everyone'],...groups.map((g,i)=>[String(i),g.child.name])];
- if(!choices.some(([k])=>k===selectedChild))selectedChild='all';
- const nav=`<div id="family-nav-start" aria-hidden="true"></div><nav class="family-nav" aria-label="Choose whose gifts to browse"><span class="family-nav-label">Shop by child</span><div class="family-nav-buttons">${choices.map(([key,name])=>`<button type="button" data-child-filter="${key}" aria-pressed="${key===selectedChild}" aria-controls="family-child-lists">${esc(name)}</button>`).join('')}</div></nav>`;
- return nav+`<div class="child-lists" id="family-child-lists">${groups.map((g,i)=>childList(g.child,g.ideas,g.bag,claims,list,String(i))).join('')}</div>`;
-}
-function applyChildFilter(){
- document.querySelectorAll('[data-child-key]').forEach(card=>{card.hidden=selectedChild!=='all'&&card.dataset.childKey!==selectedChild});
- document.querySelectorAll('[data-child-filter]').forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.childFilter===selectedChild)));
-}
-let info;
-async function refresh(){
- try{
-  const opened=new Set(Array.from(document.querySelectorAll('[data-child-key] details[open]'),d=>d.closest('[data-child-key]').dataset.childKey+':'+d.dataset.detail));
-  info=await request('/api/public/list?share='+encodeURIComponent(id));const l=info.list,claimed=new Map(info.claims.map(c=>[c.gift_id,c.name]));
-  document.getElementById('area').innerHTML=`<section class="hero"><div><span class="eyebrow">A little Christmas magic</span><h1>${esc(l.familyName)}’s gift guide</h1><p>Get to know their favorite things, discover their wish lists, and claim a gift when you’re ready.</p></div><div class="hero-art" aria-hidden="true">${giftArt}</div></section>${familyLists(l,claimed)}`;
-  applyChildFilter();applyAvailable();
-  document.querySelectorAll('[data-child-key] details').forEach(d=>{d.open=opened.has(d.closest('[data-child-key]').dataset.childKey+':'+d.dataset.detail)});
-  return true;
- }catch(err){document.getElementById('area').innerHTML=`<p class="error">${esc(err.message)}</p>`;return false;}
-}
-document.addEventListener('click',async e=>{
- const jump=e.target.closest('[data-jump-gifts]');if(jump){jump.closest('[data-child-key]').querySelector('.gift-section').scrollIntoView({block:'start'});return;}
- const filter=e.target.closest('[data-child-filter]');
- if(filter){selectedChild=filter.dataset.childFilter;applyChildFilter();const marker=document.getElementById('family-nav-start');if(marker.getBoundingClientRect().top<0)marker.scrollIntoView({block:'start'});return;}
- const b=e.target.closest('[data-claim]');if(!b)return;
- const name=prompt('Your first name, so the family knows who claimed this gift:');if(!name?.trim())return;
- const giftId=b.dataset.claim; const childKey=b.closest('[data-child-key]').dataset.childKey;
- b.disabled=true;try{await request('/api/public/claim',{share:id,giftId,name:name.trim()});const updated=await refresh();
- if(!updated){document.getElementById('family-announcement').textContent='Gift claimed, but the list could not refresh. Reload the page to see the claim.';return;}
- const card=Array.from(document.querySelectorAll('[data-child-key]')).find(c=>c.dataset.childKey===childKey);
- const gift=Array.from(card?.querySelectorAll('[data-gift-id]')||[]).find(g=>g.dataset.giftId===giftId);
- if(gift){gift.tabIndex=-1;gift.focus({preventScroll:true});}
- document.getElementById('family-announcement').textContent='Gift claimed. Thank you!';
- }catch(err){alert(err.message);b.disabled=false;}
+function draw(){area.innerHTML=guideMarkup(list,claims,selected,false,availableOnly)}
+async function load(){const info=await request('/api/public/list?share='+encodeURIComponent(id));list=info.list;claims=new Set((info.claims||[]).map(c=>c.gift_id));draw()}
+area.addEventListener('change',event=>{
+ if(!event.target.matches('[data-guide-available]'))return;
+ availableOnly=event.target.checked;draw();area.querySelector('[data-guide-available]')?.focus();
 });
-refresh();
+area.addEventListener('click',event=>{
+ const tab=event.target.closest('[data-guide-child]'),claim=event.target.closest('[data-guide-claim]');
+ if(tab){selected=tab.dataset.guideChild;draw();area.querySelector('[aria-pressed=true]')?.focus()}
+ if(claim){pending=claim.dataset.guideClaim;dialog.querySelector('form').reset();dialog.showModal()}
+});
+dialog.querySelector('[data-cancel-claim]').onclick=()=>dialog.close();
+dialog.querySelector('form').onsubmit=async event=>{
+ event.preventDefault();const button=dialog.querySelector('button:not([type])');button.disabled=true;
+ try{await request('/api/public/claim',{share:id,giftId:pending,name:new FormData(event.currentTarget).get('name')});dialog.close();status.textContent='Gift claimed. Thank you!';await load()}
+ catch(error){dialog.close();status.textContent=error.message;try{await load()}catch{}}
+ finally{button.disabled=false}
+};
+load().catch(error=>{area.textContent=error.message});
 </script></body></html>

@@ -140,7 +140,9 @@ async function activate(data){
   try{ui.queue=JSON.parse(localStorage.getItem(qKey())||'{}')}catch{ui.queue={}}
   db=await initDB();settings={...DEFAULT};appState.gifts=[];appState.messages=[];appState.kidActive=false;
   document.body.classList.remove('kid-open');document.getElementById('kidPortal').hidden=true;
-  appState.page='dashboard';
+  const initialView=new URLSearchParams(location.search).get('view');
+  appState.page=({gifts:'gifts',plans:'traditions','lights-hunt':'traditions','santa-mail':'mailbox',family:'family',settings:'settings'})[initialView]||'dashboard';
+  if(appState.page==='traditions')appState.holidayView=initialView==='lights-hunt'?'hunt':'overview';
   ui.connected=true;appState.cloud=adapter();appState.online=true;
   const r=await api('/api/private/state');await applyRemote(r.records);
   ui.started=true;window.dispatchEvent(new CustomEvent('santa-family-changed',{detail:{familyId:data.family.id}}));document.body.classList.add('family-authenticated');G.hidden=true;render();updateStatus();
@@ -163,7 +165,7 @@ async function check(){
     ui.verify='';history.replaceState({},'',location.pathname);gate();return;
   }
   if(ui.reset){G.dataset.mode='reset';gate();return;}
-  try{const r=await api('/api/auth/me');if(r.authenticated){await activate(r);return}}
+  try{const r=await api('/api/auth/me');if(r.authenticated){await activate(r);return}if(r.kidsMode){location.replace('./kids.html');return}}
   catch(e){console.warn('Unable to check session:',e)}
   G.dataset.mode='register';gate();
 }
@@ -277,7 +279,39 @@ document.addEventListener('click',async e=>{
 window.addEventListener('online',()=>{if(ui.connected)refresh()});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&ui.connected)refresh()});
 setInterval(()=>{if(ui.connected)refresh()},15000);
-window.SantaFamilies={api,isConnected:()=>ui.connected,family:()=>ui.family,refresh,queueCount:countQueue};
+let enteringKids=false;
+function lockParentDisplay(){
+ document.body.classList.remove('family-authenticated');
+ document.querySelectorAll('.app,#mobileNav,#mobileAdd,#overlay,#kidPortal').forEach(el=>{el.hidden=true});
+}
+window.addEventListener('pagehide',event=>{if(event.persisted)lockParentDisplay()});
+window.addEventListener('pageshow',event=>{if(event.persisted)location.reload()});
+window.addEventListener('storage',event=>{
+ if(event.key==='santa-hq-kid-lock'&&event.newValue&&ui.connected){
+  lockParentDisplay();if(db)db.close();location.replace('./kids.html');
+ }
+});
+async function switchToKids(){
+ if(enteringKids)return;
+ if(!ui.connected){showToast('A grown-up must sign in first.');return}
+ enteringKids=true;
+ try{
+  await flush();
+  if(countQueue())throw Error('Please reconnect and sync your changes before opening Kids View.');
+  await api('/api/kids/enter',{});
+  const oldId=ui.family.id;
+  ui.connected=false;ui.started=false;window.SANTA_FAMILY_ID='';appState.online=false;appState.cloud=null;
+  lockParentDisplay();
+  if(db)db.close();db=null;appState.gifts=[];appState.messages=[];settings={...DEFAULT};
+  try{
+   localStorage.removeItem(LOCAL_PREFIX+oldId);localStorage.removeItem('santa_hq_settings_'+oldId);
+   localStorage.setItem('santa-hq-kid-lock',crypto.randomUUID());
+   indexedDB.deleteDatabase('santa_hq_family_'+oldId);
+  }catch{}
+  location.replace('./kids.html');
+ }catch(error){enteringKids=false;showToast(error.message)}
+}
+window.SantaFamilies={api,switchToKids,isConnected:()=>ui.connected,family:()=>ui.family,refresh,queueCount:countQueue};
 window.SantaCloudSync={isConnected:()=>ui.connected,refresh};
 (async()=>{for(let i=0;i<80;i++){if(db&&document.querySelector('#desktopNav .nav-btn'))break;await new Promise(r=>setTimeout(r,80))}await check()})();
 })();

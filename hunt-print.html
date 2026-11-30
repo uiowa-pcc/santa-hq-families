@@ -195,7 +195,7 @@ function iconFor(c){
  const idx=CLASSIC_SPRITE.indexOf(c.name);
  if(idx>=0)return `<span class="sprite-window sprite-16"><img src="./hunt-photos.webp?v=20261123-cartoons" style="left:-${idx%4*100}%;top:-${Math.floor(idx/4)*100}%" alt=""></span>`;
  const src=String(c?.img||'');
- if(src){try{const url=new URL(src,location.href);if(url.origin===location.origin&&/^\/hunt-images\/[a-z0-9_.-]+\.(?:webp|png|jpe?g)$/i.test(url.pathname))return `<img src="${esc(url.pathname)}" alt="" style="width:82px;height:86px;object-fit:contain;border-radius:8px">`}catch{}}
+ if(src){try{const url=new URL(src,location.href);if(url.origin===location.origin&&/^\/(?:hunt-images\/[a-z0-9_.-]+\.(?:webp|png|jpe?g)|village-art\/find-[a-z0-9-]+\.webp)$/i.test(url.pathname))return `<img src="${esc(url.pathname)}" alt="" style="width:82px;height:86px;object-fit:contain;border-radius:8px">`}catch{}}
  return art(c.name)
 }
 function sheet(theme,clues,title,part,total){const d=CATALOG[theme]||CATALOG.classic;const custom=title||d.title;const extra=total>1?` · ${part}/${total}`:'';const n=clues.length;

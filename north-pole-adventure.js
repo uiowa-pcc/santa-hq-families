@@ -18,7 +18,7 @@
   const originalEnter = enterKid;
   const originalSent = showKidSent;
   const YEAR = new Date().getFullYear();
-  const STAMPS_KEY = `santa_hq_north_pole_passport_${YEAR}`;
+  const stampsKey=()=>`santa_hq_north_pole_passport_${YEAR}_${appState.kidScope||'legacy'}`;
   const state = { view: 'arrival', found: [], santaChoice: 'hello', storyStage: 0, storyBranch: 0, gameMode: 'explorer', gameRound: 0, wrong: 0, hinted: -1, voiceIndex: 0, boardingToken: 0, deskItem: 'globe', deskTaps: 0, deskFinished: {}, magicStars: [], magicAwake: false, magicMission: 'gifts', magicDone: [], magicReveals: [], magicReaction: 'ready', magicSecret: '', magicVisits: 0, deliveryRide: 'reindeer', letterSeal: 'star' };
   let sessionStamps = {};
 
@@ -83,7 +83,7 @@
   }
   function getAllStamps() {
     try {
-      const saved = JSON.parse(localStorage.getItem(STAMPS_KEY) || '{}');
+      const saved = JSON.parse(localStorage.getItem(stampsKey()) || '{}');
       return saved && typeof saved === 'object' && !Array.isArray(saved) ? { ...saved, ...sessionStamps } : sessionStamps;
     } catch { return sessionStamps; }
   }
@@ -96,7 +96,7 @@
     const all = getAllStamps();
     all[child()] = { ...(all[child()] || {}), [kind]: true };
     sessionStamps = all;
-    try { localStorage.setItem(STAMPS_KEY, JSON.stringify(all)); }
+    try { localStorage.setItem(stampsKey(), JSON.stringify(all)); }
     catch (error) { console.warn('North Pole passport could not be stored on this device.', error); }
   }
   function stopNarration() {
@@ -256,7 +256,7 @@
     const all=getAllStamps(), id=child();
     all[id]={...(all[id]||{}),windowMissions:{...(all[id]?.windowMissions||{}),[key]:true}};
     sessionStamps=all;
-    try {localStorage.setItem(STAMPS_KEY,JSON.stringify(all));}catch (_){}
+    try {localStorage.setItem(stampsKey(),JSON.stringify(all));}catch (_){}
   }
   function magicSpeak() {
     const name=childName(), n=state.magicDone.length;
@@ -505,6 +505,7 @@
     renderKidPortal();
   }
   function playSparkle() {
+    if(window.kidVillageAdventure&&!window.kidVillageAdventure.sound())return;
     try {
       const AudioContext = window.AudioContext || window.webkitAudioContext;
       if (!AudioContext) return;
@@ -529,7 +530,7 @@
     const id = child();
     all[id] = {...(all[id]||{}), workshopLevels: {...(all[id]?.workshopLevels||{}), [mode]: true}};
     sessionStamps = all;
-    try { localStorage.setItem(STAMPS_KEY, JSON.stringify(all)); } catch (_) {}
+    try { localStorage.setItem(stampsKey(), JSON.stringify(all)); } catch (_) {}
   }
 
   document.addEventListener('click', event => {
@@ -538,6 +539,7 @@
     event.preventDefault();
     event.stopImmediatePropagation();
     const action = node.dataset.npAction;
+    if(window.kidVillageAdventure&&['village','arrival','child'].includes(action)){window.kidVillageAdventure.back(action==='child');return;}
     if (action === 'grownups') {
       stopNarration();
       exitKid();
@@ -665,6 +667,7 @@
     }
   }, true);
 
+  if(window.kidVillageAdventure)window.launchExistingAdventure=(view)=>{state.found=[];state.wrong=0;state.hinted=-1;state.gameMode='little';go(view)};
   const css = `
   #kidPortal.np-adventure-portal{max-width:none!important;margin:0!important;background:#fcfaf6!important;color:#273b3b!important;min-height:100dvh!important}
   #kidPortal.np-adventure-portal *{box-sizing:border-box}

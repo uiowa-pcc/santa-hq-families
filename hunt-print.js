@@ -74,7 +74,7 @@ function readActiveClues(){const board=document.getElementById('huntBoard');if(!
   const name=content?.querySelector('strong')?.textContent?.trim()||'';
   const hint=content?.querySelector('small')?.textContent?.trim()||'';
   const img=card.querySelector('img.custom-hunt-photo')?.getAttribute('src')||'';
-  return {name,hint,img:img.startsWith('./hunt-images/')?img:''};
+  return {name,hint,img:img.startsWith('./hunt-images/')||img.startsWith('./village-art/find-')?img:''};
  });if(clues.some(x=>!x.name)||clues.length!==cards.length)return null;
  const title=board.dataset.printTitle||document.getElementById('boardTitle')?.textContent?.trim()||'Christmas Lights Hunt';
  const sub=document.getElementById('boardSubtitle')?.textContent||'';
