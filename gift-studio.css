@@ -656,3 +656,13 @@ body.kid-open #studioShell { display: none; }
  .holiday-quick:hover,.holiday-destination:hover,.holiday-kids:hover,.holiday-family-link:hover,
  .holiday-quick:active,.holiday-destination:active,.holiday-kids:active,.holiday-family-link:active { transform:none; }
 }
+
+.studio-placement-tabs { margin:8px 0 14px; }
+.studio-placement-group { margin:0 0 18px; }
+.studio-placement-group h2,.studio-lane-label {
+  margin:0 0 8px;
+  color:var(--peppermint-pine,#28543c);
+  font-size:1rem;
+  overflow-wrap:anywhere;
+}
+.studio-lane-label { font-size:.85rem; }
