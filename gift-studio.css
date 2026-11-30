@@ -593,7 +593,7 @@ body.kid-open #studioShell { display: none; }
   min-height:0;
   aspect-ratio:170 / 112;
   border-radius:46% 46% 12% 12% / 25% 25% 12% 12%;
-  background:url('./peppermint-art/original-window-concept.webp') var(--window-x) var(--window-y) / 470.588% 475.893% no-repeat;
+  background:url('./peppermint-art/cartoon-shop-windows.webp') var(--window-x) var(--window-y) / 470.588% 475.893% no-repeat;
   box-shadow:0 3px 6px #633a3226;
 }
 .holiday-destination[data-destination="gifts"] { --window-x:7.14%; --window-y:31.59%; }
