@@ -277,6 +277,7 @@ function applyRoomData(data){
  state.hunt=data.hunt||state.hunt;syncHuntClock();state.awards=data.awards||[];state.leaders=data.leaders||[];state.nights=Array.isArray(data.nights)?data.nights:[];state.nightLeaders=data.nightLeaders||{};
  if(state.token&&!data.myProgress){clearPlayer();errors('Resume your hunt using your team name and PIN.');}
  if(data.myProgress){
+   state.teamProfile=data.teamProfile;
    state.access=data.access||{};
    if(state.access.pinSet&&!state.adventureSaving){state.personalAdventure=state.access.adventure||null;state.completionYears={...state.completionYears,...state.access.completions};if(!state.personalAdventure)state.personalActive=false;}
 
@@ -416,10 +417,78 @@ function renderFinale(){
  if(el.hidden)return;
  const artwork={champion:'cup',treasure:'rosette',explorer:'pennant'};
  const awards=state.awards||[];
- el.innerHTML=`<h2>Trophy Shelf</h2>${awards.length?`<div class="village-shelf"><img src="./village-art/empty-shelf.webp" alt=""><div class="finale-grid">${awards.map(a=>`<article class="finale-award" data-award="${safe(a.id)}">${artwork[a.id]?`<img class="village-prize" src="./village-art/${artwork[a.id]}.webp" alt="">`:''}<div class="award-caption"><h3>${safe(a.title)}</h3><p>${safe(a.description)}</p><span class="award-winner">${a.winners.map(safe).join(' &amp; ')}</span><span class="award-score">${a.score} ${safe(a.unit)}</span></div></article>`).join('')}</div></div>`:'<p>No competitive awards were earned in this hunt.</p>'}`;
+ el.innerHTML=`<h2>Trophy Shelf</h2>${awards.length?`<div class="village-shelf"><img src="./village-art/empty-shelf.webp" alt=""><div class="finale-grid">${awards.map(a=>`<article class="finale-award" data-award="${safe(a.id)}">${artwork[a.id]?`<img class="village-prize" src="./village-art/${artwork[a.id]}.webp" alt="">`:''}<div class="award-caption"><h3>${safe(a.title)}</h3><p>${safe(a.description)}</p><span class="award-winner">${a.winners.map((name,index)=>teamIcon(a.winnerAvatars?.[index])+safe(name)).join(' &amp; ')}</span><span class="award-score">${a.score} ${safe(a.unit)}</span></div></article>`).join('')}</div></div>`:'<p>No competitive awards were earned in this hunt.</p>'}`;
 
 }
+const teamIconNames={star:'Star',deer:'Reindeer',bell:'Bell',horse:'Rocking horse',bow:'Ribbon',carrot:'Snowman carrot'};
+function teamIcon(id){
+ return Object.hasOwn(teamIconNames,id)?`<img class="team-icon" src="./kid-art/${id}.webp" alt="">`:'';
+}
+let profileOwner='',profileRequest=false;
+function addTeamMember(name=''){
+ const list=$('teamMembers');
+ if(list.children.length>=10)return;
+ const input=document.createElement('input');
+ input.maxLength=24;input.value=name;input.setAttribute('aria-label','Team member '+(list.children.length+1));
+ list.append(input);
+ $('addTeamMember').disabled=list.children.length>=10;
+ return input;
+}
+$('addTeamMember').onclick=()=>addTeamMember()?.focus();
+function renderTeamProfile(){
+ const panel=$('teamProfile');
+ panel.hidden=!room||!state.playerId||!state.token||state.hunt?.playMode==='solo'||!!state.hunt?.archived;
+ if(panel.hidden){panel.open=false;profileOwner='';return}
+ if(!state.teamProfile||profileOwner===state.playerId)return;
+ profileOwner=state.playerId;
+ const profile=state.teamProfile;
+ $('teamDisplayName').value=profile.name;
+ $('teamMembers').replaceChildren();
+ (profile.members.length?profile.members:['']).forEach(addTeamMember);
+ $('teamIcons').innerHTML=[['','No icon'],...Object.entries(teamIconNames)].map(([id,label])=>`<label><input type="radio" name="team-avatar" value="${id}" ${id===profile.avatar?'checked':''}>${teamIcon(id)}${label}</label>`).join('');
+ $('teamProfileStatus').textContent='';
+}
+$('teamProfileForm').onsubmit=async event=>{
+ event.preventDefault();
+ if(profileRequest||!state.token)return;
+ const token=state.token,form=event.currentTarget,status=$('teamProfileStatus'),submit=form.querySelector('[type=submit]');
+ profileRequest=true;submit.disabled=true;
+ try{
+  const response=await fetch('/api/hunts/'+room+'/team-profile',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},
+   body:JSON.stringify({name:$('teamDisplayName').value,members:[...$('teamMembers').querySelectorAll('input')].map(input=>input.value),avatar:new FormData(form).get('team-avatar')})});
+  const data=await response.json();
+  if(!response.ok)throw Error(data.error||'Could not save your team profile.');
+  if(token!==state.token)return;
+  state.teamProfile=data.teamProfile;
+  status.textContent='Team profile saved.';
+  applyRoomData(await fetchRoom());
+ }catch(error){if(token===state.token)status.textContent=error.message}
+ finally{profileRequest=false;submit.disabled=false}
+};
+const shortcutPlatform=/iPhone|iPad|iPod/i.test(navigator.userAgent)||
+ (navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)?'apple':
+ /Android/i.test(navigator.userAgent)?'android':'other';
+
+function renderHuntShortcut(){
+ const shortcut=$('huntShortcut');
+ shortcut.hidden=!room||!state.playerId||!state.token||state.hunt?.playMode==='solo';
+ if(shortcut.hidden){
+  shortcut.open=false;
+  $('huntShortcutJoined').hidden=true;
+  return;
+ }
+ const steps=$('huntShortcutSteps');
+ if(shortcutPlatform==='apple'){
+  steps.innerHTML='In Safari, tap <strong>Share</strong> → <strong>Add to Home Screen</strong> → <strong>Add</strong>. If you see <strong>Open as Web App</strong>, leave it off so the icon opens in your browser.';
+ }else if(shortcutPlatform==='android'){
+  steps.innerHTML='In Chrome, tap <strong>⋮</strong> → <strong>Add to home screen</strong> → <strong>Create shortcut</strong> → <strong>Add</strong>.';
+ }else{
+  steps.textContent='Open this hunt link on your phone to see the Home Screen steps. Use the same team name and PIN to resume.';
+ }
+}
 function renderBoard(){
+ renderHuntShortcut();
+ renderTeamProfile();
  const board=$('huntBoard');
  const openSticker=board.querySelector('.sticker-details[open]');
  const openLabel=openSticker?.querySelector('summary')?.getAttribute('aria-label');
@@ -527,7 +596,7 @@ function renderLeaders(){
  const megaStandings=$('megaNightStandings');
  if(megaStandings){
   megaStandings.hidden=!activeNight();
-  if(activeNight())$('megaNightList').innerHTML=(state.leaders||[]).slice(0,4).map((p,i)=>`<div><span>${i+1}. ${safe(p.nickname)}</span><strong>${p.score}/${isDecemberMega(state.hunt.seed)?125:30}</strong></div>`).join('')||'<small>Start spotting to see the overall competition.</small>';
+  if(activeNight())$('megaNightList').innerHTML=(state.leaders||[]).slice(0,4).map((p,i)=>`<div><span>${i+1}. ${teamIcon(p.avatar)}${safe(p.nickname)}</span><strong>${p.score}/${isDecemberMega(state.hunt.seed)?125:30}</strong></div>`).join('')||'<small>Start spotting to see the overall competition.</small>';
  }
  const leaders=activeNight()?(state.nightLeaders[state.activeNightId]||[]):state.leaders,maximum=state.picks.length;
  if(!leaders.length){$('leaderText').textContent=state.legacy?'This older hunt keeps scores on each device. Start a new hunt for a live leaderboard.':'Nobody has joined yet. Share this link and invite your teams!';$('leaderboard').innerHTML='';return;}
@@ -535,10 +604,11 @@ function renderLeaders(){
  if(state.hunt?.ended)$('liveStatus').textContent='Final scores';
  const high=leaders[0].score,winners=leaders.filter(p=>p.score===high),leaderNames=winners.map(p=>p.nickname);
  $('leaderText').textContent=state.hunt?.ended?`Final standings · ${leaderNames.join(' & ')} · ${high} finds`:high>=goal&&goal===100?`🏆 ${leaderNames.join(' & ')} reached Legend status · ${high} finds!`:high>=goal?`🏆 ${leaderNames.join(' & ')} finished!`:winners.length===1?`🏆 ${leaderNames[0]} is leading with ${high} finds!`:`🏆 It's a tie at ${high} finds: ${leaderNames.join(' & ')}`;
- $('leaderboard').innerHTML=`<ol class="album-score-list">${leaders.map((p,i)=>`<li class="album-score ${p.id===state.playerId?'is-you':''}"><span class="album-place">${i+1}</span><div><strong>${safe(p.nickname)}${p.id===state.playerId?' (you)':''}</strong><progress max="${maximum}" value="${Math.min(p.score,maximum)}" aria-label="${p.score} of ${maximum} finds"></progress></div><span class="album-score-value">${p.score}<small>finds</small></span></li>`).join('')}</ol>`;
+ $('leaderboard').innerHTML=`<ol class="album-score-list">${leaders.map((p,i)=>`<li class="album-score ${p.id===state.playerId?'is-you':''}"><span class="album-place">${i+1}</span><div><strong>${teamIcon(p.avatar)}${safe(p.nickname)}${p.id===state.playerId?' (you)':''}</strong><progress max="${maximum}" value="${Math.min(p.score,maximum)}" aria-label="${p.score} of ${maximum} finds"></progress></div><span class="album-score-value">${p.score}<small>finds</small></span></li>`).join('')}</ol>`;
 }
 async function api(path,body){const response=await fetch(path,{method:body?'POST':'GET',credentials:'same-origin',headers:body?{'Content-Type':'application/json'}:{},...(body?{body:JSON.stringify(body)}:{})});let data={};try{data=await response.json()}catch{}if(!response.ok)throw Error(data.error||'Could not connect to the hunt');return data}
 function clearPlayer(){
+ state.teamProfile=null;profileOwner='';
  state.playerId='';state.token='';state.nickname='';state.access=null;state.pendingOps=[];state.found=new Set();state.megaFound=new Set();state.directFound=new Set();state.nightFound={};state.personalAdventure=null;state.personalActive=false;state.completionYears={};state.photos=[];state.photoSignature='';for(const v of Object.values(state.photoUrls))URL.revokeObjectURL(v);state.photoUrls={};$('setupPinForm').hidden=true;$('newTeamPin').value='';$('confirmTeamPin').value='';store();
 }
 async function syncAdventure(setAdventure){
@@ -573,7 +643,13 @@ async function start(mode='join'){
  try{let result;if(room){result=await api('/api/hunts/'+room+'/'+mode,{nickname,pin});}else{result={playerId:'local',playerToken:'',nickname}};
  clearPlayer();state.playerId=result.playerId;state.token=result.playerToken;state.nickname=result.nickname||nickname;state.access={pinSet:!!room};$('playerPin').value='';
  if(legacy){try{state.found=new Set(JSON.parse(localStorage.getItem('santa_hq_guest_lights_v1_'+legacy+':checks:'+nickname.toLowerCase())||'[]'));state.megaFound=new Set(state.found)}catch{}}
- store();rememberJoined();errors('');await refresh();renderBoard();if(state.photoMode)await loadGallery();
+ store();rememberJoined();errors('');await refresh();renderBoard();
+ if(mode==='join'&&!$('huntShortcut').hidden){
+  $('huntShortcutJoined').hidden=false;
+  $('huntShortcut').open=true;
+  $('huntShortcut').querySelector('summary').focus();
+ }
+ if(state.photoMode)await loadGallery();
  }catch(e){errors(e.message)}finally{state.joinBusy=false}
 }
 async function saveAccess(linkAccount=false){

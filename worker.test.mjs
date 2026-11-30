@@ -174,3 +174,43 @@ assert.equal((await kidsRequest('/api/kids/view',childCookie)).status,200);
 assert.equal((await kidsRequest('/api/auth/login',childCookie,{email:'b@example.org',password:'recovered-without-email-2026'})).status,200);
 assert.equal((await kidsRequest('/api/kids/view',childCookie)).status,401);
 console.log('PASS: child session exchange, parent denial, child scoping, reply spoof rejection, and credential-checked exit.');
+
+{
+for(const file of ['0003_shared_hunts.sql','0004_hunt_photos.sql','0005_hunt_hq.sql','0006_hunt_collections.sql']){
+ sql.exec(readFileSync(path.join(root,file),'utf8'));
+}
+const owner=await api('/api/auth/login',{email:'verified@example.org',password:'reset-and-strong-2026'});
+env.MEDIA={};
+const competition=await api('/api/hunts',{mode:'mega',title:'Team profile regression',photoMode:true},owner.token);
+assert.equal(competition.status,200,JSON.stringify(competition));
+const huntRoute='/api/hunts/'+competition.data.hunt.id;
+async function competitor(route,body,token){
+ const headers={Origin:BASE,'Content-Type':'application/json'};
+ if(token)headers.Authorization='Bearer '+token;
+ const response=await worker.fetch(new Request(BASE+huntRoute+route,{method:body===undefined?'GET':'POST',headers,body:body===undefined?undefined:JSON.stringify(body)}),env);
+ return {status:response.status,data:await response.json()};
+}
+const entered=await competitor('/join',{nickname:'Original Nickname',pin:'4821'});
+assert.equal(entered.status,200,JSON.stringify(entered));
+const token=entered.data.playerToken;
+assert.equal((await competitor('/progress',{playerToken:token,add:[0,1],remove:[]})).status,200);
+const beforePlayer=sql.prepare('SELECT * FROM hunt_players WHERE id=?').get(entered.data.playerId);
+assert.deepEqual((await competitor('',undefined,token)).data.myProgress.found,[0,1]);
+const team={name:'Peppermint Crew',members:['Noel','Holly'],avatar:'bell'};
+assert.equal((await competitor('/team-profile',team)).status,401);
+assert.equal((await competitor('/team-profile',team,token)).status,200);
+assert.deepEqual(sql.prepare('SELECT * FROM hunt_players WHERE id=?').get(entered.data.playerId),beforePlayer);
+const resumed=await competitor('/resume',{nickname:'Original Nickname',pin:'4821'});
+assert.equal(resumed.data.playerId,entered.data.playerId);
+const fresh=await competitor('',undefined,resumed.data.playerToken);
+assert.deepEqual(fresh.data.teamProfile,team);
+assert.deepEqual(fresh.data.myProgress.found,[0,1]);
+const publicStandings=(await competitor('')).data;
+assert.equal(publicStandings.leaders.length,1);
+assert.equal(publicStandings.leaders[0].nickname,team.name);
+assert.equal(publicStandings.leaders[0].avatar,team.avatar);
+assert.equal(publicStandings.teamProfile,null);
+assert.equal((await competitor('/team-profile',{name:'',members:[''],avatar:'invalid'},token)).status,200);
+assert.equal((await competitor('')).data.leaders[0].nickname,'Original Nickname');
+console.log('PASS: Team Profile preserves identity and finds, resumes via PIN, and keeps member names private.');
+}

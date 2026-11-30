@@ -434,9 +434,9 @@ function decemberCards(characters=[],seed=''){
   const huntPublic=(room,collection)=>({id:room.id,mode:publicMode(room,collection),seed:room.seed,expiresAt:room.expires_at,title:collection?.title|| (publicHuntMode(room)==='mega'?'Mega Lights Hunt':'Christmas Lights Hunt'),theme:collection?.theme||'',playMode:collection?.play_mode||'competition',archived:!!collection?.archived_at||megaEnded(room),ended:megaEnded(room),startAt:megaStartAt(room),pending:megaPending(room)&&!collection?.archived_at,serverNow:Date.now(),endAt:megaEndAt(room),clues:collection?.kind==='standalone'?JSON.parse(collection.clues_json||'[]'):[],...huntOptions(room),clueCount:collection?.kind==='standalone'?JSON.parse(collection.clues_json||'[]').length:(publicHuntMode(room)==='mega'?(isDecemberMega(room.seed)?125:30):room.mode==='family'?16:9)});
   function finaleAwards(room,rows){
     const modern=isDecemberMega(room.seed),cards=modern?decemberCards(huntOptions(room).characters,room.seed):[];
-    const scores=rows.map(p=>{const found=safeFound(p.found_json,modern?125:30);return {nickname:p.nickname,total:found.length,rare:found.filter(i=>['rare','legendary'].includes(cards[i]?.tier)).length,variety:new Set(found.map(i=>cards[i]).filter(Boolean).map(decGroupFor)).size}});
+    const scores=rows.map(p=>{const found=safeFound(p.found_json,modern?125:30);return {nickname:p.nickname,avatar:p.avatar,total:found.length,rare:found.filter(i=>['rare','legendary'].includes(cards[i]?.tier)).length,variety:new Set(found.map(i=>cards[i]).filter(Boolean).map(decGroupFor)).size}});
     const specs=[['champion','Twinkle Trail Champion','Most unique finds','finds','total'],...(modern?[['treasure','North Pole Treasure Hunter','Most rare & legendary finds','rare & legendary finds','rare'],['explorer','Christmas Magic Explorer','Most clue categories explored','categories','variety']]:[])];
-    return specs.flatMap(([id,title,description,unit,key])=>{const score=Math.max(0,...scores.map(p=>p[key]));return score?[{id,title,description,unit,score,winners:scores.filter(p=>p[key]===score).map(p=>p.nickname)}]:[]});
+    return specs.flatMap(([id,title,description,unit,key])=>{const score=Math.max(0,...scores.map(p=>p[key]));return score?[{id,title,description,unit,score,winners:scores.filter(p=>p[key]===score).map(p=>p.nickname),winnerAvatars:scores.filter(p=>p[key]===score).map(p=>p.avatar||'')}]:[]});
   }
   // Hunt HQ: a Mega room owns all its themed mini hunts. One guest token and
   // one set of private player photos cover the entire linked competition.
@@ -537,6 +537,14 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
     return error('Not found.',404);
   }
 
+  const teamIcons=new Set(['star','deer','bell','horse','bow','carrot']);
+  const teamLabel=(value,max)=>typeof value==='string'?value.trim().replace(/\s+/g,' ').slice(0,max):'';
+  async function ensureTeamProfiles(){
+    await db.prepare(`CREATE TABLE IF NOT EXISTS hunt_team_profiles (
+      player_id TEXT PRIMARY KEY REFERENCES hunt_players(id) ON DELETE CASCADE,
+      team_name TEXT NOT NULL, members_json TEXT NOT NULL, avatar TEXT NOT NULL
+    )`).run();
+  }
   async function ensureHuntAccess(){
     await db.batch([
       db.prepare(`CREATE TABLE IF NOT EXISTS hunt_access (player_id TEXT PRIMARY KEY REFERENCES hunt_players(id) ON DELETE CASCADE,hunt_id TEXT NOT NULL REFERENCES hunts(id) ON DELETE CASCADE,name_key TEXT NOT NULL,salt TEXT NOT NULL,pin_hash TEXT NOT NULL,user_id TEXT,adventure_json TEXT,completion_json TEXT NOT NULL DEFAULT '{}',UNIQUE(hunt_id,name_key),UNIQUE(hunt_id,user_id))`),
@@ -693,32 +701,54 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
     return error('Choose rename, archive, restore, or delete.');
   }
   // Shared lights hunts are capability links. No parent account data is exposed here.
-  const huntMatch=path.match(/^\/api\/hunts\/([a-f0-9]{32})(?:\/(join|progress|resume|access|adventure|account))?$/);
+  const huntMatch=path.match(/^\/api\/hunts\/([a-f0-9]{32})(?:\/(join|progress|resume|access|adventure|account|team-profile))?$/);
   if(huntMatch){
     const huntId=huntMatch[1],action=huntMatch[2]||'',now=Date.now();
     const room=await db.prepare('SELECT id,mode,seed,created_at,expires_at FROM hunts WHERE id=?').bind(huntId).first();
     const collection=room?await collectionFor(huntId):null;
     if(!room||(!allowChanges(room,collection,now)&&!collection?.archived_at&&!megaEnded(room,now)))return error('This hunt is unavailable or has expired.',404);
+    if(method==='POST'&&action==='team-profile'){
+      if(collection?.play_mode==='solo'||collection?.archived_at)return error('This competition profile is read-only.',409);
+      const body=await bodyJSON(request),player=await huntPlayer(huntId,request.headers.get('Authorization'));
+      if(!player)return error('Resume your hunt before editing your profile.',401);
+      const name=teamLabel(body.name,32),avatar=teamIcons.has(body.avatar)?body.avatar:'';
+      const members=Array.isArray(body.members)?body.members.slice(0,10).map(value=>teamLabel(value,24)).filter(Boolean):[];
+      await ensureTeamProfiles();
+      await db.prepare(`INSERT INTO hunt_team_profiles(player_id,team_name,members_json,avatar) VALUES(?,?,?,?)
+        ON CONFLICT(player_id) DO UPDATE SET team_name=excluded.team_name,members_json=excluded.members_json,avatar=excluded.avatar`).bind(player.id,name,JSON.stringify(members),avatar).run();
+      return json({teamProfile:{name,members,avatar}});
+    }
     if(method==='GET'&&!action){
+      const profiles=new Map();
+      if(collection?.play_mode!=='solo'){
+        try{
+          await ensureTeamProfiles();
+          const saved=await db.prepare('SELECT t.* FROM hunt_team_profiles t JOIN hunt_players p ON t.player_id=p.id WHERE p.hunt_id=?').bind(huntId).all();
+          for(const profile of saved.results||[])profiles.set(profile.player_id,profile);
+        }catch(e){console.error('Team profiles unavailable:',e.message)}
+      }
+      const display=(id,nickname)=>({nickname:profiles.get(id)?.team_name||nickname,avatar:profiles.get(id)?.avatar||''});
       const rows=await db.prepare('SELECT id,nickname,found_json,finished_at,updated_at FROM hunt_players WHERE hunt_id=?').bind(huntId).all();
       const maximum=huntClueCount(room,collection);
       const leaders=(rows.results||[]).map(p=>{
         let found=[];try{found=JSON.parse(p.found_json||'[]')}catch{}
         const score=Array.isArray(found)?new Set(found.filter(n=>Number.isInteger(n)&&n>=0&&n<maximum)).size:0;
-        return {id:p.id,nickname:p.nickname,score,finishedAt:p.finished_at||null,updatedAt:p.updated_at};
+        return {id:p.id,...display(p.id,p.nickname),score,finishedAt:p.finished_at||null,updatedAt:p.updated_at};
       }).sort((a,b)=>b.score-a.score||(a.finishedAt||Infinity)-(b.finishedAt||Infinity)||a.updatedAt-b.updatedAt);
-      let nights=[],nightLeaders={},myProgress=null,access=null;
+      let nights=[],nightLeaders={},myProgress=null,access=null,teamProfile=null;
       if(publicHuntMode(room)==='mega'){
         try{
           await ensureHuntHQTables(db);
           nights=await listNights(huntId);
           const progress=await db.prepare(`SELECT n.id AS night_id,p.player_id,p.found_json,hp.nickname,hp.updated_at FROM hunt_night_progress p JOIN hunt_nights n ON n.id=p.night_id JOIN hunt_players hp ON hp.id=p.player_id WHERE n.hunt_id=?`).bind(huntId).all();
-          for(const row of progress.results||[]){(nightLeaders[row.night_id]??=[]).push({id:row.player_id,nickname:row.nickname,score:safeFound(row.found_json,8).length,updatedAt:row.updated_at})}
+          for(const row of progress.results||[]){(nightLeaders[row.night_id]??=[]).push({id:row.player_id,...display(row.player_id,row.nickname),score:safeFound(row.found_json,8).length,updatedAt:row.updated_at})}
           for(const rows of Object.values(nightLeaders))rows.sort((a,b)=>b.score-a.score||a.updatedAt-b.updatedAt);
         }catch(e){console.error('Hunt HQ migration unavailable:',e.message)}
       }
       const authPlayer=await huntPlayer(huntId,request.headers.get('Authorization'));
       if(authPlayer){
+        const team=profiles.get(authPlayer.id);
+        teamProfile=team?{name:team.team_name,members:JSON.parse(team.members_json),avatar:team.avatar}:{name:'',members:[],avatar:''};
         const own=await db.prepare('SELECT found_json FROM hunt_players WHERE id=? AND hunt_id=?').bind(authPlayer.id,huntId).first();
         let direct=own?.found_json||'[]',nightFound={};
         if(publicHuntMode(room)==='mega'){
@@ -734,7 +764,7 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
         access={pinSet:!!profile,accountLinked:!!profile?.user_id,adventure:profile?.adventure_json?JSON.parse(profile.adventure_json):null,completions:profile?JSON.parse(profile.completion_json||'{}'):{}};
         myProgress={found:safeFound(own?.found_json||'[]',huntClueCount(room,collection)),direct:safeFound(direct,huntClueCount(room,collection)),nights:nightFound};
       }
-      return json({hunt:huntPublic(room,collection),awards:megaEnded(room,now)&&collection?.play_mode!=='solo'?finaleAwards(room,rows.results||[]):[],leaders:collection?.play_mode==='solo'?[]:leaders,nights,nightLeaders:collection?.play_mode==='solo'?{}:nightLeaders,myProgress,access});
+      return json({hunt:huntPublic(room,collection),awards:megaEnded(room,now)&&collection?.play_mode!=='solo'?finaleAwards(room,(rows.results||[]).map(p=>({...p,...display(p.id,p.nickname)}))):[],leaders:collection?.play_mode==='solo'?[]:leaders,nights,nightLeaders:collection?.play_mode==='solo'?{}:nightLeaders,myProgress,access,teamProfile});
     }
     if(method==='POST'&&['resume','account','access','adventure'].includes(action)){
       await ensureHuntAccess();
