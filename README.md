@@ -1,3 +1,7 @@
+## November 2026 release
+
+The Modern Peppermint redesign updates the home page, Gift Board, Family Gift Guide, Christmas Plans, Shopping List, Lights & Hunts, and Kids View.
+
 # Santa HQ — Use a Santa Mail photo as the gift photo
 
 This release builds directly on **Santa_HQ_Santa_Mail_Gift_Ideas_Full.zip** and retains previous Photo Hunt, Hunt HQ, archive/delete, Santa Mail wishes, and family-sync features.
