@@ -1863,10 +1863,10 @@ function emptyGifts(head='Your workshop is waiting!',body='Add your first gift i
 function dashboard(){
  const sleeps=daysToChristmas();
  const destinations=[
-  ['gifts','Organize Gifts','./peppermint-art/wrapped-gifts.webp','home-open-gifts',''],
-  ['plans','Christmas Plans','./peppermint-art/calendar-and-cocoa.webp','home-open-plan','overview'],
-  ['hunt','Lights & Hunts','./peppermint-art/christmas-lantern.webp','go-lights-hunt',''],
-  ['shopping','Shopping List','./peppermint-art/shopping-bag.webp','home-open-plan','shopping']
+  ['gifts','Organize Gifts','home-open-gifts',''],
+  ['plans','Christmas Plans','home-open-plan','overview'],
+  ['hunt','Lights & Hunts','go-lights-hunt',''],
+  ['shopping','Shopping List','home-open-plan','shopping']
  ];
  return `<div class="holiday-home peppermint-home">
   <h1 class="studio-sr" id="holidayGreeting">Santa HQ</h1>
@@ -1880,8 +1880,8 @@ function dashboard(){
   </section>
   <div class="peppermint-main">
    <nav class="holiday-destinations" aria-label="Christmas planning">
-    ${destinations.map(([color,label,art,action,view])=>`<button class="holiday-destination" type="button" data-destination="${color}" data-action="${action}" data-view="${view}">
-     <img src="${art}" alt=""><span class="peppermint-destination-label">${label}</span>
+    ${destinations.map(([color,label,action,view])=>`<button class="holiday-destination" type="button" data-destination="${color}" data-action="${action}" data-view="${view}">
+     <span class="peppermint-window" aria-hidden="true"></span><span class="peppermint-destination-label">${label}</span>
     </button>`).join('')}
    </nav>
    <button class="holiday-kids" type="button" data-action="enter-kid" aria-labelledby="peppermintKidsLabel">
