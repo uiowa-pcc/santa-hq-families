@@ -232,8 +232,18 @@ function updateCountdown(){
  const parts=[Math.floor(left/86400),Math.floor(left%86400/3600),Math.floor(left%3600/60),left%60];
  $('countdownDigits').textContent=parts.map(n=>String(n).padStart(2,'0')).join(' : ');
  $('countdownStart').textContent='Starts '+new Date(state.hunt.startAt).toLocaleString(undefined,{dateStyle:'full',timeStyle:'short'});
- $('countdownMessage').textContent=left===0?'Opening the hunt… checking with Santa HQ.':state.playerId?state.nickname+' is on the list! Come back when the countdown ends.':'Join your team now to be ready for opening day.';
- $('countdownTeams').textContent=state.hunt.playMode==='solo'?'':(state.leaders?.length||0)+' team'+((state.leaders?.length||0)===1?'':'s')+' ready to play';
+ $('countdownMessage').textContent=left===0?'Opening the hunt… checking with Santa HQ.':state.playerId?state.nickname+' is on the list! Come back when the countdown ends.':'Create a team or sign back in before the hunt starts.';
+ const roster=$('countdownRoster');
+ roster.hidden=state.hunt.playMode==='solo';
+ if(roster.hidden)return;
+ const teams=state.leaders||[];
+ $('countdownTeams').textContent=teams.length?`${teams.length} ${teams.length===1?'team has':'teams have'} joined`:'No teams have joined yet';
+ const list=$('countdownTeamList');
+ const markup=teams.map(team=>`<li>${teamIcon(team.avatar)}${safe(team.nickname)}</li>`).join('');
+ if(list.dataset.rendered!==markup){
+  list.innerHTML=markup;
+  list.dataset.rendered=markup;
+ }
 }
 let megaView='play',megaInitialized=false,decSearch='';
 function setMegaView(view){
@@ -564,6 +574,11 @@ function renderHuntShortcut(){
  }
 }
 function renderBoard(){
+ const competitive=!!room&&state.hunt?.playMode!=='solo';
+ $('huntEntryTitle').textContent=competitive?'Play with your team':'Get ready to hunt';
+ $('huntEntryHelp').hidden=!competitive;
+ $('startBtn').textContent=competitive?'Create a team':'Start hunt';
+ $('resumeBtn').textContent=competitive?'Sign back in':'Resume hunt';
  renderHuntShortcut();
  renderTeamProfile();
  $('teamSettings').hidden=$('teamProfile').hidden&&$('huntShortcut').hidden;
