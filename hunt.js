@@ -575,8 +575,9 @@ function renderHuntShortcut(){
 }
 function renderBoard(){
  const competitive=!!room&&state.hunt?.playMode!=='solo';
- $('huntEntryTitle').textContent=competitive?'Play with your team':'Get ready to hunt';
+ $('huntEntryTitle').textContent=competitive?'Play on your own or with a team':'Get ready to hunt';
  $('huntEntryHelp').hidden=!competitive;
+ $('huntEntryCredentials').hidden=!competitive;
  $('startBtn').textContent=competitive?'Create a team':'Start hunt';
  $('resumeBtn').textContent=competitive?'Sign back in':'Resume hunt';
  renderHuntShortcut();
