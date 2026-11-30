@@ -420,9 +420,76 @@ function renderFinale(){
  el.innerHTML=`<h2>Trophy Shelf</h2>${awards.length?`<div class="village-shelf"><img src="./village-art/empty-shelf.webp" alt=""><div class="finale-grid">${awards.map(a=>`<article class="finale-award" data-award="${safe(a.id)}">${artwork[a.id]?`<img class="village-prize" src="./village-art/${artwork[a.id]}.webp" alt="">`:''}<div class="award-caption"><h3>${safe(a.title)}</h3><p>${safe(a.description)}</p><span class="award-winner">${a.winners.map((name,index)=>teamIcon(a.winnerAvatars?.[index])+safe(name)).join(' &amp; ')}</span><span class="award-score">${a.score} ${safe(a.unit)}</span></div></article>`).join('')}</div></div>`:'<p>No competitive awards were earned in this hunt.</p>'}`;
 
 }
-const teamIconNames={star:'Star',deer:'Reindeer',bell:'Bell',horse:'Rocking horse',bow:'Ribbon',carrot:'Snowman carrot'};
-function teamIcon(id){
- return Object.hasOwn(teamIconNames,id)?`<img class="team-icon" src="./kid-art/${id}.webp" alt="">`:'';
+const teamIconArt={
+ 'snowman':['Snowman','./village-art/find-snowman.webp'],
+ 'penguin':['Penguin','./village-art/find-penguin.webp'],
+ 'gingerbread-person':['Gingerbread Cookie','./village-art/find-gingerbread-person.webp'],
+ 'peppermint-swirl':['Peppermint Swirl','./village-art/find-peppermint-swirl.webp'],
+ 'snow-globe':['Snow Globe','./village-art/find-light-up-snow-globe.webp'],
+ 'santa-sleigh':['Santa’s Sleigh','./village-art/find-santa-sleigh.webp'],
+ 'santa-claus':['Santa','./village-art/find-santa-claus.webp'],
+ 'christmas-elf':['Christmas Elf','./village-art/find-christmas-elf.webp'],
+ 'candy-cane':['Candy Cane','./village-art/find-candy-cane.webp'],
+ 'christmas-tree':['Christmas Tree','./village-art/find-christmas-tree.webp'],
+ 'holiday-wreath':['Holiday Wreath','./village-art/find-holiday-wreath.webp'],
+ 'big-light-up-gift':['Wrapped Gift','./village-art/find-big-light-up-gift.webp']
+};
+const legacyTeamIcons={star:'Star',deer:'Reindeer',bell:'Bell',horse:'Rocking horse',bow:'Ribbon',carrot:'Snowman carrot'};
+for(const [id,label] of Object.entries(legacyTeamIcons))teamIconArt[id]=[label,`./kid-art/${id}.webp`];
+const lightCharacterNames={
+ "bluey":"Bluey",
+ "bingo-bluey":"Bingo",
+ "snoopy":"Snoopy",
+ "woodstock":"Woodstock",
+ "charlie-brown":"Charlie Brown",
+ "sally-brown":"Sally Brown",
+ "the-grinch":"The Grinch",
+ "cindy-lou-who":"Cindy Lou Who",
+ "max-the-grinch":"Max",
+ "frosty-the-snowman":"Frosty",
+ "rudolph":"Rudolph",
+ "buddy-the-elf":"Buddy the Elf",
+ "bumble":"Bumble",
+ "mrs-claus":"Mrs. Claus",
+ "the-nutcracker":"The Nutcracker",
+ "mickey-mouse":"Mickey Mouse",
+ "minnie-mouse":"Minnie Mouse",
+ "donald-duck":"Donald Duck",
+ "goofy":"Goofy",
+ "pluto":"Pluto",
+ "olaf":"Olaf",
+ "elsa":"Elsa",
+ "anna":"Anna",
+ "rapunzel":"Rapunzel",
+ "stitch":"Stitch",
+ "simba":"Simba",
+ "winnie-the-pooh":"Winnie the Pooh",
+ "piglet":"Piglet",
+ "tigger":"Tigger",
+ "eeyore":"Eeyore",
+ "grogu-baby-yoda":"Grogu",
+ "the-mandalorian":"The Mandalorian",
+ "jack-skellington":"Jack Skellington",
+ "zero-nightmare-before-christmas":"Zero",
+ "hello-kitty":"Hello Kitty",
+ "peppa-pig":"Peppa Pig",
+ "chase-paw-patrol":"Chase",
+ "marshall-paw-patrol":"Marshall",
+ "elmo":"Elmo",
+ "oscar-the-grouch":"Oscar the Grouch",
+ "kermit-the-frog":"Kermit",
+ "scooby-doo":"Scooby-Doo",
+ "spongebob-squarepants":"SpongeBob",
+ "patrick-star":"Patrick Star",
+ "minion":"Minion",
+ "mario":"Mario",
+ "pikachu":"Pikachu",
+ "yoshi":"Yoshi"
+};
+function teamIcon(id,picker=false){
+ const character=id?.startsWith('lights:')?id.slice(7):'';
+ const art=character?state.photoOverrides[character]:Object.hasOwn(teamIconArt,id)?teamIconArt[id][1]:'';
+ return art?`<img class="team-icon${character?' team-icon-character':''}" src="${art}" alt=""${picker?' loading="lazy"':''}>`:'';
 }
 let profileOwner='',profileRequest=false;
 function addTeamMember(name=''){
@@ -445,7 +512,15 @@ function renderTeamProfile(){
  $('teamDisplayName').value=profile.name;
  $('teamMembers').replaceChildren();
  (profile.members.length?profile.members:['']).forEach(addTeamMember);
- $('teamIcons').innerHTML=[['','No icon'],...Object.entries(teamIconNames)].map(([id,label])=>`<label><input type="radio" name="team-avatar" value="${id}" ${id===profile.avatar?'checked':''}>${teamIcon(id)}${label}</label>`).join('');
+ const iconChoice=([id,label])=>`<label><input type="radio" name="team-avatar" value="${id}" ${id===profile.avatar?'checked':''}>${teamIcon(id,true)}${label}</label>`;
+ const characters=Object.entries(lightCharacterNames).filter(([id])=>state.photoOverrides[id]).map(([id,label])=>['lights:'+id,label]);
+ const festive=Object.entries(teamIconArt).map(([id,[label]])=>[id,label]);
+ const missingChoice=profile.avatar&&!characters.concat(festive).some(([id])=>id===profile.avatar);
+ $('teamNoIcon').innerHTML=[['','No icon'],...(missingChoice?[[profile.avatar,'Keep current icon']]:[])].map(iconChoice).join('');
+ $('teamCharacters').innerHTML=characters.map(iconChoice).join('');
+ $('teamCharacterGroup').hidden=!characters.length;
+ $('teamFestive').innerHTML=festive.map(iconChoice).join('');
+
  $('teamProfileStatus').textContent='';
 }
 $('teamProfileForm').onsubmit=async event=>{

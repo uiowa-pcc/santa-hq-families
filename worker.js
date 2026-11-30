@@ -537,7 +537,17 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
     return error('Not found.',404);
   }
 
-  const teamIcons=new Set(['star','deer','bell','horse','bow','carrot']);
+  const teamIcons=new Set(['star','deer','bell','horse','bow','carrot','snowman','penguin','gingerbread-person','peppermint-swirl','snow-globe','santa-sleigh','santa-claus','christmas-elf','candy-cane','christmas-tree','holiday-wreath','big-light-up-gift']);
+  const teamCharacters=new Set([
+    'bluey','bingo-bluey','snoopy','woodstock','charlie-brown','sally-brown',
+    'the-grinch','cindy-lou-who','max-the-grinch','frosty-the-snowman','rudolph','buddy-the-elf',
+    'bumble','mrs-claus','the-nutcracker','mickey-mouse','minnie-mouse','donald-duck',
+    'goofy','pluto','olaf','elsa','anna','rapunzel',
+    'stitch','simba','winnie-the-pooh','piglet','tigger','eeyore',
+    'grogu-baby-yoda','the-mandalorian','jack-skellington','zero-nightmare-before-christmas','hello-kitty','peppa-pig',
+    'chase-paw-patrol','marshall-paw-patrol','elmo','oscar-the-grouch','kermit-the-frog','scooby-doo',
+    'spongebob-squarepants','patrick-star','minion','mario','pikachu','yoshi'
+  ].map(id=>'lights:'+id));
   const teamLabel=(value,max)=>typeof value==='string'?value.trim().replace(/\s+/g,' ').slice(0,max):'';
   async function ensureTeamProfiles(){
     await db.prepare(`CREATE TABLE IF NOT EXISTS hunt_team_profiles (
@@ -711,7 +721,7 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
       if(collection?.play_mode==='solo'||collection?.archived_at)return error('This competition profile is read-only.',409);
       const body=await bodyJSON(request),player=await huntPlayer(huntId,request.headers.get('Authorization'));
       if(!player)return error('Resume your hunt before editing your profile.',401);
-      const name=teamLabel(body.name,32),avatar=teamIcons.has(body.avatar)?body.avatar:'';
+      const name=teamLabel(body.name,32),avatar=(teamIcons.has(body.avatar)||teamCharacters.has(body.avatar))?body.avatar:'';
       const members=Array.isArray(body.members)?body.members.slice(0,10).map(value=>teamLabel(value,24)).filter(Boolean):[];
       await ensureTeamProfiles();
       await db.prepare(`INSERT INTO hunt_team_profiles(player_id,team_name,members_json,avatar) VALUES(?,?,?,?)

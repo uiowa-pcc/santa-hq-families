@@ -196,7 +196,7 @@ const token=entered.data.playerToken;
 assert.equal((await competitor('/progress',{playerToken:token,add:[0,1],remove:[]})).status,200);
 const beforePlayer=sql.prepare('SELECT * FROM hunt_players WHERE id=?').get(entered.data.playerId);
 assert.deepEqual((await competitor('',undefined,token)).data.myProgress.found,[0,1]);
-const team={name:'Peppermint Crew',members:['Noel','Holly'],avatar:'bell'};
+const team={name:'Peppermint Crew',members:['Noel','Holly'],avatar:'lights:bluey'};
 assert.equal((await competitor('/team-profile',team)).status,401);
 assert.equal((await competitor('/team-profile',team,token)).status,200);
 assert.deepEqual(sql.prepare('SELECT * FROM hunt_players WHERE id=?').get(entered.data.playerId),beforePlayer);
