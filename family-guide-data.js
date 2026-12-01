@@ -44,7 +44,10 @@ export function projectGuide(profile,gifts,options){
   const recipient=children.some(c=>c.id===String(g.kid))?String(g.kid):g.kid==='both'?'both':'unassigned';
   const image=options.includeProductPhotos===true?webLink(g.image):'';
   const cost=g.price===null||g.price===''?NaN:Number(g.price);
-  return [{id:String(id).slice(0,160),name:text(g.name||'Gift'),recipient,
+  const lane=String(g.planLane||'');
+  const placement=['undecided','stocking','tree'].includes(g.giftPlacement)?g.giftPlacement:
+   lane==='ideas'?'undecided':lane.endsWith('-stocking')?'stocking':lane.endsWith('-gifts')||lane==='shared'?'tree':g.category==='Stocking'?'stocking':'undecided';
+  return [{id:String(id).slice(0,160),name:text(g.name||'Gift'),recipient,placement,
    ...(artKeys.includes(g.illustration)?{illustration:g.illustration}:{}),
    ...(idea?{link:webLink(g.link),...(image.startsWith('https://')?{image}:{}),...(options.includePrices===true&&Number.isFinite(cost)&&cost>=0?{price:cost}:{})}:{})}];
  });

@@ -29,7 +29,7 @@ websiteFiles.push('item-thumbnails.js', ...(await readdir('thumbnail-art')).filt
 websiteFiles.push('family-guide-data.js', 'family-guide-view.js', 'family-guide.css', 'guide-fonts/outfit-latin-wght-normal.woff2', 'guide-fonts/dm-sans-latin-wght-normal.woff2');
 websiteFiles.push('kids.html','kid-playsets.js','kid-village.js','kid-village.css',...(await readdir('kid-art')).filter(name=>/^[a-z-]+\.(?:webp|svg)$/.test(name)).map(name=>'kid-art/'+name));
 websiteFiles.push('hunt-print.html', 'hunt-print.js','hunt-moments.css','hunt-moments.js');
-websiteFiles.push('mega-hunt-picker-upgrade.js');
+websiteFiles.push('mega-hunt-picker-upgrade.js','christmas-plans.js','christmas-plans.css',...(await readdir('christmas-plans-art')).filter(name=>/^activity-\d+\.webp$/.test(name)).map(name=>'christmas-plans-art/'+name));
 for (const file of websiteFiles) {
   const destination = join('public', file);
   if (await exists(file)) {

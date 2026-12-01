@@ -666,3 +666,24 @@ body.kid-open #studioShell { display: none; }
   overflow-wrap:anywhere;
 }
 .studio-lane-label { font-size:.85rem; }
+
+/* Compare uses one aligned stack per recipient at every viewport. */
+.studio-compare-tools,.studio-compare-filter{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.studio-compare-tools{justify-content:space-between;margin-bottom:10px}
+.studio-compare-filter button{min-height:38px;padding:5px 10px;border:1px solid var(--studio-line);border-radius:18px;background:#fffefa;color:var(--studio-green);font-weight:750;font-size:.82rem}
+.studio-compare-filter button[aria-pressed=true]{background:#e4eee5;border-color:#bfd2c4}
+.studio-compare-scroll{max-width:100%;overflow-x:auto;padding-bottom:8px}
+.studio-compare-track{min-width:calc(var(--lanes) * 136px + (var(--lanes) - 1) * 10px)}
+.studio-compare-track :is(.studio-people,.studio-lanes){grid-template-columns:repeat(var(--lanes),minmax(0,1fr));gap:10px;align-items:start}
+.studio-compare-track .studio-lane{grid-template-columns:minmax(0,1fr);grid-auto-rows:max-content;align-items:start}
+.studio-compare-track .studio-lane>.studio-tile{width:min(100%,154px);min-width:0}
+.studio-compare-track .studio-lane>.studio-tile .studio-tile-main>strong{min-height:2.4em}
+.studio-compare-track .studio-lane-label{min-height:2rem;margin:0;align-content:start}
+.studio-tile-badges{position:absolute;top:5px;right:5px;display:flex;gap:3px;pointer-events:none}
+.studio-tile-badges>span{display:grid;place-items:center;width:23px;height:23px;border-radius:50%;background:#fffaf3;color:#315748;font-size:.77rem}
+.studio-tile-badges .studio-confirmed-mark{background:#f8e3e7;color:#85253f}
+.studio-tile-badges .studio-purchase-mark svg,.studio-shopping svg{width:15px;height:15px}
+.studio-shopping{display:inline-flex;min-width:0;width:auto;gap:5px;align-items:center;padding-inline:9px}
+.pp-nav{flex-wrap:nowrap;overflow:auto;scrollbar-width:thin}.pp-nav button{flex:none;white-space:nowrap}
+.pp-shopping-kind{font-size:1.1rem;color:var(--studio-green)}
+@media(max-width:410px){.studio-compare-track{min-width:calc(var(--lanes) * 128px + (var(--lanes) - 1) * 8px)}.studio-compare-track :is(.studio-people,.studio-lanes){gap:8px}.studio-tile-badges>span{width:19px;height:19px}}
