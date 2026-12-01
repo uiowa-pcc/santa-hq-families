@@ -322,6 +322,31 @@ console.log('PASS: Team Profile preserves identity and finds, resumes via PIN, a
  assert.equal((await themed([],[index])).status,200);
  assert.equal(await countTracked(),2);
 
+ // Removing a roster entry revokes its access and affects only its own records and media.
+ const manage=route+'/manage';
+ assert.equal((await api(manage,{action:'players'})).status,401);
+ const outside=await api('/api/auth/login',{email:'b@example.org',password:'recovered-without-email-2026'});
+ assert.equal(outside.status,200);
+ assert.equal((await api(manage,{action:'remove-player',playerId:team.playerId},outside.token)).status,404);
+ assert.deepEqual((await api(manage,{action:'players'},owner.token)).data.players.map(p=>p.id).sort(),[team.playerId,other.playerId].sort());
+ assert.equal((await api('/api/hunts/'+otherRoom.data.hunt.id+'/manage',{action:'remove-player',playerId:team.playerId},owner.token)).status,404);
+ for(const participant of [team,other]){
+  assert.equal((await send('/photos/upload',participant.playerToken,form)).status,200);
+ }
+ const selectedObject=sql.prepare('SELECT object_key FROM hunt_team_photos WHERE player_id=?').get(team.playerId).object_key;
+ const retainedObject=sql.prepare('SELECT object_key FROM hunt_team_photos WHERE player_id=?').get(other.playerId).object_key;
+ const deleteOne=env.MEDIA.delete;env.MEDIA.delete=async keys=>Promise.all([keys].flat().map(deleteOne));
+ const removed=await api(manage,{action:'remove-player',playerId:team.playerId},owner.token);
+ assert.deepEqual(removed.data,{ok:true,cleanupPending:false});
+ assert.equal(objects.has(selectedObject),false);
+ assert.equal(objects.has(retainedObject),true);
+ assert.equal((await read('/photos')).status,401);
+ assert.equal((await send('/moments',resumedToken)).status,401);
+ assert.equal((await send('/resume',null,{nickname:'Photo Team',pin:'7582'})).status,401);
+ assert.deepEqual((await api(manage,{action:'players'},owner.token)).data.players.map(p=>p.id),[other.playerId]);
+ assert.equal((await send('/moments',other.playerToken)).status,200);
+ console.log('PASS: roster removal stays within the hosting family and hunt, revokes PIN and sessions, and preserves other entries and media.');
+
  console.log('PASS: private Moments, multi-photo posts, reactions, comments, cross-device PIN resume and undo-safe recap totals.');
  console.log('PASS: team photo feed posting and owner-only removal leave scores unchanged.');
 }

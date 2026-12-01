@@ -778,7 +778,7 @@ body:not(.family-authenticated) .app,body:not(.family-authenticated) .mobile-nav
   .gp-home-actions .gp-lights-card{padding:15px}
 }
 </style>
-<link rel="stylesheet" href="./santa-hq-design.css"><link rel="stylesheet" href="./santa-hq-details.css"><link rel="stylesheet" href="./gift-studio.css"><link rel="stylesheet" href="./hunt-stickers.css"><link rel="stylesheet" href="./hunt-village.css"><link rel="stylesheet" href="./christmas-planner.css">
+<link rel="stylesheet" href="./santa-hq-design.css"><link rel="stylesheet" href="./santa-hq-details.css"><link rel="stylesheet" href="./gift-studio.css"><link rel="stylesheet" href="./hunt-stickers.css"><link rel="stylesheet" href="./hunt-village.css?v=20261201-album-label"><link rel="stylesheet" href="./christmas-planner.css">
 <style id="sq-fixed-column-and-illustration-patch">
 /* Stable alignment across Ideas, Tree, Stockings, and Christmas Morning. */
 .sq-comparison-columns,.sq-compare-row {grid-template-columns:repeat(var(--sq-cols),minmax(0,1fr))!important;align-items:stretch}
@@ -3890,7 +3890,7 @@ function huntHQCards(plan){
   ${mega&&active&&h.startAt>Date.now()?`<p class="cp-small-note"><strong>🔒 Opens ${escapeHTML(new Date(h.startAt).toLocaleDateString(undefined,{dateStyle:'long'}))}</strong> · Invite teams now; finds unlock at the start.</p>`:''}
   ${progress?`<p class="cp-small-note">On this device · ${clueCount===125?`${new Set(progress.found||[]).size} found · goal ${new Set(progress.found||[]).size>=100?'complete!':'100'}`:huntProgressText(progress.found,clueCount)}</p>`:''}
   <div class="cp-hunt-actions"><button type="button" class="secondary" data-action="holiday-hunt-open" data-hunt="${h.id}">${h.ended?'View awards & results':h.archived?'View memories':h.startAt>Date.now()?'Open waiting room':'Open hunt'} ↗</button><button type="button" class="secondary" data-action="holiday-hunt-copy" data-hunt="${h.id}">Copy link</button></div>
-  <details class="cp-hunt-manage"><summary>Manage hunt</summary><div class="cp-hunt-actions"><button type="button" class="secondary" data-action="holiday-hunt-rename" data-hunt="${h.id}">Rename</button><button type="button" class="secondary" data-action="holiday-hunt-${h.archived?'restore':'archive'}" data-hunt="${h.id}">${h.archived?'Restore':'Archive'}</button><button type="button" class="secondary cp-hunt-danger" data-action="holiday-hunt-delete" data-hunt="${h.id}" aria-label="Permanently delete ${title}">Delete</button></div>
+  <details class="cp-hunt-manage"><summary>Manage hunt</summary><div class="cp-hunt-actions">${h.playMode!=='solo'?`<button type="button" class="secondary" data-action="holiday-hunt-players" data-hunt="${h.id}">Manage players &amp; teams</button>`:''}<button type="button" class="secondary" data-action="holiday-hunt-rename" data-hunt="${h.id}">Rename</button><button type="button" class="secondary" data-action="holiday-hunt-${h.archived?'restore':'archive'}" data-hunt="${h.id}">${h.archived?'Restore':'Archive'}</button><button type="button" class="secondary cp-hunt-danger" data-action="holiday-hunt-delete" data-hunt="${h.id}" aria-label="Permanently delete ${title}">Delete</button></div>
   ${mega?`<div style="margin:12px 0;padding:12px;border:1px solid #ddd8c8;border-radius:12px;background:#faf8f0"><strong>${h.ended?'The hunt is over':active?'Hunt finale':'Hunt is read-only'}</strong><p class="cp-small-note">${h.ended?'Final scores and awards are available through the hunt link.':h.endAt?'Ends at midnight after '+escapeHTML(huntLocalDate(h.endAt))+' (your local time).':'No scheduled end date.'}</p>${active?`<div class="cp-hq-creation"><label>End date (optional)<input type="date" data-hunt-deadline="${h.id}" value="${escapeHTML(huntLocalDate(h.endAt))}"></label></div><div class="cp-hunt-actions"><button class="secondary" data-action="holiday-hunt-deadline" data-hunt="${h.id}">Save end date</button><button class="secondary cp-hunt-danger" data-action="holiday-hunt-end" data-hunt="${h.id}">End Mega Hunt</button></div>`:''}</div>`:''}
   ${mega&&active?`<div class="cp-hq-create"><label>Add a shared themed challenge<select data-hq-theme="${h.id}">${[...HUNT_NIGHT_CHOICES,['random','Surprise Me']].map(([id,name])=>`<option value="${id}">${escapeHTML(name)}</option>`).join('')}</select></label><button type="button" class="primary" data-action="holiday-hunt-night-create" data-hunt="${h.id}">+ Group challenge</button><a class="secondary" href="${escapeHTML(holidayHuntLink(h.id))}">Play a personal theme inside Mega ↗</a><p class="cp-small-note">Optional 8-clue adventures make Mega more manageable and add variety. Matching finds count toward Mega only once.</p></div>`:''}
   ${mega&&nights.length?`<div class="cp-hq-night-list">${nights.map(n=>`<a href="${escapeHTML(holidayHuntLink(h.id)+'&night='+n.id)}"><strong>${escapeHTML(n.title)}</strong><small>${progress?huntProgressText(progress.nightFound?.[n.id],n.clues?.length||8):(n.clues?.length||8)+' clues'} · ${new Date(n.createdAt).toLocaleDateString(undefined,{month:'short',day:'numeric'})}</small></a>`).join('')}</div>`:''}
@@ -3907,7 +3907,7 @@ function stickerHuntLanding(plan){
  const artwork={workshop:'toy',disney:'castle',stories:'storybook',animals:'woods','festive-decor':'bakery',neighborhood:'arch',colors:'observatory','light-show':'bandstand'};
  const featured=['festive-decor','neighborhood','stories','workshop'];
  const destination=([id,name])=>`<button class="village-destination" type="button" data-action="holiday-hunt-cover" data-theme="${id}"><img src="./village-art/${artwork[id]||'surprise'}.webp" alt=""><span>${escapeHTML(name)}</span></button>`;
- const main=`<img src="./village-art/cover.webp" alt=""><span class="village-cover-text">Mega Hunt<small>${mega?'Open the album →':'Set up Mega Hunt →'}</small></span>`;
+ const main=`<span class="village-book-art"><img src="./village-art/cover.webp" alt=""><span class="village-cover-text">Mega Hunt</span></span><span class="village-book-action">${mega?'Open the album':'Set up Mega Hunt'}</span>`;
  const themeChoices=[...HUNT_NIGHT_CHOICES,['random','Surprise Me']];
  return `<div class="village-scene">
  <header class="village-heading"><h1>Adventure Library</h1><nav aria-label="Hunt tools"><button type="button" data-action="holiday-hunt-jump" data-target="stickerThemes">Themed hunts ↓</button><button type="button" data-action="holiday-hunt-jump" data-target="stickerSaved">Saved hunts</button><button type="button" data-action="holiday-hunt-jump" data-target="santaPrintableLibrary">Print</button></nav></header>
@@ -4100,6 +4100,27 @@ function holidayAction(action,el){const kind=el.dataset.kind,id=el.dataset.id;
   const endAt=ending?null:huntDeadlineValue(document.querySelector(`[data-hunt-deadline="${huntId}"]`)?.value);
   if(endAt!==null&&endAt<=Date.now()){showToast('Choose today or a future end date.');return}
   el.disabled=true;(async()=>{try{const r=await fetch('/api/hunts/'+huntId+'/manage',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:ending?'end':'deadline',endAt})});const data=await r.json();if(!r.ok)throw Error(data.error||'Could not update the hunt');if(Array.isArray(appState.huntHQList))appState.huntHQList=appState.huntHQList.map(h=>h.id===huntId?{...h,expiresAt:data.expiresAt,endAt:data.endAt,ended:data.ended}:h);showToast(ending?'Mega Hunt complete! Open it to see the awards.':'End date saved');render();void loadHuntHQRounds()}catch(e){showToast(e.message)}finally{el.disabled=false}})();return;
+ }
+ if(action==='holiday-hunt-players'||action==='holiday-hunt-remove-player'){
+  const huntId=el.dataset.hunt,playerId=el.dataset.player;
+  const hunt=allHolidayHunts(holidayPlan()).find(entry=>entry.id===huntId);
+  if(!hunt)return;
+  if(playerId&&!confirm('Remove “'+el.dataset.label+'” from this competition?\n\nThis permanently removes the entry, its score, team PIN access, photos and Christmas Moments contributions. Other entries stay in the competition.'))return;
+  el.disabled=true;
+  const manage=async body=>{
+   const response=await fetch('/api/hunts/'+huntId+'/manage',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+   const data=await response.json();if(!response.ok)throw Error(data.error||'Could not load competition entries.');
+   return data;
+  };
+  (async()=>{try{
+   if(playerId){
+    const removed=await manage({action:'remove-player',playerId});
+    modalClose();
+    showToast(removed.cleanupPending?'Entry removed. Some media may still need storage cleanup.':'Competition entry removed.');
+   }
+   const {players}=await manage({action:'players'});
+   modalOpen('Manage players &amp; teams',`<p>${escapeHTML(hunt.title||'Lights Hunt')}</p>${players.length?`<ul class="pp-list">${players.map(player=>`<li class="cp-item"><strong>${escapeHTML(player.nickname)}</strong><button type="button" class="secondary cp-hunt-danger" data-action="holiday-hunt-remove-player" data-hunt="${huntId}" data-player="${escapeHTML(player.id)}" data-label="${escapeHTML(player.nickname)}" aria-label="Remove ${escapeHTML(player.nickname)} from competition">Remove</button></li>`).join('')}</ul>`:'<p>No entries in this competition yet.</p>'}`,'<button type="button" class="secondary" data-action="close">Done</button>');
+  }catch(e){showToast(e.message)}finally{el.disabled=false}})();return;
  }
  if(['holiday-hunt-rename','holiday-hunt-archive','holiday-hunt-restore','holiday-hunt-delete'].includes(action)){
   const huntId=el.dataset.hunt,hunt=allHolidayHunts(holidayPlan()).find(h=>h.id===huntId);if(!hunt)return;

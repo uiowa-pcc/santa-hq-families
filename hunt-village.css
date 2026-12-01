@@ -33,10 +33,11 @@
 .village-foreground .village-destination:nth-child(3) {grid-area:2/1}
 .village-foreground .village-destination:nth-child(4) {grid-area:2/3}
 .village-scene .village-book {grid-area:1/2/3/3;position:relative;align-self:center;display:block;width:100%;padding:0;border:0;box-shadow:none;background:none;text-decoration:none;transition:transform .2s}
+.village-book-art {display:block;position:relative}
 .village-book img {display:block;width:100%;filter:drop-shadow(0 10px 8px #778aa74a)}
 .village-book:hover {transform:translateY(-4px)}
-.village-cover-text {position:absolute;top:34%;left:13%;width:66%;transform:rotate(3deg);font-size:clamp(27px,5vw,54px);line-height:1;color:#fffdf5;text-shadow:0 1px 4px #113d30}
-.village-cover-text small {display:block;margin-top:9px;font:650 clamp(11px,2vw,16px)/1.2 system-ui}
+.village-cover-text {position:absolute;top:28%;left:15%;width:57%;transform:rotate(3deg);font-size:clamp(25px,4.5vw,49px);line-height:1;color:#fffdf5;text-shadow:0 1px 4px #113d30}
+.village-book-action {display:table;margin:6px auto 12px;padding:10px 17px;border-radius:24px;background:#214e3c;color:#fffdf5;font:750 15px/1.25 system-ui;text-align:center}
 .village-progress {margin:2px 0 14px}
 .village-progress a {display:inline-flex;align-items:center}
 .village-themes {scroll-margin-top:76px}
@@ -90,7 +91,7 @@
  .village-foreground .village-destination:nth-child(2) {grid-area:1/2}
  .village-foreground .village-destination:nth-child(3) {grid-area:3/1}
  .village-foreground .village-destination:nth-child(4) {grid-area:3/2}
- .village-cover-text {font-size:clamp(36px,11vw,53px)}
+ .village-cover-text {font-size:clamp(28px,9vw,43px)}
  .village-more {grid-template-columns:repeat(2,minmax(0,1fr))}
  .album-game .village-open-book {width:min(100%,455px);aspect-ratio:492/850;padding:13% 10% 15%;gap:2px 7%}
  .album-game .village-open-book .album-collection {grid-template-columns:1fr;grid-template-rows:auto auto auto;text-align:center;justify-items:center;gap:3px}

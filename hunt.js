@@ -291,7 +291,7 @@ function switchNight(id,updateURL=true){
 function applyRoomData(data){
  if(!data||!state.hunt)return;
  state.hunt=data.hunt||state.hunt;syncHuntClock();state.awards=data.awards||[];state.leaders=data.leaders||[];state.nights=Array.isArray(data.nights)?data.nights:[];state.nightLeaders=data.nightLeaders||{};
- if(state.token&&!data.myProgress){clearPlayer();errors('Resume your hunt using your team name and PIN.');}
+ if(state.token&&!data.myProgress){const listed=state.leaders.some(entry=>entry.id===state.playerId);clearPlayer();errors(listed?'Resume your hunt using your team name and PIN.':'This entry is no longer in the competition.');}
  if(data.myProgress){
    state.teamProfile=data.teamProfile;
    state.momentsActivity=Number(data.momentsActivity)||0;
@@ -519,9 +519,17 @@ let profileOwner='',profileRequest=false;
 function addTeamMember(name=''){
  const list=$('teamMembers');
  if(list.children.length>=10)return;
- const input=document.createElement('input');
+ const row=document.createElement('div'),input=document.createElement('input'),remove=document.createElement('button');
+ row.className='team-member-row';
  input.maxLength=24;input.value=name;input.setAttribute('aria-label','Team member '+(list.children.length+1));
- list.append(input);
+ remove.type='button';remove.className='btn white';remove.textContent='Remove';
+ remove.setAttribute('aria-label','Remove '+(name||'this team member'));
+ input.addEventListener('input',()=>remove.setAttribute('aria-label','Remove '+(input.value||'this team member')));
+ remove.addEventListener('click',()=>{
+  row.remove();$('addTeamMember').disabled=false;
+  (list.querySelector('input')||$('addTeamMember')).focus();
+ });
+ row.append(input,remove);list.append(row);
  $('addTeamMember').disabled=list.children.length>=10;
  return input;
 }
@@ -742,8 +750,9 @@ function renderLeaders(){
  $('leaderText').textContent=state.hunt?.ended?`Final standings · ${leaderNames.join(' & ')} · ${high} finds`:high>=goal&&goal===100?`🏆 ${leaderNames.join(' & ')} reached Legend status · ${high} finds!`:high>=goal?`🏆 ${leaderNames.join(' & ')} finished!`:winners.length===1?`🏆 ${leaderNames[0]} is leading with ${high} finds!`:`🏆 It's a tie at ${high} finds: ${leaderNames.join(' & ')}`;
  $('leaderboard').innerHTML=`<ol class="album-score-list">${leaders.map((p,i)=>`<li class="album-score ${p.id===state.playerId?'is-you':''}"><span class="album-place">${i+1}</span><div><strong>${standingsName(p)}${p.id===state.playerId?' (you)':''}</strong><progress max="${maximum}" value="${Math.min(p.score,maximum)}" aria-label="${p.score} of ${maximum} finds"></progress></div><span class="album-score-value">${p.score}<small>finds</small></span></li>`).join('')}</ol>`;
 }
-async function api(path,body){const response=await fetch(path,{method:body?'POST':'GET',credentials:'same-origin',headers:body?{'Content-Type':'application/json'}:{},...(body?{body:JSON.stringify(body)}:{})});let data={};try{data=await response.json()}catch{}if(!response.ok)throw Error(data.error||'Could not connect to the hunt');return data}
+async function api(path,body){const response=await fetch(path,{method:body?'POST':'GET',credentials:'same-origin',headers:body?{'Content-Type':'application/json'}:{},...(body?{body:JSON.stringify(body)}:{})});let data={};try{data=await response.json()}catch{}if(!response.ok)throw Object.assign(Error(data.error||'Could not connect to the hunt'),{status:response.status});return data}
 function clearPlayer(){
+ if(room){try{localStorage.setItem(joinedKey,JSON.stringify(joinedHunts().filter(entry=>entry.id!==room)))}catch{}}
  window.huntMoments?.reset();
  state.momentsActivity=0;
  state.teamProfile=null;profileOwner='';
@@ -773,7 +782,11 @@ async function sendProgress(){
  try{while(state.pendingOps.length){
    const op=state.pendingOps[0];const target=op.nightId?'/api/hunts/'+room+'/nights/'+op.nightId+'/progress':'/api/hunts/'+room+'/progress';
    await api(target,{playerToken:state.token,add:op.add,remove:op.remove});state.pendingOps.shift();store();errors('');
- }}catch(e){ok=false;errors(e.message+' Your pending finds will retry when connected.');if(state.hunt?.archived||/has ended|archived|unavailable/.test(e.message)){state.pendingOps=[];store();ok=true}}
+ }}catch(e){
+  if(e.status===401){
+   try{const current=await fetchRoom();if(!current.myProgress){applyRoomData(current);return;}}catch{}
+  }
+  ok=false;errors(e.message+' Your pending finds will retry when connected.');if(state.hunt?.archived||/has ended|archived|unavailable/.test(e.message)){state.pendingOps=[];store();ok=true}}
  finally{state.saving=false}
  if(ok)await refresh();
 }
@@ -1006,7 +1019,12 @@ $('setupPinBtn').addEventListener('click',()=>{$('setupTeamName').value=state.ni
 $('saveTeamPin').addEventListener('click',()=>saveAccess(false));
 $('cancelTeamPin').addEventListener('click',()=>{$('setupPinForm').hidden=true;$('newTeamPin').value='';$('confirmTeamPin').value=''});
 $('linkAccountBtn').addEventListener('click',()=>saveAccess(true));
-$('switchTeamBtn').addEventListener('click',()=>{if(state.saving||state.refreshing||state.photoBusy||state.adventureSaving||state.pendingOps?.length){errors('Wait for your finds to sync before switching teams.');return}if(!state.access?.pinSet&&!confirm('This team has no PIN. Signing out may lose access to its saved finds. Continue?'))return;const old=state.nickname;clearPlayer();try{localStorage.setItem(joinedKey,JSON.stringify(joinedHunts().filter(x=>x.id!==room)))}catch{}$('playerName').value=old;switchNight('');errors('');});
+$('switchTeamBtn').addEventListener('click',()=>{
+ if(state.saving||state.refreshing||state.photoBusy||state.adventureSaving||state.pendingOps?.length){errors('Wait for your finds to sync before leaving.');return}
+ const warning=state.access?.pinSet?'Your team and its progress will stay in the competition. You can return with the team name and PIN.':'Your team and its progress will stay in the competition. Set up a PIN first if you’ll need to sign back in.';
+ if(!confirm('Leave this team on this device?\n\n'+warning))return;
+ const old=state.nickname;clearPlayer();$('playerName').value=old;switchNight('');errors('');
+});
 $('playerName').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();if(room)$('playerPin').focus();else start('join')}});
 function toggleFind(i,manual=false){
  if(waiting()||state.hunt?.archived||!state.playerId||!Number.isInteger(i)||i<0||i>=state.picks.length)return;

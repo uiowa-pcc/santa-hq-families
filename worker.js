@@ -611,7 +611,42 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
     const owner=await session(request,db);if(!owner)return error('Sign in to manage your hunts.',401);
     const huntId=manageRoute[1],room=await db.prepare('SELECT household_id,mode,seed,created_at,expires_at FROM hunts WHERE id=?').bind(huntId).first();
     if(!room||room.household_id!==owner.household_id)return error('Hunt not found in your family.',404);
-    const body=await bodyJSON(request);let collection=await collectionFor(huntId);
+    const body=await bodyJSON(request);
+    if(body.action==='players'||body.action==='remove-player'){
+      if(owner.role!=='owner')return error('Only the hosting family owner can manage competition entries.',403);
+      if(body.action==='players'){
+        const rows=await db.prepare('SELECT id,nickname FROM hunt_players WHERE hunt_id=? ORDER BY nickname COLLATE NOCASE,id').bind(huntId).all();
+        return json({players:rows.results||[]});
+      }
+      const playerId=body.playerId;
+      if(typeof playerId!=='string'||!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(playerId))return error('Choose a competition entry.',400);
+      const player=await db.prepare('SELECT id FROM hunt_players WHERE hunt_id=? AND id=?').bind(huntId,playerId).first();
+      if(!player)return error('This entry is already gone or belongs to another competition.',404);
+
+      // Collect only the selected entry's media. Installations without optional
+      // photo or Moments tables can still remove a roster entry.
+      const schema=await db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name IN ('hunt_photos','hunt_night_photos','hunt_team_photos','hunt_moments','hunt_moment_media')").all();
+      const tables=new Set((schema.results||[]).map(row=>row.name)),keys=new Set();
+      const prefix=`${room.household_id}/hunt/${huntId}/`;
+      const remember=rows=>{for(const row of rows.results||[])if(typeof row.object_key==='string'&&row.object_key.startsWith(prefix))keys.add(row.object_key)};
+      for(const table of ['hunt_photos','hunt_night_photos','hunt_team_photos']){
+        if(tables.has(table))remember(await db.prepare(`SELECT object_key FROM ${table} WHERE hunt_id=? AND player_id=?`).bind(huntId,playerId).all());
+      }
+      if(tables.has('hunt_moments')&&tables.has('hunt_moment_media')){
+        remember(await db.prepare('SELECT m.object_key FROM hunt_moment_media m JOIN hunt_moments p ON p.id=m.moment_id WHERE p.hunt_id=? AND p.player_id=?').bind(huntId,playerId).all());
+      }
+      // D1 cascades to progress, access credentials, photos and Moments rows.
+      // Only remove objects after the entry and its references are gone.
+      const result=await db.prepare('DELETE FROM hunt_players WHERE hunt_id=? AND id=?').bind(huntId,playerId).run();
+      if(!result.meta?.changes)return error('This entry has already been removed.',404);
+      let cleanupPending=false;
+      try{
+        const objects=[...keys];
+        for(let i=0;i<objects.length;i+=500)await env.MEDIA.delete(objects.slice(i,i+500));
+      }catch(e){cleanupPending=true;console.error('Removed competition entry media cleanup failed:',e);}
+      return json({ok:true,cleanupPending});
+    }
+    let collection=await collectionFor(huntId);
     if(!collection){const defaultTitle=publicHuntMode(room)==='mega'?'Earlier Mega Hunt':'Earlier Lights Hunt';
       await db.prepare('INSERT OR IGNORE INTO hunt_collections(hunt_id,title,kind,theme,play_mode,clues_json,created_at) VALUES(?,?,?,?,?,?,?)')
         .bind(huntId,defaultTitle,'legacy','', 'competition','[]',room.created_at||Date.now()).run();
