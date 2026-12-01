@@ -327,9 +327,10 @@ function card(c,i,hidden=false){
  const canPhoto=state.photoMode&&!locked;
  const actions=`${canUndo&&!locked?`<button type="button" data-find-toggle="${i}">Undo find</button>`:''}${canPhoto?`<button type="button" data-photo-for="${i}">${myPhoto?'Replace photo':'Add photo'}</button>`:''}${myPhoto&&canPhoto?`<button type="button" data-photo-share="${safe(myPhoto.id)}">${myPhoto.shared?'Unshare':'Share'}</button><button type="button" data-photo-remove="${safe(myPhoto.id)}">Remove photo</button>`:''}`;
  const label=`${safe(c.name)}${rarity?', '+rarity[0]:''}`;
+ const album=state.token&&state.hunt?.playMode!=='solo'?`<button type="button" class="clue-album-link" data-clue-album="${i}" aria-label="Open find album for ${safe(c.name)}">Find album</button>`:'';
  const control=found&&actions?`<details class="sticker-details"><summary aria-label="${label}, found. Find options">${content}</summary><div class="sticker-actions">${actions}</div></details>`:
   `<button class="sticker-tap" type="button" data-find-toggle="${i}" ${locked||found?'disabled':''} aria-label="${found?'Found: ':'Mark found: '}${label}">${content}</button>`;
- return `<article class="find sticker album-sticker ${found?'found':''}" ${hidden?'hidden':''} data-spot="${i}" data-rarity="${tier}">${control}</article>`;
+ return `<article class="find sticker album-sticker ${found?'found':''}" ${hidden?'hidden':''} data-spot="${i}" data-rarity="${tier}">${control}${album}</article>`;
 }
 // Presentation only: group by the actual clue name; never change saved clue indices.
 const DEC_GROUPS=[["workshop","Santa’s Workshop","Christmas friends, presents and toys"],["disney","Disney Night","Disney, Pixar and Star Wars favorites"],["stories","Storybook & TV Favorites","Peanuts, Bluey, the Grinch and more"],["animals","Christmas Critters","Animals, pets and magical creatures"],["festive-decor","Christmas Classics & Candy","Ornaments, holiday symbols and sweet treats"],["neighborhood","Neighborhood Glow","Houses, trees, yards and big holiday displays"],["colors","Color Quest","Colors, twinkles and light styles"],["light-show","Light Show & Messages","Glowing words, music, motion and effects"]];
@@ -392,8 +393,8 @@ function renderDecemberGroups(){
  const matches=({c,i})=>(!decSearch||[c.name,c.category,groups.find(g=>g.key===decGroupFor(c))?.title].some(v=>String(v||'').toLowerCase().includes(decSearch)))&&(!state.decRarity||c.tier===state.decRarity)&&(!state.decRemaining||!state.found.has(i));
  const onIndex=albumPage==='index';
  board.innerHTML=`<div class="album-page-header">
-  ${onIndex?`<div><p class="album-kicker">Collector’s album</p><h2 id="albumIndexTitle" tabindex="-1">Choose a collection</h2></div><button type="button" class="album-link" data-album-page="all">All Finds →</button>`:
-  `<div><button type="button" class="album-return" data-album-page="index">← Album index</button><h2 id="albumPageTitle" tabindex="-1">${safe(selected?.title||'All Finds')}</h2></div>${selected?'<button type="button" class="album-link" data-album-page="all">All Finds →</button>':''}`}
+  ${onIndex?`<div><p class="album-kicker">Collector’s album</p><h2 id="albumIndexTitle" tabindex="-1">Find lights, collect stickers</h2></div><button type="button" class="album-link" data-album-page="all">View all by category →</button>`:
+  `<div><button type="button" class="album-return" data-album-page="index">← Album index</button><h2 id="albumPageTitle" tabindex="-1">${safe(selected?.title||'All finds by category')}</h2></div>${selected?'<button type="button" class="album-link" data-album-page="all">View all by category →</button>':''}`}
  </div>
  ${onIndex?`<nav class="village-chapter-tabs" aria-label="Album chapter tabs">${groups.map(g=>`<button type="button" data-album-page="${g.key}" aria-label="${safe(g.title)}"><img src="./village-art/${chapterArtwork[g.key]}.webp" alt=""></button>`).join('')}</nav>
  <div class="album-index village-open-book"><picture><source media="(max-width: 650px)" srcset="./village-art/open-mobile.webp"><img src="./village-art/open.webp" alt=""></picture>${groups.map(g=>{
@@ -401,15 +402,19 @@ function renderDecemberGroups(){
   return `<button class="album-collection" type="button" data-album-page="${g.key}" data-theme="${g.key}">
    <img class="village-chapter-art" src="./village-art/${chapterArtwork[g.key]}.webp" alt="">
    <span class="album-collection-name">${safe(g.title)}</span>
-   <span class="album-collection-count">${count} / ${g.entries.length} collected</span>
+   <span class="album-collection-count">${count} / ${g.entries.length} lights found</span>
 
   </button>`;
  }).join('')}</div>`:''}
- <div class="album-canvas" ${onIndex?'hidden':''}>${entries.map(x=>{
-  const show=(!selected||decGroupFor(x.c)===selected.key)&&matches(x);
-  return card(x.c,x.i,!show);
- }).join('')}</div>
- ${!onIndex&&!entries.some(x=>(!selected||decGroupFor(x.c)===selected.key)&&matches(x))?`<p class="album-empty">${filtered?'No stickers match these filters.':'No stickers in this collection.'}</p>`:''}`;
+ ${onIndex?'<p class="album-how-to">See one of these lights? Tap its sticker to mark it found. Each sticker is one light to look for.</p>':''}
+ ${groups.map(group=>{
+  const shown=group.entries.some(matches);
+  return `<section class="album-category" ${onIndex||!shown||(selected&&selected!==group)?'hidden':''}>
+   ${selected?'':`<h3>${safe(group.title)}</h3>`}
+   <div class="album-canvas">${group.entries.map(item=>card(item.c,item.i,!matches(item))).join('')}</div>
+  </section>`;
+ }).join('')}
+ ${!onIndex&&!entries.some(x=>(!selected||decGroupFor(x.c)===selected.key)&&matches(x))?`<p class="album-empty">${filtered?'No lights match these filters.':'No lights in this collection.'}</p>`:''}`;
 }
 $('huntBoard').addEventListener('click',e=>{
  const b=e.target.closest('[data-album-page]');
@@ -789,12 +794,14 @@ const photoAuth=()=>({'Authorization':'Bearer '+state.token});
 async function loadGallery(){
  if(waiting()||!state.photoMode||!room||!state.playerId||!state.token)return;
  try{
+  const token=state.token;
   const response=await fetch('/api/hunts/'+room+'/photos',{headers:photoAuth(),cache:'no-store'});
   const data=await response.json();if(!response.ok)throw Error(data.error||'Photo feed unavailable');
   const photos=Array.isArray(data.photos)?data.photos:[];
-  const signature=photos.map(p=>p.id+':'+p.shared).join('|');
+  if(token!==state.token)return;
+  const signature=photos.map(p=>p.id+':'+p.shared+':'+photoTeamName(p)).join('|');
   state.photos=photos;
-  if(signature!==state.photoSignature){
+  if(signature!==state.photoSignature||!$('familyPhotoFeed').hasChildNodes()){
    state.photoSignature=signature;
    for(const p of photos.filter(x=>x.playerId===state.playerId&&!x.shared)){
     if(state.photoUrls[p.id])continue;
@@ -804,16 +811,52 @@ async function loadGallery(){
   }
  }catch(e){errors(e.message)}
 }
+function photoTeamName(photo){
+ return state.leaders.find(team=>team.id===photo.playerId)?.nickname||photo.nickname;
+}
+function cluePhotos(index){
+ const night=activeNight(),clue=state.picks[index];
+ return state.photos.filter(photo=>photo.shared&&(
+  photo.nightId?photo.nightId===night?.id&&photo.clueIndex===index:
+  photo.clueIndex===(night?clue?.megaIndex:index)
+ )).sort((a,b)=>b.createdAt-a.createdAt);
+}
+function openClueAlbum(index){
+ const clue=state.picks[index];
+ if(!clue)return;
+ const night=activeNight();
+ const teams=night?state.nightLeaders[night.id]||[]:state.leaders;
+ const matching=cluePhotos(index);
+ const found=new Map(teams.filter(team=>team.finds?.includes(index)).map(team=>[team.id,team.nickname]));
+ if(night&&Number.isInteger(clue.megaIndex)){
+  for(const team of state.leaders.filter(team=>team.finds?.includes(clue.megaIndex)))found.set(team.id,team.nickname);
+ }
+ for(const photo of matching)if(!found.has(photo.playerId))found.set(photo.playerId,photoTeamName(photo));
+ if(state.found.has(index))found.set(state.playerId,state.leaders.find(team=>team.id===state.playerId)?.nickname||state.nickname);
+ $('clueAlbumTitle').textContent=clue.name;
+ $('clueAlbumTeams').textContent=found.size?'Found by '+[...found.values()].join(', '):'No teams have marked this light found yet.';
+ $('clueAlbumPhotos').innerHTML=matching.length?matching.map(photo=>`<figure><img src="${safe(photoUrl(photo.id))}" alt="Find shared by ${safe(photoTeamName(photo))}" loading="lazy"><figcaption>${safe(photoTeamName(photo))}</figcaption></figure>`).join(''):'<p>No photos shared for this light yet.</p>';
+ $('clueAlbumPhotos').scrollLeft=0;
+ $('clueAlbumDialog').showModal();
+}
+$('huntBoard').addEventListener('click',event=>{
+ const button=event.target.closest('[data-clue-album]');
+ if(button)openClueAlbum(Number(button.dataset.clueAlbum));
+});
+$('photoFeedAdd').onclick=()=>openPhotoCapture();
 function renderFeed(){
  const el=$('familyPhotoFeed');if(!el)return;
  const photos=state.photos.filter(p=>p.shared).sort((a,b)=>b.createdAt-a.createdAt);
+ $('photoFeedAdd').hidden=!state.playerId||!!state.hunt?.archived||!!state.hunt?.ended;
  $('photoFeedCount').textContent=photos.length+' shared';
  $('photoFeedExpand').hidden=photos.length<=8;
  $('photoFeedExpand').textContent=state.feedExpanded?'Show fewer':'See all '+photos.length;
  const visible=state.feedExpanded?photos:photos.slice(0,8);
  el.innerHTML=visible.length?visible.map(p=>{
    const name=p.clueName||state.megaPicks[p.clueIndex]?.name||state.picks[p.clueIndex]?.name||'Christmas light';
-   return `<button class="feed-card" type="button" data-photo-view="${safe(p.id)}"><img src="${safe(photoUrl(p.id))}" loading="lazy" alt="${safe(name)} shared by ${safe(p.nickname)}"><strong>${safe(name)}</strong><small>${safe(p.nickname)}</small></button>`;
+   const team=state.leaders.find(t=>t.id===p.playerId);
+   const who=photoTeamName(p),date=new Date(p.createdAt);
+   return `<article class="feed-post"><header>${teamIcon(team?.avatar)}<strong>${safe(who)}</strong><time datetime="${date.toISOString()}">${safe(date.toLocaleDateString(undefined,{month:'short',day:'numeric'}))}</time></header><button class="feed-card" type="button" data-photo-view="${safe(p.id)}"><img src="${safe(photoUrl(p.id))}" loading="lazy" alt="${safe(name)} shared by ${safe(who)}"></button><p>${safe(name)}</p></article>`;
  }).join(''):'<p class="muted">No shared photos yet. Be the first to share a find!</p>';
 }
 function photoEditorClose(){
@@ -892,7 +935,7 @@ $('huntBoard').addEventListener('click',e=>{
 $('familyPhotoFeed').addEventListener('click',e=>{
  const b=e.target.closest('[data-photo-view]');if(!b)return;
  const p=state.photos.find(x=>x.id===b.dataset.photoView);if(!p)return;
- $('photoViewerImg').src=photoUrl(p.id);$('photoViewerTitle').textContent=(p.clueName||state.megaPicks[p.clueIndex]?.name||state.picks[p.clueIndex]?.name||'Holiday lights')+' · '+p.nickname;
+ $('photoViewerImg').src=photoUrl(p.id);$('photoViewerTitle').textContent=(p.clueName||state.megaPicks[p.clueIndex]?.name||state.picks[p.clueIndex]?.name||'Holiday lights')+' · '+photoTeamName(p);
  $('photoViewer').hidden=false;
 });
 $('photoViewerClose').addEventListener('click',()=>{$('photoViewer').hidden=true;$('photoViewerImg').removeAttribute('src')});

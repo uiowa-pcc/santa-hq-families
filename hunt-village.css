@@ -115,3 +115,22 @@
   display:table;margin:2px auto;padding:1px 3px;border-radius:5px;background:#fffdf3e8;
  }
 }
+
+#huntBoard .album-category[hidden] { display:none; }
+#huntBoard .album-category { grid-column:1/-1; min-width:0; }
+#huntBoard .album-category h3 { margin:12px 8px 4px; color:#28543c; }
+.album-how-to { grid-column:1/-1; margin:6px 0; color:#28543c; }
+.clue-album-link { border:0; background:none; color:#28543c; text-decoration:underline; min-height:32px; }
+#familyPhotoFeed { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr)); gap:12px; }
+.feed-post { background:#fff; border:1px solid #dce9df; border-radius:14px; overflow:hidden; }
+.feed-post header { display:flex; align-items:center; gap:6px; padding:10px; }
+.feed-post time { margin-left:auto; font-size:.8em; color:#50685e; }
+.feed-post p { margin:8px 10px 12px; font-weight:700; }
+#familyPhotoFeed .feed-post .feed-card { width:100%; border:0; border-radius:0; padding:0; }
+#familyPhotoFeed .feed-post .feed-card img { display:block; width:100%; height:auto; aspect-ratio:4/3; object-fit:cover; }
+#clueAlbumDialog { width:min(92%,620px); border:1px solid #e6c9ce; border-radius:18px; background:#fffaf7; color:#28543c; padding:18px; }
+#clueAlbumDialog::backdrop { background:#16282388; }
+#clueAlbumPhotos { display:flex; gap:12px; overflow-x:auto; padding:4px 0 12px; scroll-snap-type:x proximity; }
+#clueAlbumPhotos figure { flex:0 0 min(85%,360px); margin:0; scroll-snap-align:start; }
+#clueAlbumPhotos img { display:block; width:100%; aspect-ratio:4/3; object-fit:contain; background:#f4ede8; border-radius:10px; }
+#clueAlbumPhotos figcaption { padding-top:6px; font-weight:700; }

@@ -755,7 +755,7 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
       const leaders=(rows.results||[]).map(p=>{
         let found=[];try{found=JSON.parse(p.found_json||'[]')}catch{}
         const score=Array.isArray(found)?new Set(found.filter(n=>Number.isInteger(n)&&n>=0&&n<maximum)).size:0;
-        return {id:p.id,...display(p.id,p.nickname),score,finishedAt:p.finished_at||null,updatedAt:p.updated_at};
+        return {id:p.id,...display(p.id,p.nickname),score,...(authPlayer?{finds:safeFound(p.found_json,maximum)}:{}),finishedAt:p.finished_at||null,updatedAt:p.updated_at};
       }).sort((a,b)=>b.score-a.score||(a.finishedAt||Infinity)-(b.finishedAt||Infinity)||a.updatedAt-b.updatedAt);
       let nights=[],nightLeaders={},myProgress=null,access=null,teamProfile=null;
       if(publicHuntMode(room)==='mega'){
@@ -763,7 +763,7 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
           await ensureHuntHQTables(db);
           nights=await listNights(huntId);
           const progress=await db.prepare(`SELECT n.id AS night_id,p.player_id,p.found_json,hp.nickname,hp.updated_at FROM hunt_night_progress p JOIN hunt_nights n ON n.id=p.night_id JOIN hunt_players hp ON hp.id=p.player_id WHERE n.hunt_id=?`).bind(huntId).all();
-          for(const row of progress.results||[]){(nightLeaders[row.night_id]??=[]).push({id:row.player_id,...display(row.player_id,row.nickname),score:safeFound(row.found_json,8).length,updatedAt:row.updated_at})}
+          for(const row of progress.results||[]){(nightLeaders[row.night_id]??=[]).push({id:row.player_id,...display(row.player_id,row.nickname),score:safeFound(row.found_json,8).length,...(authPlayer?{finds:safeFound(row.found_json,8)}:{}),updatedAt:row.updated_at})}
           for(const rows of Object.values(nightLeaders))rows.sort((a,b)=>b.score-a.score||a.updatedAt-b.updatedAt);
         }catch(e){console.error('Hunt HQ migration unavailable:',e.message)}
       }

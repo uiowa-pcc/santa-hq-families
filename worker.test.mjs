@@ -210,6 +210,8 @@ assert.equal(publicStandings.leaders.length,1);
 assert.equal(publicStandings.leaders[0].nickname,team.name);
 assert.equal(publicStandings.leaders[0].avatar,team.avatar);
 assert.equal(publicStandings.teamProfile,null);
+assert.equal(publicStandings.leaders[0].finds,undefined);
+assert.deepEqual(fresh.data.leaders[0].finds,[0,1]);
 assert.deepEqual(publicStandings.leaders[0].members,[]);
 const otherTeam=await competitor('/join',{nickname:'Other Team',pin:'3185'});
 assert.equal(otherTeam.status,200);
