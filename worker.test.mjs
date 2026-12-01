@@ -232,6 +232,7 @@ console.log('PASS: Team Profile preserves identity and finds, resumes via PIN, a
  env.MEDIA={put:async(key,body)=>objects.set(key,body),get:async key=>objects.has(key)?{body:objects.get(key)}:null,delete:async key=>objects.delete(key)};
  const result=await api('/api/hunts',{mode:'mega',title:'Team photo regression',photoMode:true},owner.token);
  const route='/api/hunts/'+result.data.hunt.id;
+
  const jsonHeaders={Origin:BASE,'Content-Type':'application/json'};
  const join=async(nickname)=>await (await worker.fetch(new Request(BASE+route+'/join',{method:'POST',headers:jsonHeaders,body:JSON.stringify({nickname,pin:'7582'})}),env)).json();
  const team=await join('Photo Team'),other=await join('Other Photo Team');
@@ -241,7 +242,14 @@ console.log('PASS: Team Profile preserves identity and finds, resumes via PIN, a
  const upload=await worker.fetch(new Request(BASE+route+'/photos/upload',{method:'POST',headers:{Origin:BASE,Authorization:'Bearer '+team.playerToken},body:form}),env);
  assert.equal(upload.status,200,await upload.clone().text());
  const {photoId}=await upload.json();
- const read=async(path)=>worker.fetch(new Request(BASE+route+path),env);
+ const existingTables=['users','households','records','hunts','hunt_players','hunt_access','hunt_access_tokens','hunt_team_photos'];
+ const snapshot=()=>existingTables.map(table=>sql.prepare('SELECT * FROM '+table+' ORDER BY rowid').all());
+ const existing=snapshot(),existingObjects=[...objects.keys()];
+ for(let i=0;i<2;i++)sql.exec(readFileSync(path.join(root,'0008_christmas_moments.sql'),'utf8'));
+ assert.deepEqual(snapshot(),existing);
+ assert.deepEqual([...objects.keys()],existingObjects);
+
+ const read=async(path)=>worker.fetch(new Request(BASE+route+path,{headers:{Authorization:'Bearer '+team.playerToken}}),env);
  assert.equal((await (await read('/photos')).json()).photos[0].teamPhoto,true);
  assert.equal((await read('/photos/file/'+photoId)).status,200);
  assert.equal((await (await read('')).json()).leaders.find(row=>row.id===team.playerId).score,0);
@@ -249,5 +257,64 @@ console.log('PASS: Team Profile preserves identity and finds, resumes via PIN, a
  assert.equal((await remove(other)).status,403);
  assert.equal((await remove(team)).status,200);
  assert.equal((await read('/photos/file/'+photoId)).status,404);
+ const send=async(path,token,body=null)=>worker.fetch(new Request(BASE+route+path,{method:body?'POST':'GET',headers:{Origin:BASE,...(token?{Authorization:'Bearer '+token}:{}),...(body&&!(body instanceof FormData)?{'Content-Type':'application/json'}:{})},body:body?(body instanceof FormData?body:JSON.stringify(body)):undefined}),env);
+ assert.equal((await send('/photos',null)).status,401);
+ assert.equal((await send('/moments',null)).status,401);
+ const moment=new FormData();
+ moment.append('caption','Cookie decorating');
+ for(let i=0;i<2;i++)moment.append('photos',new Blob([new Uint8Array([255,216,255,217])],{type:'image/jpeg'}),'cookies.jpg');
+ const created=await send('/moments/create',team.playerToken,moment);
+ assert.equal(created.status,201,await created.clone().text());
+ const post=(await created.json()).id;
+ assert.equal((await send('/moments/edit',other.playerToken,{post,caption:'Wrong team'})).status,404);
+ assert.equal((await send('/moments/react',other.playerToken,{post,reaction:'heart',active:true})).status,200);
+ assert.equal((await send('/moments/react',other.playerToken,{post,reaction:'heart',active:true})).status,200);
+ assert.equal((await send('/moments/comment',other.playerToken,{post,text:'Looks fun!'})).status,200);
+ const progress=(add,remove)=>send('/progress',team.playerToken,{playerToken:team.playerToken,add,remove});
+ assert.equal((await progress([0,1],[])).status,200);
+ assert.equal((await progress([0],[])).status,200);
+ const initialFeed=await (await send('/moments',other.playerToken)).json();
+ assert.equal(initialFeed.finds.length,2);
+ const recap=initialFeed.finds[0].post_key;
+ assert.equal((await progress([],[0])).status,200);
+ assert.equal((await progress([2],[])).status,200);
+ const resumed=await send('/resume',null,{nickname:'Photo Team',pin:'7582'});
+ const resumedToken=(await resumed.json()).playerToken;
+ const refreshed=await (await send('/moments',resumedToken)).json();
+ assert.deepEqual(refreshed.finds.map(item=>item.clue).sort(),[1,2]);
+ assert(refreshed.finds.every(item=>item.post_key===recap));
+ assert.equal(refreshed.moments[0].caption,'Cookie decorating');
+ assert.equal(refreshed.media.length,2);
+ assert.equal(refreshed.reactions.length,1);
+ assert.equal(refreshed.comments[0].text,'Looks fun!');
+ const file='/moments/media/'+refreshed.media[0].id;
+ assert.equal((await send(file,null)).status,401);
+ assert.equal((await send(file,other.playerToken)).status,200);
+ const otherRoom=await api('/api/hunts',{mode:'mega',title:'Other competition'},owner.token);
+ const wrong=await worker.fetch(new Request(BASE+'/api/hunts/'+otherRoom.data.hunt.id+'/moments',{headers:{Authorization:'Bearer '+team.playerToken}}),env);
+ assert.equal(wrong.status,401);
+ assert.equal((await send('/moments/delete-comment',team.playerToken,{id:refreshed.comments[0].id})).status,404);
+ const moderator=await worker.fetch(new Request(BASE+route+'/moments/delete-comment',{method:'POST',headers:{...jsonHeaders,Cookie:'__Host-santa_session='+owner.token,Authorization:'Bearer '+team.playerToken},body:JSON.stringify({id:refreshed.comments[0].id})}),env);
+ assert.equal(moderator.status,200,await moderator.text());
+
+ assert.equal((await send('/moments/delete',team.playerToken,{post})).status,200);
+ assert.equal((await send(file,other.playerToken)).status,404);
+ const challenge=await api(route+'/nights',{theme:'neighborhood'},owner.token);
+ assert.equal(challenge.status,200,JSON.stringify(challenge));
+ const night=challenge.data.night;
+ const index=night.clues.findIndex(clue=>Number.isInteger(clue.megaIndex)&&![1,2].includes(clue.megaIndex));
+ assert(index>=0);
+ const megaIndex=night.clues[index].megaIndex;
+ const themed=(add,remove)=>send('/nights/'+night.id+'/progress',team.playerToken,{playerToken:team.playerToken,add,remove});
+ assert.equal((await themed([index],[])).status,200);
+ assert.equal((await progress([megaIndex],[])).status,200);
+ const countTracked=async()=> (await (await send('/moments',resumedToken)).json()).finds.length;
+ assert.equal(await countTracked(),3);
+ assert.equal((await progress([],[megaIndex])).status,200);
+ assert.equal(await countTracked(),3);
+ assert.equal((await themed([],[index])).status,200);
+ assert.equal(await countTracked(),2);
+
+ console.log('PASS: private Moments, multi-photo posts, reactions, comments, cross-device PIN resume and undo-safe recap totals.');
  console.log('PASS: team photo feed posting and owner-only removal leave scores unchanged.');
 }

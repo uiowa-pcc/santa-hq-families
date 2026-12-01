@@ -28,7 +28,7 @@ websiteFiles.push('christmas-planner.css', ...['gingerbread','lights','skates','
 websiteFiles.push('item-thumbnails.js', ...(await readdir('thumbnail-art')).filter(name => /^[a-z-]+\.webp$/.test(name)).map(name => 'thumbnail-art/' + name));
 websiteFiles.push('family-guide-data.js', 'family-guide-view.js', 'family-guide.css', 'guide-fonts/outfit-latin-wght-normal.woff2', 'guide-fonts/dm-sans-latin-wght-normal.woff2');
 websiteFiles.push('kids.html','kid-playsets.js','kid-village.js','kid-village.css',...(await readdir('kid-art')).filter(name=>/^[a-z-]+\.(?:webp|svg)$/.test(name)).map(name=>'kid-art/'+name));
-websiteFiles.push('hunt-print.html', 'hunt-print.js');
+websiteFiles.push('hunt-print.html', 'hunt-print.js','hunt-moments.css','hunt-moments.js');
 websiteFiles.push('mega-hunt-picker-upgrade.js');
 for (const file of websiteFiles) {
   const destination = join('public', file);
@@ -44,7 +44,7 @@ for (const file of websiteFiles) {
 }
 
 // The SQL file was uploaded to the root; put a copy where Wrangler expects it.
-for (const migration of ['0001_multifamily.sql', '0002_account_security.sql', '0003_shared_hunts.sql', '0004_hunt_photos.sql', '0005_hunt_hq.sql', '0006_hunt_collections.sql', '0007_kid_sessions.sql']) {
+for (const migration of ['0001_multifamily.sql', '0002_account_security.sql', '0003_shared_hunts.sql', '0004_hunt_photos.sql', '0005_hunt_hq.sql', '0006_hunt_collections.sql', '0007_kid_sessions.sql','0008_christmas_moments.sql']) {
   if (await exists(migration)) {
     await mkdir('migrations', { recursive: true });
     await copyFile(migration, join('migrations', migration));

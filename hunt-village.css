@@ -57,7 +57,7 @@
 .village-chapter-tabs button:nth-child(3n+2){background:#c5eadd}
 .village-chapter-tabs button:nth-child(3n){background:#ceeafb}
 .village-chapter-tabs img {width:32px;height:32px;object-fit:contain}
-.album-game .village-open-book {max-width:860px;width:100%;margin:auto;position:relative;isolation:isolate;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:1fr;aspect-ratio:462/401;gap:0 7%;padding:10% 9% 26%;border:0;background:none;box-shadow:none}
+.album-game .village-open-book {max-width:860px;width:100%;margin:auto;position:relative;isolation:isolate;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:1fr;aspect-ratio:462/401;gap:0 7%;padding:10% 9% 26%;border:0;background:#fff8ef;box-shadow:none}
 .village-open-book picture {position:absolute;inset:0;z-index:-1}
 .village-open-book picture img {width:100%;height:100%;object-fit:fill}
 .album-game .village-open-book .album-collection {background:none;border:0;box-shadow:none;padding:0;min-height:44px;align-self:center;display:grid;grid-template-columns:45% 1fr;grid-template-rows:auto auto;align-items:end;gap:2px 7px}

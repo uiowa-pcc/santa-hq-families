@@ -1,3 +1,4 @@
+import { handleMoments } from "./hunt-moments-api.js";
 import { handleKids, retireKidsSession, kidToken } from "./kid-api.js";
 import { projectGuide } from "./family-guide-data.js";
 /** Santa HQ — shared website, private household accounts. Deploy with wrangler.json and a NEW D1. */
@@ -303,7 +304,7 @@ async function handleApi(request,env,url){
   if(method==='POST'){
     // Cookie-authenticated writes must originate from THIS website; no cross-origin credential APIs.
     if(request.headers.get('Origin')!==url.origin)return error('Origin check failed.',403);
-    if(path!=='/api/private/media'&&path!=='/api/kids/media-message'&&!/^\/api\/hunts\/[a-f0-9]{32}\/photos\/upload$/.test(path)&&!(request.headers.get('Content-Type')||'').startsWith('application/json'))return error('JSON required.',415);
+    if(path!=='/api/private/media'&&path!=='/api/kids/media-message'&&!/^\/api\/hunts\/[a-f0-9]{32}\/photos\/upload$/.test(path)&&!/^\/api\/hunts\/[a-f0-9]{32}\/moments\/create$/.test(path)&&!(request.headers.get('Content-Type')||'').startsWith('application/json'))return error('JSON required.',415);
   }
   const ip=request.headers.get('CF-Connecting-IP')||'local';
   if(path.startsWith('/api/kids/'))return handleKids(request,env,url,{json,error,session,digest,hex,bytes,bodyJSON,profile,id,guardLimit,expireCookie,uploadMailMedia,ip});
@@ -647,7 +648,7 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
       let existingTables;
       try{
         const schema=await db.prepare(`SELECT name FROM sqlite_master WHERE type=? AND name IN
-          ('hunt_photos','hunt_night_photos','hunt_night_progress','hunt_direct_progress','hunt_nights','hunt_players','hunt_collections','hunt_access','hunt_access_tokens')`).bind('table').all();
+          ('hunt_photos','hunt_night_photos','hunt_night_progress','hunt_direct_progress','hunt_nights','hunt_players','hunt_collections','hunt_access','hunt_access_tokens','hunt_team_photos','hunt_moments','hunt_moment_media','hunt_moment_finds','hunt_moment_comments','hunt_moment_reactions')`).bind('table').all();
         existingTables=new Set((schema.results||[]).map(x=>x.name));
       }catch(e){console.error('Hunt deletion schema lookup failed:',e);
         return error('Could not check the hunt database. The hunt has not been deleted. Please try again.',503)}
@@ -696,6 +697,8 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
       // In Cloudflare D1, batch() runs all statements in one transaction.
       const statements=[];
       const add=(table,sql,...args)=>{if(existingTables.has(table))statements.push(db.prepare(sql).bind(...args))};
+      add('hunt_moment_media','DELETE FROM hunt_moment_media WHERE moment_id IN (SELECT id FROM hunt_moments WHERE hunt_id=?)',huntId);
+      for(const table of ['hunt_moments','hunt_moment_finds','hunt_moment_comments','hunt_moment_reactions','hunt_team_photos'])add(table,`DELETE FROM ${table} WHERE hunt_id=?`,huntId);
       add('hunt_night_photos','DELETE FROM hunt_night_photos WHERE hunt_id=?',huntId);
       add('hunt_night_progress','DELETE FROM hunt_night_progress WHERE night_id IN (SELECT id FROM hunt_nights WHERE hunt_id=?)',huntId);
       add('hunt_direct_progress','DELETE FROM hunt_direct_progress WHERE player_id IN (SELECT id FROM hunt_players WHERE hunt_id=?)',huntId);
@@ -757,7 +760,7 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
         const score=Array.isArray(found)?new Set(found.filter(n=>Number.isInteger(n)&&n>=0&&n<maximum)).size:0;
         return {id:p.id,...display(p.id,p.nickname),score,...(authPlayer?{finds:safeFound(p.found_json,maximum)}:{}),finishedAt:p.finished_at||null,updatedAt:p.updated_at};
       }).sort((a,b)=>b.score-a.score||(a.finishedAt||Infinity)-(b.finishedAt||Infinity)||a.updatedAt-b.updatedAt);
-      let nights=[],nightLeaders={},myProgress=null,access=null,teamProfile=null;
+      let nights=[],nightLeaders={},myProgress=null,access=null,teamProfile=null,momentsActivity=0;
       if(publicHuntMode(room)==='mega'){
         try{
           await ensureHuntHQTables(db);
@@ -768,6 +771,15 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
         }catch(e){console.error('Hunt HQ migration unavailable:',e.message)}
       }
       if(authPlayer){
+        if(collection?.play_mode!=='solo'){
+          try{
+            const activity=await db.prepare(`SELECT MAX(latest) AS latest FROM (
+              SELECT MAX(created_at) AS latest FROM hunt_moments WHERE hunt_id=? AND player_id<>?
+              UNION ALL SELECT MAX(found_at) FROM hunt_moment_finds WHERE hunt_id=? AND player_id<>?
+            )`).bind(huntId,authPlayer.id,huntId,authPlayer.id).first();
+            momentsActivity=activity?.latest||0;
+          }catch(e){if(!/no such table/.test(e.message))throw e}
+        }
         const team=profiles.get(authPlayer.id);
         teamProfile=team?{name:team.team_name,avatar:team.avatar,...teamRoster(team)}:{name:'',members:[],avatar:'',shareMembers:false};
         const own=await db.prepare('SELECT found_json FROM hunt_players WHERE id=? AND hunt_id=?').bind(authPlayer.id,huntId).first();
@@ -785,7 +797,7 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
         access={pinSet:!!profile,accountLinked:!!profile?.user_id,adventure:profile?.adventure_json?JSON.parse(profile.adventure_json):null,completions:profile?JSON.parse(profile.completion_json||'{}'):{}};
         myProgress={found:safeFound(own?.found_json||'[]',huntClueCount(room,collection)),direct:safeFound(direct,huntClueCount(room,collection)),nights:nightFound};
       }
-      return json({hunt:huntPublic(room,collection),awards:megaEnded(room,now)&&collection?.play_mode!=='solo'?finaleAwards(room,(rows.results||[]).map(p=>({...p,...display(p.id,p.nickname)}))):[],leaders:collection?.play_mode==='solo'?[]:leaders,nights,nightLeaders:collection?.play_mode==='solo'?{}:nightLeaders,myProgress,access,teamProfile});
+      return json({hunt:huntPublic(room,collection),awards:megaEnded(room,now)&&collection?.play_mode!=='solo'?finaleAwards(room,(rows.results||[]).map(p=>({...p,...display(p.id,p.nickname)}))):[],leaders:collection?.play_mode==='solo'?[]:leaders,nights,nightLeaders:collection?.play_mode==='solo'?{}:nightLeaders,myProgress,access,teamProfile,momentsActivity});
     }
     if(method==='POST'&&['resume','account','access','adventure'].includes(action)){
       await ensureHuntAccess();
@@ -931,6 +943,24 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
   }
   // Photo Hunt is capability-link based: guest player tokens grant rights to THEIR
   // own photos, not parent-account gifts, mail, or anyone else's private photos.
+  const momentsRoute=path.match(/^\/api\/hunts\/([a-f0-9]{32})\/moments(?:\/(create|edit|delete|comment|delete-comment|react|media)(?:\/([a-f0-9-]{36}))?)?$/);
+  if(momentsRoute){
+    const [,huntId,action='',mediaId]=momentsRoute;
+    const player=await huntPlayer(huntId,request.headers.get('Authorization'));
+    if(!player)return error('Sign in to your hunt team to open Christmas Moments.',401);
+    const hunt=await db.prepare('SELECT * FROM hunts WHERE id=?').bind(huntId).first();
+    if(!hunt)return error('Hunt unavailable.',404);
+    const collection=await collectionFor(huntId);
+    if(collection?.play_mode==='solo')return error('Christmas Moments is for shared competitions.',404);
+    const owner=await session(request,db);
+    const moderator=owner?.household_id===hunt.household_id&&owner?.role==='owner';
+    try{
+      return await handleMoments(request,env,{hunt,player,moderator,action,mediaId,json,error,id,bodyJSON,guardLimit,closed:!!collection?.archived_at});
+    }catch(e){
+      if(/no such table.*hunt_moment/.test(e.message))return error('Christmas Moments setup is pending.',503);
+      throw e;
+    }
+  }
   const pMatch=path.match(/^\/api\/hunts\/([a-f0-9]{32})\/photos(?:\/(upload|visibility|delete|file)(?:\/([a-f0-9-]{36}))?)?$/);
   if(pMatch){
     const huntId=pMatch[1],action=pMatch[2]||'list',photoId=pMatch[3]||'',now=Date.now();
@@ -939,6 +969,7 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
     if(!room||(!allowChanges(room,collection,now)&&!collection?.archived_at&&!megaEnded(room,now)))return error('This hunt has expired or is unavailable.',404);
     if(!huntOptions(room).photoMode)return error('This hunt does not allow photo submissions.',403);
     const token=request.headers.get('Authorization')||'',player=await huntPlayer(huntId,token);
+    if(!player)return error('Sign in to your hunt team to open photos.',401);
     if(publicHuntMode(room)==='mega')await ensureHuntHQTables(db);
     await db.prepare(`CREATE TABLE IF NOT EXISTS hunt_team_photos (
       id TEXT PRIMARY KEY,hunt_id TEXT NOT NULL REFERENCES hunts(id) ON DELETE CASCADE,
