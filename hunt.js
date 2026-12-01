@@ -246,11 +246,15 @@ function updateCountdown(){
  }
 }
 let megaView='play',megaInitialized=false,decSearch='';
+const huntViewScroll=new Map();
 function setMegaView(view){
  const button=document.querySelector(`#megaMenu [data-mega-view="${view}"]`);
  if(!button||button.hidden)view='play';
+ const switching=megaView!==view;
+ if(switching)huntViewScroll.set(megaView,window.scrollY);
  megaView=view;document.body.dataset.megaView=view;
  window.huntMoments?.visibilityChanged();
+ if(switching)window.scrollTo(0,huntViewScroll.get(view)??0);
  document.querySelectorAll('#megaMenu button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.megaView===view)));
 }
 $('megaMenu').addEventListener('click',e=>{const b=e.target.closest('[data-mega-view]');if(b)setMegaView(b.dataset.megaView)});
@@ -274,6 +278,7 @@ function renderHuntNav(){
 }
 function switchNight(id,updateURL=true){
  if(id&&!state.nights.some(n=>n.id===id))return;
+ if(state.pendingFile&&id!==state.activeNightId){$('photoUploadStatus').textContent='Save or cancel your photo before switching hunts.';$('photoComposer').scrollIntoView({block:'nearest'});return}
  state.activeNightId=id;if(id)state.personalActive=false;
  const night=activeNight();
  if(night){
@@ -884,7 +889,7 @@ function renderFeed(){
  }).join(''):'<p class="muted">No shared photos yet. Be the first to share a find!</p>';
 }
 function photoEditorClose(){
- $('photoComposer').hidden=true;state.pendingFile=null;state.pendingIndex=null;state.crossCandidates=[];$('otherHuntChoices').innerHTML='';$('otherHuntChoices').hidden=true;
+ $('photoComposer').hidden=true;state.pendingFile=null;state.pendingPhotoBlob=null;state.pendingIndex=null;state.crossCandidates=[];$('otherHuntChoices').innerHTML='';$('otherHuntChoices').hidden=true;
  const preview=$('photoPreview');if(preview.dataset.objectUrl){URL.revokeObjectURL(preview.dataset.objectUrl);delete preview.dataset.objectUrl}preview.removeAttribute('src');
  $('photoCapture').value='';
 }
@@ -909,29 +914,39 @@ async function resizeForHunt(file){
   return blob; // Redrawing via canvas strips the source image's EXIF/GPS metadata.
  }finally{URL.revokeObjectURL(object)}
 }
+function sendHuntPhoto(url,form,report){
+ return new Promise((resolve,reject)=>{
+  const xhr=new XMLHttpRequest();
+  xhr.open('POST',url);xhr.timeout=60000;xhr.responseType='json';
+  xhr.setRequestHeader('Authorization',photoAuth().Authorization);
+  xhr.upload.onprogress=event=>{if(event.lengthComputable)report(Math.min(100,Math.round(event.loaded/event.total*100)))};
+  xhr.onload=()=>xhr.status>=200&&xhr.status<300?resolve(xhr.response):reject(Error(xhr.response?.error||'Could not upload the photo.'));
+  xhr.onerror=xhr.ontimeout=()=>reject(Error('The upload was interrupted. Your photo is still here. Try again when you have a connection.'));
+  xhr.send(form);
+ });
+}
 async function uploadPhoto(){
  if(state.hunt?.archived){errors('This hunt has ended. New finds are closed.');return;}
  if(state.photoBusy||!state.pendingFile)return;
  const index=Number($('photoClueSelect').value);
  if(!state.pendingTeamPhoto&&(!Number.isInteger(index)||index<0||index>=state.picks.length)){errors('Select the clue you photographed.');return}
- state.photoBusy=true;$('photoSave').disabled=true;$('photoSave').textContent='Saving photo…';
+ state.photoBusy=true;$('photoSave').disabled=true;$('photoCancel').disabled=true;$('photoUploadStatus').textContent='Preparing photo…';
  try{
-  const blob=await resizeForHunt(state.pendingFile);
+  const blob=state.pendingPhotoBlob??=await resizeForHunt(state.pendingFile);
   if(state.pendingTeamPhoto){
    const form=new FormData();form.append('photo',blob,'team-photo.jpg');form.append('teamPhoto','1');
-   const response=await fetch('/api/hunts/'+room+'/photos/upload',{method:'POST',headers:photoAuth(),body:form});
-   const data=await response.json();if(!response.ok)throw Error(data.error||'Could not share team photo');
-   photoEditorClose();await loadGallery();return;
+   await sendHuntPhoto('/api/hunts/'+room+'/photos/upload',form,percent=>$('photoUploadStatus').textContent=percent===100?'Saving team photo…':'Uploading · '+percent+'%');
+   photoEditorClose();$('photoActionStatus').textContent='Team photo shared.';await loadGallery();return;
   }
 
   const also=state.crossCandidates.filter((c,i)=>$('otherHuntChoices').querySelector('[data-cross-index="'+i+'"]')?.checked);
   const sharedWithOther=$('photoShare').checked;
   const form=new FormData();form.append('photo',blob,'hunt-photo.jpg');const night=activeNight(),megaIndex=night?state.picks[index]?.megaIndex:null;form.append('clueIndex',String(Number.isInteger(megaIndex)?megaIndex:index));if(night&&!Number.isInteger(megaIndex))form.append('nightId',night.id);form.append('shared',$('photoShare').checked?'1':'0');
-  const r=await fetch('/api/hunts/'+room+'/photos/upload',{method:'POST',headers:photoAuth(),body:form});const data=await r.json();if(!r.ok)throw Error(data.error||'Could not upload photo');
-  queueProgress([index],[]);state.found.add(index);if(activeNight())state.nightFound[state.activeNightId]=[...state.found];else{state.directFound.add(index);state.megaFound.add(index)}store();photoEditorClose();renderBoard();await sendProgress();await loadGallery();
+  await sendHuntPhoto('/api/hunts/'+room+'/photos/upload',form,percent=>$('photoUploadStatus').textContent=percent===100?'Saving your find…':'Uploading · '+percent+'%');
+  queueProgress([index],[]);state.found.add(index);if(activeNight())state.nightFound[state.activeNightId]=[...state.found];else{state.directFound.add(index);state.megaFound.add(index)}store();photoEditorClose();$('photoActionStatus').textContent=sharedWithOther?'Photo shared with your competition.':'Photo saved privately.';renderBoard();await sendProgress();await loadGallery();
   const unsuccessful=[];for(const item of also){try{await uploadToOtherHunt(item,blob,sharedWithOther)}catch(e){unsuccessful.push(item.target.title+': '+e.message)}}
   errors(unsuccessful.length?'Saved in this hunt, but '+unsuccessful.join(' · '):'');
- }catch(e){errors(e.message)}finally{state.photoBusy=false;$('photoSave').disabled=false;$('photoSave').textContent='Save this find'}
+ }catch(e){$('photoUploadStatus').textContent=e.message;$('photoSave').textContent='Try again'}finally{state.photoBusy=false;$('photoSave').disabled=false;$('photoCancel').disabled=false}
 }
 async function changePhoto(id,operation){
  const row=state.photos.find(p=>p.id===id&&p.playerId===state.playerId);if(!row)return;
@@ -947,7 +962,9 @@ async function changePhoto(id,operation){
 $('photoTakeBtn').addEventListener('click',()=>openPhotoCapture());
 $('photoCapture').addEventListener('change',e=>{
  const f=e.target.files?.[0];if(!f)return;
- state.pendingFile=f;
+ state.pendingFile=f;state.pendingPhotoBlob=null;
+ $('photoUploadStatus').textContent='';$('photoActionStatus').textContent='';
+ const previous=$('photoPreview').dataset.objectUrl;if(previous)URL.revokeObjectURL(previous);
  const select=$('photoClueSelect');select.innerHTML=personalIndices().map(i=>`<option value="${i}">${safe(state.picks[i].name)}</option>`).join('');
  select.value=String(state.pendingIndex===null?personalIndices()[0]:state.pendingIndex);
  $('photoClueLabel').hidden=state.pendingTeamPhoto;
@@ -1019,7 +1036,7 @@ $('resetBtn').addEventListener('click',()=>{if(waiting()||state.hunt?.archived||
 $('printBtn').addEventListener('click',()=>window.print());
 $('shareBtn').addEventListener('click',async()=>{const url=room?location.origin+location.pathname+'#room='+room:location.href;try{if(navigator.share){await navigator.share({title:'Santa HQ Christmas lights hunt',url,text:'Join our Christmas lights hunt!'});return}await navigator.clipboard.writeText(url);$('shareBtn').textContent='Link copied!';setTimeout(()=>$('shareBtn').textContent='Share hunt',2200)}catch(e){if(e.name!=='AbortError')prompt('Copy the hunt link:',url)}});
 window.addEventListener('online',()=>{if(room){sendProgress();refresh()}});
-window.mountHuntMoments?.({$,state,room,safe,slugFor,coordinatedFinds,teamIcon,photoUrl,photoAuth,loadGallery,setMegaView,waiting,openPhotoCapture,changePhoto,resizeForHunt});
+window.mountHuntMoments?.({$,state,room,safe,slugFor,coordinatedFinds,teamIcon,photoUrl,photoAuth,loadGallery,setMegaView,waiting,openPhotoCapture,changePhoto,resizeForHunt,sendHuntPhoto});
 init();
 })();
 

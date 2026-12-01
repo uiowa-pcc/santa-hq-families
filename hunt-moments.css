@@ -72,3 +72,8 @@
 #teamWelcome p{margin:0}
 
 .moments-find-action { display:inline-flex;align-items:center;gap:6px;margin-top:6px;min-height:44px; }
+.moments-new{display:block;margin:4px auto 8px}
+.moments-new[hidden]{display:none}
+.moments-upload-preview{display:flex;gap:6px;overflow:auto;margin:6px 0}
+.moments-upload-preview img{width:68px;height:68px;object-fit:cover;border-radius:8px}
+.moments-gallery{padding-top:max(12px,env(safe-area-inset-top));padding-bottom:max(12px,env(safe-area-inset-bottom))}

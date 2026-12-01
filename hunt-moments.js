@@ -1,5 +1,5 @@
 /* Christmas Moments uses the existing hunt session and media, with no separate account. */
-window.mountHuntMoments=({$,state,room,safe,slugFor,coordinatedFinds,teamIcon,photoUrl,photoAuth,loadGallery,setMegaView,waiting,openPhotoCapture,changePhoto,resizeForHunt}) => {
+window.mountHuntMoments=({$,state,room,safe,slugFor,coordinatedFinds,teamIcon,photoUrl,photoAuth,loadGallery,setMegaView,waiting,openPhotoCapture,changePhoto,resizeForHunt,sendHuntPhoto}) => {
  const panel=$('photoFeedPanel'),dialog=$('momentsDialog'),gallery=$('momentsGallery');
  const host=document.createElement('div');
  host.className='moments';
@@ -103,7 +103,7 @@ window.mountHuntMoments=({$,state,room,safe,slugFor,coordinatedFinds,teamIcon,ph
  };
  $('momentsEntryOpen').onclick=()=>{
   if(state.hunt.mode==='mega')setMegaView('photos');
-  panel.scrollIntoView({block:'start'});
+  else panel.scrollIntoView({block:'start'});
   void refresh(true);
  };
  function latestTeams(posts){
@@ -131,22 +131,76 @@ window.mountHuntMoments=({$,state,room,safe,slugFor,coordinatedFinds,teamIcon,ph
   if(!teamId)return `<div class="moments-team-list">${latestTeams(posts).map(id=>`<div>${teamIcon(team(id).avatar)}${teamButton(id)}</div>`).join('')}</div>`;
   const profile=team(teamId),selected=posts.filter(p=>p.team===teamId),unique=new Map();
   selected.flatMap(p=>p.finds||[]).filter(f=>['rare','legendary'].includes(f.tier)).forEach(f=>unique.set(f.ref,f));
-  return `<button class="moments-text" type="button" data-mom-tab="teams">‹ All teams</button><div class="moments-scrapbook">${teamIcon(profile.avatar)}<h3>${safe(profile.nickname)}</h3>${profile.members?.length?`<p>${profile.members.map(safe).join(', ')}</p>`:''}<small>${profile.score||0} lights found</small></div>
+  return `<button class="moments-text" type="button" data-mom-team-back>‹ ${profileOrigin?.tab==='feed'?'Feed':profileOrigin?.tab==='albums'?'Albums':'All teams'}</button><div class="moments-scrapbook">${teamIcon(profile.avatar)}<h3>${safe(profile.nickname)}</h3>${profile.members?.length?`<p>${profile.members.map(safe).join(', ')}</p>`:''}<small>${profile.score||0} lights found</small></div>
    ${unique.size?`<div class="moments-stickers"><small>Notable discoveries</small><div>${[...unique.values()].map(sticker).join('')}</div></div>`:''}${selected.map(postMarkup).join('')||'<p>No moments yet.</p>'}`;
  }
  function emptyFeed(){
   return `<section class="moments-first"><img src="./peppermint-art/calendar-and-cocoa.webp" alt=""><div><h3>Start the Christmas scrapbook</h3><p>Cookie night, matching pajamas, or your first outing. Share a moment with your competition. When you start checking off lights, your team’s nightly recap starts here too.</p>${data.closed?'':'<button class="btn primary" type="button" data-mom-compose>Share the first moment</button>'}</div></section>`;
  }
+ const views=new Map(),postState=new Map(),pendingReactions=new Set();
+ let renderedView='',renderedPosts=[],profileOrigin=null;
+ const viewKey=()=>[tab,tab==='albums'?albumTab:teamId].join(':');
+ function remember(){
+  if(!renderedView)return;
+  views.set(renderedView,window.scrollY);
+  for(const node of host.querySelectorAll('[data-mom-post]')){
+   const id=node.dataset.momPost,comments=node.querySelector('.moments-comments');
+   if(comments?.open)expanded.add(id);else expanded.delete(id);
+   postState.set(id,{draft:comments?.querySelector('input')?.value||'',slide:node.querySelector('.moments-rail')?.scrollLeft||0});
+  }
+ }
+ function restorePost(node){
+  const saved=postState.get(node.dataset.momPost);
+  if(!saved)return;
+  const input=node.querySelector('.moments-comment input'),rail=node.querySelector('.moments-rail');
+  if(input)input.value=saved.draft;
+  if(rail)rail.scrollLeft=saved.slide;
+ }
+ function updateVisiblePosts(){
+  const current=new Map(feed().map(post=>[post.id,post]));
+  for(const node of [...host.querySelectorAll('[data-mom-post]'),...dialog.querySelectorAll('[data-mom-post]')]){
+   const post=current.get(node.dataset.momPost);
+   if(!post){node.hidden=true;continue}
+   node.hidden=false;
+   const fresh=document.createElement('template');fresh.innerHTML=postMarkup(post);
+   for(const selector of ['header','.moments-caption','.moments-carousel','.moments-social','.moments-peek','.moments-comments ul','.moments-comments summary','.moments-stickers']){
+    const before=node.querySelector(selector),after=fresh.content.querySelector(selector);
+    if(before?.outerHTML===after?.outerHTML||before?.contains(document.activeElement))continue;
+    if(selector==='.moments-social'&&[...pendingReactions].some(key=>key.startsWith(post.id+':')))continue;
+    if(selector==='.moments-carousel'&&before&&after){
+     const keys=el=>[...el.querySelectorAll('[data-mom-image]')].map(img=>img.dataset.momImage).join(',');
+     if(keys(before)===keys(after))continue;
+    }
+    const slide=before?.querySelector('.moments-rail')?.scrollLeft||0;
+    if(before&&after){before.replaceWith(after);if(selector==='.moments-carousel')after.querySelector('.moments-rail').scrollLeft=slide;observe(after)}
+    else if(before)before.remove();
+    else if(after&&selector==='.moments-carousel'){
+     (node.querySelector('.moments-caption')||node.querySelector('header')).after(after);observe(after);
+    }else if(after&&selector==='.moments-peek')node.querySelector('.moments-social')?.after(after);
+   }
+  }
+  const notice=$('momentsNewActivity');
+  if(notice){
+   const ids=feed().slice(0,visibleCount).map(post=>post.id);
+   notice.hidden=ids.join('|')===renderedPosts.join('|');
+  }
+ }
  function draw(){
   if(!active())return;
+  const oldView=renderedView;remember();
+  renderedView=viewKey();
   if(!data){host.innerHTML='<h2>Christmas Moments</h2><p role="status">Opening your competition feed…</p>';return}
   const posts=feed();
+  renderedPosts=posts.slice(0,visibleCount).map(post=>post.id);
   host.innerHTML=`<header class="moments-heading"><img src="./peppermint-art/peppermint-pinwheel.webp" alt=""><h2>Christmas Moments</h2>${state.hunt.mode==='mega'?'<button type="button" class="moments-text" data-mom-hunt>‹ Hunt</button>':''}</header>
    <nav aria-label="Christmas Moments">${[['feed','Feed'],['albums','Albums'],['teams','Teams']].map(([id,title])=>`<button type="button" data-mom-tab="${id}" aria-current="${tab===id?'page':'false'}">${title}</button>`).join('')}</nav>
    ${tab==='feed'?`${data.closed?'':`<div class="moments-compose">${teamIcon(team(state.playerId).avatar)}<button type="button" data-mom-compose>What Christmas magic are you making today?</button><button type="button" class="moments-camera" data-mom-compose aria-label="Share a Christmas moment">${icon('camera')}</button></div>`}
     ${state.photoMode&&!data.closed&&!state.hunt.ended?`<button class="btn secondary moments-find-action" type="button" data-mom-find-photo>${icon('camera')} Share a light you found</button>`:''}<div class="moments-activity" aria-label="Team scrapbooks">${latestTeams(posts).map(id=>`<button type="button" data-mom-team="${safe(id)}">${teamIcon(team(id).avatar)||'<img src="./kid-art/star.webp" alt="">'}<span>${safe(team(id).nickname)}</span></button>`).join('')}</div>
-    ${posts.slice(0,visibleCount).map(postMarkup).join('')||emptyFeed()}${posts.length>visibleCount?'<button type="button" class="btn secondary" data-mom-more>More memories</button>':''}`:tab==='albums'?albums(posts):scrapbook(posts)}<p role="status" id="momentsStatus"></p>`;
+    <button id="momentsNewActivity" class="btn secondary moments-new" type="button" data-mom-new hidden>See new activity</button>${posts.slice(0,visibleCount).map(postMarkup).join('')||emptyFeed()}${posts.length>visibleCount?'<button type="button" class="btn secondary" data-mom-more>More memories</button>':''}`:tab==='albums'?albums(posts):scrapbook(posts)}<p role="status" id="momentsStatus"></p>`;
   observe(host);
+  if(tab==='feed')markSeen();
+  host.querySelectorAll('[data-mom-post]').forEach(restorePost);
+  if(oldView!==renderedView)window.scrollTo(0,views.get(renderedView)??Math.max(0,panel.getBoundingClientRect().top+window.scrollY-12));
   previous=JSON.stringify([data,state.photos.map(p=>p.id+':'+p.shared),state.leaders]);
  }
  const observer=new IntersectionObserver(entries=>{
@@ -187,10 +241,10 @@ window.mountHuntMoments=({$,state,room,safe,slugFor,coordinatedFinds,teamIcon,ph
    const [next]=await Promise.all([request(),state.photoMode?loadGallery():Promise.resolve()]);
    if(token!==state.token)return;
    data=next;
-   if(state.hunt.mode==='mega'||document.activeElement===$('momentsEntryOpen'))markSeen();
+
    const fingerprint=JSON.stringify([data,state.photos.map(p=>p.id+':'+p.shared),state.leaders]);
-   if(fingerprint!==previous&&!host.contains(document.activeElement)&&!dialog.open&&!gallery.open)draw();
-   else if(!previous||force)draw();
+   if(!previous)draw();
+   else if(fingerprint!==previous&&tab==='feed'){updateVisiblePosts();previous=fingerprint;}
   }catch(e){if(token===state.token&&!data){host.innerHTML='<h2>Christmas Moments</h2><p role="status">'+safe(e.message)+'</p><button class="btn secondary" data-mom-retry type="button">Try again</button>'}}
   finally{loading=false;if(reloadQueued){reloadQueued=false;void refresh(true)}}
  }
@@ -206,11 +260,27 @@ window.mountHuntMoments=({$,state,room,safe,slugFor,coordinatedFinds,teamIcon,ph
   show(find.name,`<p>${teams.size?'Found by '+[...teams].map(id=>safe(team(id).nickname)).join(', '):'No team has marked this light found yet.'}</p>${rail(photos)||'<p>No shared photos for this light yet.</p>'}`);
  }
  function compose(post){
-  show(post?'Edit caption':'Share a Christmas moment',`<p>Baking, decorating, movie night, or looking at lights. Only joined teams in this competition can see your post.</p><form id="momentsForm" data-id="${safe(post?.id||'')}"><label>Caption (optional)<textarea name="caption" maxlength="300">${safe(post?.caption||'')}</textarea></label>${post?'':'<label>Add up to four photos<input type="file" accept="image/*" name="photos" multiple></label>'}<button class="btn primary" type="submit">${post?'Save caption':'Share with this competition'}</button><p role="status" id="momentsFormStatus"></p></form>`);
+  show(post?'Edit caption':'Share a Christmas moment',`<p>Baking, decorating, movie night, or looking at lights. Only joined teams in this competition can see your post.</p><form id="momentsForm" data-id="${safe(post?.id||'')}"><label>Caption (optional)<textarea name="caption" maxlength="300">${safe(post?.caption||'')}</textarea></label>${post?'':'<label>Add up to four photos<input type="file" accept="image/*" name="photos" multiple></label><div class="moments-upload-preview" id="momentsUploadPreview"></div>'}<button class="btn primary" type="submit">${post?'Save caption':'Share with this competition'}</button><p role="status" id="momentsFormStatus"></p></form>`);
  }
  async function update(action,body){
   try{await request(action,body);await refresh(true)}
   catch(e){const status=$('momentsStatus');if(status)status.textContent=e.message}
+ }
+ async function react(button,post){
+  const reaction=button.dataset.momReact,key=post+':'+reaction;
+  if(pendingReactions.has(key))return;
+  const active=button.getAttribute('aria-pressed')!=='true',old=button.innerHTML,oldLabel=button.getAttribute('aria-label');
+  const count=Number(button.textContent.trim())+(active?1:-1);
+  pendingReactions.add(key);
+  button.setAttribute('aria-pressed',String(active));
+  button.setAttribute('aria-label',(reaction==='heart'?'Love':'Sparkle')+' · '+count);
+  button.innerHTML=icon(reaction)+' '+count;
+  try{await request('react',{post,reaction,active})}
+  catch(e){
+   button.innerHTML=old;button.setAttribute('aria-pressed',String(!active));button.setAttribute('aria-label',oldLabel);
+   const status=$('momentsStatus');if(status)status.textContent='Reaction wasn’t saved. Tap to try again.';
+  }finally{pendingReactions.delete(key)}
+  await refresh(true);
  }
  function handleClick(event){
   const b=event.target.closest('button');if(!b)return;
@@ -218,8 +288,10 @@ window.mountHuntMoments=({$,state,room,safe,slugFor,coordinatedFinds,teamIcon,ph
   if(b.hasAttribute('data-mom-hunt'))setMegaView('play');
   if(b.dataset.momTab){tab=b.dataset.momTab;teamId='';draw()}
   if(b.dataset.momAlbum){albumTab=b.dataset.momAlbum;draw()}
-  if(b.dataset.momTeam){if(dialog.open)dialog.close();teamId=b.dataset.momTeam;tab='teams';draw()}
+  if(b.dataset.momTeam){if(dialog.open)dialog.close();if(tab!=='teams'||!teamId)profileOrigin={tab,albumTab};teamId=b.dataset.momTeam;tab='teams';draw()}
+  if(b.hasAttribute('data-mom-team-back')){tab=profileOrigin?.tab||'teams';albumTab=profileOrigin?.albumTab||albumTab;teamId='';draw()}
   if(b.hasAttribute('data-mom-more')){visibleCount+=15;draw()}
+  if(b.hasAttribute('data-mom-new')){draw();panel.scrollIntoView({block:'start'})}
   if(b.hasAttribute('data-mom-compose'))compose();
   if(b.hasAttribute('data-mom-retry'))void refresh(true);
   if(b.hasAttribute('data-mom-find-photo'))openPhotoCapture();
@@ -242,7 +314,7 @@ window.mountHuntMoments=({$,state,room,safe,slugFor,coordinatedFinds,teamIcon,ph
    else if(confirm('Remove this Christmas moment?'))void update('delete',{post});
   }
   if(b.dataset.momDeleteComment&&confirm('Remove this comment?'))void update('delete-comment',{id:b.dataset.momDeleteComment});
-  if(b.dataset.momReact)void update('react',{post,reaction:b.dataset.momReact,active:b.getAttribute('aria-pressed')!=='true'});
+  if(b.dataset.momReact)void react(b,post);
   if(b.hasAttribute('data-mom-comments')){
    const comments=b.closest('article').querySelector('.moments-comments');comments.open=!comments.open;
    if(comments.open){expanded.add(post);comments.querySelector('input')?.focus()}else expanded.delete(post);
@@ -250,6 +322,7 @@ window.mountHuntMoments=({$,state,room,safe,slugFor,coordinatedFinds,teamIcon,ph
  }
  function scrolling(event){
   const rail=event.target;if(!rail.matches?.('.moments-rail'))return;
+  if(!rail.firstElementChild)return;
   const index=Math.round(rail.scrollLeft/(rail.children[0].offsetWidth+8));
   rail.parentElement.querySelectorAll('[data-mom-dot]').forEach((dot,i)=>dot.setAttribute('aria-current',String(i===index)));
  }
@@ -262,7 +335,7 @@ window.mountHuntMoments=({$,state,room,safe,slugFor,coordinatedFinds,teamIcon,ph
   try{
    if(form.matches('.moments-comment')){
     const post=form.closest('[data-mom-post]').dataset.momPost,text=form.querySelector('input').value.trim();
-    if(text){await request('comment',{post,text});expanded.add(post);if(dialog.open)dialog.close();await refresh(true)}
+    if(text){await request('comment',{post,text});form.querySelector('input').value='';expanded.add(post);await refresh(true)}
     return;
    }
    const fields=new FormData(form),caption=fields.get('caption').trim();
@@ -271,14 +344,26 @@ window.mountHuntMoments=({$,state,room,safe,slugFor,coordinatedFinds,teamIcon,ph
     const originals=fields.getAll('photos').filter(file=>file.size);
     if(originals.length>4)throw Error('Choose up to four photos.');
     if(!caption&&!originals.length)throw Error('Add a caption or a photo.');
+    const status=$('momentsFormStatus');status.textContent='Preparing your moment…';
     const body=new FormData();body.append('caption',caption);
     for(const file of originals)body.append('photos',await resizeForHunt(file),'moment.jpg');
-    await request('create',body);
+    await sendHuntPhoto(apiPath()+'/create',body,percent=>status.textContent=percent===100?'Saving your moment…':'Uploading · '+percent+'%');
    }
-   dialog.close();tab='feed';await refresh(true);
+   dialog.close();tab='feed';await refresh(true);draw();
+   $('momentsStatus').textContent=form.dataset.id?'Caption saved.':'Christmas moment shared.';
   }catch(e){const status=$('momentsFormStatus')||$('momentsStatus');if(status)status.textContent=e.message}
   finally{submit.disabled=false}
  }
+ const previews=new Set();
+ function clearPreviews(){for(const url of previews)URL.revokeObjectURL(url);previews.clear()}
+ dialog.addEventListener('close',clearPreviews);
+ dialog.addEventListener('change',event=>{
+  if(!event.target.matches('#momentsForm input[type=file]'))return;
+  clearPreviews();
+  $('momentsUploadPreview').replaceChildren(...[...event.target.files].slice(0,4).map((file,index)=>{
+   const url=URL.createObjectURL(file);previews.add(url);return Object.assign(document.createElement('img'),{src:url,alt:'Selected photo '+(index+1)});
+  }));
+ });
  for(const root of [host,dialog,gallery]){
   root.addEventListener('click',handleClick);
   root.addEventListener('scroll',scrolling,true);
@@ -289,11 +374,11 @@ window.mountHuntMoments=({$,state,room,safe,slugFor,coordinatedFinds,teamIcon,ph
   photosChanged:()=>{
    const allowed=new Set(state.photos.filter(photo=>photo.shared).map(photo=>'hunt:'+photo.id));
    for(const [key,url] of mediaCache)if(key.startsWith('hunt:')&&!allowed.has(key)){URL.revokeObjectURL(url);mediaCache.delete(key)}
-   if(active()&&data&&!loading)draw();
+   if(active()&&data&&!loading&&tab==='feed')updateVisiblePosts();
   },
   visibilityChanged:()=>{updateEntry();if(active()&&!host.hasChildNodes())draw();if(active())void refresh()},
   reset:()=>{
-   data=null;previous='';lastLoad=0;tab='feed';teamId='';expanded.clear();host.replaceChildren();
+   data=null;previous='';lastLoad=0;renderedView='';views.clear();postState.clear();tab='feed';teamId='';expanded.clear();host.replaceChildren();
    observer.disconnect();
    for(const url of mediaCache.values())URL.revokeObjectURL(url);
    mediaCache.clear();inflight.clear();
