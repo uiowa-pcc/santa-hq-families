@@ -940,6 +940,11 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
     if(!huntOptions(room).photoMode)return error('This hunt does not allow photo submissions.',403);
     const token=request.headers.get('Authorization')||'',player=await huntPlayer(huntId,token);
     if(publicHuntMode(room)==='mega')await ensureHuntHQTables(db);
+    await db.prepare(`CREATE TABLE IF NOT EXISTS hunt_team_photos (
+      id TEXT PRIMARY KEY,hunt_id TEXT NOT NULL REFERENCES hunts(id) ON DELETE CASCADE,
+      player_id TEXT NOT NULL REFERENCES hunt_players(id) ON DELETE CASCADE,
+      object_key TEXT NOT NULL,created_at INTEGER NOT NULL
+    )`).run();
     if(action==='list'&&method==='GET'){
       const rows=await db.prepare(`SELECT hp.id,hp.player_id,hp.clue_index,hp.shared,hp.created_at,p.nickname
        FROM hunt_photos hp JOIN hunt_players p ON p.id=hp.player_id
@@ -953,12 +958,16 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
          .bind(huntId,player?.id||'').all();
         combined.push(...(nightRows.results||[]).map(r=>({id:r.id,playerId:r.player_id,clueIndex:r.clue_index,nightId:r.night_id,clueName:JSON.parse(r.clues_json||'[]')[r.clue_index]?.name||'Holiday lights',nightTitle:r.title,shared:!!r.shared,createdAt:r.created_at,nickname:r.nickname})));
       }
+      const teamPhotos=await db.prepare(`SELECT t.id,t.player_id,t.created_at,p.nickname FROM hunt_team_photos t
+        JOIN hunt_players p ON p.id=t.player_id WHERE t.hunt_id=? ORDER BY t.created_at DESC LIMIT 1000`).bind(huntId).all();
+      combined.push(...(teamPhotos.results||[]).map(r=>({id:r.id,playerId:r.player_id,createdAt:r.created_at,nickname:r.nickname,teamPhoto:true,shared:true})));
       return json({photos:combined.sort((a,b)=>b.createdAt-a.createdAt).slice(0,1000)});
     }
     if(action==='file'&&method==='GET'){
       if(!env.MEDIA)return error('Photo storage is unavailable.',503);
       let row=await db.prepare('SELECT player_id,object_key,shared FROM hunt_photos WHERE hunt_id=? AND id=?').bind(huntId,photoId).first();
       if(!row&&publicHuntMode(room)==='mega')row=await db.prepare('SELECT player_id,object_key,shared FROM hunt_night_photos WHERE hunt_id=? AND id=?').bind(huntId,photoId).first();
+      if(!row)row=await db.prepare('SELECT player_id,object_key,1 AS shared FROM hunt_team_photos WHERE hunt_id=? AND id=?').bind(huntId,photoId).first();
       if(!row||(row.shared!==1&&row.player_id!==player?.id))return error('Photo unavailable.',404);
       const object=await env.MEDIA.get(row.object_key);if(!object)return error('Photo unavailable.',404);
       return new Response(object.body,{status:200,headers:{'Content-Type':'image/jpeg','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Cross-Origin-Resource-Policy':'same-origin','Content-Security-Policy':"default-src 'none'; sandbox"}});
@@ -973,19 +982,27 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
       if(Number(request.headers.get('Content-Length')||0)>2.3*1024*1024)return error('Photo exceeds the 2 MB upload limit.',413);
       const fd=await request.formData();
       const file=fd.get('photo'),clue=Number(fd.get('clueIndex')),share=String(fd.get('shared'))==='1',nightId=String(fd.get('nightId')||'');
+      const teamPhoto=fd.get('teamPhoto')==='1';
       const maximum=huntClueCount(room,collection);
       let night=null;
-      if(nightId){
+      if(!teamPhoto&&nightId){
         if(publicHuntMode(room)!=='mega'||!/[a-f0-9]{32}/.test(nightId))return error('Invalid themed hunt.',400);
         night=await db.prepare('SELECT clues_json FROM hunt_nights WHERE id=? AND hunt_id=?').bind(nightId,huntId).first();
         if(!night)return error('Themed hunt not found.',404);
         const clues=JSON.parse(night.clues_json||'[]');
         if(!Number.isInteger(clue)||clue<0||clue>=clues.length||Number.isInteger(clues[clue].megaIndex))return error('Only bonus finds need a separate nightly photo.',400);
-      }else if(!Number.isInteger(clue)||clue<0||clue>=maximum)return error('Choose a valid hunt clue.',400);
+      }else if(!teamPhoto&&(!Number.isInteger(clue)||clue<0||clue>=maximum))return error('Choose a valid hunt clue.',400);
       if(!file||typeof file.arrayBuffer!=='function'||file.type!=='image/jpeg')return error('Choose a supported JPEG photo.',415);
       if(!file.size||file.size>2*1024*1024)return error('Photo must be smaller than 2 MB.',413);
       const buffer=await file.arrayBuffer(),magic=new Uint8Array(buffer.slice(0,4));
       if(magic[0]!==255||magic[1]!==216||magic[2]!==255)return error('This is not a valid JPEG photo.',415);
+      if(teamPhoto){
+        const photoId=id(),key=`${room.household_id}/hunt/${huntId}/${photoId}.jpg`;
+        await env.MEDIA.put(key,buffer,{httpMetadata:{contentType:'image/jpeg'}});
+        try{await db.prepare('INSERT INTO hunt_team_photos VALUES(?,?,?,?,?)').bind(photoId,huntId,player.id,key,now).run()}
+        catch(error){await env.MEDIA.delete(key);throw error}
+        return json({ok:true,photoId,teamPhoto:true,shared:true});
+      }
       if(!night&&clue>=30){try{await ensureDecemberPhotoCapacity(db)}catch(e){console.error('December Mega photo setup:',e);return error('Extended photo storage is not ready. Contact the site administrator.',503)}}
       const previous=night
        ?await db.prepare('SELECT id,object_key FROM hunt_night_photos WHERE hunt_id=? AND night_id=? AND player_id=? AND clue_index=?').bind(huntId,nightId,player.id,clue).first()
@@ -1011,6 +1028,15 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
       let isNight=false,row=await db.prepare('SELECT player_id,object_key,shared FROM hunt_photos WHERE hunt_id=? AND id=?').bind(huntId,photoId).first();
       if(!row&&publicHuntMode(room)==='mega'){
         row=await db.prepare('SELECT player_id,object_key,shared FROM hunt_night_photos WHERE hunt_id=? AND id=?').bind(huntId,photoId).first();isNight=!!row;
+      }
+      if(!row&&action==='delete'){
+        const team=await db.prepare('SELECT player_id,object_key FROM hunt_team_photos WHERE hunt_id=? AND id=?').bind(huntId,photoId).first();
+        if(team?.player_id===player.id){
+          if(!env.MEDIA)return error('Photo storage is unavailable.',503);
+          await db.prepare('DELETE FROM hunt_team_photos WHERE hunt_id=? AND id=?').bind(huntId,photoId).run();
+          await env.MEDIA.delete(team.object_key);
+          return json({ok:true});
+        }
       }
       if(!row||row.player_id!==player.id)return error('You can only change your own photos.',403);
       if(action==='visibility'){

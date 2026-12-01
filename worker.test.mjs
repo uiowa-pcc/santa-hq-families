@@ -225,3 +225,29 @@ assert.equal((await competitor('/team-profile',{name:'',members:[''],avatar:'inv
 assert.equal((await competitor('')).data.leaders[0].nickname,'Original Nickname');
 console.log('PASS: Team Profile preserves identity and finds, resumes via PIN, and keeps member names private.');
 }
+
+{
+ const owner=await api('/api/auth/login',{email:'verified@example.org',password:'reset-and-strong-2026'});
+ const objects=new Map();
+ env.MEDIA={put:async(key,body)=>objects.set(key,body),get:async key=>objects.has(key)?{body:objects.get(key)}:null,delete:async key=>objects.delete(key)};
+ const result=await api('/api/hunts',{mode:'mega',title:'Team photo regression',photoMode:true},owner.token);
+ const route='/api/hunts/'+result.data.hunt.id;
+ const jsonHeaders={Origin:BASE,'Content-Type':'application/json'};
+ const join=async(nickname)=>await (await worker.fetch(new Request(BASE+route+'/join',{method:'POST',headers:jsonHeaders,body:JSON.stringify({nickname,pin:'7582'})}),env)).json();
+ const team=await join('Photo Team'),other=await join('Other Photo Team');
+ const form=new FormData();
+ form.append('teamPhoto','1');
+ form.append('photo',new Blob([new Uint8Array([255,216,255,217])],{type:'image/jpeg'}),'team.jpg');
+ const upload=await worker.fetch(new Request(BASE+route+'/photos/upload',{method:'POST',headers:{Origin:BASE,Authorization:'Bearer '+team.playerToken},body:form}),env);
+ assert.equal(upload.status,200,await upload.clone().text());
+ const {photoId}=await upload.json();
+ const read=async(path)=>worker.fetch(new Request(BASE+route+path),env);
+ assert.equal((await (await read('/photos')).json()).photos[0].teamPhoto,true);
+ assert.equal((await read('/photos/file/'+photoId)).status,200);
+ assert.equal((await (await read('')).json()).leaders.find(row=>row.id===team.playerId).score,0);
+ const remove=async player=>worker.fetch(new Request(BASE+route+'/photos/delete/'+photoId,{method:'POST',headers:{...jsonHeaders,Authorization:'Bearer '+player.playerToken},body:'{}'}),env);
+ assert.equal((await remove(other)).status,403);
+ assert.equal((await remove(team)).status,200);
+ assert.equal((await read('/photos/file/'+photoId)).status,404);
+ console.log('PASS: team photo feed posting and owner-only removal leave scores unchanged.');
+}
