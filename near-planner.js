@@ -1,5 +1,5 @@
 window.christmasNearPlanner=function({root,app,modal,state,today,add,safe,open,notify,change,persist,lookup,saved,upsert,dayItems,art,long}){
- let query={zip:state.nearZip||'',radius:'25',when:'week',type:'',free:false,age:''}, results=null,busy=false,sequence=0,loadedAt=0,draft=null,notice='',editing=false,attendanceOptions=[];
+ let query={zip:state.nearZip||'',radius:'25',when:'week',type:'',free:false,age:''}, results=null,busy=false,sequence=0,loadedAt=0,draft=null,notice='',editing=false,homeEvent='',attendanceOptions=[];
  const api=async(path,params)=>{
   const response=await fetch('/api/near/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(params),credentials:'same-origin',cache:'no-store'});
   const body=await response.json();
@@ -65,10 +65,16 @@ window.christmasNearPlanner=function({root,app,modal,state,today,add,safe,open,n
   const ticket=++sequence;query={...query,zip,radius,type:''};busy=true;notice='';refreshCards();
   try{const response=await api('events',{zip,radius});if(ticket===sequence){results=response;loadedAt=Date.now()}}
   catch(e){if(ticket===sequence){notice=e.message}}
-  finally{if(ticket===sequence){busy=false;const section=app.querySelector('.near-section');if(section)section.outerHTML=markup()}}
+  finally{if(ticket===sequence){busy=false;const section=app.querySelector('.near-section');if(section)section.outerHTML=markup();if(homeEvent)openEvent(homeEvent)}}
  }
  root.addEventListener('error',e=>{if(e.target.matches?.('img.near-official')){e.target.classList.remove('near-official');e.target.src='./peppermint-art/christmas-lantern.webp'}},true);
  function attach(){if(app.querySelector('#near-results')&&!busy&&state.nearZip&&!notice&&(!results||Date.now()-loadedAt>15*60*1000))search(query.zip,query.radius)}
+ function openEvent(id){
+  const index=results?.events.findIndex(e=>e.id===id&&!['cancelled','postponed'].includes(e.status))??-1;
+  if(index>=0){homeEvent='';detail(results.events[index],index);return}
+  if(busy){homeEvent=id;return}
+  homeEvent='';app.querySelector('.near-section')?.scrollIntoView({block:'start'});
+ }
  function duration(e){
   const minutes=t=>t?Number(t.slice(0,2))*60+Number(t.slice(3)):NaN;
   return Math.max(0,minutes(e.end)-minutes(e.start))||0;
@@ -241,5 +247,5 @@ window.christmasNearPlanner=function({root,app,modal,state,today,add,safe,open,n
   if(action==='accept-outing'&&proposal)confirm(proposal);
 
  });
- return {markup,attach,detail,choose,suggestion,summary(e){const plan=saved(key(e))?.attendance, time=plan?.time;return [time?'Attend at '+fmt(time):fmt(e.start),e.venue,plan?.travel?'Leave '+plan.travel+' min before':null,status(e)].filter(Boolean).join(' · ')},setProposal(e){proposal=e},async prepare(){if(query.zip&&!busy&&(!results||Date.now()-loadedAt>15*60*1000))await search(query.zip,query.radius)}};
+ return {markup,attach,detail,openEvent,choose,suggestion,summary(e){const plan=saved(key(e))?.attendance, time=plan?.time;return [time?'Attend at '+fmt(time):fmt(e.start),e.venue,plan?.travel?'Leave '+plan.travel+' min before':null,status(e)].filter(Boolean).join(' · ')},setProposal(e){proposal=e},async prepare(){if(query.zip&&!busy&&(!results||Date.now()-loadedAt>15*60*1000))await search(query.zip,query.radius)}};
 };

@@ -24,7 +24,7 @@ const exists = async path => { try { await access(path); return true; } catch { 
 await mkdir('public', { recursive: true });
 websiteFiles.push('kid-view-recording-fix.js', 'north-pole-adventure.js');
 websiteFiles.push('hunt-village.css', ...((await readdir('village-art')).filter(name => /^[a-z0-9-]+\.webp$/.test(name)).map(name => 'village-art/' + name)));
-websiteFiles.push('christmas-planner.css', ...['gingerbread','lights','skates','eve','morning','present'].map(name => 'planner-art/' + name + '.webp'));
+websiteFiles.push('christmas-planner.css','hybrid-home.css','hybrid-home.js', ...['gingerbread','lights','skates','eve','morning','present'].map(name => 'planner-art/' + name + '.webp'));
 websiteFiles.push('item-thumbnails.js', ...(await readdir('thumbnail-art')).filter(name => /^[a-z-]+\.webp$/.test(name)).map(name => 'thumbnail-art/' + name));
 websiteFiles.push('family-guide-data.js', 'family-guide-view.js', 'family-guide.css', 'guide-fonts/outfit-latin-wght-normal.woff2', 'guide-fonts/dm-sans-latin-wght-normal.woff2');
 websiteFiles.push('kids.html','kid-playsets.js','kid-village.js','kid-village.css',...(await readdir('kid-art')).filter(name=>/^[a-z-]+\.(?:webp|svg)$/.test(name)).map(name=>'kid-art/'+name));

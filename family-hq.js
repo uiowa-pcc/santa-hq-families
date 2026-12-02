@@ -6,7 +6,6 @@ import { guideMarkup, guideAvatar, guideArt } from './family-guide-view.js';
 if(typeof render!=='function'||!window.SantaFamilies)return;
 const E=v=>escapeHTML(String(v??''));
 const current={ideas:[],bag:[],shareId:'',claims:[],loaded:false,loading:false,dirty:false,error:'',includeProductPhotos:false,includePrices:false};
-if(!navItems.some(x=>x[0]==='family'))navItems.splice(navItems.length-1,0,['family','users','Family List']);
 function eligible(type){return appState.gifts.filter(g=>type==='ideas'?['Idea','To buy'].includes(g.status):['Bought','Ordered','Arrived','Wrapped'].includes(g.status))}
 function giftsByRecipient(gs){return [...configuredChildren().map(c=>[c.id,c.name]),['both',sharedLabel()],['unassigned','Still deciding']].map(([id,name])=>[name,gs.filter(g=>g.kid===id)]).filter(([,items])=>items.length)}
 function giftButton(g,type){const selected=current[type].includes(g.id);return `<div class="mf-item"><label class="mf-item-choice"><input type="checkbox" data-mf-type="${type}" data-mf-id="${E(g.id)}" ${selected?'checked':''} aria-label="Share ${E(g.name)}"><span><strong>${E(g.name)}</strong><small>${E(g.status==='Idea'?'Idea':g.status)}${type==='ideas'&&safeLink(g.link)?' · Shopping link included':''}</small></span></label><button type="button" class="mf-edit" data-mf="edit" data-id="${E(g.id)}" aria-label="Edit ${E(g.name)}">${ico('edit')}<span>Edit</span></button></div>`}

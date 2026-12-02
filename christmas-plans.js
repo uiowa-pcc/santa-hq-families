@@ -1490,7 +1490,7 @@ const CATALOG=[
 ];
 window.mountChristmasPlanner=function(host,bridge){
 const root=host.attachShadow({mode:'open'});
-root.innerHTML=`<link rel="stylesheet" href="./christmas-plans.css"><div class="planner-shell"><header class="header"><div class="bar"><nav aria-label="Planner tools"><button data-page="plan">Calendar</button><button data-page="discover">Discover</button><button data-page="bucket">Bucket List</button><button data-page="elf">Elf Ideas</button></nav><details class="planner-extras"><summary>More</summary><div><button data-native="traditional">Traditions &amp; To-dos</button><button data-native="eve">Christmas Eve &amp; Morning</button><button data-native="shopping">Shopping List</button><button data-native="hunt">Lights &amp; Hunts</button></div></details></div></header><main class="planner-main" id="app"></main><dialog id="modal" aria-labelledby="modalTitle"></dialog><div id="status" class="toast" role="status"></div></div>`;
+root.innerHTML=`<link rel="stylesheet" href="./christmas-plans.css"><div class="planner-shell"><header class="header"><div class="bar"><nav aria-label="Planner tools"><button data-page="plan">Calendar</button><button data-page="discover">Discover</button><button data-page="bucket">Bucket List</button></nav><details class="planner-extras"><summary>Preparations &amp; more</summary><div><button data-page="elf">Private Elf Ideas</button><button data-native="traditional">To-dos &amp; legacy traditions</button><button data-native="eve">Christmas Eve &amp; Morning</button></div></details></div></header><main class="planner-main" id="app"></main><dialog id="modal" aria-labelledby="modalTitle"></dialog><div id="status" class="toast" role="status"></div></div>`;
 const localDate=new Date();
 const today=[localDate.getFullYear(),String(localDate.getMonth()+1).padStart(2,'0'),String(localDate.getDate()).padStart(2,'0')].join('-');
 const december=localDate.getFullYear()+'-12';
@@ -1885,5 +1885,10 @@ function suppliesTracker(){
 
 const near=window.christmasNearPlanner?.({root,app,modal,state,today,add,safe,open,notify,change,persist,lookup,saved,upsert,dayItems,art,long});
 render();
+if(bridge.initialTarget?.key&&lookup(bridge.initialTarget.key))detail(bridge.initialTarget.key);
+if(bridge.initialTarget?.event)near?.openEvent(bridge.initialTarget.event);
 
 };
+
+window.christmasHomeActivity=key=>CATALOG.find(activity=>activity.key===key);
+window.christmasHomeIdeas=()=>CATALOG;

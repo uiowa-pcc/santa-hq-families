@@ -1,0 +1,90 @@
+.hv-scene{overflow:hidden;position:relative;isolation:isolate;border-radius:30px;border:1px solid #f0e0dd65;background:#eef4fb;box-shadow:0 10px 28px #79546413;padding:17px clamp(14px,4vw,44px) 19px}
+.hv-scene::before{content:'';position:absolute;z-index:-2;inset:0;background:linear-gradient(180deg,#fcf1e600 24%,#eaf0fb40 77%,#eef4ff65),url("./village-art/landscape.webp") center 70% / 100% 94% no-repeat,linear-gradient(#fff2e8,#f4f0f8 52%,#e7eefb)}
+.hv-scene::after{content:'';position:absolute;z-index:-1;inset:0;background:radial-gradient(ellipse at 44% 10%,#fff3de70 0,transparent 54%);pointer-events:none}
+.hv-top{display:grid;grid-template-columns:1fr 1.45fr .92fr;align-items:center;gap:12px;max-width:910px;margin:auto}
+.hv-greeting{text-align:center;padding:9px 4px}
+.hv-count{display:inline-flex;gap:6px;align-items:center;padding:5px 10px;border-radius:100px;background:#fffaf1;border:1px solid #efcbd1;border-top:3px solid #b63d5c;color:#8d2046;font-weight:800;font-size:.92rem}
+.hv-count img{width:17px}
+.hv-family{color:#8b2a4b;text-transform:uppercase;letter-spacing:.11em;font-size:.67rem;font-weight:800;margin:13px 0 4px}
+.hv-greeting h1{font-size:clamp(2rem,4.3vw,3.65rem);line-height:.94;letter-spacing:-.049em}
+.hv-santa-spot{position:relative;align-self:end;max-width:238px;margin:auto 0 1px}
+.hv-santa-spot img{position:relative;width:100%;filter:drop-shadow(0 5px 7px #72536226)}
+.hv-snow-bank{position:absolute;bottom:0;left:-4%;width:108%;height:15%;border-radius:50%;background:linear-gradient(#fffafe,#e4ebfb);box-shadow:0 5px 12px #657f9c35}
+.hv-gate,.hv-place{min-width:0;position:relative;border:0;background:none;padding:0;display:grid;justify-items:center;align-content:end;text-align:center}
+.hv-gate{justify-self:center}
+.hv-gate .hv-door{width:139px;height:181px;object-fit:contain;z-index:1;filter:drop-shadow(0 6px 5px #684d7733)}
+.hv-gate .hv-snow-bank{bottom:23px;height:19px}
+.hv-gate .hv-sign{padding:5px 12px;background:linear-gradient(#fbf0d9,#f8ded6);font-size:1rem}
+.hv-gate .hv-sign small{display:none}
+.hv-street{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(6px,2vw,22px);align-items:start;max-width:995px;margin:10px auto 0}
+.hv-place:nth-child(2),.hv-place:nth-child(3){margin-top:26px}
+.hv-place .hv-site{position:relative;height:clamp(103px,16vw,188px);display:grid;align-items:end;width:100%}
+.hv-building{width:100%;height:100%;object-fit:contain;object-position:center bottom;position:relative;z-index:1;filter:drop-shadow(0 5px 5px #5b627a28)}
+.hv-place .hv-snow-bank{inset:auto 3% 0;width:94%;height:20%;transform:rotate(-2deg)}
+.hv-place:nth-child(even) .hv-snow-bank{transform:rotate(3deg)}
+.hv-lantern{width:27%;position:absolute;right:1%;bottom:0;z-index:2;filter:drop-shadow(0 3px 3px #9d605f38)}
+.hv-door,.hv-building,.hv-lantern{transition:transform .2s}
+.hv-place:hover .hv-building,.hv-gate:hover .hv-door{transform:translateY(-4px)}
+.hv-sign{position:relative;z-index:3;display:flex;flex-direction:column;justify-content:center;min-height:46px;margin-top:-1px;padding:5px 8px 7px;width:max-content;max-width:100%;border-radius:7px 7px 12px 12px;border:1px solid #ad775d;background:linear-gradient(#fff8e8,#f4e3cf);box-shadow:inset 0 0 0 2px #fff4e2,0 3px 5px #664c5b28;text-wrap:balance}
+.hv-sign::before,.hv-sign::after{content:'';position:absolute;width:3px;height:3px;border-radius:50%;background:#9e634c;top:7px}
+.hv-sign::before{left:5px}
+.hv-sign::after{right:5px}
+.hv-sign b{font-size:clamp(1rem,2vw,1.38rem);line-height:1.05}
+.hv-sign small{display:block;margin-top:3px;font-size:clamp(.72rem,1.3vw,.85rem);line-height:1.23;color:#35584b;font-weight:700}
+.hv-hunt .hv-sign{background:linear-gradient(#f5f7e6,#dcebd7);border-color:#819a73;box-shadow:inset 0 0 0 2px #f8fae9,0 3px 5px #664c5b28}
+.hv-notice{max-width:770px;margin:15px auto 0;display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap}
+.hv-letter{display:grid;grid-template-columns:29px minmax(0,1fr);gap:7px;align-items:center;border:0;border-bottom:1px solid #b57076;border-radius:5px 5px 3px 3px;background:linear-gradient(105deg,#fff8e9,#fff0ea);padding:7px 10px;min-height:44px;text-align:left;box-shadow:0 2px 8px #62405018;max-width:100%}
+.hv-letter img{width:26px}
+.hv-letter b{display:block;color:#842842;font-size:.87rem}
+.hv-letter small{display:block;font-size:.77rem}
+.hv-village-post{border:0;background:#f6f1e4d9;padding:8px 12px;border-radius:18px;min-height:44px;font-size:.83rem;font-weight:780;text-align:left}
+.hv-village-post span{color:#8d2046}
+.hv-scene{font-family:"DM Sans",system-ui;margin:0 auto;max-width:1180px}
+.hv-scene h1,.hv-scene b{font-family:Outfit,system-ui}
+.hv-scene button:focus-visible{outline:3px solid #a32350;outline-offset:4px}
+.hv-title{margin:0 0 12px}
+.hv-more{display:grid;gap:9px;margin-top:14px;max-width:660px}
+.hv-more button{min-height:48px;text-align:left;padding:9px 14px;border:1px solid #e6d8d0;border-radius:13px;background:#fffaf4;color:#173f34;font:700 1rem Outfit,system-ui;cursor:pointer}
+.hv-more button:focus-visible{outline:3px solid #a32350}.hv-more button span{float:right}
+.hv-more .hv-nav-note{font-size:.77rem;margin:3px 0 0;color:#496559}
+.hv-sign small{overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.hv-link-target{scroll-margin:85px}
+.hv-plan-back{margin:0 0 12px}
+.hv-count{white-space:nowrap}
+@media(max-width:570px){
+ .hv-scene{padding:10px 8px 13px;border-radius:19px}
+ .hv-scene::before{background-size:auto,auto 86%,auto;background-position:center,51% 93%,center}
+ .hv-top{grid-template-columns:.72fr 1.35fr .76fr;gap:3px;align-items:end}
+ .hv-greeting{padding:0 0 9px;align-self:center}.hv-count{font-size:.69rem;gap:3px;padding:4px 5px}.hv-count img{width:12px}
+ .hv-family{font-size:.60rem;margin-top:9px;letter-spacing:.06em;overflow-wrap:anywhere}
+ .hv-greeting h1{font-size:clamp(1.37rem,6.2vw,2rem);line-height:1}
+ .hv-santa-spot{margin:auto 0 8px}.hv-santa-spot img{width:112%;max-width:none;margin-left:-5%}
+ .hv-gate .hv-door{height:111px;width:100%}.hv-gate .hv-sign{min-height:44px;padding:5px 5px}.hv-gate .hv-sign b{font-size:.8rem}
+ .hv-street{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 7px;margin-top:8px}
+ .hv-place:nth-child(n){margin-top:0}.hv-place:nth-child(2){margin-top:7px}.hv-place:nth-child(3){margin-top:1px}
+ .hv-place .hv-site{height:clamp(76px,27vw,114px)}.hv-place .hv-building{width:90%;justify-self:center}
+ .hv-lantern{width:24%;right:7%}.hv-sign{min-height:47px;padding-inline:7px}.hv-sign b{font-size:1.01rem}.hv-sign small{font-size:.73rem}
+ .hv-notice{margin-top:9px;gap:6px}.hv-letter{grid-template-columns:22px minmax(0,1fr);padding:5px 8px}.hv-letter img{width:22px}
+ .hv-village-post{min-height:44px;font-size:.75rem;padding:7px 9px}
+}
+@media(prefers-reduced-motion:reduce){.hv-scene *{transition:none!important}}
+/* Absolute artwork uses the allocated scene space, including with long sign copy. */
+.hv-place{width:100%;grid-template-columns:minmax(0,1fr)}
+.hv-place .hv-building{position:absolute;inset:0;width:100%;height:100%;max-width:100%;object-fit:contain;object-position:center bottom}
+.hv-place .hv-sign{min-width:0}
+.hv-gate .hv-sign{min-width:0}
+@media(max-width:760px){
+ body.family-authenticated:not(.kid-open) #mobileNav{display:grid!important}
+ #studioShell .studio-nav{display:none!important}
+ body.family-authenticated #content{padding-bottom:calc(74px + env(safe-area-inset-bottom))}
+ #studioShell .studio-wordmark img{width:clamp(116px,42vw,155px)}
+}
+.hv-greeting h1{margin:4px 0 0;color:#173f34}
+.hv-family{margin-bottom:4px}
+.hv-sign b{color:#173f34}
+.hv-family{overflow-wrap:anywhere}
+.hv-more a{display:block;min-height:44px;text-align:left}
+
+@media(max-width:570px) and (min-height:740px){
+ .hv-scene{min-height:calc(100svh - 185px - env(safe-area-inset-bottom))}
+}
