@@ -89,28 +89,36 @@
  .hv-scene{min-height:calc(100svh - 185px - env(safe-area-inset-bottom))}
 }
 
-/* Review-only hierarchy changes. All illustration layers and stock fonts are inherited. */
-.hv-scene{box-shadow:none;border-color:#f1e9ed70}
-.hv-greeting h1{font-size:clamp(1.5rem,3.55vw,3rem);line-height:1}
-.hv-street .hv-place:nth-child(n+3) .hv-site{height:clamp(64px,12vw,125px)}
-.hv-street .hv-place:nth-child(n+3) .hv-building{object-fit:contain;inset:auto 5% 0;width:90%}
-.hv-street .hv-place:nth-child(n+3) .hv-sign{background:#fcf4e5d9;border-color:#ac93747f;box-shadow:none;min-height:44px}
-.hv-street .hv-place:nth-child(n+3) .hv-sign b{font-size:.88rem}
+/* Keep the North Pole doorway at the center of the village path. */
+.hv-scene{padding-block:clamp(16px,4vw,36px);border-color:#f1e9ed70;box-shadow:none}
+.hv-top{grid-template-columns:minmax(0,.75fr) minmax(0,1.25fr);max-width:620px;align-items:center}
+.hv-greeting h1{font-size:clamp(1.42rem,4.9vw,3.25rem);line-height:1}
+.hv-santa-spot{align-self:end;margin:0 auto;width:100%;max-width:190px}
+.hv-street{grid-template-columns:minmax(0,1fr) minmax(0,1.16fr) minmax(0,1fr);gap:clamp(6px,2vw,22px);max-width:850px;align-items:center;margin-top:clamp(12px,3vw,24px)}
+.hv-street .hv-place{margin:clamp(14px,5vw,42px) 0 0}
+.hv-street .hv-place .hv-site{height:clamp(76px,17vw,164px)}
+.hv-gate{width:100%}
+.hv-gate .hv-door{width:100%;height:clamp(122px,28vw,235px)}
+.hv-gate .hv-sign{margin-top:-4px}
 .hv-sign,.hv-hunt .hv-sign{box-shadow:0 2px 4px #69515e19}
 .hv-sign small{font-weight:600}
-.hv-letter,.hv-village-post{box-shadow:none}
-.hv-letter{background:#fff9ecb5}
-@media(min-width:571px){
- .hv-street{grid-template-columns:.7fr 1.2fr 1.2fr .7fr}
- .hv-street .hv-place:nth-child(1){grid-column:2;grid-row:1}
- .hv-street .hv-place:nth-child(2){grid-column:3;grid-row:1}
- .hv-street .hv-place:nth-child(3){grid-column:1;grid-row:1}
- .hv-street .hv-place:nth-child(4){grid-column:4;grid-row:1}
- .hv-street .hv-place:nth-child(n+3){align-self:end}
-}
+.hv-letter{background:#fff9ecb5;box-shadow:none}
 @media(max-width:570px){
- .hv-greeting h1{font-size:clamp(1.2rem,5.45vw,1.8rem)}
- .hv-street{gap:10px 6px;margin-top:13px}
- .hv-street .hv-place:nth-child(n+3){width:75%;justify-self:center}
- .hv-street .hv-place:nth-child(4){margin-top:8px}
+ .hv-scene{min-height:0}
+ .hv-top{gap:10px;max-width:370px}
+ .hv-santa-spot img{width:100%;margin-left:0}
+ .hv-street{gap:3px}
+ .hv-street .hv-sign{padding-inline:5px}
+ .hv-street .hv-sign b{font-size:clamp(.78rem,3.2vw,1rem)}
+ .hv-street .hv-sign small{font-size:clamp(.65rem,2.5vw,.75rem);overflow-wrap:anywhere}
+ .hv-notice{margin-top:16px}
+}
+@media(max-width:570px) and (min-height:670px){
+ .hv-scene{display:flex;flex-direction:column;justify-content:space-evenly;min-height:calc(100svh - 185px - env(safe-area-inset-bottom))}
+ .hv-top,.hv-street{width:100%}
+ .hv-top{margin-block:0}
+ .hv-street{margin-top:12px}
+ .hv-street .hv-place .hv-site{height:clamp(82px,24vw,122px)}
+ .hv-gate .hv-door{height:clamp(125px,36vw,172px)}
+ .hv-notice{margin-block:10px}
 }

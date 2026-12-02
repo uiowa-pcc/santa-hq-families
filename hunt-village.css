@@ -171,8 +171,8 @@ body.mega-clean:has(#megaMenu:not([hidden])):not([data-mega-view=more]) #teamSet
 .mega-clean .hunt-back{font-size:.8rem}
 .village-scene .village-mega-first{display:block}
 .village-scene .village-mega-first .village-book{width:min(86%,390px);margin:0 auto}
-.album-game #decemberFilters{position:relative;padding:0 6px;border-radius:14px}
-.album-game .dec-sticker-toolbar{display:flex;gap:4px;align-items:center;flex-wrap:nowrap}
+.album-game #decemberFilters{position:relative;display:flex;align-items:center;gap:6px;padding:0;background:none;border:0;max-width:555px}
+.album-game .dec-sticker-toolbar{position:relative;display:flex;flex:1;min-width:0;gap:3px;align-items:center;flex-wrap:nowrap;padding:0 5px;background:#fffefa;border:1px solid #abcfc3;border-radius:12px}
 .album-game .dec-sticker-toolbar #decSearchWrap{flex:1;min-width:0}
 .album-game .dec-sticker-toolbar #decSearch{width:100%;min-width:0;padding-inline:6px}
 .album-game .dec-filter-menu summary,.album-game .rich-mini summary{min-height:44px;display:flex;align-items:center;white-space:nowrap;font-size:.76rem;padding:5px}
@@ -183,4 +183,17 @@ body.mega-clean:has(#megaMenu:not([hidden])):not([data-mega-view=more]) #teamSet
 
 .mega-clean:has(#momentsActivityDot:not([hidden])) #megaMenu [data-mega-view=photos]::before{content:"";position:absolute;top:5px;right:15%;width:6px;height:6px;border-radius:50%;background:#b63355}
 
-@media(max-width:650px){.album-game .album-page-header:has(.album-return){display:block}.album-game .album-page-header:has(.album-return) .album-link{margin-top:2px}.album-game .album-page-header:has(.album-return) h2{font-size:clamp(20px,5.5vw,26px)}}
+ .album-game .album-page-header:has(.album-chapter-heading){display:block}
+.album-chapter-title{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.album-chapter-title h2{flex:1 1 220px;min-width:0;font-size:clamp(1.16rem,5.1vw,1.75rem);line-height:1.11;text-wrap:pretty}
+.album-chapter-progress{white-space:nowrap;font-size:.76rem;font-weight:750;color:#255347}
+.album-game .village-shelf .award-caption{display:grid;gap:4px;padding-inline:3px;min-width:0}
+#huntFinale .village-shelf .finale-award p{margin:0;line-height:1.22}
+.village-shelf .award-winner{line-height:1.25;overflow-wrap:anywhere}
+.village-shelf .award-score{white-space:nowrap}
+@media(max-width:410px){
+ .album-chapter-title h2{flex-basis:170px}
+ .album-game #huntFinale .village-shelf .finale-grid{padding-inline:8%;column-gap:8px}
+}
+.album-game .village-shelf .award-caption .award-winner{font-size:clamp(.76rem,3.4vw,1rem);margin-block:0;text-wrap:pretty}
+.album-game .village-shelf .award-caption .award-score{margin-block:0}

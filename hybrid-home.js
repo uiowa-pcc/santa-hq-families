@@ -117,15 +117,12 @@ function villageDashboard(){
  const saved=hunt?savedHuntProgress(hunt.id):null;
  const finds=saved?(new Set((hunt.mode==='mega'?(saved.directFound||saved.found):saved.found)||[])).size:0;
  const huntText=hunt?(saved?finds+' found · Continue':'Open '+(hunt.title||'your hunt')):d.hunts.length?d.hunts.length+' active hunts · Choose one':'Explore the Adventure Library';
- const buy=d.purchases[0];
  return '<section class="hv-scene" aria-label="The Christmas village"><div class="hv-top"><div class="hv-santa-spot"><span class="hv-snow-bank"></span>'+villageImage('santa')+'</div>'+
- '<div class="hv-greeting"><span class="hv-count">'+villageImage('pin')+(sleeps===0?'Merry Christmas!':sleeps+' '+(sleeps===1?'sleep':'sleeps')+' until Christmas')+villageImage('pin')+'</span><p class="hv-family">'+escapeHTML(name)+'</p><h1>'+(d.eve?'It’s Christmas Eve!':d.christmas?'Merry Christmas!':'Welcome to the village')+'</h1></div>'+
- '<button class="hv-gate" type="button" data-action="enter-kid"><span class="hv-snow-bank"></span>'+villageImage('door','hv-door')+villageSign('Kids View')+'</button></div>'+
- '<nav class="hv-street" aria-label="Village destinations">'+
+ '<div class="hv-greeting"><span class="hv-count">'+villageImage('pin')+(sleeps===0?'Merry Christmas!':sleeps+' '+(sleeps===1?'sleep':'sleeps')+' until Christmas')+villageImage('pin')+'</span><p class="hv-family">'+escapeHTML(name)+'</p><h1>'+(d.eve?'It’s Christmas Eve!':d.christmas?'Merry Christmas!':'Welcome to Santa HQ')+'</h1></div>'+
+ '</div><nav class="hv-street" aria-label="Village destinations">'+
  villagePlace('bakery','Christmas Plans',d.current?'Today · '+d.current.name:d.eve?'Christmas Eve checklist':d.christmas?'Christmas Morning':d.prep?'Get ready · '+d.prep.name:'Find something to do',d.current||d.prep&&!d.eve&&!d.christmas?'activity':d.eve||d.christmas?'eve':'discover',(d.current||d.prep&&!d.eve&&!d.christmas&&d.prep)?.key,d.current?.date||(d.eve?'eve':d.christmas?'morning':d.prep?.date||d.today))+
- villagePlace('arch','Lights & Hunts',huntText,'hunts')+
- villagePlace('toy','Gifts','',d.christmas?'eve':'gifts','',d.christmas?'morning':'')+
- villagePlace('market','Shop',d.purchases.length===1?'Need: '+buy.name:'','shop',d.purchases.length===1?buy.id:'')+'</nav>'+
+ '<button class="hv-gate" type="button" data-action="enter-kid"><span class="hv-snow-bank"></span>'+villageImage('door','hv-door')+villageSign('Kids View')+'</button>'+
+ villagePlace('arch','Lights & Hunts',huntText,'hunts')+'</nav>'+
  (magic||notes.length||d.unread.length?'<div class="hv-notice">'+(magic?'<button type="button" class="hv-letter" data-action="village-'+magic[1]+'" data-id="'+escapeHTML(magic[2])+'" data-date="'+escapeHTML(magic[3])+'">'+villageImage('pin')+'<span><b>A little magic for today</b><small>'+escapeHTML(magic[0])+'</small></span></button>':'')+
  (d.unread.length?'<button type="button" class="hv-village-post" data-action="village-mail" data-id="'+escapeHTML(d.unread[0].id)+'"><span>Santa Mail</span> · '+d.unread.length+' unread '+(d.unread.length===1?'letter':'letters')+' ›</button>':'')+
  (notes.length?'<button type="button" class="hv-village-post" data-action="village-post"><span>Family updates</span> · '+escapeHTML(notes.length===1?notes[0][0]:notes.length+' to see')+' ›</button>':'')+'</div>':'')+'</section>';

@@ -405,9 +405,10 @@ function renderDecemberGroups(){
  const filtered=!!state.decRarity||!!state.decRemaining||!!decSearch;
  const matches=({c,i})=>(!decSearch||[c.name,c.category,groups.find(g=>g.key===decGroupFor(c))?.title].some(v=>String(v||'').toLowerCase().includes(decSearch)))&&(!state.decRarity||c.tier===state.decRarity)&&(!state.decRemaining||!state.found.has(i));
  const onIndex=albumPage==='index'&&!filtered;
+ const chapterProgress=selected?selected.entries.filter(({i})=>state.found.has(i)).length+' / '+selected.entries.length+' found':'';
  board.innerHTML=`<div class="album-page-header">
   ${onIndex?`<div><p class="album-kicker">Collector’s album</p><h2 id="albumIndexTitle" tabindex="-1">Browse chapters</h2></div><button type="button" class="album-link" data-album-page="all">View all by category →</button>`:
-  `<div><button type="button" class="album-return" data-album-page="index">← All chapters</button><h2 id="albumPageTitle" tabindex="-1">${safe(selected?.title||(decSearch?'Search results':'All finds by category'))}</h2></div>${selected?'<button type="button" class="album-link" data-album-page="all">View all by category →</button>':''}`}
+  `<div class="album-chapter-heading"><button type="button" class="album-return" data-album-page="index">← All chapters</button><div class="album-chapter-title"><h2 id="albumPageTitle" tabindex="-1">${safe(selected?.title||(decSearch?'Search results':'All finds by category'))}</h2>${selected?'<span class="album-chapter-progress">'+chapterProgress+'</span>':''}</div></div>`}
  </div>
  ${onIndex?`<nav class="village-chapter-tabs" aria-label="Album chapter tabs">${groups.map(g=>`<button type="button" data-album-page="${g.key}" aria-label="${safe(g.title)}"><img src="./village-art/${chapterArtwork[g.key]}.webp" alt=""></button>`).join('')}</nav>
  <div class="album-index village-open-book"><picture><source media="(max-width: 650px)" srcset="./village-art/open-mobile.webp"><img src="./village-art/open.webp" alt=""></picture>${groups.map(g=>{
@@ -687,7 +688,7 @@ function renderBoard(){
     <label><input id="decRemaining" type="checkbox"> Still to find</label>
     <label>Rarity <select id="decRarity"><option value="">All</option>${Object.entries(stickerRarities).map(([id,[label]])=>`<option value="${id}">${label}</option>`).join('')}</select></label>
     <div class="dec-filter-actions"><button type="button" data-filter-clear>Clear filters</button></div>
-   </div></details>
+   </div></details></div>
    <details class="rich-mini"><summary>Play a Mini Hunt</summary><div class="rich-mini-options"><p>Pick up to eight clues from this album. Your finds count toward Mega.</p><div class="rich-mini-controls"><select id="richMiniTheme" aria-label="Choose a Mini Hunt theme">${ACTIVE_THEME_DEFS.map(([id,title])=>`<option value="${id}">${safe(title)}</option>`).join('')}</select><button class="btn primary" type="button" data-rich-mini>Play</button></div></div></details>`;
   $('decSearch').addEventListener('input',e=>{decSearch=e.target.value.trim().toLowerCase();renderBoard()});
   filters.addEventListener('change',e=>{if(e.target.id==='decRarity')state.decRarity=e.target.value;else if(e.target.id==='decRemaining')state.decRemaining=e.target.checked;else return;if(albumPage==='index')albumPage='all';renderBoard()});
