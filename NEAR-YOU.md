@@ -35,3 +35,34 @@ The postal lookup is based on GeoNames' US postal-code dataset, under CC BY 4.0.
 - The prototype has no database migration and changes neither D1 nor R2 bindings. No deployment or paid provisioning was performed.
 
 Source references: [NYC Parks open data](https://catalog.data.gov/dataset/nyc-parks-public-events-upcoming-14-days), [Localist API](https://developer.localist.com/doc/api), [Ticketmaster access](https://developer.ticketmaster.com/products-and-docs/apis/getting-started/), [Ticketmaster terms](https://www.developer.ticketmaster.com/support/terms-of-use/), [Cloudflare Cache API behavior](https://developers.cloudflare.com/workers/reference/how-the-cache-works/), [GeoNames](https://www.geonames.org/).
+
+## Nationwide discovery pilot
+
+Run `node near-discovery.test.mjs` for the five-area fixture test (Norman,
+Boise, Manhattan, Northfield and rural Lanesboro). This tests the real search
+adapter against recorded-style indexed results and a simulated KV binding.
+It makes no paid or authenticated external calls.
+
+For a separate Worker preview, bind a new KV namespace as
+`NEAR_DISCOVERY_CACHE` and supply `NEAR_SEARCH_KEY` as a Worker secret.
+Use a free-credit account with a provider-enforced hard prepaid cap and
+configure edge rate limits for POST /api/near/events before public access.
+The six-hour cache is shared by city and state. One cold refresh tries up
+to two search calls, and cached results can be used for up to 24 hours
+after a failure. The app does not implement a global atomic spend counter.
+At two Brave requests per cold refresh, 500 refreshes use 1,000 requests.
+Check the provider account's billing terms and hard cap before enabling it.
+
+Discoveries with an explicit date appear as links under Local listings to
+check, separate from confirmed cards and planner suggestions. The pilot
+does not infer venue coordinates, price or event time from indexed snippets.
+For sites whose policies and access have been reviewed, configure exact
+organizer host names in `NEAR_VERIFY_HOSTS`. Only those hosts receive
+direct requests. The existing Event JSON-LD extractor promotes relevant
+records with venue coordinates inside the user's radius. This setting is
+by source host, not a locality-to-calendar mapping. HTML-only pages without
+structured data remain links. Source verification does not follow redirects.
+
+Automatic feed crawling and generic iCal/RSS ingestion are future work.
+The production bindings in wrangler.json are untouched. Without the pilot
+key and KV binding, the existing sources continue to serve verified events.

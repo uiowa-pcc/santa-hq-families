@@ -1,3 +1,4 @@
+import {discoverArea} from './near-discovery.js';
 import postal from './near-postal.js';
 
 const DISTRICT='https://downtowniowacity.com/wp-json/tribe/events/v1/events';
@@ -231,6 +232,24 @@ export function structuredEvents(html,url){
  }
  return dedupe(rows).slice(0,12);
 }
+async function verifyDiscovered(leads,env,origin){
+ const approved=new Set(String(env.NEAR_VERIFY_HOSTS||'').split(',').map(x=>x.trim().toLowerCase()).filter(Boolean));
+ const selected=leads.filter(lead=>approved.has(new URL(lead.url).hostname)).slice(0,4);
+ const rows=[];
+ let unavailable=false;
+ for(let i=0;i<selected.length;i+=2){
+  const batch=await Promise.allSettled(selected.slice(i,i+2).map(lead=>shared(origin,'discovered:'+lead.url,async()=>{
+   const html=await request(lead.url,true);
+   return structuredEvents(html,lead.url);
+  })));
+  for(const item of batch){
+   if(item.status==='rejected'){unavailable=true;continue}
+   if(item.value.stale)unavailable=true;
+   rows.push(...item.value.events.map(row=>({...row,checked:item.value.checked})));
+  }
+ }
+ return {rows:dedupe(rows.filter(row=>relevant(row,row.description))),unavailable};
+}
 function importUrl(input){
  const url=new URL(input);
  const allowed={
@@ -270,14 +289,19 @@ export async function handleNearEvents(req,env={},url=new URL(req.url)){
  });
  const civicFrom=tzDate('UTC');
  if(!eligible.length)loads.push({name:'Public civic calendar lookup',load:shared(url.origin,'civic:'+state+':'+city+':'+civicFrom,()=>civicCatalog(city,state,civicFrom,plus(civicFrom,14)))});
- const responses=await Promise.allSettled(loads.map(s=>s.load));
+ const [responses,pilot]=await Promise.all([Promise.allSettled(loads.map(s=>s.load)),discoverArea({env,city,state,from:civicFrom,to:plus(civicFrom,14)}).catch(()=>({status:'temporary_failure',leads:[]}))]);
+ const verified=await verifyDiscovered(pilot.leads,env,url.origin);
  const report=responses.map((r,i)=>({name:loads[i].name,checked:r.status==='fulfilled'?r.value.checked:null,stale:r.status==='fulfilled'&&!!r.value.stale}));
+ if(pilot.checked)report.push({name:'Web discovery',checked:pilot.checked,stale:pilot.status==='temporary_failure'});
+ for(const row of verified.rows)if(!report.some(src=>src.name===row.source))report.push({name:row.source,checked:row.checked,stale:verified.unavailable});
  const imageHosts=new Set(String(env.NEAR_IMAGE_HOSTS||'').split(',').map(h=>h.trim().toLowerCase()).filter(Boolean));
- const rows=dedupe(responses.flatMap(r=>r.status==='fulfilled'?r.value.events:[])).flatMap(e=>{
+ const rows=dedupe([...responses.flatMap(r=>r.status==='fulfilled'?r.value.events:[]),...verified.rows.filter(e=>e.date>=civicFrom&&e.date<plus(civicFrom,14))]).flatMap(e=>{
   const src=eligible.find(s=>s.name===e.source);
   const distance=e.position?miles(origin,e.position):null;
   if(distance!==null?distance>radius:!src||miles(origin,src.center)>radius)return [];
   return [{...e,image:e.image.startsWith('https:')&&imageHosts.has(new URL(e.image).hostname)?e.image:'',checked:report.find(r=>r.name===e.source)?.checked||undefined,distance:distance===null?null:Math.round(distance*10)/10}];
  }).sort((a,b)=>a.date.localeCompare(b.date)||a.start.localeCompare(b.start)||(a.distance??999)-(b.distance??999));
- return json({city,state,events:rows,sources:report,communityCoverage:eligible.length>0||rows.some(e=>e.source==='Public civic calendars')});
+ const communityCoverage=eligible.length>0||rows.some(e=>e.source==='Public civic calendars');
+ const coverage=pilot.status==='temporary_failure'||verified.unavailable||report.some(s=>!s.checked||s.stale)?'temporary_failure':communityCoverage||rows.length?'checked':'unsupported';
+ return json({city,state,events:rows,sources:report,communityCoverage,coverage,leads:pilot.leads.filter(lead=>!rows.some(e=>e.url===lead.url))});
 }
