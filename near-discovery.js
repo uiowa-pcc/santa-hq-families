@@ -34,7 +34,9 @@ export function indexedLeads(results,city,state,from,to){
 }
 export async function discoverArea({env,city,state,from,to,fetcher=fetch}){
  // Enable only on a provider account with billing disabled or a hard prepaid cap.
- if(!env.NEAR_SEARCH_KEY||!env.NEAR_DISCOVERY_CACHE)return {status:'unsupported',leads:[],diagnostic:'Missing search configuration'};
+ const searchKey=String(env.NEAR_SEARCH_KEY||'').trim();
+ if(!searchKey||!env.NEAR_DISCOVERY_CACHE)return {status:'unsupported',leads:[],diagnostic:'Missing search configuration'};
+ if(!/^[!-~]+$/.test(searchKey))return {status:'temporary_failure',leads:[],diagnostic:'Search key contains whitespace or invalid characters'};
  const area=state+':'+city.toLowerCase();
  const key='discovery:v1:'+area;
  if(pending.has(key))return pending.get(key);
@@ -43,7 +45,7 @@ export async function discoverArea({env,city,state,from,to,fetcher=fetch}){
   try{cached=await env.NEAR_DISCOVERY_CACHE.get(key,'json')}catch{return {status:'temporary_failure',leads:[],diagnostic:'Cache read failed'}}
   const now=Date.now();
   const finish=(data,status)=>({status,checked:data.checked,leads:indexedLeads(data.results,city,state,from,to)});
-  if(cached&&now-cached.checked<(cached.partial?15*60000:6*3600000))return finish(cached,cached.partial?'temporary_failure':'checked');
+  if(cached&&now-cached.checked<(cached.partial?15*60000:6*3600000))return {...finish(cached,cached.partial?'temporary_failure':'checked'),...(cached.diagnostic?{diagnostic:cached.diagnostic}:{})};
   const queries=[
    city+' '+state+' '+from.slice(0,4)+' Christmas holiday events city tourism official calendar',
    city+' '+state+' '+from.slice(0,4)+' holiday family free events library museum community calendar',
@@ -53,14 +55,15 @@ export async function discoverArea({env,city,state,from,to,fetcher=fetch}){
   for(const q of queries){
    try{
     const url=new URL(SEARCH);url.search=new URLSearchParams({q,count:'8',country:'us',search_lang:'en'});
-    const response=await fetcher(url,{redirect:'error',signal:AbortSignal.timeout(4500),headers:{accept:'application/json','X-Subscription-Token':env.NEAR_SEARCH_KEY}});
+    const response=await fetcher(url,{redirect:'manual',signal:AbortSignal.timeout(4500),headers:{accept:'application/json','X-Subscription-Token':searchKey}});
     if(!response.ok){diagnostic='Provider HTTP '+response.status;break;}
-    const body=await response.json();
+    let body;
+    try{body=await response.json()}catch{diagnostic='Provider returned invalid JSON';break}
     results.push(Array.isArray(body.web?.results)?body.web.results.slice(0,8):[]);
    }catch(error){diagnostic=['AbortError','TimeoutError'].includes(error?.name)?'Provider request timed out':'Provider connection failed';break}
   }
   if(!results.length)return cached&&now-cached.checked<86400000?{...finish(cached,'temporary_failure'),diagnostic}:{status:'temporary_failure',leads:[],diagnostic};
-  const data={checked:now,partial:results.length!==queries.length,results:results.flat().map(({url,title,description})=>({url:String(url||'').slice(0,1500),title:plain(title),description:plain(description)}))};
+  const data={checked:now,partial:results.length!==queries.length,diagnostic,results:results.flat().map(({url,title,description})=>({url:String(url||'').slice(0,1500),title:plain(title),description:plain(description)}))};
   await env.NEAR_DISCOVERY_CACHE.put(key,JSON.stringify(data),{expirationTtl:CACHE_SECONDS}).catch(()=>{});
   return {...finish(data,results.length===queries.length?'checked':'temporary_failure'),...(diagnostic?{diagnostic}:{})};
  })();
