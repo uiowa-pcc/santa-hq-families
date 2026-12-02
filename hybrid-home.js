@@ -120,7 +120,7 @@ function villageDashboard(){
  return '<section class="hv-scene" aria-label="The Christmas village"><div class="hv-top"><div class="hv-santa-spot"><span class="hv-snow-bank"></span>'+villageImage('santa')+'</div>'+
  '<div class="hv-greeting"><span class="hv-count">'+villageImage('pin')+(sleeps===0?'Merry Christmas!':sleeps+' '+(sleeps===1?'sleep':'sleeps')+' until Christmas')+villageImage('pin')+'</span><p class="hv-family">'+escapeHTML(name)+'</p><h1>'+(d.eve?'It’s Christmas Eve!':d.christmas?'Merry Christmas!':'Welcome to Santa HQ')+'</h1></div>'+
  '</div><nav class="hv-street" aria-label="Village destinations">'+
- villagePlace('bakery','Christmas Plans',d.current?'Today · '+d.current.name:d.eve?'Christmas Eve checklist':d.christmas?'Christmas Morning':d.prep?'Get ready · '+d.prep.name:'Find something to do',d.current||d.prep&&!d.eve&&!d.christmas?'activity':d.eve||d.christmas?'eve':'discover',(d.current||d.prep&&!d.eve&&!d.christmas&&d.prep)?.key,d.current?.date||(d.eve?'eve':d.christmas?'morning':d.prep?.date||d.today))+
+ villagePlace('bakery','Christmas Plans',d.current?'Today · '+d.current.name:d.eve?'Christmas Eve checklist':d.christmas?'Christmas Morning':d.prep?'Get ready · '+d.prep.name:'Find something to do','plans')+
  '<button class="hv-gate" type="button" data-action="enter-kid"><span class="hv-snow-bank"></span>'+villageImage('door','hv-door')+villageSign('Kids View')+'</button>'+
  villagePlace('arch','Lights & Hunts',huntText,'hunts')+'</nav>'+
  (magic||notes.length||d.unread.length?'<div class="hv-notice">'+(magic?'<button type="button" class="hv-letter" data-action="village-'+magic[1]+'" data-id="'+escapeHTML(magic[2])+'" data-date="'+escapeHTML(magic[3])+'">'+villageImage('pin')+'<span><b>A little magic for today</b><small>'+escapeHTML(magic[0])+'</small></span></button>':'')+
@@ -146,6 +146,7 @@ function villageFocus(e){
 }
 function handleVillageAction(action,el){
  const {id,date}=el.dataset;
+ if(action==='plans'){modalClose();villageOpenPlanner('plan');return}
  if(action==='activity'){modalClose();villageOpenPlanner('plan',id,date);return}
  if(action==='discover'){modalClose();villageOpenPlanner('discover','','',id);return}
  if(action==='event'){modalClose();villageOpenPlanner('discover','','',id);return}
