@@ -79,7 +79,7 @@ function tzDate(zone='America/Chicago',now=new Date()){return new Intl.DateTimeF
 function plus(date,days){const d=new Date(date+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+days);return d.toISOString().slice(0,10)}
 async function request(url,html=false){
  let signal;try{signal=AbortSignal.timeout(16000)}catch(e){throw Error('timeout setup: '+e.name+' '+e.message)}
- let r;try{r=await fetch(url,{redirect:'error',signal,headers:{accept:html?'text/html':'application/json'}})}catch(e){throw Error('fetch: '+e.name+' '+e.message)}
+ let r;try{r=await fetch(url,{redirect:'manual',signal,headers:{accept:html?'text/html':'application/json'}})}catch(e){throw Error('fetch: '+e.name+' '+e.message)}
  if(!r.ok)throw Error('HTTP '+r.status);
  if(Number(r.headers.get('content-length'))>3500000)throw Error('Response too large');
  const reader=r.body.getReader(), decoder=new TextDecoder();
