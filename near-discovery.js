@@ -13,9 +13,11 @@ function publicListing(value){
 }
 function dateIn(text){
  const match=text.match(/\b(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\.?\s+(\d{1,2}),?\s+(20\d{2})\b/i);
- if(!match)return '';
- const m=month.findIndex(name=>name.toLowerCase().startsWith(match[1].toLowerCase().slice(0,3)))+1;
- const iso=match[3]+'-'+String(m).padStart(2,'0')+'-'+match[2].padStart(2,'0');
+ const numeric=text.match(/\b(\d{1,2})\/(\d{1,2})\/(20\d{2})\b/);
+ const standard=text.match(/\b(20\d{2})-(\d{2})-(\d{2})\b/);
+ if(!match&&!numeric&&!standard)return '';
+ const m=match?month.findIndex(name=>name.toLowerCase().startsWith(match[1].toLowerCase().slice(0,3)))+1:Number(numeric?.[1]||standard?.[2]);
+ const iso=(match?.[3]||numeric?.[3]||standard[1])+'-'+String(m).padStart(2,'0')+'-'+(match?.[2]||numeric?.[2]||standard[3]).padStart(2,'0');
  const time=Date.parse(iso);
  return m&&Number.isFinite(time)&&new Date(time).toISOString().slice(0,10)===iso?iso:'';
 }
@@ -24,13 +26,21 @@ export function indexedLeads(results,city,state,from,to){
  const seen=new Set();
  return results.flatMap(row=>{
   const url=publicListing(row.url),title=plain(row.title),summary=plain(row.description);
-  if(!url||!title||!seasonal.test(title+' '+summary)||!(/\/events?\/|\/eventcalendar\/|\/do\/|\.gov$/.test(url.pathname)||/parade|winter walk|winterfest/i.test(title)))return [];
+  if(!url||!title||!seasonal.test(title+' '+summary))return [];
+  const eventPath=/\/events?\/|\/eventcalendar\/|\/do\//i.test(url.pathname);
+  const namedEvent=/parade|winter walk|winterfest|nutcracker|tree lighting|holiday (?:fest|market)|christmas (?:market|concert)/i.test(title);
+  if(!eventPath&&!namedEvent)return [];
   const date=dateIn(summary)||dateIn(title);
   const id=url.origin+url.pathname.replace(/\/$/,'');
-  if(!date||date<from||date>=to||seen.has(id))return [];
+  if(seen.has(id)||(date&&(date<from||date>=to)))return [];
+  const localText=(title+' '+summary+' '+url.hostname.replace(/[^a-z]/gi,' ')).toLowerCase();
+  const locality=city.toLowerCase();
+  const local=localText.includes(locality)||url.hostname.toLowerCase().includes(locality.replace(/[^a-z]/g,''));
+  const official=/\.gov$|\.edu$|^visit|^www\.visit|^travel|^www\.travel/i.test(url.hostname);
+  if(!date&&(!namedEvent||!local||(!official&&!localText.includes(locality+'\u2019s')&&!localText.includes(locality+' '))))return [];
   seen.add(id);
   return [{title,summary,date,url:url.href,source:url.hostname,location:city+', '+state}];
- }).slice(0,8);
+ }).sort((a,b)=>Number(!a.date)-Number(!b.date)).slice(0,8);
 }
 export async function discoverArea({env,city,state,from,to,fetcher=fetch}){
  // Enable only on a provider account with billing disabled or a hard prepaid cap.

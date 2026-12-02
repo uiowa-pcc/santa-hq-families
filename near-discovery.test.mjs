@@ -27,3 +27,13 @@ assert.equal((await discoverArea({...input,env:{}})).status,'unsupported');
 assert.equal((await discoverArea({...input,env:{...env,NEAR_DISCOVERY_CACHE:makeStore()},fetcher:async()=>new Response('',{status:429})})).status,'temporary_failure');
 assert.deepEqual((await discoverArea({...input,env})).leads,[]);
 console.log('PASS unsupported, provider failure, and successful empty response');
+
+const norman=[
+ {title:'Norman Events',description:'Holiday Cheer: 12/3/2026',url:'https://www.visitnorman.com/events/'},
+ {title:'Norman’s annual Winterfest celebration',description:'Saturday, Dec. 5 from 3 p.m.',url:'https://www.news9.com/oklahoma-city-news/norman-winterfest-holiday-festival'},
+ {title:'Norman Christmas Parade',description:'December 2026, dates TBD',url:'https://www.normanchristmasparade.com/'},
+ {title:'Norman Free Holiday events guide',description:'A list of seasonal activities',url:'https://unrelated.example/events/'},
+ {title:'Norman Holiday Parade',description:'11/1/2025',url:'https://example.com/events/past'},
+];
+assert.deepEqual(indexedLeads(norman,'Norman','OK',from,to).map(x=>x.date),['2026-12-03','','']);
+console.log('PASS numeric dates, credible undated leads, and exclusion of stale or generic listings');
