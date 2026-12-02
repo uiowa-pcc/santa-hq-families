@@ -14,7 +14,7 @@ const sources=[
  {id:'nyc',name:'NYC Parks',center:[40.73,-73.95],reach:22,zone:'America/New_York'},
  {id:'boulder',name:'University of Colorado Boulder',center:[40.01,-105.27],reach:18,zone:'America/Denver'},
 ];
-const TTL=4*60*60*1000, STALE=24*60*60*1000, pending=new Map(), memory=new Map();
+const TTL=4*60*60*1000, STALE=24*60*60*1000, memory=new Map();
 export function publicUrl(value){
  try{const u=new URL(value);return ['https:','http:'].includes(u.protocol)&&!u.username&&!u.password?u.href:''}catch{return ''}
 }
@@ -97,7 +97,6 @@ async function shared(origin,cacheKey,read){
  if(disk&&Date.now()-Date.parse(disk.checked)<TTL)return disk;
  const saved=memory.get(cacheKey);
  if(saved&&Date.now()-saved.at<TTL)return saved.value;
- if(pending.has(cacheKey))return pending.get(cacheKey);
  const operation=(async()=>{
   let events;
   try{events=await read()}catch(err){const older=saved?.value||disk;if(older&&Date.now()-Date.parse(older.checked)<STALE)return {...older,stale:true};throw Error([cacheIssue,err.message].filter(Boolean).join(' | '))}
@@ -106,8 +105,7 @@ async function shared(origin,cacheKey,read){
   if(memory.size>=80)memory.delete(memory.keys().next().value);
   memory.set(cacheKey,{at:Date.now(),value});
   return value;
- })().finally(()=>pending.delete(cacheKey));
- pending.set(cacheKey,operation);
+ })();
  return operation;
 }
 function tribe(x,s){
