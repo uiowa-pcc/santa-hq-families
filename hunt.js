@@ -985,8 +985,18 @@ $('photoCapture').addEventListener('change',e=>{
  $('photoShare').checked=!state.pendingTeamPhoto;
  $('photoComposerTitle').textContent=state.pendingTeamPhoto?'Share a photo of your team hunting':'Add your Christmas lights find';
  $('photoSave').textContent=state.pendingTeamPhoto?'Share team photo':'Save this find';
- const u=URL.createObjectURL(f);$('photoPreview').src=u;$('photoPreview').dataset.objectUrl=u;
- $('photoComposer').hidden=false;$('photoComposer').scrollIntoView({block:'nearest',behavior:'smooth'});if(!state.pendingTeamPhoto)void refreshCrossChoices();
+ const preview=$('photoPreview'),composer=$('photoComposer');
+ const url=URL.createObjectURL(f);preview.dataset.objectUrl=url;preview.src=url;
+ composer.hidden=false;
+ if(state.pendingTeamPhoto){
+  composer.scrollIntoView({block:'nearest',behavior:'smooth'});
+ }else{
+  // Wait for the image to take up space before scrolling to it.
+  void preview.decode().catch(()=>{}).then(()=>{
+   if(!composer.hidden&&preview.dataset.objectUrl===url)preview.scrollIntoView({block:'center',behavior:'instant'});
+  });
+  void refreshCrossChoices();
+ }
 });
 $('photoClueSelect').addEventListener('change',()=>{void refreshCrossChoices()});
 $('photoCancel').addEventListener('click',photoEditorClose);
