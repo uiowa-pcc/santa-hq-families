@@ -78,8 +78,9 @@ function event(o){
 function tzDate(zone='America/Chicago',now=new Date()){return new Intl.DateTimeFormat('en-CA',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit'}).format(now)}
 function plus(date,days){const d=new Date(date+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+days);return d.toISOString().slice(0,10)}
 async function request(url,html=false){
- const r=await fetch(url,{redirect:'error',signal:AbortSignal.timeout(16000),headers:{accept:html?'text/html':'application/json'}});
- if(!r.ok)throw Error('Source unavailable');
+ let signal;try{signal=AbortSignal.timeout(16000)}catch(e){throw Error('timeout setup: '+e.name+' '+e.message)}
+ let r;try{r=await fetch(url,{redirect:'error',signal,headers:{accept:html?'text/html':'application/json'}})}catch(e){throw Error('fetch: '+e.name+' '+e.message)}
+ if(!r.ok)throw Error('HTTP '+r.status);
  if(Number(r.headers.get('content-length'))>3500000)throw Error('Response too large');
  const reader=r.body.getReader(), decoder=new TextDecoder();
  let body='',size=0;
@@ -90,7 +91,8 @@ async function request(url,html=false){
 async function shared(origin,cacheKey,read){
  const url=new URL('/__near_cache/'+encodeURIComponent(cacheKey),origin);
  const cache=globalThis.caches?.default;
- const cached=cache?await cache.match(url.href).catch(()=>null):null;
+ let cached,cacheIssue;
+ try{cached=cache?await cache.match(new Request(url.href)):null}catch(e){cacheIssue='cache read: '+e.name+' '+e.message}
  const disk=cached?await cached.json().catch(()=>null):null;
  if(disk&&Date.now()-Date.parse(disk.checked)<TTL)return disk;
  const saved=memory.get(cacheKey);
@@ -98,7 +100,7 @@ async function shared(origin,cacheKey,read){
  if(pending.has(cacheKey))return pending.get(cacheKey);
  const operation=(async()=>{
   let events;
-  try{events=await read()}catch(err){const older=saved?.value||disk;if(older&&Date.now()-Date.parse(older.checked)<STALE)return {...older,stale:true};throw err}
+  try{events=await read()}catch(err){const older=saved?.value||disk;if(older&&Date.now()-Date.parse(older.checked)<STALE)return {...older,stale:true};throw Error([cacheIssue,err.message].filter(Boolean).join(' | '))}
   const value={checked:new Date().toISOString(),events};
   if(cache)await cache.put(url.href,new Response(JSON.stringify(value),{headers:{'Content-Type':'application/json','Cache-Control':'public, max-age='+STALE/1000}})).catch(()=>{});
   if(memory.size>=80)memory.delete(memory.keys().next().value);
@@ -272,7 +274,7 @@ export async function handleNearEvents(req,env={},url=new URL(req.url)){
  const civicFrom=tzDate('UTC');
  if(!eligible.length)loads.push({name:'Public civic calendar lookup',load:shared(url.origin,'civic:'+state+':'+city+':'+civicFrom,()=>civicCatalog(city,state,civicFrom,plus(civicFrom,14)))});
  const responses=await Promise.allSettled(loads.map(s=>s.load));
- const report=responses.map((r,i)=>({name:loads[i].name,checked:r.status==='fulfilled'?r.value.checked:null,stale:r.status==='fulfilled'&&!!r.value.stale}));
+ const report=responses.map((r,i)=>({name:loads[i].name,checked:r.status==='fulfilled'?r.value.checked:null,stale:r.status==='fulfilled'&&!!r.value.stale,diagnostic:r.status==='rejected'?String(r.reason?.message||r.reason).split('https://')[0].slice(0,180):undefined}));
  const imageHosts=new Set(String(env.NEAR_IMAGE_HOSTS||'').split(',').map(h=>h.trim().toLowerCase()).filter(Boolean));
  const rows=dedupe(responses.flatMap(r=>r.status==='fulfilled'?r.value.events:[])).flatMap(e=>{
   const src=eligible.find(s=>s.name===e.source);
