@@ -1523,7 +1523,7 @@ function open(title,contents){
 function upsert(key){let it=saved(key);if(!it){it={key};state.items.push(it)}return it}
 function change(msg){persist();render();if(msg)notify(msg)}
 function entry(it,sub=''){
- const a=lookup(it.key);return '<button class="entry" data-detail="'+safe(it.key)+'">'+picture(a)+'<span><b>'+safe(a.name)+'</b><small>'+safe(a.local&&sub!=='Preparation'?near.summary(a.local):sub||a.duration+' min')+'</small></span><span aria-hidden="true">'+(it.done?'✓':'›')+'</span></button>';
+ const a=lookup(it.key);return '<button class="entry" data-detail="'+safe(it.key)+'">'+picture(a)+'<span><b>'+safe(a.name)+'</b><small>'+safe(sub||a.duration+' min')+'</small></span><span aria-hidden="true">'+(it.done?'✓':'›')+'</span></button>';
 }
 function calendar(){
  const month=period==='Month',d=asDate(date),first=month?iso(new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),1,12))):weekStart(date);
@@ -1547,10 +1547,8 @@ function render(){
  Object.assign(bridge.view,{page,date,period});
  root.querySelectorAll('header nav [data-page]').forEach(b=>b.setAttribute('aria-current',b.dataset.page===page?'page':'false'));
  app.innerHTML=({plan:calendarCenter,discover:()=>editorialDiscovery(),elf:()=>editorialDiscovery(true),bucket:scrapbook,shopping})[page]();
- near?.attach();
 }
 function detail(key){
- if(lookup(key)?.local&&near)return near.detail(lookup(key).local);
  const a=lookup(key),it=saved(key)||{},elf=a.art==='elf',inspired=state.inspiration.includes(key);
  open(a.name,picture(a,'detail-art')+'<div class="meta"><span>Ages '+a.age+'+</span><span>'+a.duration+' min</span><span>'+ (a.prep?a.prep+' min prep':'No prep')+'</span><span>'+(a.cost?'About $'+a.cost:'Free')+'</span><span>'+a.place+'</span></div>'+
  '<h3>'+ (elf?'Set up the surprise':'What to do')+'</h3><p>'+safe(a.steps)+'</p>'+(a.variation?'<h3>Try it another way</h3><p>'+safe(a.variation)+'</p>':'')+
@@ -1570,7 +1568,7 @@ function assistant(elf=false,range){
  open(elf?'Plan elf nights':'Help me plan',`<form class="form" id="assistant" data-elf="${elf}">
  ${elf?`<label>First surprise<input required name="start" type="date" value="${elfDate}"></label>${select('How many nights','range',[[3,'3 nights'],[7,'7 nights'],[14,'14 nights'],[31,'Entire December']],Number(f.range)||7)}`:
  select('Plan for','range',[['date','Selected date · '+short(date)],['today','Today'],['tomorrow','Tomorrow'],['weekend','This weekend'],['week','A whole week']],range||f.range||'week')}
- <h3>${elf?'How much setup feels right?':'What sounds good?'}</h3>${elf?'':'<label class="check"><input type="checkbox" name="nearby" checked> Include Christmas Near You outings</label>'}<input type="hidden" name="mood" value="${safe(mood)}"><div class="mood-grid">${moods.map(([id,label,img])=>`<button type="button" data-mood="${id}" aria-pressed="${mood===id}">${art(elf?'elf':img)}${safe(label)}</button>`).join('')}</div>
+ <h3>${elf?'How much setup feels right?':'What sounds good?'}</h3><input type="hidden" name="mood" value="${safe(mood)}"><div class="mood-grid">${moods.map(([id,label,img])=>`<button type="button" data-mood="${id}" aria-pressed="${mood===id}">${art(elf?'elf':img)}${safe(label)}</button>`).join('')}</div>
  <details class="assistant-option"><summary>Fine-tune suggestions</summary><div class="filter">${select('Prep','prep',any.concat([[0,'No prep'],[5,'Up to 5 min']]),f.prep)}${select('Cost','cost',any.concat([[0,'Free'],[5,'Up to $5']]),f.cost)}
  ${elf?'<label class="check"><input type="checkbox" name="onHand"> Only supplies I have</label>':select('Interest','category',catOptions.filter(([c])=>c!=='Elf adventures'),f.category)}
  <label>Youngest child’s age<input name="age" type="number" min="1" max="17" value="${safe(f.age||bridge.age||'')}"></label></div></details>
@@ -1578,39 +1576,33 @@ function assistant(elf=false,range){
 }
 function candidateList(f,elf){
  const stock=new Set((state.pantry||[]).map(supplyKey));
- return all().filter(a=>!a.local&&(a.art==='elf')===elf&&matches(a,f)&&!saved(a.key)?.date&&!saved(a.key)?.done&&(!f.onHand||a.supplies.every(s=>stock.has(supplyKey(s))))).sort((a,b)=>
+ return all().filter(a=>(a.art==='elf')===elf&&matches(a,f)&&!saved(a.key)?.date&&!saved(a.key)?.done&&(!f.onHand||a.supplies.every(s=>stock.has(supplyKey(s))))).sort((a,b)=>
  Number(!!saved(b.key)?.bucket)-Number(!!saved(a.key)?.bucket)||Number(!!saved(b.key)?.must)-Number(!!saved(a.key)?.must)||
  (f.mood==='special'?(b.prep+b.duration)-(a.prep+a.duration):f.mood==='simple'?(a.prep+a.duration)-(b.prep+b.duration):0));
 }
 function effort(d){return dayItems(d).filter(it=>!it.done).reduce((sum,it)=>sum+lookup(it.key).duration+lookup(it.key).prep,0)+previousPrep(d).reduce((sum,it)=>sum+lookup(it.key).prep,0)}
 function fits(a,d,elf){return elf?!dayItems(d,true).length:effort(d)===0||a.duration+a.prep<=Math.max(10,75-effort(d))}
-async function suggest(f,elf){
+function suggest(f,elf){
  assistantPrefs=f;
  const weekend=add(date,(6-asDate(date).getUTCDay()+7)%7);
  const start=elf?(+f.range===31?december+'-01':f.start):f.range==='weekend'?weekend:f.range==='tomorrow'?add(today,1):f.range==='today'?today:date;
  const length=elf?+f.range:f.range==='week'?7:f.range==='weekend'?2:1;
  const pool=candidateList(f,elf),used=new Set(),groups=new Set();
- if(!elf&&f.nearby)await near?.prepare();
- const nearbyDays=!elf&&f.nearby&&!f.category?Array.from({length},(_,i)=>i===4&&length===7?null:near?.choose(add(start,i),f)).filter(Boolean):[];
- const outing=nearbyDays.sort((a,b)=>(b.rank||0)-(a.rank||0)||Number(/^free\b/i.test(b.cost))-Number(/^free\b/i.test(a.cost)))[0];
  proposals=Array.from({length},(_,i)=>{
   const day=add(start,i),existing=dayItems(day,elf).length,light=!elf&&length===7&&i===4;
   const options=pool.filter(a=>!used.has(a.key)&&fits(a,day,elf));
   const choice=!light&&(options.find(a=>saved(a.key)?.bucket)||options.find(a=>!groups.has(a.group||a.category))||options[0]);
   if(choice){used.add(choice.key);groups.add(choice.group||choice.category)}
-  const local=outing?.date===day?outing:null;
-  return {day,key:choice?.key||'',busy:existing&&!choice,existing,open:light,local};
+  return {day,key:choice?.key||'',busy:existing&&!choice,existing,open:light};
  });
  showProposals(elf);
 }
 function showProposals(elf){
- const outing=proposals.find(p=>p.local);
- near?.setProposal(outing?.local);
  open(elf?'Review elf surprises':'Your suggested plan','<p class="muted">Your calendar changes only when you accept an activity.</p>'+(elf&&proposals.some(p=>p.key)?'<button class="primary" data-accept-elf-batch>Add all shown elf surprises</button>':'')+
  proposals.map((p,i)=>{
   const a=lookup(p.key);
   const controls='<div class="row gap"><button class="primary small" data-accept="'+i+'">Accept</button><button class="small" data-swap="'+i+'">Swap</button><button class="small" data-save-proposal="'+i+'">Save idea</button><button class="quiet small" data-dismiss="'+i+'">Leave open</button></div>';
-  return '<section class="suggestion"><h3>'+safe(long(p.day))+'</h3>'+(p.local?near.suggestion(p.local)+(a?'<details class="near-alternative"><summary>Compare with an at-home idea</summary><div class="near-suggestion">'+picture(a,'suggested-image')+'<div><b>'+safe(a.name)+'</b><p class="small">'+a.duration+' min · '+(a.prep?a.prep+' min prep':'No prep')+'</p></div></div><button class="small" data-accept="'+i+'">Add at-home idea</button></details>':''):a?'<div class="row gap">'+picture(a,'suggested-image')+'<b>'+safe(a.name)+'</b></div><p class="small">'+a.duration+' min · '+(a.prep?a.prep+' min prep':'No prep')+(elf?' · Set up '+short(add(p.day,-1))+' evening':'')+'</p><label>Activity date<input type="date" data-proposal-date="'+i+'" value="'+p.day+'"></label>'+controls:'<p class="muted">'+(p.accepted?'Added to your calendar.':p.busy?'You already have something planned.':p.open?'Left open.':'No matching idea for this day.')+'</p>')+'</section>';
+  return '<section class="suggestion"><h3>'+safe(long(p.day))+'</h3>'+(a?'<div class="row gap">'+picture(a,'suggested-image')+'<b>'+safe(a.name)+'</b></div><p class="small">'+a.duration+' min · '+(a.prep?a.prep+' min prep':'No prep')+(elf?' · Set up '+short(add(p.day,-1))+' evening':'')+'</p><label>Activity date<input type="date" data-proposal-date="'+i+'" value="'+p.day+'"></label>'+controls:'<p class="muted">'+(p.accepted?'Added to your calendar.':p.busy?'You already have something planned.':p.open?'Left open.':'No matching idea for this day.')+'</p>')+'</section>';
  }).join('')+'<button class="gap" '+(elf?'data-elf-plan':'data-assistant')+'>Change preferences</button>');
  modal.dataset.elf=elf;
 }
@@ -1665,7 +1657,7 @@ root.addEventListener('click',e=>{
   const p=proposals[+(d.accept??d.swap??d.saveProposal??d.dismiss)],elf=modal.dataset.elf==='true';
   if(d.accept!==undefined){
    if(!fits(lookup(p.key),p.day,elf)){notify(elf?'There is already an elf surprise on that date.':'There’s a lot planned that day. Move this idea or choose a shorter one.');return}
-   Object.assign(upsert(p.key),{date:p.day,prep:elf&&lookup(p.key).prep>0});p.key='';delete p.local;p.accepted=true;change();
+   Object.assign(upsert(p.key),{date:p.day,prep:elf&&lookup(p.key).prep>0});p.key='';p.accepted=true;change();
   }
   if(d.swap!==undefined){const used=new Set(proposals.map(p=>p.key));const alternative=candidateList(assistantPrefs,elf).find(a=>!used.has(a.key)&&fits(a,p.day,elf));if(!alternative){notify('No other matching ideas. Try changing your preferences.');return}p.key=alternative.key;}
   if(d.saveProposal!==undefined){if(!state.inspiration.includes(p.key))state.inspiration.push(p.key);change('Idea saved')}
@@ -1799,8 +1791,8 @@ function weekPlanner(){
  return '<div class="week-planner">'+Array.from({length:7},(_,i)=>{
   const d=add(start,i),items=dayItems(d),prep=previousPrep(d);
   return `<section class="week-day ${d===today?'is-today':''}"><button class="day-head" data-date="${d}" aria-pressed="${d===date}"><span>${format(d,{weekday:'short'})}</span><b>${asDate(d).getUTCDate()}</b></button>
-   ${items.map(it=>`<button class="mini-plan" data-detail="${safe(it.key)}">${picture(lookup(it.key))}<span>${safe(lookup(it.key).name)}${it.done?' · ✓':''}${it.attendance?.time?'<small>'+safe(near.summary(lookup(it.key).local))+'</small>':''}</span></button>`).join('')}
-   ${prep.map(it=>`<button class="prep-note" data-detail="${safe(it.key)}"><b>${it.attendance?'Preparation reminder':'Prep · '+lookup(it.key).prep+' min'}</b> ${safe(lookup(it.key).name)}</button>`).join('')}
+   ${items.map(it=>`<button class="mini-plan" data-detail="${safe(it.key)}">${picture(lookup(it.key))}<span>${safe(lookup(it.key).name)}${it.done?' · ✓':''}</span></button>`).join('')}
+   ${prep.map(it=>`<button class="prep-note" data-detail="${safe(it.key)}"><b>Prep · ${lookup(it.key).prep} min</b> ${safe(lookup(it.key).name)}</button>`).join('')}
    <button class="open-date" data-plan-date="${d}">${items.length?'＋ Add idea':'＋ Plan'}</button></section>`;
  }).join('')+'</div>';
 }
@@ -1837,12 +1829,12 @@ function editorialDiscovery(elf=false){
  const groupOf=a=>elf?(a.group||'Quick setups'):a.category;
  const stock=new Set((state.pantry||[]).map(supplyKey));
  const query=discoverQuery.trim().toLowerCase();
- const list=all().filter(a=>!a.local&&(a.art==='elf')===elf&&matches(a,f)&&
+ const list=all().filter(a=>(a.art==='elf')===elf&&matches(a,f)&&
  (elf||!query||[a.name,a.category,...a.supplies].some(text=>text.toLowerCase().includes(query)))&&
  (elf?(!elfGroup||groupOf(a)===elfGroup)&&(!elfOnHand||a.supplies.every(s=>stock.has(supplyKey(s)))):(!quick||({ten:a.duration<10,no:a.prep===0,weekend:a.duration>=25,free:a.cost===0,rain:a.place==='Indoor'})[quick])));
  const header=elf?`<header class="editorial-heading"><div><p class="eyebrow">PRIVATE · GROWN-UPS ONLY</p><h1>Elf Ideas</h1></div><button class="primary pill" data-elf-plan>Plan elf nights</button></header>${tonightElf()}${elfCalendar()}${availableMaterials()}`:
  '<header class="editorial-heading"><div><p class="eyebrow">THE CHRISTMAS IDEA BOOK</p><h1>Discover</h1></div></header>';
- return header+(elf?'':near?.markup()||'')+(!elf?`<form id="discover-search" class="discover-search"><label>Search ideas<input name="query" type="search" placeholder="Try cookies, paper, or lights" value="${safe(discoverQuery)}"></label><button class="pill">Search</button>${discoverQuery?'<button type="button" class="quiet" data-reset-search>Clear</button>':''}</form>`:'')+`<section class="collection-covers" aria-label="Activity collections">${categories.map(c=>{
+ return header+(!elf?`<form id="discover-search" class="discover-search"><label>Search ideas<input name="query" type="search" placeholder="Try cookies, paper, or lights" value="${safe(discoverQuery)}"></label><button class="pill">Search</button>${discoverQuery?'<button type="button" class="quiet" data-reset-search>Clear</button>':''}</form>`:'')+`<section class="collection-covers" aria-label="Activity collections">${categories.map(c=>{
  const a=all().find(a=>(a.art==='elf')===elf&&groupOf(a)===c);
  return `<button style="--tone:${tone[categories.indexOf(c)%tone.length]}" ${elf?'data-elf-group':'data-collection'}="${safe(c)}" aria-pressed="${(elf?elfGroup:f.category)===c}">${picture(a)}<span>${safe(c)}</span></button>`;
  }).join('')}</section>`+
@@ -1861,7 +1853,7 @@ function scrapCard(it){
  const a=lookup(it.key),status=it.done?'completed':it.date?'scheduled':'unscheduled';
  return `<button class="picture-cover" data-detail="${it.key}" aria-label="${safe(a.name)} details">${picture(a)}${it.done?'<span class="completed-mark">✓ A Christmas memory</span>':''}</button>
  <div class="picture-info"><button class="text-title" data-detail="${it.key}">${safe(a.name)}</button><div class="scrap-status">${it.must?'<span class="badge-must">★ Must-do</span>':''}
- <span class="badge-${status}">${it.done?'Completed':it.date?'Scheduled · '+short(it.date):'Unscheduled'}</span></div>${a.local?'<p class="small">'+safe(near.summary(a.local))+'</p>':''}
+ <span class="badge-${status}">${it.done?'Completed':it.date?'Scheduled · '+short(it.date):'Unscheduled'}</span></div>
  ${!it.date&&!it.done?`<div class="card-actions"><button data-schedule-key="${it.key}">Schedule</button></div>`:''}</div>`;
 }
 function scrapbook(){
@@ -1873,7 +1865,6 @@ function scrapbook(){
   <section class="section"><h2>Saved inspiration</h2><div class="grid four gap">${state.inspiration.filter(k=>lookup(k)?.art!=='elf'&&!saved(k)?.bucket&&!saved(k)?.date).map(k=>imageCard(lookup(k),'Saved idea')).join('')||'<p>Save an idea from Discover to find it here.</p>'}</div></section>`;
 }
 function quickSchedule(key,targetDate){
- if(lookup(key)?.local&&near)return near.detail(lookup(key).local);
  const a=lookup(key),it=saved(key),elf=a.art==='elf';
  open((it?.date?'Move ':'Schedule ')+a.name,`<form id="schedule" data-key="${safe(key)}" class="form"><label>${elf?'Surprise date':'Activity date'}<input required name="day" type="date" value="${targetDate||it?.date||(elf?elfDate:date)}"></label><label class="check"><input name="prep" type="checkbox" ${(targetDate||it?.prep||(!it&&elf))?'checked':''}> ${elf?'Set up the preceding evening':'Add preparation the day before'}</label><button class="primary">${it?.date?'Move activity':'Save to calendar'}</button></form>`);
 }
@@ -1883,7 +1874,6 @@ function suppliesTracker(){
  open('Elf supply tracker',`<p>Check off supplies you have for planned setups. Only grown-ups can see elf plans and supplies.</p><form id="elf-stock" class="form">${needed.map(s=>`<label class="check"><input type="checkbox" name="stock" value="${safe(s)}" ${stock.has(supplyKey(s))?'checked':''}>${safe(s)}</label>`).join('')||'<p>Schedule an elf surprise to see its supplies here.</p>'}<button class="primary">Save supplies on hand</button></form>`);
 }
 
-const near=window.christmasNearPlanner?.({root,app,modal,state,today,add,safe,open,notify,change,persist,lookup,saved,upsert,dayItems,art,long});
 render();
 
 };
