@@ -3974,7 +3974,8 @@ function mountFamilyChristmasPlans(host){
    for(const item of items)baseline.set(item.key,structuredClone(item));
    return {
     items,
-    custom:traditions.map(t=>({key:'legacy-'+t.id,name:t.name,steps:t.notes||'A family tradition.',art:'crafts',category:'Family traditions',age:0,duration:20,prep:t.plannerPrep?5:0,cost:0,place:'Indoor',supplies:[]})),
+    nearZip:typeof saved.nearZip==='string'?saved.nearZip:'',
+    custom:[...(Array.isArray(saved.nearEvents)?saved.nearEvents:[]),...traditions.map(t=>({key:'legacy-'+t.id,name:t.name,steps:t.notes||'A family tradition.',art:'crafts',category:'Family traditions',age:0,duration:20,prep:t.plannerPrep?5:0,cost:0,place:'Indoor',supplies:[]}))],
     inspiration:Array.isArray(saved.inspiration)?saved.inspiration:[],
     pantry:Array.isArray(saved.pantry)?saved.pantry:[],
     shopping:plan.shoppingItems.map(item=>({...item}))
@@ -4007,7 +4008,7 @@ function mountFamilyChristmasPlans(host){
     if(!item.key.startsWith('legacy-'))catalogItems.set(item.key,item);
     baseline.set(item.key,structuredClone(item));
    }
-   settings.holidayPlans={...plan,editorial:{...plan.editorial,items:[...catalogItems.values()],inspiration:state.inspiration,pantry:state.pantry},shoppingItems:[...plan.shoppingItems,...additions]};
+   settings.holidayPlans={...plan,editorial:{...plan.editorial,items:[...catalogItems.values()],nearZip:state.nearZip||'',nearEvents:state.custom.filter(card=>card.local),inspiration:state.inspiration,pantry:state.pantry},shoppingItems:[...plan.shoppingItems,...additions]};
    saveSettingsLocal();
   }
  });
@@ -4172,7 +4173,7 @@ function holidayAction(action,el){const kind=el.dataset.kind,id=el.dataset.id;
 
 boot();
 </script>
-<script src="./christmas-plans.js"></script>
+<script src="./near-planner.js"></script><script src="./christmas-plans.js"></script>
 <script src="./family-sync.js"></script>
 <script type="module" src="./family-hq.js"></script>
 <script src="./kid-view-recording-fix.js?v=20261122"></script>

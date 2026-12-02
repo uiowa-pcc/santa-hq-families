@@ -1,3 +1,4 @@
+import { handleNearEvents } from './near-events.js';
 import { handleMoments } from "./hunt-moments-api.js";
 import { handleKids, retireKidsSession, kidToken } from "./kid-api.js";
 import { projectGuide } from "./family-guide-data.js";
@@ -1316,6 +1317,9 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
 export default {
   async fetch(request,env){
     const url=new URL(request.url);
+    if(['/api/near/events','/api/near/import'].includes(url.pathname)){
+      try{return await handleNearEvents(request,env,url)}catch{return json({error:'Local event discovery is temporarily unavailable.'},503)}
+    }
     if(url.pathname.startsWith('/api/')){
       try{return await handleApi(request,env,url)}catch(e){console.error('Santa HQ API:',request.method,url.pathname,e);if(e instanceof SyntaxError)return error('Invalid JSON.',400);if(['Request is too large.','Invalid request body.'].includes(e?.message))return error(e.message,400);return error('An unexpected server error occurred.',500)}
     }
