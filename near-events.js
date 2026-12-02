@@ -292,7 +292,7 @@ export async function handleNearEvents(req,env={},url=new URL(req.url)){
  const [responses,pilot]=await Promise.all([Promise.allSettled(loads.map(s=>s.load)),discoverArea({env,city,state,from:civicFrom,to:plus(civicFrom,14)}).catch(()=>({status:'temporary_failure',leads:[]}))]);
  const verified=await verifyDiscovered(pilot.leads,env,url.origin);
  const report=responses.map((r,i)=>({name:loads[i].name,checked:r.status==='fulfilled'?r.value.checked:null,stale:r.status==='fulfilled'&&!!r.value.stale}));
- if(pilot.checked)report.push({name:'Web discovery',checked:pilot.checked,stale:pilot.status==='temporary_failure'});
+ if(pilot.checked||pilot.diagnostic)report.push({name:'Web discovery'+(pilot.diagnostic?' ('+pilot.diagnostic+')':''),checked:pilot.checked||null,stale:pilot.status==='temporary_failure'});
  for(const row of verified.rows)if(!report.some(src=>src.name===row.source))report.push({name:row.source,checked:row.checked,stale:verified.unavailable});
  const imageHosts=new Set(String(env.NEAR_IMAGE_HOSTS||'').split(',').map(h=>h.trim().toLowerCase()).filter(Boolean));
  const rows=dedupe([...responses.flatMap(r=>r.status==='fulfilled'?r.value.events:[]),...verified.rows.filter(e=>e.date>=civicFrom&&e.date<plus(civicFrom,14))]).flatMap(e=>{
@@ -302,6 +302,6 @@ export async function handleNearEvents(req,env={},url=new URL(req.url)){
   return [{...e,image:e.image.startsWith('https:')&&imageHosts.has(new URL(e.image).hostname)?e.image:'',checked:report.find(r=>r.name===e.source)?.checked||undefined,distance:distance===null?null:Math.round(distance*10)/10}];
  }).sort((a,b)=>a.date.localeCompare(b.date)||a.start.localeCompare(b.start)||(a.distance??999)-(b.distance??999));
  const communityCoverage=eligible.length>0||rows.some(e=>e.source==='Public civic calendars');
- const coverage=pilot.status==='temporary_failure'||verified.unavailable||report.some(s=>!s.checked||s.stale)?'temporary_failure':communityCoverage||rows.length?'checked':'unsupported';
+ const coverage=pilot.status==='temporary_failure'||verified.unavailable||report.some(s=>s.name!=='Web discovery (Missing search configuration)'&&(!s.checked||s.stale))?'temporary_failure':communityCoverage||rows.length?'checked':'unsupported';
  return json({city,state,events:rows,sources:report,communityCoverage,coverage,leads:pilot.leads.filter(lead=>!rows.some(e=>e.url===lead.url))});
 }

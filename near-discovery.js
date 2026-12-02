@@ -34,12 +34,13 @@ export function indexedLeads(results,city,state,from,to){
 }
 export async function discoverArea({env,city,state,from,to,fetcher=fetch}){
  // Enable only on a provider account with billing disabled or a hard prepaid cap.
- if(!env.NEAR_SEARCH_KEY||!env.NEAR_DISCOVERY_CACHE)return {status:'unsupported',leads:[]};
+ if(!env.NEAR_SEARCH_KEY||!env.NEAR_DISCOVERY_CACHE)return {status:'unsupported',leads:[],diagnostic:'Missing search configuration'};
  const area=state+':'+city.toLowerCase();
  const key='discovery:v1:'+area;
  if(pending.has(key))return pending.get(key);
  const lookup=(async()=>{
-  const cached=await env.NEAR_DISCOVERY_CACHE.get(key,'json');
+  let cached;
+  try{cached=await env.NEAR_DISCOVERY_CACHE.get(key,'json')}catch{return {status:'temporary_failure',leads:[],diagnostic:'Cache read failed'}}
   const now=Date.now();
   const finish=(data,status)=>({status,checked:data.checked,leads:indexedLeads(data.results,city,state,from,to)});
   if(cached&&now-cached.checked<(cached.partial?15*60000:6*3600000))return finish(cached,cached.partial?'temporary_failure':'checked');
@@ -48,19 +49,20 @@ export async function discoverArea({env,city,state,from,to,fetcher=fetch}){
    city+' '+state+' '+from.slice(0,4)+' holiday family free events library museum community calendar',
   ];
   const results=[];
+  let diagnostic='';
   for(const q of queries){
    try{
     const url=new URL(SEARCH);url.search=new URLSearchParams({q,count:'8',country:'us',search_lang:'en'});
     const response=await fetcher(url,{redirect:'error',signal:AbortSignal.timeout(4500),headers:{accept:'application/json','X-Subscription-Token':env.NEAR_SEARCH_KEY}});
-    if(!response.ok)break;
+    if(!response.ok){diagnostic='Provider HTTP '+response.status;break;}
     const body=await response.json();
     results.push(Array.isArray(body.web?.results)?body.web.results.slice(0,8):[]);
-   }catch{break}
+   }catch(error){diagnostic=['AbortError','TimeoutError'].includes(error?.name)?'Provider request timed out':'Provider connection failed';break}
   }
-  if(!results.length)return cached&&now-cached.checked<86400000?finish(cached,'temporary_failure'):{status:'temporary_failure',leads:[]};
+  if(!results.length)return cached&&now-cached.checked<86400000?{...finish(cached,'temporary_failure'),diagnostic}:{status:'temporary_failure',leads:[],diagnostic};
   const data={checked:now,partial:results.length!==queries.length,results:results.flat().map(({url,title,description})=>({url:String(url||'').slice(0,1500),title:plain(title),description:plain(description)}))};
   await env.NEAR_DISCOVERY_CACHE.put(key,JSON.stringify(data),{expirationTtl:CACHE_SECONDS}).catch(()=>{});
-  return finish(data,results.length===queries.length?'checked':'temporary_failure');
+  return {...finish(data,results.length===queries.length?'checked':'temporary_failure'),...(diagnostic?{diagnostic}:{})};
  })();
  pending.set(key,lookup);
  try{return await lookup}finally{pending.delete(key)}
