@@ -124,8 +124,8 @@ function villageDashboard(){
  '<nav class="hv-street" aria-label="Village destinations">'+
  villagePlace('bakery','Christmas Plans',d.current?'Today · '+d.current.name:d.eve?'Christmas Eve checklist':d.christmas?'Christmas Morning':d.prep?'Get ready · '+d.prep.name:'Find something to do',d.current||d.prep&&!d.eve&&!d.christmas?'activity':d.eve||d.christmas?'eve':'discover',(d.current||d.prep&&!d.eve&&!d.christmas&&d.prep)?.key,d.current?.date||(d.eve?'eve':d.christmas?'morning':d.prep?.date||d.today))+
  villagePlace('arch','Lights & Hunts',huntText,'hunts')+
- villagePlace('toy','Gifts',d.christmas?'See confirmed gifts':appState.gifts.length?'Board & Compare':'Save a gift idea',d.christmas?'eve':'gifts','',d.christmas?'morning':'')+
- villagePlace('market','Shopping List',d.purchases.length===1?'Need: '+buy.name:d.purchases.length?d.purchases.length+' items to pick up':'All caught up','shop',d.purchases.length===1?buy.id:'')+'</nav>'+
+ villagePlace('toy','Gifts','',d.christmas?'eve':'gifts','',d.christmas?'morning':'')+
+ villagePlace('market','Shop',d.purchases.length===1?'Need: '+buy.name:'','shop',d.purchases.length===1?buy.id:'')+'</nav>'+
  (magic||notes.length||d.unread.length?'<div class="hv-notice">'+(magic?'<button type="button" class="hv-letter" data-action="village-'+magic[1]+'" data-id="'+escapeHTML(magic[2])+'" data-date="'+escapeHTML(magic[3])+'">'+villageImage('pin')+'<span><b>A little magic for today</b><small>'+escapeHTML(magic[0])+'</small></span></button>':'')+
  (d.unread.length?'<button type="button" class="hv-village-post" data-action="village-mail" data-id="'+escapeHTML(d.unread[0].id)+'"><span>Santa Mail</span> · '+d.unread.length+' unread '+(d.unread.length===1?'letter':'letters')+' ›</button>':'')+
  (notes.length?'<button type="button" class="hv-village-post" data-action="village-post"><span>Family updates</span> · '+escapeHTML(notes.length===1?notes[0][0]:notes.length+' to see')+' ›</button>':'')+'</div>':'')+'</section>';

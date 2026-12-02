@@ -778,7 +778,7 @@ body:not(.family-authenticated) .app,body:not(.family-authenticated) .mobile-nav
   .gp-home-actions .gp-lights-card{padding:15px}
 }
 </style>
-<link rel="stylesheet" href="./santa-hq-design.css"><link rel="stylesheet" href="./hybrid-home.css"><link rel="stylesheet" href="./santa-hq-details.css"><link rel="stylesheet" href="./gift-studio.css"><link rel="stylesheet" href="./hunt-stickers.css"><link rel="stylesheet" href="./hunt-village.css?v=20261201-album-label"><link rel="stylesheet" href="./christmas-planner.css">
+<link rel="stylesheet" href="./santa-hq-design.css"><link rel="stylesheet" href="./hybrid-home.css"><link rel="stylesheet" href="./santa-hq-details.css"><link rel="stylesheet" href="./gift-studio.css"><link rel="stylesheet" href="./hunt-stickers.css"><link rel="stylesheet" href="./hunt-village.css?v=20261202-illustrated"><link rel="stylesheet" href="./christmas-planner.css">
 <style id="sq-fixed-column-and-illustration-patch">
 /* Stable alignment across Ideas, Tree, Stockings, and Christmas Morning. */
 .sq-comparison-columns,.sq-compare-row {grid-template-columns:repeat(var(--sq-cols),minmax(0,1fr))!important;align-items:stretch}
@@ -3871,21 +3871,21 @@ function huntHQCards(plan){
 }
 function stickerHuntLanding(plan){
  const mega=allHolidayHunts(plan).find(h=>h.mode==='mega'&&!h.archived&&!h.ended&&(!h.expiresAt||h.expiresAt>Date.now()));
- const progress=mega?savedHuntProgress(mega.id):null;
- const found=new Set(progress?.found||[]).size;
- const goal=mega?.clueCount===125||!mega?100:(mega.clueCount||30);
+ const activeHunts=villageActiveHunts(plan);
+ const continueHunt=activeHunts.length===1
+  ? '<a class="village-continue" href="'+escapeHTML(holidayHuntLink(activeHunts[0].id))+'">Continue hunt<small>'+escapeHTML(activeHunts[0].title||'Your Lights Hunt')+'</small></a>'
+  : activeHunts.length?'<button class="village-continue" data-action="holiday-hunt-jump" data-target="stickerSaved">Continue a hunt<small>'+activeHunts.length+' active hunts</small></button>':'';
  const artwork={workshop:'toy',disney:'castle',stories:'storybook',animals:'woods','festive-decor':'bakery',neighborhood:'arch',colors:'observatory','light-show':'bandstand'};
- const featured=['festive-decor','neighborhood','stories','workshop'];
  const destination=([id,name])=>`<button class="village-destination" type="button" data-action="holiday-hunt-cover" data-theme="${id}"><img src="./village-art/${artwork[id]||'surprise'}.webp" alt=""><span>${escapeHTML(name)}</span></button>`;
- const main=`<span class="village-book-art"><img src="./village-art/cover.webp" alt=""><span class="village-cover-text">Mega Hunt</span></span><span class="village-book-action">${mega?'Open the album':'Set up Mega Hunt'}</span>`;
+ const main=`<span class="village-book-art"><img src="./village-art/cover.webp" alt=""><span class="village-cover-text">Mega Hunt</span></span><span class="village-book-action">${mega?'Open Mega album':'Start Mega Hunt'}</span>`;
  const themeChoices=[...HUNT_NIGHT_CHOICES,['random','Surprise Me']];
  return `<div class="village-scene">
- <header class="village-heading"><h1>Adventure Library</h1><nav aria-label="Hunt tools"><button type="button" data-action="holiday-hunt-jump" data-target="stickerThemes">Themed hunts ↓</button><button type="button" data-action="holiday-hunt-jump" data-target="stickerSaved">Saved hunts</button><button type="button" data-action="holiday-hunt-jump" data-target="santaPrintableLibrary">Print</button></nav></header>
- <div class="village-foreground">${featured.map(id=>destination(themeChoices.find(([key])=>key===id))).join('')}
+ <header class="village-heading"><h1>Adventure Library</h1>${continueHunt}<details class="village-library-tools"><summary>Library tools</summary><nav aria-label="Library tools"><button type="button" data-action="holiday-hunt-jump" data-target="stickerThemes">Themed adventures</button><button type="button" data-action="holiday-hunt-jump" data-target="stickerSaved">Saved hunts</button><button type="button" data-action="holiday-hunt-jump" data-target="santaPrintableLibrary">Printable hunts</button></nav></details></header>
+ <div class="village-foreground village-mega-first">
  ${mega?`<a class="village-book" href="${escapeHTML(holidayHuntLink(mega.id))}">${main}</a>`:`<button class="village-book" type="button" data-action="holiday-hunt-mode" data-mode="mega">${main}</button>`}</div>
- <p class="village-progress">${mega?`${found} found on this device · goal ${goal}`:'125 clues · find any 100'}${mega&&mega.playMode!=='solo'?` <a href="${escapeHTML(holidayHuntLink(mega.id)+'&view=scores')}">Standings</a>`:''}</p>
- <section id="stickerThemes" class="village-themes"><h2>Themed adventures</h2><p>Play a theme independently, or start a themed adventure inside a Mega Hunt to tackle it in smaller groups of clues.</p>
- <div class="village-more">${themeChoices.filter(([id])=>!featured.includes(id)).map(destination).join('')}</div></section>
+ <p class="village-progress">${!mega||mega.clueCount===125?'125 clues · Goal: find any 100':escapeHTML(String(mega.clueCount||30))+' clues'}</p>
+ <section id="stickerThemes" class="village-themes"><h2>Themed adventures</h2><p>Start a separate hunt with up to eight clues.</p>
+ <div class="village-more">${themeChoices.map(destination).join('')}</div></section>
  </div>`;
 
 }

@@ -91,6 +91,7 @@ window.mountHuntMoments=({$,state,room,safe,slugFor,coordinatedFinds,teamIcon,ph
   intro.hidden=!available||opened||!!readFlag('intro');
   const unseen=available&&Number(state.momentsActivity)>Number(readFlag('seen'));
   $('momentsActivityDot').hidden=$('momentsActivityLabel').hidden=!unseen;
+  document.querySelector('#megaMenu [data-mega-view=photos]')?.setAttribute('aria-label',unseen?'Moments, new activity':'Moments');
  }
  function markSeen(){
   writeFlag('seen',Math.max(Number(readFlag('seen')),Number(state.momentsActivity)||0));

@@ -263,7 +263,7 @@ function updateMegaMenu(){
  document.body.classList.toggle('mega-clean',mega);document.body.classList.toggle('mega-solo',!!solo);
  $('megaMenu').hidden=!mega;$('megaTeamTag').hidden=!mega||!state.playerId;$('megaTeamTag').textContent=state.nickname||'';if(!mega)return;
  const set=(name,hidden)=>{document.querySelector(`#megaMenu [data-mega-view="${name}"]`).hidden=hidden};
- set('scores',!!personalBoard()||solo);set('photos',solo||!state.playerId||!!personalBoard());set('more',!state.playerId);set('adventures',!state.playerId);
+ set('scores',solo);set('photos',solo||!state.playerId);set('more',!state.playerId);
  if(!megaInitialized){megaInitialized=true;if((state.hunt.ended||new URLSearchParams(frag.slice(1)).get('view')==='scores')&&!solo)megaView='scores'}
  setMegaView(megaView);
 }
@@ -272,9 +272,9 @@ function renderHuntNav(){
  if(!state.hunt||state.hunt.mode!=='mega'){el.hidden=true;return}
  el.hidden=false;
  const label=(found,total)=>`${Math.min(new Set(found).size,total)}/${total} found`;
- const personal=personalBoard();
- const options=[{id:'',title:'Mega Hunt',sub:isDecemberMega(state.hunt.seed)?`${state.megaFound.size} found · goal 100`:label(state.megaFound,state.megaPicks.length)},...state.nights.map(n=>({id:n.id,title:n.title,sub:label(state.nightFound[n.id]||[],n.clues.length)}))];
- el.innerHTML=`<div class="hunt-hq-title"><strong>Themed hunts</strong><small>Make Mega feel smaller: pick an optional themed adventure for extra fun, up to 8 clues at a time.</small></div><div class="hunt-hq-tabs">${options.map(n=>`<button type="button" data-night-id="${safe(n.id)}" aria-pressed="${!personal&&n.id===state.activeNightId}"><strong>${safe(n.title)}</strong><small>${safe(n.sub)}</small></button>`).join('')}</div><p class="hunt-hq-note">Every matching find automatically counts toward your Mega goal, and never counts twice. Play as many or as few themed hunts as you like; you can always return to the full Mega board. Bonus clues from older hunts do not add Mega points.</p>${isDecemberMega(state.hunt.seed)&&state.playerId?`<div class="personal-hunt-box"><strong>Your own themed hunt</strong><small>Choose a smaller set of Mega clues for your next outing. Enjoy a fresh challenge while building your Mega score without creating a challenge for everyone.</small><div class="personal-hunt-controls"><select id="personalTheme" aria-label="Choose a hunt theme">${ACTIVE_THEME_DEFS.map(([id,title])=>`<option value="${id}" ${personalChoice===id?'selected':''}>${safe(title)}</option>`).join('')}</select><button type="button" class="btn primary" data-personal-start ${state.hunt.archived?'disabled':''}>Start themed hunt</button></div>${state.personalAdventure?.indices?.length?`<button type="button" class="btn" data-personal-resume aria-pressed="${!!personal}">${personal?'Playing: ':'Resume: '}${safe(THEME_DEFS.find(x=>x[0]===state.personalAdventure.theme)?.[1]||'Our themed hunt')} · ${state.personalAdventure.indices.filter(i=>state.megaFound.has(i)).length}/${state.personalAdventure.indices.length}</button>`:''}</div>`:''}`;
+ if(!state.nights.length){el.hidden=true;el.replaceChildren();return}
+ const options=[{id:'',title:'Mega Hunt',sub:`${state.megaFound.size} found`},...state.nights.map(n=>({id:n.id,title:n.title,sub:label(state.nightFound[n.id]||[],n.clues.length)}))];
+ el.innerHTML=`<details${el.querySelector('details')?.open?' open':''}><summary>Host’s themed challenges</summary><div class="hunt-hq-tabs">${options.map(n=>`<button type="button" data-night-id="${safe(n.id)}" aria-pressed="${!personalBoard()&&n.id===state.activeNightId}"><strong>${safe(n.title)}</strong><small>${safe(n.sub)}</small></button>`).join('')}</div><p class="hunt-hq-note">Matching finds count toward Mega once. Older bonus clues stay in their themed challenge.</p></details>`;
 }
 function switchNight(id,updateURL=true){
  if(id&&!state.nights.some(n=>n.id===id))return;
@@ -387,9 +387,13 @@ function startPersonal(theme){
  state.personalAdventure={theme,indices:chosen.map(c=>c.megaIndex)};state.personalActive=true;store();setMegaView('play');switchNight('');void syncAdventure(true);
 }
 
-let albumPage='index';
+const categoryKey=key+':album-category';
+ let albumPage='index';
+ try{const previous=localStorage.getItem(categoryKey);if(DEC_GROUPS.some(([id])=>id===previous))albumPage=previous}catch{}
+
 function openAlbumPage(page,focus=true){
  albumPage=page;
+ if(DEC_GROUPS.some(([id])=>id===page))try{localStorage.setItem(categoryKey,page)}catch{}
  renderBoard();
  if(focus)($('albumPageTitle')||$('albumIndexTitle'))?.focus({preventScroll:false});
 }
@@ -397,13 +401,13 @@ const chapterArtwork={workshop:'toy',disney:'castle',stories:'storybook',animals
 function renderDecemberGroups(){
  const board=$('huntBoard'),entries=state.picks.map((c,i)=>({c,i}));
  const groups=DEC_GROUPS.map(([key,title])=>({key,title,entries:entries.filter(x=>decGroupFor(x.c)===key)})).filter(g=>g.entries.length);
- const selected=groups.find(g=>g.key===albumPage);
+ const selected=decSearch?null:groups.find(g=>g.key===albumPage);
  const filtered=!!state.decRarity||!!state.decRemaining||!!decSearch;
  const matches=({c,i})=>(!decSearch||[c.name,c.category,groups.find(g=>g.key===decGroupFor(c))?.title].some(v=>String(v||'').toLowerCase().includes(decSearch)))&&(!state.decRarity||c.tier===state.decRarity)&&(!state.decRemaining||!state.found.has(i));
- const onIndex=albumPage==='index';
+ const onIndex=albumPage==='index'&&!filtered;
  board.innerHTML=`<div class="album-page-header">
-  ${onIndex?`<div><p class="album-kicker">Collector’s album</p><h2 id="albumIndexTitle" tabindex="-1">Find lights, collect stickers</h2></div><button type="button" class="album-link" data-album-page="all">View all by category →</button>`:
-  `<div><button type="button" class="album-return" data-album-page="index">← Album index</button><h2 id="albumPageTitle" tabindex="-1">${safe(selected?.title||'All finds by category')}</h2></div>${selected?'<button type="button" class="album-link" data-album-page="all">View all by category →</button>':''}`}
+  ${onIndex?`<div><p class="album-kicker">Collector’s album</p><h2 id="albumIndexTitle" tabindex="-1">Browse chapters</h2></div><button type="button" class="album-link" data-album-page="all">View all by category →</button>`:
+  `<div><button type="button" class="album-return" data-album-page="index">← All chapters</button><h2 id="albumPageTitle" tabindex="-1">${safe(selected?.title||(decSearch?'Search results':'All finds by category'))}</h2></div>${selected?'<button type="button" class="album-link" data-album-page="all">View all by category →</button>':''}`}
  </div>
  ${onIndex?`<nav class="village-chapter-tabs" aria-label="Album chapter tabs">${groups.map(g=>`<button type="button" data-album-page="${g.key}" aria-label="${safe(g.title)}"><img src="./village-art/${chapterArtwork[g.key]}.webp" alt=""></button>`).join('')}</nav>
  <div class="album-index village-open-book"><picture><source media="(max-width: 650px)" srcset="./village-art/open-mobile.webp"><img src="./village-art/open.webp" alt=""></picture>${groups.map(g=>{
@@ -415,7 +419,7 @@ function renderDecemberGroups(){
 
   </button>`;
  }).join('')}</div>`:''}
- ${onIndex?'<p class="album-how-to">Each sticker is a light to look for. Spot one? Tap its sticker and choose Mark found. You can add a photo or see what other teams spotted in its album.</p>':''}
+
  ${groups.map(group=>{
   const shown=group.entries.some(matches);
   return `<section class="album-category" ${onIndex||!shown||(selected&&selected!==group)?'hidden':''}>
@@ -427,7 +431,7 @@ function renderDecemberGroups(){
 }
 $('huntBoard').addEventListener('click',e=>{
  const b=e.target.closest('[data-album-page]');
- if(b)openAlbumPage(b.dataset.albumPage);
+ if(b){if(decSearch){decSearch='';$('decSearch').value=''}openAlbumPage(b.dataset.albumPage);}
 });
 
 function renderFinale(){
@@ -627,7 +631,7 @@ function renderBoard(){
  $('joinPanel').hidden=!!state.playerId;
  $('gamePanel').hidden=!state.playerId;
  if(state.hunt?.mode!=='mega'&&$('teamAccess').parentElement!==$('gamePanel'))$('gamePanel').append($('teamAccess'));
- $('classicHuntIntro').hidden=state.photoMode; $('photoModeIntro').hidden=!state.photoMode; $('photoFeedPanel').hidden=!room||!state.playerId||state.hunt?.playMode==='solo'||!!personal; $('photoTakeBtn').hidden=!state.photoMode;
+ $('classicHuntIntro').hidden=state.photoMode; $('photoModeIntro').hidden=!state.photoMode; $('photoFeedPanel').hidden=!room||!state.playerId||state.hunt?.playMode==='solo'; $('photoTakeBtn').hidden=!state.photoMode;
  $('backToMega').hidden=!(state.hunt?.mode==='mega'&&(personal||night));
  const themeTitle=THEME_DEFS.find(x=>x[0]===theme)?.[1]||night?.title||'';
  document.body.dataset.stickerTheme=theme||'';
@@ -635,8 +639,8 @@ function renderBoard(){
  $('huntBoard').dataset.printTheme=theme||'';
  $('huntBoard').dataset.printTitle=theme?themeTitle:(state.hunt?.title||'Christmas Lights Hunt');
  $('boardTitle').textContent=personal?(THEME_DEFS.find(x=>x[0]===personal.theme)?.[1]||'Personal themed hunt'):activeNight()?activeNight().title:(state.hunt?.title||'Christmas lights hunt');
- $('boardSubtitle').textContent=personal?`${count} clues · personal themed hunt · counts toward Mega`:activeNight()?`${count} clues · ${activeNight().title} · linked to your Mega competition`:state.hunt?.mode==='standalone'?`${count} clues · ${THEME_DEFS.find(x=>x[0]===state.hunt.theme)?.[1]||state.hunt.theme} · ${state.hunt.playMode==='solo'?'play independently':'play together'}`:december?'Collect any 100 of 125 stickers':count===30?'30 clues · ongoing Mega lights hunt':count===16?'16 photo clues · group challenge':'9 photo clues · little lights hunt';
- $('leaderPanel').hidden=!!personal||state.hunt?.playMode==='solo';$('resetBtn').hidden=!!personal;$('shareBtn').hidden=!!personal;
+ $('boardSubtitle').textContent=personal?`${count} clues · counts toward Mega`:activeNight()?`${count} clues · ${activeNight().title} · linked to your Mega competition`:state.hunt?.mode==='standalone'?`${count} clues · ${THEME_DEFS.find(x=>x[0]===state.hunt.theme)?.[1]||state.hunt.theme} · ${state.hunt.playMode==='solo'?'play independently':'play together'}`:december?'Collect any 100 of 125 stickers':count===30?'30 clues · ongoing Mega lights hunt':count===16?'16 photo clues · group challenge':'9 photo clues · little lights hunt';
+ $('leaderPanel').hidden=state.hunt?.playMode==='solo';$('resetBtn').hidden=!!personal;$('shareBtn').hidden=!!personal;
  renderFinale();
  $('joinPanel').hidden=!!state.playerId;
  $('startBtn').hidden=!!state.hunt?.archived;
@@ -649,7 +653,9 @@ function renderBoard(){
 
  $('photoTakeBtn').disabled=!!state.hunt?.archived;$('resetBtn').disabled=!!state.hunt?.archived;
  $('progressCount').textContent=december?Math.min(done,100)+' / 100':done+' / '+count;
- $('progressLabel').textContent=december?`${done} / ${count} found · ${done>=goal?'goal reached':'goal '+goal}`:`${done} / ${count} found`;
+ $('progressLabel').textContent=december
+  ? [done+' found',done>=goal?'Goal reached':'Goal: '+goal+' finds',count+' clues available'].join(' · ')
+  : done+' / '+count+' found';
  $('progressPct').textContent=percentage+'%';
  $('progressBar').style.width=percentage+'%';
  $('challengeSummary').textContent=`Challenge progress · ${done} of ${count} found`;
@@ -676,15 +682,17 @@ function renderBoard(){
  if(!filters){
   filters=document.createElement('div');filters.id='decemberFilters';$('huntBoard').before(filters);
   filters.innerHTML=`<div class="dec-sticker-toolbar">
-   <div id="decSearchWrap"><label class="sticker-sr" for="decSearch">Search stickers</label><input type="search" id="decSearch" placeholder="Search stickers" autocomplete="off"></div>
+   <div id="decSearchWrap"><label class="sticker-sr" for="decSearch">Search all 125 clues</label><input type="search" id="decSearch" placeholder="Search 125 clues" autocomplete="off"></div>
    <details class="dec-filter-menu"><summary>Filters <span id="stickerFilterCount"></span></summary><div class="dec-filter-options">
     <label><input id="decRemaining" type="checkbox"> Still to find</label>
     <label>Rarity <select id="decRarity"><option value="">All</option>${Object.entries(stickerRarities).map(([id,[label]])=>`<option value="${id}">${label}</option>`).join('')}</select></label>
     <div class="dec-filter-actions"><button type="button" data-filter-clear>Clear filters</button></div>
-   </div></details></div>`;
-  $('decSearch').addEventListener('input',e=>{decSearch=e.target.value.trim().toLowerCase();if(decSearch&&albumPage==='index')albumPage='all';renderBoard()});
+   </div></details>
+   <details class="rich-mini"><summary>Play a Mini Hunt</summary><div class="rich-mini-options"><p>Pick up to eight clues from this album. Your finds count toward Mega.</p><div class="rich-mini-controls"><select id="richMiniTheme" aria-label="Choose a Mini Hunt theme">${ACTIVE_THEME_DEFS.map(([id,title])=>`<option value="${id}">${safe(title)}</option>`).join('')}</select><button class="btn primary" type="button" data-rich-mini>Play</button></div></div></details>`;
+  $('decSearch').addEventListener('input',e=>{decSearch=e.target.value.trim().toLowerCase();renderBoard()});
   filters.addEventListener('change',e=>{if(e.target.id==='decRarity')state.decRarity=e.target.value;else if(e.target.id==='decRemaining')state.decRemaining=e.target.checked;else return;if(albumPage==='index')albumPage='all';renderBoard()});
   filters.addEventListener('click',e=>{
+   if(e.target.closest('[data-rich-mini]')){filters.querySelector('.rich-mini').open=false;startPersonal($('richMiniTheme').value);return}
    if(!e.target.closest('[data-filter-clear]'))return;
    state.decRarity='';state.decRemaining=false;decSearch='';$('decSearch').value='';
    filters.querySelector('details').open=false;renderBoard();$('decSearch').focus();
@@ -727,6 +735,7 @@ document.addEventListener('click',event=>{
 for(const [button,panel] of [['welcomeTeam','teamProfile'],['welcomeShortcut','huntShortcut']]){
  $(button).onclick=()=>{
   $('teamWelcome').hidden=true;
+  if(!$('megaMenu').hidden)setMegaView('more');
   $('teamSettings').open=true;
   $(panel).open=true;
   $(panel).querySelector('summary').focus();
@@ -734,7 +743,7 @@ for(const [button,panel] of [['welcomeTeam','teamProfile'],['welcomeShortcut','h
 }
 $('dismissTeamWelcome').onclick=()=>{
  $('teamWelcome').hidden=true;
- $('teamSettings').querySelector('summary').focus();
+ ($('megaMenu').hidden?$('teamSettings').querySelector('summary'):document.querySelector('[data-mega-view=play]')).focus();
 };
 function renderLeaders(){
  const megaStandings=$('megaNightStandings');
@@ -1067,12 +1076,6 @@ window.addEventListener('online',()=>{if(room){sendProgress();refresh()}});
 window.mountHuntMoments?.({$,state,room,safe,slugFor,coordinatedFinds,teamIcon,photoUrl,photoAuth,loadGallery,setMegaView,waiting,openPhotoCapture,changePhoto,resizeForHunt,sendHuntPhoto});
 init();
 })();
-
-void fetch('/api/auth/me',{cache:'no-store'}).then(r=>r.json()).then(({authenticated})=>{
- if(!authenticated)return;
- document.querySelector('.hunt-parent-nav').hidden=false;
- document.querySelector('.hunt-back').hidden=true;
-}).catch(()=>{});
 
 // A phone shortcut can open this page directly without visiting the dashboard.
 if('serviceWorker' in navigator&&window.isSecureContext){

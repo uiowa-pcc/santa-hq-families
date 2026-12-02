@@ -136,3 +136,51 @@
 #clueAlbumPhotos figcaption { padding-top:6px; font-weight:700; }
 
 #photoClueLabel[hidden],#photoShareLabel[hidden] { display:none; }
+
+.village-heading .village-continue{display:inline-flex;flex-direction:column;align-items:center;background:#23523f;color:#fffdf5;font-family:Outfit,system-ui;font-weight:750;font-size:1.08rem;min-height:48px;padding:8px 19px;border:0;border-radius:12px;text-decoration:none;margin:6px auto 3px;line-height:1.15;max-width:100%}
+.village-continue small{font:500 .82rem/1.35 "DM Sans",system-ui;color:#fffdf5;overflow-wrap:anywhere;margin-top:3px}
+.village-library-tools{margin:3px auto 4px;text-align:center}
+.village-library-tools summary{cursor:pointer;min-height:40px;padding:9px 6px;font-size:.83rem;display:inline list-item;color:#35564b}
+.village-library-tools nav{padding:3px 0}
+.village-cover-text{top:28%;font-size:clamp(28px,8.1vw,46px)}
+.village-book-action{position:relative;inset:auto;transform:none;margin:1px auto 8px;width:max-content;max-width:95%;text-shadow:none}
+body.mega-clean:not([data-mega-view=more]) #nightNav{display:none!important}
+body.mega-clean[data-mega-view=more] #nightNav:not([hidden]){display:block!important}
+body.mega-clean #momentsEntry,body.mega-clean #momentsIntro{display:none!important}
+body.mega-clean #boardSubtitle,body.mega-clean #classicHuntIntro,body.mega-clean #photoModeIntro{display:none}
+.mega-clean #megaMenu{grid-template-columns:repeat(4,minmax(0,1fr))}
+.mega-clean #decSearchWrap{margin:0}
+.mega-clean #playProgress{margin:0 0 8px;padding:10px 12px}
+.mega-clean .rich-mini{margin:5px 0 8px;color:#315847}
+.rich-mini summary{cursor:pointer;min-height:44px;width:max-content;max-width:100%;padding:11px 10px;border-radius:12px;background:#edf3e9;font:700 .88rem Outfit,system-ui}
+.rich-mini p{font-size:.85rem;margin:7px 0}
+.rich-mini-controls{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.rich-mini-controls select{min-height:44px;flex:1;min-width:0}
+.album-game .village-chapter-tabs{display:none}
+.album-game .album-page-header{margin-bottom:7px}
+.album-game .album-page-header h2{margin-block:0}
+.album-game .village-open-book .village-chapter-art{height:clamp(52px,11vw,123px)}
+body.mega-clean[data-mega-view=more] .hunt-more-actions{display:flex}
+@media(max-width:650px){
+ .mega-clean .hunt-main-header{min-height:78px;padding-top:14px;padding-bottom:14px}
+ .mega-clean .mega-santa-art:not([hidden]){height:76px;width:65px;object-fit:contain}
+ .mega-clean #megaMenu button{min-height:46px;font-size:.78rem}
+ .album-game .village-open-book .village-chapter-art{height:clamp(52px,19vw,92px)}
+}
+body.mega-clean:has(#megaMenu:not([hidden])):not([data-mega-view=more]) #teamSettings{display:none}
+.mega-clean .hunt-back{font-size:.8rem}
+.village-scene .village-mega-first{display:block}
+.village-scene .village-mega-first .village-book{width:min(86%,390px);margin:0 auto}
+.album-game #decemberFilters{position:relative;padding:0 6px;border-radius:14px}
+.album-game .dec-sticker-toolbar{display:flex;gap:4px;align-items:center;flex-wrap:nowrap}
+.album-game .dec-sticker-toolbar #decSearchWrap{flex:1;min-width:0}
+.album-game .dec-sticker-toolbar #decSearch{width:100%;min-width:0;padding-inline:6px}
+.album-game .dec-filter-menu summary,.album-game .rich-mini summary{min-height:44px;display:flex;align-items:center;white-space:nowrap;font-size:.76rem;padding:5px}
+.album-game .rich-mini{margin:0}
+.album-game .rich-mini summary{border-radius:9px}
+.rich-mini-options{position:absolute;z-index:6;top:100%;left:0;right:0;padding:8px 10px;background:#fffefa;border:1px solid #abcfc3;border-radius:12px;box-shadow:0 5px 12px #173f341a}
+@media(max-width:380px){.album-game .dec-sticker-toolbar #decSearch{font-size:.76rem}.album-game .rich-mini summary,.album-game .dec-filter-menu summary{font-size:.7rem}}
+
+.mega-clean:has(#momentsActivityDot:not([hidden])) #megaMenu [data-mega-view=photos]::before{content:"";position:absolute;top:5px;right:15%;width:6px;height:6px;border-radius:50%;background:#b63355}
+
+@media(max-width:650px){.album-game .album-page-header:has(.album-return){display:block}.album-game .album-page-header:has(.album-return) .album-link{margin-top:2px}.album-game .album-page-header:has(.album-return) h2{font-size:clamp(20px,5.5vw,26px)}}
