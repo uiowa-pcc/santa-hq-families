@@ -22,5 +22,15 @@
       "binding": "MEDIA",
       "bucket_name": "santa-hq-family-media"
     }
-  ]
+  ],
+  "kv_namespaces": [
+    {
+      "binding": "NEAR_DISCOVERY_CACHE",
+      "id": "8d8a4183ad8f4a51a2985909a740392b"
+    }
+  ],
+  "vars": {
+    "NEAR_VERIFY_HOSTS": "www.normanok.gov,www.visitnorman.com,visitboise.com,business.manhattan.org,www.northfieldchamber.com,www.lanesboro.com",
+    "NEAR_ORGANIZER_PAGES": "{\"OK:norman\":[{\"url\":\"https://www.normanok.gov/events/winterfest\",\"zone\":\"America/Chicago\"},{\"url\":\"https://www.visitnorman.com/event/norman-christmas-holiday-parade/893/\",\"zone\":\"America/Chicago\"}]}"
+  }
 }

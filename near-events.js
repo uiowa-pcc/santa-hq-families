@@ -1,3 +1,4 @@
+import {discoverArea} from './near-discovery.js';
 import postal from './near-postal.js';
 
 const DISTRICT='https://downtowniowacity.com/wp-json/tribe/events/v1/events';
@@ -231,6 +232,70 @@ export function structuredEvents(html,url){
  }
  return dedupe(rows).slice(0,12);
 }
+// A trusted single-event page can supply date and time even without JSON-LD.
+export function organizerEvent(html,url,{city,state,zone}){
+ const main=html.match(/<main\b[^>]*>([\s\S]*?)<\/main>/i)?.[1]||html;
+ const headings=[...main.matchAll(/<h1\b[^>]*>([\s\S]*?)<\/h1>/gi)];
+ const slug=key(new URL(url).pathname.split('/').filter(Boolean).findLast(part=>/[a-z]/i.test(part)));
+ const heading=headings.length===1?headings[0]:headings.find(h=>key(h[1])===slug);
+ if(!heading)return null;
+ const name=clean(heading[1],140);
+ const fields=main.slice(heading.index+heading[0].length,heading.index+heading[0].length+45000);
+ const block=/<\/?(?:div|p|span|time|dt|dd|h[2-6]|li|br|section|address)\b[^>]*>/gi;
+ const lines=fields.replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi,'').split(block).map(x=>clean(x)).filter(Boolean).slice(0,70);
+ const head=lines.join(' · ');
+ if(/\b(?:cancelled|canceled|postponed|rescheduled)\b/i.test(name+' '+head))return null;
+ const match=head.match(/\b(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\.?\s+(\d{1,2}),?\s+(20\d{2})\b/i);
+ if(!match)return null;
+ const timestamp=Date.parse(match[0]+' 12:00 UTC');
+ if(!Number.isFinite(timestamp)||new Date(timestamp).getUTCDate()!==Number(match[2]))return null;
+ const date=new Date(timestamp).toISOString().slice(0,10);
+ const range=head.match(/\b(\d{1,2}):(\d{2})\s*(AM|PM)?\s*(?:[-–—]|\bto\b)\s*(\d{1,2}):(\d{2})\s*(AM|PM)\b/i);
+ if(!range)return null;
+ const time=(hours,minutes,period)=>{
+  const hh=Number(hours);
+  return hh>=1&&hh<=12&&Number(minutes)<60?String(hh%12+(period.toUpperCase()==='PM'?12:0)).padStart(2,'0')+':'+minutes:'';
+ };
+ const start=time(range[1],range[2],range[3]||range[6]),end=time(range[4],range[5],range[6]);
+ if(!start||!end||end<=start)return null;
+ const address=lines.find(x=>/^\d{1,5}\s+[A-Za-z].{1,140}\b(?:Ave(?:nue)?|St(?:reet)?|Rd|Road|Dr(?:ive)?|Blvd|Boulevard)\b/i.test(x));
+ if(!address)return null;
+ const location=address.toLowerCase().includes(city.toLowerCase())?address:address+', '+city+', '+state;
+ return event({id:'organizer:'+url+':'+date,name,start:date+'T'+start,end:date+'T'+end,zone,venue:location,url,source:new URL(url).hostname});
+}
+function configuredOrganizerPages(env,city,state){
+ try{
+  const records=JSON.parse(env.NEAR_ORGANIZER_PAGES||'{}')[state+':'+city.toLowerCase()]||[];
+  return records.slice(0,3).filter(x=>x?.url&&typeof x.zone==='string');
+ }catch{return []}
+}
+async function verifyDiscovered(leads,env,origin,city,state){
+ const approved=new Set(String(env.NEAR_VERIFY_HOSTS||'').split(',').map(x=>x.trim().toLowerCase()).filter(Boolean));
+ const configured=configuredOrganizerPages(env,city,state);
+ const seen=new Set();
+ const selected=[...configured,...leads].filter(lead=>{
+  const url=publicUrl(lead.url);
+  if(!url||!approved.has(new URL(url).hostname)||seen.has(url))return false;
+  seen.add(url);return true;
+ }).slice(0,4);
+ const rows=[];
+ let unavailable=false;
+ for(let i=0;i<selected.length;i+=2){
+  const batch=await Promise.allSettled(selected.slice(i,i+2).map(lead=>shared(origin,'discovered:v3:'+lead.url,async()=>{
+   const html=await request(lead.url,true);
+   const structured=structuredEvents(html,lead.url);
+   if(!lead.zone)return structured;
+   const fallback=organizerEvent(html,lead.url,{city,state,zone:lead.zone});
+   return (structured.length?structured:fallback?[fallback]:[]).map(row=>({...row,organizerCity:city}));
+  })));
+  for(const item of batch){
+   if(item.status==='rejected'){unavailable=true;continue}
+   if(item.value.stale)unavailable=true;
+   rows.push(...item.value.events.map(row=>({...row,checked:item.value.checked})));
+  }
+ }
+ return {rows:dedupe(rows.filter(row=>relevant(row,row.description))),unavailable};
+}
 function importUrl(input){
  const url=new URL(input);
  const allowed={
@@ -239,9 +304,37 @@ function importUrl(input){
   'www.nycgovparks.org':/^\/events\/\d{4}\/\d\d\/\d\d\/[a-z0-9-]+\/?$/i,
   'calendar.colorado.edu':/^\/event\/[a-z0-9_-]+\/?$/i,
   'northliberty-ia.whofi.com':/^\/calendar\/event\/\d+$/i,
-  'ncsml.org':/^\/event\/[a-z0-9/_-]+$/i
+  'www.coralville.org':/^\/316\/Aisle-of-Lights\/?$/i,
+  'ncsml.org':/^\/event\/[a-z0-9/_-]+$/i,
+  'www.normanok.gov':/^\/events\/[a-z0-9-]+\/?$/i,
+  'www.visitnorman.com':/^\/event\/[a-z0-9-]+\/\d+\/?$/i
  };
  return url.protocol==='https:'&&!url.port&&!url.username&&!url.password&&Object.hasOwn(allowed,url.hostname)&&allowed[url.hostname].test(url.pathname)?url.origin+url.pathname:'';
+}
+function importOrganizer(env,link){
+ try{
+  for(const area of Object.keys(JSON.parse(env.NEAR_ORGANIZER_PAGES||'{}'))){
+   const [state,city]=area.split(':');
+   if(!city||!state)continue;
+   const page=configuredOrganizerPages(env,city,state).find(x=>importUrl(x.url)===link);
+   if(page)return {city:city.replace(/\b[a-z]/g,letter=>letter.toUpperCase()),state,zone:page.zone};
+  }
+ }catch{}
+ return null;
+}
+function communityListing(origin,s){
+ const from=tzDate(s.zone),to=plus(from,14);
+ return shared(origin,'pilot:'+s.id+':'+from,()=>community(s,from,to));
+}
+async function listingFromFeed(origin,link){
+ const byHost={'downtowniowacity.com':'iowa','ncsml.org':'museum','www.coralville.org':'coral',
+  'northliberty-ia.whofi.com':'northliberty','www.nycgovparks.org':'nyc','calendar.colorado.edu':'boulder'};
+ const source=sources.find(s=>s.id===byHost[new URL(link).hostname]);
+ if(!source)return null;
+ const listing=await communityListing(origin,source).catch(()=>null);
+ if(!listing||listing.stale)return null;
+ const match=listing.events.filter(e=>publicUrl(e.url)&&importUrl(e.url)?.replace(/\/$/,'')===link.replace(/\/$/,''));
+ return match.length?{...listing,events:match}:null;
 }
 export async function handleNearEvents(req,env={},url=new URL(req.url)){
  const json=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store'}});
@@ -257,27 +350,38 @@ export async function handleNearEvents(req,env={},url=new URL(req.url)){
   let link='';
   try{link=importUrl(params.url)}catch{}
   if(!link)return json({events:[],reason:'Automatic extraction is unavailable for this website. Enter the details from the original listing.'});
-  try{return json(await shared(url.origin,'import:'+link,async()=>structuredEvents(await request(link,true),link)))}catch{return json({events:[],reason:'The listing could not be read. Enter any details you can verify.'})}
+  const feed=await listingFromFeed(url.origin,link);
+  if(feed)return json(feed);
+  try{return json(await shared(url.origin,'import:v2:'+link,async()=>{
+   const html=await request(link,true);
+   const structured=structuredEvents(html,link);
+   if(structured.length)return structured;
+   const organizer=importOrganizer(env,link);
+   const fallback=organizer&&organizerEvent(html,link,organizer);
+   return fallback?[fallback]:[];
+  }))}catch{return json({events:[],reason:'The listing could not be read. Enter any details you can verify.'})}
  }
  const zip=typeof params.zip==='string'?params.zip:'', radius=Number(params.radius||25);
  if(!/^\d{5}$/.test(zip)||![10,25,50].includes(radius))return json({error:'Enter a five-digit US ZIP and choose 10, 25 or 50 miles.'},400);
  if(!Object.hasOwn(postal,zip))return json({error:'This ZIP is missing from the current US postal lookup. Try a nearby ZIP or add a listing from a link.'},422);
  const [city,state,lat,lon]=postal[zip],origin=[lat,lon];
  const eligible=sources.filter(s=>miles(origin,s.center)<=radius+s.reach);
- const loads=eligible.map(s=>{
-  const from=tzDate(s.zone),to=plus(from,14);
-  return {name:s.name,load:shared(url.origin,'pilot:'+s.id+':'+from,()=>community(s,from,to))};
- });
+ const loads=eligible.map(s=>({name:s.name,load:communityListing(url.origin,s)}));
  const civicFrom=tzDate('UTC');
  if(!eligible.length)loads.push({name:'Public civic calendar lookup',load:shared(url.origin,'civic:'+state+':'+city+':'+civicFrom,()=>civicCatalog(city,state,civicFrom,plus(civicFrom,14)))});
- const responses=await Promise.allSettled(loads.map(s=>s.load));
+ const [responses,pilot]=await Promise.all([Promise.allSettled(loads.map(s=>s.load)),discoverArea({env,city,state,from:civicFrom,to:plus(civicFrom,14)}).catch(()=>({status:'temporary_failure',leads:[]}))]);
+ const verified=await verifyDiscovered(pilot.leads,env,url.origin,city,state);
  const report=responses.map((r,i)=>({name:loads[i].name,checked:r.status==='fulfilled'?r.value.checked:null,stale:r.status==='fulfilled'&&!!r.value.stale}));
+ if(pilot.checked||pilot.diagnostic)report.push({name:'Web discovery'+(pilot.diagnostic?' ('+pilot.diagnostic+')':''),checked:pilot.checked||null,stale:pilot.status==='temporary_failure'});
+ for(const row of verified.rows)if(!report.some(src=>src.name===row.source))report.push({name:row.source,checked:row.checked,stale:verified.unavailable});
  const imageHosts=new Set(String(env.NEAR_IMAGE_HOSTS||'').split(',').map(h=>h.trim().toLowerCase()).filter(Boolean));
- const rows=dedupe(responses.flatMap(r=>r.status==='fulfilled'?r.value.events:[])).flatMap(e=>{
+ const rows=dedupe([...responses.flatMap(r=>r.status==='fulfilled'?r.value.events:[]),...verified.rows.filter(e=>e.date>=civicFrom&&e.date<plus(civicFrom,14))]).flatMap(e=>{
   const src=eligible.find(s=>s.name===e.source);
   const distance=e.position?miles(origin,e.position):null;
-  if(distance!==null?distance>radius:!src||miles(origin,src.center)>radius)return [];
+  if(distance!==null?distance>radius:e.organizerCity!==city&&(!src||miles(origin,src.center)>radius))return [];
   return [{...e,image:e.image.startsWith('https:')&&imageHosts.has(new URL(e.image).hostname)?e.image:'',checked:report.find(r=>r.name===e.source)?.checked||undefined,distance:distance===null?null:Math.round(distance*10)/10}];
  }).sort((a,b)=>a.date.localeCompare(b.date)||a.start.localeCompare(b.start)||(a.distance??999)-(b.distance??999));
- return json({city,state,events:rows,sources:report,communityCoverage:eligible.length>0||rows.some(e=>e.source==='Public civic calendars')});
+ const communityCoverage=eligible.length>0||rows.some(e=>e.source==='Public civic calendars');
+ const coverage=pilot.status==='temporary_failure'||verified.unavailable||report.some(s=>s.name!=='Web discovery (Missing search configuration)'&&(!s.checked||s.stale))?'temporary_failure':communityCoverage||rows.length?'checked':'unsupported';
+ return json({city,state,events:rows,sources:report,communityCoverage,coverage,leads:pilot.leads.filter(lead=>!rows.some(e=>e.url===lead.url))});
 }
