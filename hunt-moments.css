@@ -6,8 +6,8 @@
 .moments [hidden]{display:none!important}
 .moments-heading,.moments-post header,.moments-dialog>header{display:flex;align-items:center;gap:8px}
 .moments-heading img{width:32px;height:32px;object-fit:contain}
-.moments-heading h2{font:800 clamp(20px,5vw,30px) Outfit,sans-serif;color:var(--mom-cherry);letter-spacing:-.035em;flex:1}
-.moments nav{display:flex;gap:6px;overflow:auto;border-bottom:1px solid var(--mom-line);margin:6px 0 12px}
+.moments-heading h2{font:800 clamp(20px,5vw,30px) Outfit,sans-serif;color:var(--mom-cherry);letter-spacing:-.035em;flex:1;margin:0}
+.moments nav{display:flex;gap:6px;overflow:auto;border-bottom:1px solid var(--mom-line);margin:4px 0 8px}
 .moments nav button,.moments-text,.moments-icon,.moments-compose button,.moments-sticker,.moments-cover,.moments-activity button{border:0;background:none;color:inherit;font:inherit;cursor:pointer}
 .moments nav button{padding:8px 9px;min-height:42px;white-space:nowrap;font-weight:700;border-bottom:3px solid transparent}
 .moments nav [aria-current=page]{border-color:var(--mom-cherry);color:var(--mom-cherry)}
@@ -27,6 +27,8 @@
 .moments-options{position:relative}.moments-options summary{list-style:none;padding:8px;cursor:pointer}
 .moments-options button{display:block;min-width:110px;padding:6px;border:0;border-radius:8px;background:#fbe7e3;margin-bottom:2px}
 .moments-carousel,.moments-rail{min-width:0}
+.moments-carousel{position:relative}
+.moments-photo-count{position:absolute;top:7px;right:7px;pointer-events:none;border-radius:99px;padding:3px 8px;background:#21352edb;color:#fff;font-size:.75rem;font-weight:750}
 .moments-rail{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain}
 .moments-rail figure{flex:0 0 88%;min-width:0;margin:0;scroll-snap-align:start}
 .moments-rail figure:only-child{flex-basis:100%}

@@ -486,14 +486,21 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
     return (rows.results||[]).map(n=>({id:n.id,theme:n.theme,title:n.title,clues:JSON.parse(n.clues_json||'[]'),createdAt:n.created_at}));
   };
   function safeFound(value,max){let items=[];try{items=typeof value==='string'?JSON.parse(value||'[]'):value||[]}catch{}return Array.isArray(items)?[...new Set(items.filter(n=>Number.isInteger(n)&&n>=0&&n<max))]:[]}
+  function megaScoreStatements(huntId,playerId,now,maximum,captureId){
+    const goal=maximum===125?100:30;
+    const guard=captureId?' AND EXISTS (SELECT 1 FROM hunt_captures WHERE id=?)':'';
+    const params=captureId?[captureId]:[];
+    return [
+      db.prepare('INSERT OR IGNORE INTO hunt_direct_progress(player_id,found_json,updated_at) SELECT id,found_json,? FROM hunt_players WHERE id=? AND hunt_id=?'+guard).bind(now,playerId,huntId,...params),
+      db.prepare(`UPDATE hunt_players SET found_json=(SELECT json_group_array(v) FROM (SELECT CAST(j.value AS INTEGER) AS v FROM hunt_direct_progress d,json_each(d.found_json) j WHERE d.player_id=hunt_players.id AND j.value>=0 AND j.value<? UNION SELECT CAST(json_extract(c.value,'$.megaIndex') AS INTEGER) FROM hunt_night_progress p JOIN hunt_nights n ON n.id=p.night_id,json_each(p.found_json) j JOIN json_each(n.clues_json) c ON c.key=j.value WHERE p.player_id=hunt_players.id AND n.hunt_id=hunt_players.hunt_id AND json_type(c.value,'$.megaIndex')='integer' AND json_extract(c.value,'$.megaIndex')>=0 AND json_extract(c.value,'$.megaIndex')<? ORDER BY v)),updated_at=? WHERE id=? AND hunt_id=?${guard}`).bind(maximum,maximum,now,playerId,huntId,...params),
+      db.prepare('UPDATE hunt_players SET finished_at=CASE WHEN json_array_length(found_json)>=? THEN COALESCE(finished_at,?) ELSE NULL END WHERE id=? AND hunt_id=?'+guard).bind(goal,now,playerId,huntId,...params)
+    ];
+  }
   async function recomputeMegaPlayer(huntId,playerId,now){
     const version=await db.prepare('SELECT seed FROM hunts WHERE id=?').bind(huntId).first();
-    const maximum=isDecemberMega(version?.seed)?125:30,goal=maximum===125?100:30;
-    await db.batch([
-      db.prepare('INSERT OR IGNORE INTO hunt_direct_progress(player_id,found_json,updated_at) SELECT id,found_json,? FROM hunt_players WHERE id=? AND hunt_id=?').bind(now,playerId,huntId),
-      db.prepare(`UPDATE hunt_players SET found_json=(SELECT json_group_array(v) FROM (SELECT CAST(j.value AS INTEGER) AS v FROM hunt_direct_progress d,json_each(d.found_json) j WHERE d.player_id=hunt_players.id AND j.value>=0 AND j.value<? UNION SELECT CAST(json_extract(c.value,'$.megaIndex') AS INTEGER) FROM hunt_night_progress p JOIN hunt_nights n ON n.id=p.night_id,json_each(p.found_json) j JOIN json_each(n.clues_json) c ON c.key=j.value WHERE p.player_id=hunt_players.id AND n.hunt_id=hunt_players.hunt_id AND json_type(c.value,'$.megaIndex')='integer' AND json_extract(c.value,'$.megaIndex')>=0 AND json_extract(c.value,'$.megaIndex')<? ORDER BY v)),updated_at=? WHERE id=? AND hunt_id=?`).bind(maximum,maximum,now,playerId,huntId),
-      db.prepare('UPDATE hunt_players SET finished_at=CASE WHEN json_array_length(found_json)>=? THEN COALESCE(finished_at,?) ELSE NULL END WHERE id=? AND hunt_id=?').bind(goal,now,playerId,huntId)
-    ]);
+    const maximum=isDecemberMega(version?.seed)?125:30;
+    await db.batch(megaScoreStatements(huntId,playerId,now,maximum));
+
     const row=await db.prepare('SELECT found_json FROM hunt_players WHERE id=? AND hunt_id=?').bind(playerId,huntId).first();
     return safeFound(row?.found_json,maximum);
   }
@@ -626,11 +633,11 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
 
       // Collect only the selected entry's media. Installations without optional
       // photo or Moments tables can still remove a roster entry.
-      const schema=await db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name IN ('hunt_photos','hunt_night_photos','hunt_team_photos','hunt_moments','hunt_moment_media')").all();
+      const schema=await db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name IN ('hunt_photos','hunt_night_photos','hunt_team_photos','hunt_captures','hunt_moments','hunt_moment_media')").all();
       const tables=new Set((schema.results||[]).map(row=>row.name)),keys=new Set();
       const prefix=`${room.household_id}/hunt/${huntId}/`;
       const remember=rows=>{for(const row of rows.results||[])if(typeof row.object_key==='string'&&row.object_key.startsWith(prefix))keys.add(row.object_key)};
-      for(const table of ['hunt_photos','hunt_night_photos','hunt_team_photos']){
+      for(const table of ['hunt_photos','hunt_night_photos','hunt_team_photos','hunt_captures']){
         if(tables.has(table))remember(await db.prepare(`SELECT object_key FROM ${table} WHERE hunt_id=? AND player_id=?`).bind(huntId,playerId).all());
       }
       if(tables.has('hunt_moments')&&tables.has('hunt_moment_media')){
@@ -684,7 +691,7 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
       let existingTables;
       try{
         const schema=await db.prepare(`SELECT name FROM sqlite_master WHERE type=? AND name IN
-          ('hunt_photos','hunt_night_photos','hunt_night_progress','hunt_direct_progress','hunt_nights','hunt_players','hunt_collections','hunt_access','hunt_access_tokens','hunt_team_photos','hunt_moments','hunt_moment_media','hunt_moment_finds','hunt_moment_comments','hunt_moment_reactions')`).bind('table').all();
+          ('hunt_photos','hunt_night_photos','hunt_night_progress','hunt_direct_progress','hunt_nights','hunt_players','hunt_collections','hunt_access','hunt_access_tokens','hunt_team_photos','hunt_captures','hunt_moments','hunt_moment_media','hunt_moment_finds','hunt_moment_comments','hunt_moment_reactions')`).bind('table').all();
         existingTables=new Set((schema.results||[]).map(x=>x.name));
       }catch(e){console.error('Hunt deletion schema lookup failed:',e);
         return error('Could not check the hunt database. The hunt has not been deleted. Please try again.',503)}
@@ -694,7 +701,7 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
       const prefix=`${room.household_id}/hunt/${huntId}/`;
       const keys=new Set();
       try{
-        for(const table of ['hunt_photos','hunt_night_photos']){
+        for(const table of ['hunt_photos','hunt_night_photos','hunt_team_photos','hunt_captures']){
           if(!existingTables.has(table))continue;
           const photos=await db.prepare(`SELECT object_key FROM ${table} WHERE hunt_id=?`).bind(huntId).all();
           for(const row of photos.results||[]){
@@ -733,6 +740,8 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
       // In Cloudflare D1, batch() runs all statements in one transaction.
       const statements=[];
       const add=(table,sql,...args)=>{if(existingTables.has(table))statements.push(db.prepare(sql).bind(...args))};
+      add('hunt_captures','DELETE FROM hunt_capture_clues WHERE capture_id IN (SELECT id FROM hunt_captures WHERE hunt_id=?)',huntId);
+      add('hunt_captures','DELETE FROM hunt_captures WHERE hunt_id=?',huntId);
       add('hunt_moment_media','DELETE FROM hunt_moment_media WHERE moment_id IN (SELECT id FROM hunt_moments WHERE hunt_id=?)',huntId);
       for(const table of ['hunt_moments','hunt_moment_finds','hunt_moment_comments','hunt_moment_reactions','hunt_team_photos'])add(table,`DELETE FROM ${table} WHERE hunt_id=?`,huntId);
       add('hunt_night_photos','DELETE FROM hunt_night_photos WHERE hunt_id=?',huntId);
@@ -991,12 +1000,105 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
     const owner=await session(request,db);
     const moderator=owner?.household_id===hunt.household_id&&owner?.role==='owner';
     try{
-      return await handleMoments(request,env,{hunt,player,moderator,action,mediaId,json,error,id,bodyJSON,guardLimit,closed:!!collection?.archived_at});
+      return await handleMoments(request,env,{hunt,player,moderator,action,mediaId,json,error,id,digest,bodyJSON,guardLimit,closed:!!collection?.archived_at});
     }catch(e){
       if(/no such table.*hunt_moment/.test(e.message))return error('Christmas Moments setup is pending.',503);
       throw e;
     }
   }
+  const captureColumns=`SELECT a.id AS association_id,c.id,c.hunt_id,c.player_id,c.object_key,c.shared,c.team_photo,c.created_at,a.night_id,a.clue_index
+    FROM hunt_captures c LEFT JOIN hunt_capture_clues a ON a.capture_id=c.id`;
+  const capturePhotoMatch=`c.hunt_id=? AND c.removed=0 AND (a.id=? OR (c.team_photo=1 AND c.id=?))`;
+  async function captureRow(huntId,photoId){
+    return db.prepare(captureColumns+' WHERE '+capturePhotoMatch).bind(huntId,photoId,photoId).first();
+  }
+  function captureProgress(huntId,playerId,now,maximum,mega,nightId,indices,captureId){
+    const guard=' AND EXISTS (SELECT 1 FROM hunt_captures WHERE id=?)';
+    const delta=['[]',JSON.stringify(indices)];
+    if(!mega)return [
+      db.prepare(`UPDATE hunt_players SET found_json=${deltaSQL('found_json')},updated_at=? WHERE id=? AND hunt_id=?${guard}`).bind(...delta,now,playerId,huntId,captureId),
+      db.prepare('UPDATE hunt_players SET finished_at=CASE WHEN json_array_length(found_json)>=? THEN COALESCE(finished_at,?) ELSE NULL END WHERE id=? AND hunt_id=?'+guard).bind(maximum,now,playerId,huntId,captureId)
+    ];
+    const [initialize,...sum]=megaScoreStatements(huntId,playerId,now,maximum,captureId);
+    const award=nightId
+      ?db.prepare(`INSERT INTO hunt_night_progress(night_id,player_id,found_json,updated_at)
+        SELECT ?,?,?,? WHERE EXISTS (SELECT 1 FROM hunt_captures WHERE id=?)
+        ON CONFLICT(night_id,player_id) DO UPDATE SET found_json=${deltaSQL('hunt_night_progress.found_json')},updated_at=excluded.updated_at`)
+        .bind(nightId,playerId,delta[1],now,captureId,...delta)
+      :db.prepare(`UPDATE hunt_direct_progress SET found_json=${deltaSQL('found_json')},updated_at=? WHERE player_id=?${guard}`)
+        .bind(...delta,now,playerId,captureId);
+    return [initialize,award,...sum];
+  }
+  async function uploadCapture(form,room,collection,player,now){
+    const huntId=room.id,requestId=form.get('uploadId'),teamPhoto=form.get('teamPhoto')==='1';
+    if(typeof requestId!=='string'||!/^[a-f0-9]{32}$/.test(requestId))return error('Invalid capture ID.',400);
+    const file=form.get('photo');
+    if(!file||typeof file.arrayBuffer!=='function'||file.type!=='image/jpeg')return error('Choose a supported JPEG photo.',415);
+    if(!file.size||file.size>2*1024*1024)return error('Photo must be smaller than 2 MB.',413);
+    const buffer=await file.arrayBuffer(),magic=new Uint8Array(buffer.slice(0,3));
+    if(magic[0]!==255||magic[1]!==216||magic[2]!==255)return error('This is not a valid JPEG photo.',415);
+    const solo=collection?.play_mode==='solo',shared=!solo&&(teamPhoto||form.get('shared')==='1');
+    if(solo&&teamPhoto)return error('Team photos are available in shared competitions.',403);
+    const nightId=String(form.get('captureNightId')||form.get('nightId')||''),maximum=huntClueCount(room,collection);
+    const mega=publicHuntMode(room)==='mega';
+    const raw=form.get('associations');
+    let targets=[];
+    if(!teamPhoto){
+      try{targets=raw===null?[{index:form.get('clueIndex')===null?NaN:Number(form.get('clueIndex')),nightId:String(form.get('nightId')||'')}]:JSON.parse(raw)}
+      catch{return error('Choose valid hunt clues.',400)}
+      if(!Array.isArray(targets)||!targets.length||targets.length>6||targets.some(t=>!t||!Number.isInteger(t.index)||t.index<0||t.index>=maximum||typeof t.nightId!=='string'||t.nightId&&t.nightId!==nightId))return error('Choose up to six valid clues for this photo.',400);
+      targets=[...new Map(targets.map(({index,nightId})=>[nightId+':'+index,{index,nightId}])).values()].sort((a,b)=>a.nightId.localeCompare(b.nightId)||a.index-b.index);
+    }
+    if(nightId&&(!mega||!/^[a-f0-9]{32}$/.test(nightId)))return error('Invalid themed hunt.',400);
+    const imageHash=hex(new Uint8Array(await crypto.subtle.digest('SHA-256',buffer)));
+    const fingerprint=await digest(JSON.stringify({teamPhoto,shared,nightId,targets,imageHash}));
+    const receipt=()=>db.prepare('SELECT id,fingerprint,removed FROM hunt_captures WHERE hunt_id=? AND player_id=? AND request_id=?').bind(huntId,player.id,requestId).first();
+    const acknowledgement=async(row)=>{
+      if(row.fingerprint!==fingerprint)return error('This upload ID was already used for a different photo or selection.',409);
+      if(row.removed)return error('This photo has already been removed.',409);
+      const attachment=teamPhoto?null:await db.prepare('SELECT id FROM hunt_capture_clues WHERE capture_id=? ORDER BY rowid LIMIT 1').bind(row.id).first();
+      return json({ok:true,photoId:attachment?.id||row.id,progressSaved:true,shared});
+    };
+    const old=await receipt();
+    if(old)return acknowledgement(old);
+    if(megaPending(room,now))return pendingError();
+    if(!allowChanges(room,collection,now))return error('This hunt is archived or has ended.',409);
+    let indices=targets.map(t=>t.index);
+    if(!teamPhoto&&nightId){
+      const night=await db.prepare('SELECT clues_json FROM hunt_nights WHERE id=? AND hunt_id=?').bind(nightId,huntId).first();
+      if(!night)return error('Themed hunt not found.',404);
+      const clues=JSON.parse(night.clues_json||'[]');
+      indices=targets.map(t=>t.nightId
+        ?(clues[t.index]&&!Number.isInteger(clues[t.index].megaIndex)?t.index:-1)
+        :clues.findIndex(c=>c.megaIndex===t.index));
+      if(indices.includes(-1))return error('Choose clues from this themed hunt.',400);
+    }
+    if(!await guardLimit(db,'hunt-photo-upload',huntId+':'+player.id,45,86400000))return error('Photo limit reached for today.',429);
+    const captureId=id();
+    // The payload determines an immutable object key. Concurrent identical retries
+    // use the same object, while a conflicting payload cannot replace its bytes.
+    const objectKey=`${room.household_id}/hunt/${huntId}/capture-${await digest(player.id+':'+requestId+':'+fingerprint)}.jpg`;
+    await env.MEDIA.put(objectKey,buffer,{onlyIf:{etagDoesNotMatch:'*'},httpMetadata:{contentType:'image/jpeg'}});
+    const statements=[db.prepare(`INSERT OR IGNORE INTO hunt_captures(id,hunt_id,player_id,request_id,fingerprint,object_key,shared,team_photo,created_at)
+      SELECT ?,?,?,?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM hunt_players WHERE id=? AND hunt_id=? AND ?<(SELECT expires_at FROM hunts WHERE id=?) AND NOT EXISTS (SELECT 1 FROM hunt_collections WHERE hunt_id=? AND archived_at IS NOT NULL))`)
+      .bind(captureId,huntId,player.id,requestId,fingerprint,objectKey,shared?1:0,teamPhoto?1:0,now,player.id,huntId,Date.now(),huntId,huntId)];
+    for(const target of targets){
+      statements.push(db.prepare(`INSERT INTO hunt_capture_clues(id,capture_id,night_id,clue_index)
+        SELECT ?,?,?,? WHERE EXISTS (SELECT 1 FROM hunt_captures WHERE id=?)`)
+        .bind(id(),captureId,target.nightId,target.index,captureId));
+    }
+    if(!teamPhoto)statements.push(...captureProgress(huntId,player.id,now,maximum,mega,nightId,indices,captureId));
+    // Score, associations and retry receipt commit together. A lost response
+    // can be recovered without awarding a second find or rewriting the photo.
+    await db.batch(statements);
+    const saved=await receipt();
+    if(!saved||saved.fingerprint!==fingerprint){
+      await env.MEDIA.delete(objectKey).catch(()=>{});
+      if(!saved)return error('The hunt closed before the photo could be saved.',409);
+    }
+    return acknowledgement(saved);
+  }
+
   const pMatch=path.match(/^\/api\/hunts\/([a-f0-9]{32})\/photos(?:\/(upload|visibility|delete|file)(?:\/([a-f0-9-]{36}))?)?$/);
   if(pMatch){
     const huntId=pMatch[1],action=pMatch[2]||'list',photoId=pMatch[3]||'',now=Date.now();
@@ -1012,6 +1114,7 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
       player_id TEXT NOT NULL REFERENCES hunt_players(id) ON DELETE CASCADE,
       object_key TEXT NOT NULL,created_at INTEGER NOT NULL
     )`).run();
+    const capturesReady=!!await db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='hunt_captures'").first();
     if(action==='list'&&method==='GET'){
       const rows=await db.prepare(`SELECT hp.id,hp.player_id,hp.clue_index,hp.shared,hp.created_at,p.nickname
        FROM hunt_photos hp JOIN hunt_players p ON p.id=hp.player_id
@@ -1028,6 +1131,10 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
       const teamPhotos=await db.prepare(`SELECT t.id,t.player_id,t.created_at,p.nickname FROM hunt_team_photos t
         JOIN hunt_players p ON p.id=t.player_id WHERE t.hunt_id=? ORDER BY t.created_at DESC LIMIT 1000`).bind(huntId).all();
       combined.push(...(teamPhotos.results||[]).map(r=>({id:r.id,playerId:r.player_id,createdAt:r.created_at,nickname:r.nickname,teamPhoto:true,shared:true})));
+      if(capturesReady){
+        const captured=await db.prepare(captureColumns+` WHERE c.hunt_id=? AND c.removed=0 AND (c.shared=1 OR c.player_id=?) ORDER BY c.created_at DESC LIMIT 1000`).bind(huntId,player.id).all();
+        combined.push(...(captured.results||[]).map(r=>({id:r.association_id||r.id,captureId:r.id,playerId:r.player_id,clueIndex:r.clue_index,nightId:r.night_id||null,shared:!!r.shared,createdAt:r.created_at,teamPhoto:!!r.team_photo})));
+      }
       return json({photos:combined.sort((a,b)=>b.createdAt-a.createdAt).slice(0,1000)});
     }
     if(action==='file'&&method==='GET'){
@@ -1035,19 +1142,21 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
       let row=await db.prepare('SELECT player_id,object_key,shared FROM hunt_photos WHERE hunt_id=? AND id=?').bind(huntId,photoId).first();
       if(!row&&publicHuntMode(room)==='mega')row=await db.prepare('SELECT player_id,object_key,shared FROM hunt_night_photos WHERE hunt_id=? AND id=?').bind(huntId,photoId).first();
       if(!row)row=await db.prepare('SELECT player_id,object_key,1 AS shared FROM hunt_team_photos WHERE hunt_id=? AND id=?').bind(huntId,photoId).first();
+      if(!row&&capturesReady)row=await captureRow(huntId,photoId);
       if(!row||(row.shared!==1&&row.player_id!==player?.id))return error('Photo unavailable.',404);
       const object=await env.MEDIA.get(row.object_key);if(!object)return error('Photo unavailable.',404);
       return new Response(object.body,{status:200,headers:{'Content-Type':'image/jpeg','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Cross-Origin-Resource-Policy':'same-origin','Content-Security-Policy':"default-src 'none'; sandbox"}});
     }
     if(!player)return error('Join this hunt to manage your photos.',401);
     if(action==='upload'&&method==='POST'){
-      if(megaPending(room,now))return pendingError();
-      if(!allowChanges(room,collection,now))return error('This hunt is archived or has ended.',409);
       if(!env.MEDIA)return error('Private R2 media storage must be configured first.',503);
       if(!(request.headers.get('Content-Type')||'').toLowerCase().startsWith('multipart/form-data'))return error('Upload a photo.',415);
-      if(!await guardLimit(db,'hunt-photo-upload',huntId+':'+player.id,45,86400000))return error('Photo limit reached for today.',429);
       if(Number(request.headers.get('Content-Length')||0)>2.3*1024*1024)return error('Photo exceeds the 2 MB upload limit.',413);
       const fd=await request.formData();
+      if(fd.has('uploadId'))return capturesReady?uploadCapture(fd,room,collection,player,now):error('This capture update is not available yet.',503);
+      if(megaPending(room,now))return pendingError();
+      if(!allowChanges(room,collection,now))return error('This hunt is archived or has ended.',409);
+      if(!await guardLimit(db,'hunt-photo-upload',huntId+':'+player.id,45,86400000))return error('Photo limit reached for today.',429);
       const file=fd.get('photo'),clue=Number(fd.get('clueIndex')),share=String(fd.get('shared'))==='1',nightId=String(fd.get('nightId')||'');
       const teamPhoto=fd.get('teamPhoto')==='1';
       const maximum=huntClueCount(room,collection);
@@ -1092,6 +1201,30 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
     if(['visibility','delete'].includes(action)&&method==='POST'){
       if(megaPending(room,now))return pendingError();
       if(!photoId)return error('Photo ID required.',400);
+      const capture=capturesReady?await captureRow(huntId,photoId):null;
+      if(capture){
+        if(capture.player_id!==player.id)return error('You can only change your own photos.',403);
+        if(action==='visibility'){
+          const b=await bodyJSON(request);
+          if(typeof b.shared!=='boolean'||collection?.play_mode==='solo'&&b.shared)return error('Choose a supported photo visibility.');
+          await db.prepare('UPDATE hunt_captures SET shared=? WHERE id=? AND removed=0').bind(b.shared?1:0,capture.id).run();
+          return json({ok:true,shared:b.shared});
+        }
+        if(!env.MEDIA)return error('Photo storage is unavailable.',503);
+        await db.batch([
+          db.prepare('DELETE FROM hunt_capture_clues WHERE id=? AND capture_id=?').bind(photoId,capture.id),
+          db.prepare('UPDATE hunt_captures SET removed=1 WHERE id=? AND NOT EXISTS (SELECT 1 FROM hunt_capture_clues WHERE capture_id=?)').bind(capture.id,capture.id)
+        ]);
+        const live=await db.prepare('SELECT 1 FROM hunt_captures WHERE id=? AND removed=0').bind(capture.id).first();
+        if(!live)await env.MEDIA.delete(capture.object_key).catch(e=>console.error('Hunt capture media cleanup:',e));
+        const alternatives=await db.prepare(`SELECT 1 FROM hunt_capture_clues a JOIN hunt_captures c ON c.id=a.capture_id
+          WHERE c.hunt_id=? AND c.player_id=? AND c.removed=0 AND a.night_id=? AND a.clue_index=?`)
+          .bind(huntId,player.id,capture.night_id||'',capture.clue_index??-1).first();
+        const legacyPhoto=capture.night_id
+          ?await db.prepare('SELECT 1 FROM hunt_night_photos WHERE hunt_id=? AND player_id=? AND night_id=? AND clue_index=?').bind(huntId,player.id,capture.night_id,capture.clue_index).first()
+          :await db.prepare('SELECT 1 FROM hunt_photos WHERE hunt_id=? AND player_id=? AND clue_index=?').bind(huntId,player.id,capture.clue_index??-1).first();
+        return json({ok:true,keepFind:!!alternatives||!!legacyPhoto});
+      }
       let isNight=false,row=await db.prepare('SELECT player_id,object_key,shared FROM hunt_photos WHERE hunt_id=? AND id=?').bind(huntId,photoId).first();
       if(!row&&publicHuntMode(room)==='mega'){
         row=await db.prepare('SELECT player_id,object_key,shared FROM hunt_night_photos WHERE hunt_id=? AND id=?').bind(huntId,photoId).first();isNight=!!row;

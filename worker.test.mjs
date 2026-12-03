@@ -333,6 +333,29 @@ console.log('PASS: Team Profile preserves identity and finds, resumes via PIN, a
  for(const participant of [team,other]){
   assert.equal((await send('/photos/upload',participant.playerToken,form)).status,200);
  }
+ const beforeCaptureMigration=snapshot();
+ const beforeCaptureObjects=[...objects.keys()];
+ for(let i=0;i<2;i++)sql.exec(readFileSync(path.join(root,'0009_hunt_captures.sql'),'utf8'));
+ assert.deepEqual(snapshot(),beforeCaptureMigration);
+ assert.deepEqual([...objects.keys()],beforeCaptureObjects);
+
+ const capture=new FormData();
+ capture.append('uploadId','9'.repeat(32));
+ capture.append('associations',JSON.stringify([{index:1,nightId:''},{index:3,nightId:''}]));
+ capture.append('photo',new Blob([new Uint8Array([255,216,255,217])],{type:'image/jpeg'}),'lights.jpg');
+ const saved=await send('/photos/upload',team.playerToken,capture);
+ assert.equal(saved.status,200,await saved.clone().text());
+ const receipt=await saved.json();
+ assert.deepEqual(await (await send('/photos/upload',team.playerToken,capture)).json(),receipt);
+ assert.equal(objects.size,beforeCaptureObjects.length+1);
+ assert.equal(sql.prepare('SELECT COUNT(*) AS total FROM hunt_captures').get().total,1);
+ assert.deepEqual(sql.prepare('SELECT clue_index FROM hunt_capture_clues ORDER BY clue_index').all().map(row=>row.clue_index),[1,3]);
+ assert.deepEqual(JSON.parse(sql.prepare('SELECT found_json FROM hunt_players WHERE id=?').get(team.playerId).found_json).sort(),[1,2,3]);
+ const captureFile='/photos/file/'+receipt.photoId;
+ assert.equal((await send(captureFile,team.playerToken)).status,200);
+ assert.equal((await send(captureFile,other.playerToken)).status,404);
+ console.log('PASS: non-destructive capture migration, retry receipts, shared media across clue links, and private photo access.');
+
  const selectedObject=sql.prepare('SELECT object_key FROM hunt_team_photos WHERE player_id=?').get(team.playerId).object_key;
  const retainedObject=sql.prepare('SELECT object_key FROM hunt_team_photos WHERE player_id=?').get(other.playerId).object_key;
  const deleteOne=env.MEDIA.delete;env.MEDIA.delete=async keys=>Promise.all([keys].flat().map(deleteOne));

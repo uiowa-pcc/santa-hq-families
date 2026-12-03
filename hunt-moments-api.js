@@ -5,7 +5,7 @@ const text=(value,max)=>typeof value==='string'?value.trim().slice(0,max):'';
 const photoHeaders={'Content-Type':'image/jpeg','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Cross-Origin-Resource-Policy':'same-origin','Content-Security-Policy':"default-src 'none'; sandbox"};
 
 export async function handleMoments(request,env,context){
- const {hunt,player,moderator,action,mediaId,json,error,id,bodyJSON,guardLimit,closed}=context;
+ const {hunt,player,moderator,action,mediaId,json,error,id,digest,bodyJSON,guardLimit,closed}=context;
  const db=env.DB,huntId=hunt.id,now=Date.now();
  const all=async(sql,...params)=>(await db.prepare(sql).bind(...params).all()).results||[];
  const one=(sql,...params)=>db.prepare(sql).bind(...params).first();
@@ -27,7 +27,8 @@ export async function handleMoments(request,env,context){
   return json({moments,media,finds:finds.map(row=>({...row,post_key:recapKey(row.player_id,row.found_at)})),comments,reactions,moderator,closed,timezone:'America/Chicago'});
  }
  if(request.method!=='POST')return error('Not found.',404);
- if(!await guardLimit(db,'hunt-moments',huntId+':'+player.id,90,3600000))return error('Too many updates. Try again later.',429);
+ const limited=async()=>!await guardLimit(db,'hunt-moments',huntId+':'+player.id,90,3600000);
+ if(action!=='create'&&await limited())return error('Too many updates. Try again later.',429);
  if(action==='create'){
   if(closed)return error('This hunt is archived.',409);
   if(!/multipart\/form-data/i.test(request.headers.get('Content-Type')||''))return error('Choose photos or enter a caption.',415);
@@ -42,6 +43,41 @@ export async function handleMoments(request,env,context){
    if(magic[0]!==255||magic[1]!==216||magic[2]!==255)return error('Invalid JPEG.',415);
    pictures.push({id:id(),buffer});
   }
+  const requestId=form.get('uploadId');
+  if(requestId!==null){
+   if(typeof requestId!=='string'||!/^[a-f0-9]{32}$/.test(requestId))return error('Invalid upload ID.',400);
+   const hashes=await Promise.all(pictures.map(async ({buffer})=>new Uint8Array(await crypto.subtle.digest('SHA-256',buffer)).toHex()));
+   const fingerprint=await digest(JSON.stringify([caption,hashes]));
+   const receipt=()=>one('SELECT post_id,fingerprint FROM hunt_moment_uploads WHERE hunt_id=? AND player_id=? AND request_id=?',huntId,player.id,requestId);
+   const acknowledge=async saved=>{
+    if(saved.fingerprint!==fingerprint)return error('This upload ID was already used for a different post.',409);
+    if(!await one('SELECT id FROM hunt_moments WHERE id=?',saved.post_id))return error('This post has already been removed.',409);
+    return json({id:saved.post_id},201);
+   };
+   const existing=await receipt();if(existing)return acknowledge(existing);
+   if(await limited())return error('Too many updates. Try again later.',429);
+   const prefix=`${hunt.household_id}/hunt/${huntId}/moments/${await digest(player.id+':'+requestId+':'+fingerprint)}`;
+   for(const [i,picture] of pictures.entries()){
+    picture.key=prefix+'-'+i+'.jpg';
+    await env.MEDIA.put(picture.key,picture.buffer,{onlyIf:{etagDoesNotMatch:'*'},httpMetadata:{contentType:'image/jpeg'}});
+   }
+   const postId=id();
+   await db.batch([
+    db.prepare(`INSERT OR IGNORE INTO hunt_moment_uploads(hunt_id,player_id,request_id,post_id,fingerprint)
+      SELECT ?,?,?,?,? WHERE EXISTS (SELECT 1 FROM hunt_players WHERE id=? AND hunt_id=?)`).bind(huntId,player.id,requestId,postId,fingerprint,player.id,huntId),
+    db.prepare(`INSERT INTO hunt_moments(id,hunt_id,player_id,caption,created_at)
+      SELECT ?,?,?,?,? WHERE EXISTS (SELECT 1 FROM hunt_moment_uploads WHERE post_id=?)`).bind(postId,huntId,player.id,caption,now,postId),
+    ...pictures.map((picture,i)=>db.prepare(`INSERT INTO hunt_moment_media(id,moment_id,object_key,position)
+      SELECT ?,?,?,? WHERE EXISTS (SELECT 1 FROM hunt_moments WHERE id=?)`).bind(picture.id,postId,picture.key,i,postId))
+   ]);
+   const saved=await receipt();
+   if(!saved||saved.fingerprint!==fingerprint){
+    await Promise.allSettled(pictures.map(picture=>env.MEDIA.delete(picture.key)));
+    if(!saved)return error('Join the competition before sharing.',401);
+   }
+   return acknowledge(saved);
+  }
+  if(await limited())return error('Too many updates. Try again later.',429);
   const postId=id(),saved=[];
   try{
    for(const picture of pictures){

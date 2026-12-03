@@ -39,7 +39,11 @@ window.mountHuntMoments=({$,state,room,safe,slugFor,coordinatedFinds,teamIcon,ph
    const image={...pic(photo.id,true),team:photo.playerId};
    if(photo.teamPhoto){posts.push({id:'legacy:'+photo.id,team:photo.playerId,at:photo.createdAt,caption:'Out hunting together',photos:[image]});continue}
    image.find=clueRef(photo.nightId,photo.clueIndex);
-   recap('night:'+photo.playerId+':'+localDay.format(photo.createdAt),photo.playerId,photo.createdAt).photos.push(image);
+   image.finds=[image.find];
+   const sameNight=recap('night:'+photo.playerId+':'+localDay.format(photo.createdAt),photo.playerId,photo.createdAt);
+   const existing=photo.captureId&&sameNight.photos.find(p=>p.captureId===photo.captureId);
+   if(existing)existing.finds.push(image.find);
+   else sameNight.photos.push({...image,captureId:photo.captureId});
   }
   return posts.concat([...recaps.values()]).sort((a,b)=>b.at-a.at);
  }
@@ -49,17 +53,19 @@ window.mountHuntMoments=({$,state,room,safe,slugFor,coordinatedFinds,teamIcon,ph
  function rail(items){
   if(!items.length)return '';
   const keys=items.map(p=>p.key).join(',');
-  return `<div class="moments-carousel"><div class="moments-rail" aria-label="Swipe through photos" tabindex="0">${items.map((p,i)=>`<figure><button type="button" data-mom-gallery="${safe(keys)}" data-mom-index="${i}" aria-label="Open photo ${i+1}">${photoMarkup(p,p.find?.name)}</button>${p.find?`<figcaption><button class="moments-text" type="button" data-mom-light="${safe(p.find.ref)}">${safe(p.find.name)}</button></figcaption>`:p.team?`<figcaption>${safe(team(p.team).nickname)}</figcaption>`:''}</figure>`).join('')}</div>${items.length>1?`<div class="moments-dots">${items.map((_,i)=>`<button type="button" data-mom-dot="${i}" aria-label="Show photo ${i+1}" aria-current="${i===0}"></button>`).join('')}</div>`:''}</div>`;
+  return `<div class="moments-carousel"><div class="moments-rail" aria-label="${items.length===1?'Photo':'Swipe through '+items.length+' photos'}" tabindex="0">${items.map((p,i)=>`<figure><button type="button" data-mom-gallery="${safe(keys)}" data-mom-index="${i}" aria-label="Open photo ${i+1} of ${items.length}">${photoMarkup(p,p.find?.name)}</button>${p.find?`<figcaption>${(p.finds||[p.find]).map(find=>`<button class="moments-text" type="button" data-mom-light="${safe(find.ref)}">${safe(find.name)}</button>`).join(' · ')}</figcaption>`:p.team?`<figcaption>${safe(team(p.team).nickname)}</figcaption>`:''}</figure>`).join('')}</div>${items.length>1?`<span class="moments-photo-count" aria-hidden="true">1 / ${items.length}</span><div class="moments-dots">${items.map((_,i)=>`<button type="button" data-mom-dot="${i}" aria-label="Show photo ${i+1}" aria-current="${i===0}"></button>`).join('')}</div>`:''}</div>`;
  }
  const sticker=find=>`<button type="button" class="moments-sticker" data-mom-light="${safe(find.ref)}"><img src="${stickerArt(find)}" alt=""><span>${safe(find.name)}${['rare','legendary'].includes(find.tier)?` <small>${safe(find.tier)}</small>`:''}</span></button>`;
  function postMarkup(post){
   const reactions=data.reactions.filter(r=>r.post_key===post.id),comments=data.comments.filter(c=>c.post_key===post.id).reverse();
   const own=post.team===state.playerId,legacy=post.id.startsWith('legacy:'),editable=!post.finds&&!legacy;
   const actions=(editable&&(own||data.moderator))||(legacy&&own);
+  const tonight=localDay.format(post.at)===localDay.format(Date.now());
+  const recapLabel=tonight&&!data.closed&&!state.hunt?.ended?"Tonight's finds":'Nightly recap';
   const heading=post.finds?post.finds.length
-   ?`${team(post.team).nickname} found ${post.finds.length} ${post.finds.length===1?'light':'lights'} ${localDay.format(post.at)===localDay.format(Date.now())?'tonight':'on '+dateLabel.format(post.at)}!`
+   ?`${team(post.team).nickname} found ${post.finds.length} ${post.finds.length===1?'light':'lights'} ${tonight?'tonight':'on '+dateLabel.format(post.at)}!`
    :`${team(post.team).nickname} shared lights from ${dateLabel.format(post.at)}.`:post.caption;
-  return `<article class="moments-post" data-mom-post="${safe(post.id)}"><header>${postAvatar(post.team)}<div>${teamButton(post.team)}<small>${post.finds?'Nightly recap':'Christmas moment'} · ${dateLabel.format(post.at)}, ${clock.format(post.at)}</small></div>
+  return `<article class="moments-post" data-mom-post="${safe(post.id)}"><header>${postAvatar(post.team)}<div>${teamButton(post.team)}<small>${post.finds?recapLabel:'Christmas moment'} · ${dateLabel.format(post.at)}, ${clock.format(post.at)}</small></div>
    ${actions?`<details class="moments-options"><summary aria-label="Post options">•••</summary>${editable&&own&&!data.closed?'<button type="button" data-mom-edit>Edit caption</button>':''}<button type="button" data-mom-remove>Remove post</button></details>`:''}</header>
    ${heading?`<p class="moments-caption">${safe(heading)}</p>`:''}
    ${rail(post.photos)}
@@ -72,7 +78,42 @@ window.mountHuntMoments=({$,state,room,safe,slugFor,coordinatedFinds,teamIcon,ph
    ${post.finds?.length?`<div class="moments-stickers ${post.photos.length?'':'is-illustrated'}"><small>Collected stickers</small><div>${post.finds.slice(0,4).map(sticker).join('')}</div>${post.finds.length>4?`<details><summary class="moments-text">See all ${post.finds.length} discoveries</summary><div>${post.finds.slice(4).map(sticker).join('')}</div></details>`:''}</div>`:''}
   </article>`;
  }
- const entry=$('momentsEntry'),intro=$('momentsIntro');
+ const entry=$('momentsEntry'),intro=$('momentsIntro'),recent=$('huntRecentActivity');
+ const recentWindow=90*60*1000;
+ let recentRefreshAt=0;
+ function updateRecent(){
+  if(!recent)return false;
+  const lastSeen=Math.max(Number(readFlag('seen')),Date.now()-recentWindow),inFind=document.body.dataset.megaView==='play';
+  const candidates=[
+   ...state.photos.filter(p=>p.shared&&p.playerId!==state.playerId&&p.createdAt>lastSeen).map(p=>({...pic(p.id,true),captureId:p.captureId,at:p.createdAt})),
+   ...(data?.moments||[]).filter(p=>p.player_id!==state.playerId&&p.created_at>lastSeen).flatMap(p=>
+    data.media.filter(m=>m.moment_id===p.id).slice(0,1).map(m=>({...pic(m.id),at:p.created_at})))
+  ].sort((a,b)=>b.at-a.at);
+  const unique=new Map();
+  for(const photo of candidates){
+   const id=photo.captureId?'capture:'+photo.captureId:photo.key;
+   if(!unique.has(id))unique.set(id,photo);
+  }
+  const pictures=[...unique.values()].slice(0,3);
+  const newPosts=(data?.moments||[]).some(p=>p.player_id!==state.playerId&&p.created_at>lastSeen);
+  const hasActivity=!!(pictures.length||newPosts);
+  recent.hidden=!inFind||!hasActivity||!state.token||waiting();
+  const signature=pictures.map(p=>p.key).join(',');
+  if(!recent.hidden&&recent.dataset.photos!==signature){
+   recent.dataset.photos=signature;
+   recent.innerHTML=`<button id="huntRecentOpen" type="button">${pictures.map(p=>photoMarkup(p,'')).join('')}<span>New from other teams</span><span class="hunt-feed-peek-action">View Feed ›</span></button>`;
+   observe(recent);
+  }
+  return hasActivity;
+ }
+ async function refreshRecent(){
+  if(!state.token||!room||state.hunt?.playMode==='solo'||waiting()||active()||
+    (Number(state.momentsActivity)||0)<=Math.max(Number(readFlag('seen')),Date.now()-recentWindow)||
+    Date.now()-recentRefreshAt<25000)return;
+  const token=state.token;recentRefreshAt=Date.now();
+  try{const next=await request();if(token===state.token&&!active()){data=next;updateEntry()}}catch{}
+ }
+ recent?.addEventListener('click',e=>{if(e.target.closest('#huntRecentOpen')){tab='feed';teamId='';setMegaView('photos');draw();void refresh(true)}});
  const localFlags=new Map();
  const preferenceKey=label=>'santa-moments:'+room+':'+state.playerId+':'+label;
  function readFlag(label){
@@ -87,14 +128,16 @@ window.mountHuntMoments=({$,state,room,safe,slugFor,coordinatedFinds,teamIcon,ph
  function updateEntry(){
   const available=!!(room&&state.playerId&&state.token&&state.hunt?.playMode!=='solo'&&!waiting());
   const opened=available&&state.hunt.mode==='mega'&&document.body.dataset.megaView==='photos';
-  entry.hidden=!available||opened;
-  intro.hidden=!available||opened||!!readFlag('intro');
-  const unseen=available&&Number(state.momentsActivity)>Number(readFlag('seen'));
+  const inAlbum=state.hunt?.mode==='mega';
+  entry.hidden=!available||opened||inAlbum;
+  intro.hidden=!available||opened||inAlbum||!!readFlag('intro');
+  const unseen=available&&updateRecent();
   $('momentsActivityDot').hidden=$('momentsActivityLabel').hidden=!unseen;
-  document.querySelector('#megaMenu [data-mega-view=photos]')?.setAttribute('aria-label',unseen?'Moments, new activity':'Moments');
+  document.querySelector('#megaMenu [data-mega-view=photos]')?.setAttribute('aria-label',unseen?'Feed, new activity':'Feed');
  }
  function markSeen(){
-  writeFlag('seen',Math.max(Number(readFlag('seen')),Number(state.momentsActivity)||0));
+  const shared=state.photos.filter(photo=>photo.shared&&photo.playerId!==state.playerId).map(photo=>photo.createdAt);
+  writeFlag('seen',Math.max(Number(readFlag('seen')),Number(state.momentsActivity)||0,...shared));
   updateEntry();
  }
  $('momentsIntroDismiss').onclick=()=>{
@@ -117,7 +160,7 @@ window.mountHuntMoments=({$,state,room,safe,slugFor,coordinatedFinds,teamIcon,ph
   if(albumTab==='lights'){
    const entries=state.megaPicks.map((_,i)=>clueRef('',i));
    for(const night of state.nights)night.clues.forEach((c,i)=>{if(!Number.isInteger(c.megaIndex))entries.push(clueRef(night.id,i))});
-   const grouped=new Map();for(const image of pictures.filter(p=>p.find)){const ref=image.find.ref;if(!grouped.has(ref))grouped.set(ref,[]);grouped.get(ref).push(image)}
+   const grouped=new Map();for(const image of pictures.filter(p=>p.find))for(const find of image.finds||[image.find]){if(!grouped.has(find.ref))grouped.set(find.ref,[]);grouped.get(find.ref).push(image)}
    cards=entries.sort((a,b)=>Number(grouped.has(b.ref))-Number(grouped.has(a.ref))).map(find=>cover(find.name,grouped.get(find.ref)||[],`data-mom-light="${safe(find.ref)}"`,stickerArt(find))).join('');
   }
   if(albumTab==='teams')cards=latestTeams(posts).map(id=>cover(team(id).nickname,pictures.filter(p=>p.team===id),`data-mom-team="${safe(id)}"`)).join('');
@@ -195,8 +238,8 @@ window.mountHuntMoments=({$,state,room,safe,slugFor,coordinatedFinds,teamIcon,ph
   renderedPosts=posts.slice(0,visibleCount).map(post=>post.id);
   host.innerHTML=`<header class="moments-heading"><img src="./peppermint-art/peppermint-pinwheel.webp" alt=""><h2>Christmas Moments</h2>${state.hunt.mode==='mega'?'<button type="button" class="moments-text" data-mom-hunt>‹ Hunt</button>':''}</header>
    <nav aria-label="Christmas Moments">${[['feed','Feed'],['albums','Albums'],['teams','Teams']].map(([id,title])=>`<button type="button" data-mom-tab="${id}" aria-current="${tab===id?'page':'false'}">${title}</button>`).join('')}</nav>
-   ${tab==='feed'?`${data.closed?'':`<div class="moments-compose">${teamIcon(team(state.playerId).avatar)}<button type="button" data-mom-compose>What Christmas magic are you making today?</button><button type="button" class="moments-camera" data-mom-compose aria-label="Share a Christmas moment">${icon('camera')}</button></div>`}
-    ${state.photoMode&&!data.closed&&!state.hunt.ended?`<button class="btn secondary moments-find-action" type="button" data-mom-find-photo>${icon('camera')} Share a light you found</button>`:''}<div class="moments-activity" aria-label="Team scrapbooks">${latestTeams(posts).map(id=>`<button type="button" data-mom-team="${safe(id)}">${teamIcon(team(id).avatar)||'<img src="./kid-art/star.webp" alt="">'}<span>${safe(team(id).nickname)}</span></button>`).join('')}</div>
+   ${tab==='feed'?`${data.closed?'':`<div class="moments-compose">${teamIcon(team(state.playerId).avatar)}<button type="button" data-mom-compose>Share a Christmas moment</button><button type="button" class="moments-camera" data-mom-compose aria-label="Share a Christmas moment">${icon('camera')}</button></div>`}
+    ${state.photoMode&&!data.closed&&!state.hunt.ended&&!document.body.classList.contains('hunt-bottom-nav')?`<button class="btn secondary moments-find-action" type="button" data-mom-find-photo>${icon('camera')} Share a light you found</button>`:''}<div class="moments-activity" aria-label="Team scrapbooks">${latestTeams(posts).map(id=>`<button type="button" data-mom-team="${safe(id)}">${teamIcon(team(id).avatar)||'<img src="./kid-art/star.webp" alt="">'}<span>${safe(team(id).nickname)}</span></button>`).join('')}</div>
     <button id="momentsNewActivity" class="btn secondary moments-new" type="button" data-mom-new hidden>See new activity</button>${posts.slice(0,visibleCount).map(postMarkup).join('')||emptyFeed()}${posts.length>visibleCount?'<button type="button" class="btn secondary" data-mom-more>More memories</button>':''}`:tab==='albums'?albums(posts):scrapbook(posts)}<p role="status" id="momentsStatus"></p>`;
   observe(host);
   if(tab==='feed')markSeen();
@@ -219,7 +262,7 @@ window.mountHuntMoments=({$,state,room,safe,slugFor,coordinatedFinds,teamIcon,ph
     const response=await fetch(url,{headers:photoAuth(),cache:'no-store'});
     if(!response.ok)return '';
     const blob=await response.blob();
-    if(token!==state.token)return '';
+    if(token!==state.token||type==='hunt'&&!state.photos.some(photo=>photo.id===id&&photo.shared))return '';
     const src=URL.createObjectURL(blob);mediaCache.set(key,src);return src;
    })().catch(()=> '').finally(()=>{if(inflight.get(key)===promise)inflight.delete(key)});
    inflight.set(key,promise);
@@ -234,7 +277,7 @@ window.mountHuntMoments=({$,state,room,safe,slugFor,coordinatedFinds,teamIcon,ph
   return payload;
  }
  async function refresh(force=false){
-  if(!active())return;
+  if(!active()){void refreshRecent();return}
   if(loading){if(force)reloadQueued=true;return}
   if(!force&&Date.now()-lastLoad<25000)return;
   loading=true;lastLoad=Date.now();const token=state.token;
@@ -243,7 +286,7 @@ window.mountHuntMoments=({$,state,room,safe,slugFor,coordinatedFinds,teamIcon,ph
    if(token!==state.token)return;
    data=next;
 
-   const fingerprint=JSON.stringify([data,state.photos.map(p=>p.id+':'+p.shared),state.leaders]);
+   const fingerprint=JSON.stringify([localDay.format(Date.now()),data,state.photos.map(p=>p.id+':'+p.shared),state.leaders]);
    if(!previous)draw();
    else if(fingerprint!==previous&&tab==='feed'){updateVisiblePosts();previous=fingerprint;}
   }catch(e){if(token===state.token&&!data){host.innerHTML='<h2>Christmas Moments</h2><p role="status">'+safe(e.message)+'</p><button class="btn secondary" data-mom-retry type="button">Try again</button>'}}
@@ -255,13 +298,13 @@ window.mountHuntMoments=({$,state,room,safe,slugFor,coordinatedFinds,teamIcon,ph
  }
  function openLight(ref){
   const i=ref.lastIndexOf(':'),source=ref.slice(0,i),index=Number(ref.slice(i+1)),find=clueRef(source,index);
-  const photos=sharedPictures().filter(p=>p.find?.ref===ref);
+  const photos=sharedPictures().filter(p=>(p.finds||[p.find]).some(find=>find?.ref===ref));
   const rows=source?(state.nightLeaders[source]||[]):state.leaders;
   const teams=new Set(rows.filter(t=>t.finds?.includes(index)).map(t=>t.id).concat(photos.map(p=>p.team)));
   show(find.name,`<p>${teams.size?'Found by '+[...teams].map(id=>safe(team(id).nickname)).join(', '):'No team has marked this light found yet.'}</p>${rail(photos)||'<p>No shared photos for this light yet.</p>'}`);
  }
  function compose(post){
-  show(post?'Edit caption':'Share a Christmas moment',`<p>Baking, decorating, movie night, or looking at lights. Only joined teams in this competition can see your post.</p><form id="momentsForm" data-id="${safe(post?.id||'')}"><label>Caption (optional)<textarea name="caption" maxlength="300">${safe(post?.caption||'')}</textarea></label>${post?'':'<label>Add up to four photos<input type="file" accept="image/*" name="photos" multiple></label><div class="moments-upload-preview" id="momentsUploadPreview"></div>'}<button class="btn primary" type="submit">${post?'Save caption':'Share with this competition'}</button><p role="status" id="momentsFormStatus"></p></form>`);
+  show(post?'Edit caption':'Share a Christmas moment',`${post?'':`<p>Share baking, decorating or another memory with teams in this competition. To score a light, use ${state.photoMode?'Capture in the hunt':'Find in the hunt'}.</p>`}<form id="momentsForm" data-id="${safe(post?.id||'')}"><label>Caption (optional)<textarea name="caption" maxlength="300">${safe(post?.caption||'')}</textarea></label>${post?'':'<label>Add up to four photos<input type="file" accept="image/*" name="photos" multiple></label><div class="moments-upload-preview" id="momentsUploadPreview"></div>'}<button class="btn primary" type="submit">${post?'Save caption':'Share with this competition'}</button><p role="status" id="momentsFormStatus"></p></form>`);
  }
  async function update(action,body){
   try{await request(action,body);await refresh(true)}
@@ -324,8 +367,11 @@ window.mountHuntMoments=({$,state,room,safe,slugFor,coordinatedFinds,teamIcon,ph
  function scrolling(event){
   const rail=event.target;if(!rail.matches?.('.moments-rail'))return;
   if(!rail.firstElementChild)return;
-  const index=Math.round(rail.scrollLeft/(rail.children[0].offsetWidth+8));
+  const count=rail.children.length;
+  const index=Math.min(count-1,Math.round(rail.scrollLeft/(rail.children[0].offsetWidth+8)));
   rail.parentElement.querySelectorAll('[data-mom-dot]').forEach((dot,i)=>dot.setAttribute('aria-current',String(i===index)));
+  const badge=rail.parentElement.querySelector('.moments-photo-count');
+  if(badge){badge.hidden=count<2;badge.textContent=(index+1)+' / '+count}
  }
  async function submit(event){
   const form=event.target;
@@ -347,6 +393,7 @@ window.mountHuntMoments=({$,state,room,safe,slugFor,coordinatedFinds,teamIcon,ph
     if(!caption&&!originals.length)throw Error('Add a caption or a photo.');
     const status=$('momentsFormStatus');status.textContent='Preparing your moment…';
     const body=new FormData();body.append('caption',caption);
+    body.append('uploadId',form.dataset.uploadId||=crypto.randomUUID().replaceAll('-',''));
     for(const file of originals)body.append('photos',await resizeForHunt(file),'moment.jpg');
     await sendHuntPhoto(apiPath()+'/create',body,percent=>status.textContent=percent===100?'Saving your moment…':'Uploading · '+percent+'%');
    }
@@ -361,10 +408,12 @@ window.mountHuntMoments=({$,state,room,safe,slugFor,coordinatedFinds,teamIcon,ph
  dialog.addEventListener('change',event=>{
   if(!event.target.matches('#momentsForm input[type=file]'))return;
   clearPreviews();
+  delete event.target.form.dataset.uploadId;
   $('momentsUploadPreview').replaceChildren(...[...event.target.files].slice(0,4).map((file,index)=>{
    const url=URL.createObjectURL(file);previews.add(url);return Object.assign(document.createElement('img'),{src:url,alt:'Selected photo '+(index+1)});
   }));
  });
+ dialog.addEventListener('input',event=>{if(event.target.name==='caption')delete event.target.form.dataset.uploadId});
  for(const root of [host,dialog,gallery]){
   root.addEventListener('click',handleClick);
   root.addEventListener('scroll',scrolling,true);
@@ -375,11 +424,16 @@ window.mountHuntMoments=({$,state,room,safe,slugFor,coordinatedFinds,teamIcon,ph
   photosChanged:()=>{
    const allowed=new Set(state.photos.filter(photo=>photo.shared).map(photo=>'hunt:'+photo.id));
    for(const [key,url] of mediaCache)if(key.startsWith('hunt:')&&!allowed.has(key)){URL.revokeObjectURL(url);mediaCache.delete(key)}
+   updateEntry();
+   for(const node of [...gallery.querySelectorAll('[data-mom-image]'),...dialog.querySelectorAll('[data-mom-image]')]){
+    if(node.dataset.momImage.startsWith('hunt:')&&!allowed.has(node.dataset.momImage))node.closest('figure')?.remove();
+   }
+   if(gallery.open&&!gallery.querySelector('figure'))gallery.close();
    if(active()&&data&&!loading&&tab==='feed')updateVisiblePosts();
   },
   visibilityChanged:()=>{updateEntry();if(active()&&!host.hasChildNodes())draw();if(active())void refresh()},
   reset:()=>{
-   data=null;previous='';lastLoad=0;renderedView='';views.clear();postState.clear();tab='feed';teamId='';expanded.clear();host.replaceChildren();
+   data=null;previous='';lastLoad=0;recentRefreshAt=0;if(recent){recent.hidden=true;delete recent.dataset.photos;recent.replaceChildren();}renderedView='';views.clear();postState.clear();tab='feed';teamId='';expanded.clear();host.replaceChildren();
    observer.disconnect();
    for(const url of mediaCache.values())URL.revokeObjectURL(url);
    mediaCache.clear();inflight.clear();
