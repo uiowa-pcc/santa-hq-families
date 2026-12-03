@@ -9,31 +9,47 @@ const extraArt={
 const playIcon=key=>extraArt[key]?'<img alt="" src="data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">'+extraArt[key]+'</svg>')+'">':key==='peppermint'?'<img alt="" src="./peppermint-art/peppermint-pinwheel.webp">':img(key);
 const toolShelf=(items)=>Object.entries(items).map(([key,label])=>`<button type="button" class="play-prop" data-tool="${key}" aria-pressed="false">${playIcon(key)}<span>${label}</span></button>`).join('');
 const toyUndo=new Map();
-let selectedTool='',selectedPiece=-1,pointerPlay=null,toyRequest=null;
-function resetPlaysetInput(){cancelPlayDrag();selectedTool='';selectedPiece=-1;toyRequest=null}
+let selectedTool='',selectedPiece=-1,pointerPlay=null,toyRequest=null,savedToySelection=-1;
+function resetPlaysetInput(){cancelPlayDrag();selectedTool='';selectedPiece=-1;toyRequest=null;savedToySelection=-1}
 function pieces(state){return state.pieces??=[...(state.bow?[{key:'bow',x:62,y:31}]:[]),...(state.star?[{key:'star',x:44,y:52}]:[])];}
+const toyTypes={horse:'Rocking horse',train:'Toy train',bear:'Teddy bear'};
 function toyArt(toy,interactive=false){
  const spots=pieces(toy).map(({key,x,y},i)=>{
   const style=`style="--x:${x}%;--y:${y}%"`;
   return interactive?`<button type="button" class="placed-deco" data-piece="${i}" aria-label="Move or select ${ornaments[key]}" aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown" aria-pressed="false" ${style}>${playIcon(key)}</button>`:`<span class="placed-deco" ${style}>${playIcon(key)}</span>`;
  }).join('');
- return `<div class="toy-model play-target" style="--toy-hue:${playsetColors[toy.color]?.[2]||0}deg">${img('horse','Rocking horse')}${interactive?'<button type="button" class="surface-hit" data-surface aria-label="Place on rocking horse"></button>':''}${spots}</div>`;
+ return `<div class="toy-model play-target" style="--toy-hue:${playsetColors[toy.color]?.[2]||0}deg">${img(toy.type||'horse',toyTypes[toy.type||'horse'])}${interactive?'<button type="button" class="surface-hit" data-surface aria-label="Place on rocking horse"></button>':''}${spots}</div>`;
 }
 function workshop(state){
  const shelf=state.toys||[];
- return `<p class="play-hint">${roomInstructions.workshop}</p><div class="play-scene workshop-room hands-on">
+ return `<div class="toy-types" role="group" aria-label="Toy to build">${Object.entries(toyTypes).map(([id,label])=>`<button class="play-prop" data-toy="type-${id}" aria-pressed="${(state.type||'horse')===id}">${img(id)}<span>${label}</span></button>`).join('')}</div><p class="play-hint">${roomInstructions.workshop}</p><div class="play-scene workshop-room hands-on">
  <div class="paint-row" aria-label="Toy colors">${playsetColors.map(([name,color],i)=>`<button type="button" class="paint-pot" style="--paint:${color}" data-toy="color-${i}" aria-label="${name}" aria-pressed="${state.color===i}"></button>`).join('')}</div>
- ${toyArt(state,true)}<div class="prop-shelf" aria-label="Toy decorations">${toolShelf(ornaments)}</div></div>
+ ${toyArt(state,true)}<button class="primary toy-play-near" type="button" data-play-toy>${{train:"Run the train",horse:"Rock the horse",bear:"Play with teddy"}[state.type||"horse"]}</button><span class="toy-play-cue" aria-hidden="true"></span><div class="prop-shelf" aria-label="Toy decorations">${toolShelf(ornaments)}</div></div>
  <div class="play-actions">${[['undo','↶ Undo'],['remove','Remove selected'],['reset','Start over'],['save','Save toy']].map(([action,label])=>`<button class="${action==='save'?'primary':'quiet'}" type="button" data-toy="${action}" ${action==='undo'&&!toyUndo.get(child.value)?.length||action==='remove'?'disabled':''}>${label}</button>`).join('')}</div>
- <details class="toy-collection" ${state.collectionOpen?'open':''}><summary>My toy collection · ${shelf.length}</summary><div class="toy-shelf">${shelf.map((toy,i)=>`<figure>${toyArt(toy)}<figcaption>Toy ${i+1}</figcaption><button type="button" class="quiet" data-toy="open-${i}">Play with toy ${i+1}</button><button type="button" class="quiet" data-toy="gift-${i}">Ask to send</button><button type="button" class="quiet" data-toy="delete-${i}" aria-label="Remove saved toy ${i+1}">Remove</button></figure>`).join('')||'<p>Save a toy to put it on your shelf.</p>'}</div></details>`;
+ ${savedToyShelf(shelf,state.collectionOpen)}`;
+}
+function savedToyShelf(shelf,open){
+ const tiles=shelf.map((toy,index)=>`<button type="button" class="toy-tile" data-toy="select-${index}" aria-label="Select toy ${index+1}: ${toyTypes[toy.type||'horse']}" aria-pressed="${index===savedToySelection}">${toyArt(toy)}</button>`).join('');
+ const actions=shelf[savedToySelection]?`<div class="saved-toy-actions" role="group" aria-label="Actions for toy ${savedToySelection+1}">
+  <button type="button" class="quiet" data-toy="open-${savedToySelection}">Play with toy ${savedToySelection+1}</button>
+  <button type="button" class="quiet" data-toy="gift-${savedToySelection}">Ask to send</button>
+  <button type="button" class="quiet" data-toy="delete-${savedToySelection}" aria-label="Remove saved toy ${savedToySelection+1}">Remove</button>
+ </div>`:'';
+ return `<details class="toy-collection" ${open?'open':''}><summary>My toy collection · ${shelf.length}</summary>
+ <div class="toy-shelf">${tiles||'<p>Save a toy to put it on your shelf.</p>'}</div>${actions}</details>`;
+}
+function stableFriend(){
+ const day=Math.floor(Date.now()/86400000);
+ return day%2?{name:'Juniper',hint:'Juniper loves a gentle brush.',pet:'Juniper closes their eyes and leans into your hand.'}
+ :{name:'Pip',hint:'Pip is curious about every little sound.',pet:'Pip pricks up their ears and bobs their head.'};
 }
 function stables(state){
  return `<p class="play-hint">${roomInstructions.stables}</p><div class="play-scene stables-room hands-on">
- <div class="deer-stage play-target">${img('deer','Reindeer')}<button type="button" class="surface-hit" data-surface aria-label="Pet or care for the reindeer"></button>${state.accessory?`<span class="deer-accessory">${playIcon(state.accessory)}</span>`:''}<span class="deer-reaction" aria-hidden="true"></span></div>
+ <p class="stable-name"><strong>${stableFriend().name}</strong><small>${stableFriend().hint}</small></p><div class="deer-stage play-target">${img('deer','Reindeer')}<button type="button" class="surface-hit" data-surface aria-label="Pet or care for the reindeer"></button>${state.accessory?`<span class="deer-accessory">${playIcon(state.accessory)}</span>`:''}<span class="deer-reaction" aria-hidden="true"></span></div>
  <div class="prop-shelf stable-shelf" aria-label="Reindeer supplies">${toolShelf(stableTools)}</div>
  <p class="care-progress">${[state.feed?'✓ Fed':'',state.brush?'✓ Brushed':'',state.water?'✓ Had water':''].filter(Boolean).join(' · ')}</p></div>`;
 }
-function snapshotToy(state){return {color:state.color,pieces:pieces(state).map(piece=>({...piece}))}}
+function snapshotToy(state){return {type:state.type||'horse',color:state.color,pieces:pieces(state).map(piece=>({...piece}))}}
 function checkpoint(state){
  const history=toyUndo.get(child.value)||[];
  history.push(snapshotToy(state));if(history.length>40)history.shift();
@@ -50,7 +66,7 @@ function finishToy(text,focus=''){
 }
 function careFor(key){
  const state=playState();
- const feedback={brush:'The reindeer’s coat is brushed!',carrot:'Crunch! The reindeer ate the carrot.',water:'The reindeer had a drink.',bow:'A festive bow!',bell:'A jingly new bell!',pet:'Happy reindeer!'};
+ const feedback={brush:'The reindeer’s coat is brushed!',carrot:'Crunch! The reindeer ate the carrot.',water:'The reindeer had a drink.',bow:'A festive bow!',bell:'A jingly new bell!',pet:stableFriend().pet};
  if(key==='brush')state.brush=true;
  if(key==='carrot')state.feed=true;
  if(key==='water')state.water=true;
@@ -60,7 +76,8 @@ function careFor(key){
  finishToy(feedback[key],active);
  const stage=app.querySelector('.deer-stage');
  stage.dataset.reaction=key;
- stage.querySelector('.deer-reaction').textContent=key==='carrot'?'♡ ✦':key==='water'?'💧 ✦':key==='brush'?'✧ ✦':'♡ ✦';
+ const reaction=stage.querySelector('.deer-reaction');
+ reaction.innerHTML=key==='carrot'?playIcon('carrot'):key==='water'?'<span>💧</span>':key==='brush'?'<span>✧ ✦</span>':key==='bell'?'<span>♪ ♫</span>':'<span>♡ ✦</span>';
 }
 function placeOnSurface(key,piece,x=.54,y=.46){
  if(route==='stables'){careFor(key||'pet');return}
@@ -80,16 +97,25 @@ function placeOnSurface(key,piece,x=.54,y=.46){
 function pressToy(action){
  const state=playState(),[verb,n]=action.split('-'),index=Number(n);
  const collection=state.toys??=[];
- if(verb==='gift'){go('toy-review');toyRequest=snapshotToy(collection[index]);render();return}
+ if(verb==='select'){
+  if(!collection[index])return;
+  savedToySelection=savedToySelection===index?-1:index;
+  state.collectionOpen=true;
+  render();syncPlaySelection();
+  app.querySelector(`[data-toy="select-${index}"]`)?.focus({preventScroll:true});
+  return;
+ }
+ if(verb==='gift'){if(!collection[index])return;go('toy-review');toyRequest=snapshotToy(collection[index]);render();return}
  if(verb==='save'){
   if(collection.length>=20){message('Your shelf is full. Remove a saved toy to make room.');return}
   collection.push(snapshotToy(state));state.collectionOpen=true;
- }else if(verb==='delete'){collection.splice(index,1);state.collectionOpen=true}
+ }else if(verb==='delete'){if(!collection[index])return;collection.splice(index,1);savedToySelection=-1;state.collectionOpen=true}
  else if(verb==='undo'){const prior=toyUndo.get(child.value)?.pop();if(!prior)return;Object.assign(state,prior)}
  else {
   if(verb==='remove'&&selectedPiece<0)return;
   checkpoint(state);
   if(verb==='color')state.color=index;
+  if(verb==='type'&&Object.hasOwn(toyTypes,n)){state.type=n;state.pieces=[];state.color=0}
   if(verb==='remove')pieces(state).splice(selectedPiece,1);
   if(verb==='reset')Object.assign(state,{color:0,pieces:[]});
   if(verb==='open'){Object.assign(state,snapshotToy(collection[index]));state.collectionOpen=true}
@@ -109,9 +135,9 @@ async function requestToy(button){
   const toy=toyRequest,canvas=document.createElement('canvas');canvas.width=360;canvas.height=360;
   const ctx=canvas.getContext('2d');ctx.fillStyle='#edf9ff';ctx.fillRect(0,0,360,360);
   const draw=async markup=>{const node=new Image();node.src=markup.match(/src="([^"]+)"/)[1];await node.decode();return node};
-  const horse=await draw(img('horse')),scale=Math.min(360/horse.width,360/horse.height);
+  const model=await draw(img(toy.type||'horse')),scale=Math.min(360/model.width,360/model.height);
   ctx.filter=`hue-rotate(${playsetColors[toy.color][2]}deg)`;
-  ctx.drawImage(horse,(360-horse.width*scale)/2,(360-horse.height*scale)/2,horse.width*scale,horse.height*scale);
+  ctx.drawImage(model,(360-model.width*scale)/2,(360-model.height*scale)/2,model.width*scale,model.height*scale);
   ctx.filter='none';
   for(const {key,x,y} of toy.pieces){const piece=await draw(playIcon(key));ctx.drawImage(piece,x*3.6-25,y*3.6-25,50,50)}
   await kidApi('message',{child:child.value,format:'drawing',media:canvas.toDataURL('image/jpeg',.86),toyRequest:true});
@@ -120,6 +146,16 @@ async function requestToy(button){
  finally{saving=false}
 }
 function cancelPlayDrag(){pointerPlay?.ghost?.remove();pointerPlay=null;app.querySelector('.brushing')?.classList.remove('brushing')}
+function playFinishedToy(){
+ const state=playState(),kind=state.type||'horse';
+ const toy=app.querySelector('.workshop-room .toy-model'),cue=app.querySelector('.toy-play-cue');
+ if(!toy)return;
+ const motion=kind==='bear'?(toy.dataset.play==='bear-wave'?'bear-cuddle':'bear-wave'):kind;
+ toy.removeAttribute('data-play');void toy.offsetWidth;toy.dataset.play=motion;
+ if(cue)cue.innerHTML=kind==='bear'?img(motion==='bear-wave'?'star':'book-mitten'):'';
+ const lines={train:'Choo choo! Your train rolls down the track.',horse:'Your horse rocks back and forth.','bear-wave':'Teddy is waving hello. Can you wave back?','bear-cuddle':'Teddy snuggles up for a bedtime story.'};
+ message(lines[motion]);if(sound)speak(lines[motion]);chime();
+}
 function bindPlaysets(){
  app.addEventListener('click',event=>{
   const button=event.target.closest('button');if(!button)return;
@@ -133,6 +169,7 @@ function bindPlaysets(){
   if(button.hasAttribute('data-surface')){
    const piece=selectedPiece;placeOnSurface(selectedTool,piece,...surfacePoint(event,button));return
   }
+  if(button.hasAttribute('data-play-toy')){playFinishedToy();return}
   if(button.dataset.toy)pressToy(button.dataset.toy);
   if(button.hasAttribute('data-request-toy'))void requestToy(button);
  });

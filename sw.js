@@ -1,8 +1,10 @@
 /* Santa HQ family edition. Never cache account, gift, invitation, or claim API responses. */
-const CACHE='santa-hq-v141-hunt-capture-polish';
+const CACHE='santa-hq-v142-kids-tracker';
 const CORE=['./','./index.html','./parent-finish.css','./santa-hq-design.css','./santa-hq-details.css','./gift-studio.css','./hunt-stickers.css','./hunt-village.css','./christmas-planner.css','./item-thumbnails.js','./santa-home.webp','./family-sync.js','./family-hq.js','./family-guide-data.js','./family-guide-view.js','./family-guide.css','./family.html','./hunt.html','./hunt.js','./hunt-photos.webp','./elf-avatars.webp','./kid-santa-new.webp'];
 CORE.push('./hunt-capture.css?v=capture-polish-1','./hunt-capture-drafts.js','./hybrid-home.css','./hybrid-home.js','./village-art/landscape.webp','./hunt-village.css?v=20261202-village-polish','./christmas-plans.js','./christmas-plans.css','./near-planner.js','./hunt-moments.js?v=capture-polish-1','./hunt-moments.css?v=capture-polish-1','./hunt.js?v=capture-polish-1','./hunt-print.js?v=20261201-category-order');
+CORE.push('./kids.html','./kid-village.js','./kid-village.css','./kid-playsets.js','./kid-tracker.js','./kid-tracker.css','./north-pole-adventure.js','./guide-fonts/outfit-latin-wght-normal.woff2');
 const OPTIONAL=[...['baking','food','cocoa','wrapping','decorations','toys','dolls','plush','building','books','crafts','clothing','games','electronics','sports','beauty','experiences','supplies','gift','bag'].map(name=>`./thumbnail-art/${name}.webp`),...['gingerbread','lights','skates','eve','morning','present'].map(name=>`./planner-art/${name}.webp`),'./sticker-art/mega-album.webp','./sticker-art/neighborhood.webp','./sticker-art/animals.webp',...['calendar-and-cocoa', 'christmas-lantern', 'north-pole-doorway', 'peppermint-and-candy-canes', 'peppermint-pinwheel', 'santa-hq-wordmark', 'santa-with-peppermint-cocoa', 'shopping-bag', 'snowy-north-pole-landscape', 'wrapped-gifts'].map(name=>`./peppermint-art/${name}.webp`),'./manifest.webmanifest','./icon-192.png','./icon-512.png','./art/crayons.svg','./art/elf.svg','./art/letter.svg','./art/mailbox.svg','./art/microphone.svg','./art/ornament.svg','./art/present.svg','./art/santa-full.svg','./art/santa-peek.svg','./art/stocking.svg','./art/tree.svg'];
+OPTIONAL.push(...['desktop','mobile','post','clock','workshop','stables','house','santa','bell','book-light','star','tracker-pole','tracker-sydney','tracker-tokyo','tracker-london','stables-room','workshop-room','toy-train','deer','carrot','horse','brush','book-mitten','book-snow','bow','sealed','mailbox','pen','envelope','mic','camera'].map(name=>'./kid-art/'+name+'.webp'),'./kid-art/tracker-world.svg','./village-art/find-santa-sleigh.webp');
 OPTIONAL.push(...['open-mobile','open','toy','castle','storybook','woods','bakery','arch','observatory','bandstand'].map(name=>'./village-art/'+name+'.webp'));
 self.addEventListener('install',event=>{event.waitUntil(caches.open(CACHE).then(async cache=>{await cache.addAll(CORE);await Promise.all(OPTIONAL.map(a=>cache.add(a).catch(()=>{})))}));self.skipWaiting()});
 self.addEventListener('activate',event=>{event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('santa-hq-')&&k!==CACHE).map(k=>caches.delete(k)))));self.clients.claim()});
@@ -17,7 +19,7 @@ self.addEventListener('fetch',event=>{
   }).catch(async()=>{
     const found=await caches.match(event.request,{ignoreSearch:false});if(found)return found;
     if(event.request.mode==='navigate'){
-      const page=/\/hunt(?:\.html)?$/.test(u.pathname)?'./hunt.html':'./index.html';
+      const page=/\/kids(?:\.html)?$/.test(u.pathname)?'./kids.html':/\/hunt(?:\.html)?$/.test(u.pathname)?'./hunt.html':'./index.html';
       return await caches.match(page)||Response.error();
     }
     return Response.error();

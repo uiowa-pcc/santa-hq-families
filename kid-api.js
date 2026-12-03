@@ -1,6 +1,7 @@
 const COOKIE='__Host-santa_kid';
 const TTL=12*3600;
 const decorationKeys=new Set(['bow','star','heart','flake','peppermint','bell']);
+const toyType=value=>['train','bear'].includes(value)?value:'horse';
 const toyColor=value=>[0,1,2].includes(value)?value:0;
 function decorations(value){
  return (Array.isArray(value)?value:[]).slice(0,40).filter(p=>p&&decorationKeys.has(p.key)&&Number.isFinite(p.x)&&Number.isFinite(p.y)).map(({key,x,y})=>({key,x:Math.max(14,Math.min(86,x)),y:Math.max(14,Math.min(84,y))}));
@@ -50,10 +51,10 @@ export async function handleKids(request,env,url,helpers){
  if(path==='/api/kids/preferences'&&method==='POST'){
   const body=await bodyJSON(request);
   if(!hasChild(body.child))return error('Choose a traveler.',400);
-  const data={color:toyColor(body.color),bow:body.bow===true,star:body.star===true,feed:body.feed===true,brush:body.brush===true,sound:body.sound===true,story:[0,1,2].includes(body.story)?body.story:-1};
+  const data={type:toyType(body.type),color:toyColor(body.color),bow:body.bow===true,star:body.star===true,feed:body.feed===true,brush:body.brush===true,sound:body.sound===true,story:[0,1,2].includes(body.story)?body.story:-1};
   if(Array.isArray(body.pieces))data.pieces=decorations(body.pieces);
-  data.toys=(Array.isArray(body.toys)?body.toys:[]).slice(0,20).filter(t=>t&&typeof t==='object').map(t=>({color:toyColor(t.color),pieces:decorations(t.pieces)}));
-  data.water=body.water===true;data.pet=body.pet===true;
+  data.toys=(Array.isArray(body.toys)?body.toys:[]).slice(0,20).filter(t=>t&&typeof t==='object').map(t=>({type:toyType(t.type),color:toyColor(t.color),pieces:decorations(t.pieces)}));
+  data.sleigh=body.sleigh===true;data.water=body.water===true;data.pet=body.pet===true;
   data.accessory=['bow','bell'].includes(body.accessory)?body.accessory:'';
   await db.prepare('INSERT INTO kid_preferences(household_id,child_id,data) VALUES(?,?,?) ON CONFLICT(household_id,child_id) DO UPDATE SET data=excluded.data').bind(household,body.child,JSON.stringify(data)).run();
   return json({ok:true});

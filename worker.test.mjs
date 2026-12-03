@@ -172,6 +172,20 @@ const childView=await kidsRequest('/api/kids/view',childCookie);
 assert.equal(childView.status,200);
 assert(!(await childView.text()).includes(elfSecret));
 assert.equal((await kidsRequest('/api/kids/view?child=99',childCookie)).status,400);
+const keepsakeStar={key:'star',x:45,y:54};
+const oldToy={color:1,pieces:[keepsakeStar]};
+sql.prepare('INSERT INTO kid_preferences(household_id,child_id,data) SELECT household_id,?,? FROM kid_sessions LIMIT 1').run('1',JSON.stringify({toys:[oldToy]}));
+const legacyPrefs=await (await kidsRequest('/api/kids/view?child=1',childCookie)).json();
+assert.deepEqual(legacyPrefs.preferences.toys,[oldToy]);
+assert.equal((await kidsRequest('/api/kids/preferences',childCookie,{
+ child:'1',type:'train',pieces:[keepsakeStar],sleigh:true,toys:[oldToy,{type:'bear',color:2,pieces:[keepsakeStar]}]
+})).status,200);
+const updatedPrefs=await (await kidsRequest('/api/kids/view?child=1',childCookie)).json();
+assert.equal(updatedPrefs.preferences.type,'train');
+assert.equal(updatedPrefs.preferences.sleigh,true);
+assert.deepEqual(updatedPrefs.preferences.toys,[{...oldToy,type:'horse'},{type:'bear',color:2,pieces:[keepsakeStar]}]);
+const siblingPrefs=await (await kidsRequest('/api/kids/view?child=2',childCookie)).json();
+assert.deepEqual(siblingPrefs.preferences,{});
 const sent=await kidsRequest('/api/kids/message',childCookie,{child:'1',format:'text',text:'Hello, Santa!',reply:'This is not parent-approved.'});
 assert.equal(sent.status,201);
 const childMessage=await sent.json();

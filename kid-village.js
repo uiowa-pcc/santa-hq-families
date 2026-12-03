@@ -1,8 +1,9 @@
 
 const art={"post": "./kid-art/post.webp", "adventure": "./kid-art/adventure.webp", "clock": "./kid-art/clock.webp", "workshop": "./kid-art/workshop.webp", "stables": "./kid-art/stables.webp", "house": "./kid-art/house.webp", "mailbox": "./kid-art/mailbox.webp", "sealed": "./kid-art/sealed.webp", "santa": "./kid-art/santa.webp", "envelope": "./kid-art/envelope.webp", "pen": "./kid-art/pen.webp", "mic": "./kid-art/mic.webp", "camera": "./kid-art/camera.webp", "deer": "./kid-art/deer.webp", "carrot": "./kid-art/carrot.webp", "brush": "./kid-art/brush.webp", "bell": "./kid-art/bell.webp", "horse": "./kid-art/horse.webp", "bow": "./kid-art/bow.webp", "star": "./kid-art/star.webp", "book-snow": "./kid-art/book-snow.webp", "book-light": "./kid-art/book-light.webp", "book-mitten": "./kid-art/book-mitten.webp"};
+Object.assign(art,{train:'./kid-art/toy-train.webp',bear:'./thumbnail-art/plush.webp'});
 const app=document.querySelector('#app'),child={value:''};
 const playByChild=new Map();
-let travelers=[],letters=[],toyDelivery='',letterText='',activeScope='',requestVersion=0,preferenceQueue=Promise.resolve();
+let travelers=[],letters=[],toyDelivery='',letterText='',activeScope='',requestVersion=0,preferenceQueue=Promise.resolve(),switchingTraveler=false;
 const escapeText=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const currentChild=()=>travelers.find(x=>x.id===child.value);
 async function kidApi(path,body,headers={}){
@@ -28,14 +29,28 @@ async function loadTraveler(id='',switching=false){
  document.querySelector('#sound').setAttribute('aria-pressed',String(sound));drawTravelers();
 }
 function savePreferences(){
- const payload={...playState(),child:child.value,sound};
+ const payload=structuredClone({...playState(),child:child.value,sound});
  preferenceQueue=preferenceQueue.catch(()=>{}).then(()=>kidApi('preferences',payload)).catch(()=>message('Activity preferences could not save. Try again when connected.'));
 }
 document.querySelector('#child-switch').addEventListener('click',async event=>{
- const button=event.target.closest('[data-traveler]');if(!button||saving)return;
- if(button.dataset.traveler===child.value){document.querySelector('#child-switch').open=false;return}
- try{await preferenceQueue;await loadTraveler(button.dataset.traveler,true);clearDraft();document.querySelector('#child-switch').open=false;go('village')}
- catch(error){message(error.message)}
+ const button=event.target.closest('[data-traveler]');
+ if(!button||saving||switchingTraveler)return;
+ const picker=document.querySelector('#child-switch');
+ if(button.dataset.traveler===child.value){picker.open=false;return}
+ switchingTraveler=true;
+ picker.setAttribute('aria-busy','true');
+ try{
+  await preferenceQueue;
+  await loadTraveler(button.dataset.traveler,true);
+  clearDraft();
+  picker.open=false;
+  switchingTraveler=false;
+  go('village');
+ }catch(error){message(error.message)}
+ finally{
+  switchingTraveler=false;
+  picker.removeAttribute('aria-busy');
+ }
 });
 async function openLetter(id){
  const selected=child.value;
@@ -54,59 +69,45 @@ const stories=[
  {title:'A Lantern in the Snow',art:'book-light',text:'An elf carried a tiny lantern home. The wind blew and the snow fell, but the warm little light made a bright circle on the path. Along came a friend with another lantern. Together they lit the way for everyone walking home.'},
  {title:'The Missing Mitten',art:'book-mitten',text:'One red mitten lay all alone on the workshop bench. A mouse peeped inside and found a snug place for a nap. When an elf came looking for the mitten, she found the mouse and made it a little bed from a scrap of ribbon. Then they both went home warm.'}
 ];
-const discoveries=[
- ['carrot','Today’s discovery: reindeer look for plants beneath the snow.'],
- ['bell','Today’s discovery: bells can make different notes when they are different sizes.'],
- ['sealed','Today’s discovery: a wax seal once helped keep a folded letter closed.'],
- ['star','Today’s discovery: snow crystals often have six sides.'],
- ['horse','Today’s discovery: the curved runners help a rocking horse move back and forth.'],
- ['book-light','Today’s discovery: a lantern protects a small light from the wind.']
-];
-function discovery(){const now=new Date();return discoveries[((now.getMonth()===11?now.getDate():Math.floor(Date.UTC(now.getFullYear(),now.getMonth(),now.getDate())/86400000))-1)%discoveries.length]}
+let kidConnectionUnavailable=false;
 let route='',draft=null,recorder,stream,previewUrl='',sound=false,saving=false,recordingRequest=0;
 const img=(name,alt='')=>`<img src="${art[name]}" alt="${alt}">`;
 const speechSupported='speechSynthesis' in window&&'SpeechSynthesisUtterance' in window;
-function speak(text){if(!speechSupported)return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.rate=.9;speechSynthesis.speak(u)}
+function speak(text){if(!speechSupported)return;
+ const voice=speechSynthesis.getVoices().find(candidate=>candidate.localService&&candidate.lang.toLowerCase().startsWith('en'));
+ if(!voice){message('Read-aloud is unavailable on this device.');return}
+ speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.voice=voice;u.rate=.9;speechSynthesis.speak(u)}
 function chime(){if(!sound)return;const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)return;const ac=new Audio();const gain=ac.createGain();gain.gain.value=.055;gain.connect(ac.destination);[523,659,784].forEach((frequency,i)=>{const o=ac.createOscillator();o.frequency.value=frequency;o.connect(gain);o.start(ac.currentTime+i*.085);o.stop(ac.currentTime+.10+i*.085)});setTimeout(()=>ac.close().catch(()=>{}),450)}
 document.querySelector('.snow').innerHTML=Array.from({length:20},(_,i)=>`<i style="--x:${i*29%100}%;--t:${7+i%9}s;--d:-${i*.71}s"></i>`).join('');
 document.querySelector('#sound').onclick=e=>{if(!child.value)return;sound=!sound;e.currentTarget.setAttribute('aria-pressed',String(sound));if(!sound&&speechSupported)speechSynthesis.cancel();savePreferences();chime()};
 function clearDraft(){recordingRequest++;if(recorder?.state==='recording')recorder.stop();stream?.getTracks().forEach(t=>t.stop());stream=null;recorder=null;if(previewUrl)URL.revokeObjectURL(previewUrl);previewUrl='';draft=null}
 document.querySelector('#grown').onclick=()=>go('grown');
-function go(next){if(saving)return;resetPlaysetInput();const initial=!route;if(speechSupported)speechSynthesis.cancel();if(!['post','write','draw','talk','media','review'].includes(next))clearDraft();route=next;document.querySelector('.world').dataset.scene=next;document.querySelector('#kidPortal').hidden=true;app.hidden=false;render();window.scrollTo(0,0);if(!initial)app.querySelector('h1')?.focus({preventScroll:true});if(sound&&next==='village')speak('Welcome to North Pole Village. Tap a building to visit it.');if(sound&&next==='post')speak('Welcome to North Pole Post. Choose how to make a message.');if(sound&&roomInstructions[next])speak(roomInstructions[next])}
+function go(next){if(saving||switchingTraveler)return;if(!child.value&&next==='village')next=kidConnectionUnavailable||!navigator.onLine?'offline':'grown';if(route==='tracker')window.kidTracker.leave();resetPlaysetInput();const initial=!route;if(speechSupported)speechSynthesis.cancel();if(!['post','write','draw','talk','media','review'].includes(next))clearDraft();route=next;document.querySelector('.world').dataset.scene=next;document.querySelector('#kidPortal').hidden=true;app.hidden=false;render();window.scrollTo(0,0);if(!initial)app.querySelector('h1')?.focus({preventScroll:true});if(sound&&next==='village')speak('Welcome to North Pole Village. Tap a building to visit it.');if(sound&&next==='post')speak('Welcome to North Pole Post. Choose how to make a message.');if(sound&&roomInstructions[next])speak(roomInstructions[next])}
 const btn=(label,page,cls='quiet')=>`<button type="button" class="${cls}" data-go="${page}">${label}</button>`;
 const screen=(title,body,back='village')=>`<section class="screen"><div class="subbar">${btn(back==='post'?'‹ Post Office':'‹ Village',back)}</div><h1 tabindex="-1">${title}</h1>${body}<p class="status" role="status" id="status"></p></section>`;
-const days=()=>{const now=new Date(),date=new Date(now.getFullYear(),11,25),day=d=>Date.UTC(d.getFullYear(),d.getMonth(),d.getDate());if(day(date)<day(now))date.setFullYear(date.getFullYear()+1);return Math.round((day(date)-day(now))/86400000)};
-function village(){
- const places=[['post','North Pole Post'],['adventure','Adventure'],['clock','Countdown'],['workshop','Toy Workshop'],['stables','Reindeer Stables'],['house','Santa’s House']];
- return `<section class="village-scene"><div class="head"><h1 tabindex="-1">North Pole Village</h1><p>Tap a building to explore.</p>${speechSupported?'<button type="button" class="quiet" data-speak="welcome">Hear how to explore</button>':''}</div><div class="village">${places.map(([id,title])=>`<button type="button" class="spot spot--${id} ${id==='post'&&letters.some(l=>l.unread)?'has-letter':''}" data-go="${id}" aria-label="${id==='clock'?'Christmas Countdown, '+days()+(days()===1?' sleep':' sleeps')+': ':''}${title}${id==='post'&&letters.some(l=>l.unread)?', letter waiting':''}">${img(id)}${id==='clock'?`<b class="tower-count" aria-hidden="true">${days()||'★'}</b>`:''}<span class="landmark-sign">${id==='clock'?(days()?days()===1?'Sleep':'Sleeps':'Christmas Day'):title}</span>${id==='post'&&letters.some(l=>l.unread)?'<span class="signal">✉</span>':''}<i class="twinkle" aria-hidden="true">✦</i></button>`).join('')}</div></section>`;
-}
-const prompts={welcome:'Tap a building to visit it. Try the red mailbox to send a letter.'};
-const roomInstructions={workshop:'Drag a decoration onto your horse, or tap it and then tap the horse.',stables:'Drag a tool to the reindeer, or tap the tool and then tap the reindeer.',house:'Pick a book. Listen to the story or read it with someone.',clock:'Tap the bell to find today’s discovery.'};
+const prompts={welcome:'Tap a building to visit it. Look for the red mailbox to send a letter.'};
+const roomInstructions={workshop:'Pick a color. Drag a decoration, or tap it and then tap your toy.',stables:'Drag or tap a tool, then touch the reindeer.'};
 function pictureAction(action,label,icon,pressed){
  return `<button type="button" class="picture-action" data-play="${action}" ${typeof pressed==='boolean'?`aria-pressed="${pressed}"`:''}>${img(icon)}<span>${label}</span></button>`;
 }
 function activity(){
  const state=playState();
- if(route==='workshop')return screen('Toy Workshop',workshop(state));
- if(route==='stables')return screen('Reindeer Stables',stables(state));
- if(route==='house'){
-  const story=stories[state.story];
-  return screen('Santa’s House',`<p>${roomInstructions.house}</p><div class="play-scene house-room"><img class="house-santa" src="${art.santa}" alt="Santa with cocoa"><div class="book-shelf">${stories.map((entry,i)=>pictureAction('story-'+i,entry.title,entry.art,state.story===i)).join('')}</div>${story?`<section class="story-page"><h2>${story.title}</h2><p>${story.text}</p>${speechSupported?'<button type="button" class="primary" data-play="read-story">Read story aloud</button>':''}</section>`:''}${window.launchExistingAdventure?btn('Santa’s Magic Window','magic-window'):''}</div>`);
- }
- return screen('Christmas Countdown',`<div class="play-scene clock-room">${img('clock').replace('<img','<img class="heroart"')}<p class="stamp">${days()||'★'}</p><h2>${days()?((days()===1?'sleep':'sleeps')+' until Christmas'):'Merry Christmas!'}</h2>${pictureAction('ring','Ring the bell','bell',!!state.discovery)}${state.discovery?`<div class="daily-reveal">${img(discovery()[0])}<p>${discovery()[1]}</p></div>`:''}</div>`);
+ if(route==='workshop')return screen('Toy Workshop',workshop(state)+`<div class="actions">${btn('Elf star mission','adventure')}</div>`);
+ if(route==='stables')return screen('Reindeer Stables',stables(state)+`<div class="actions">${btn('Visit Santa Tracker','tracker','primary')}</div>`);
+ const story=stories[state.story];
+ return screen('Santa’s House',window.kidTracker.house()+`<details class="house-stories"${story?' open':''}><summary>Santa’s storybooks</summary><div class="book-shelf">${stories.map((entry,i)=>pictureAction('story-'+i,entry.title,entry.art,state.story===i)).join('')}</div>${story?`<section class="story-page"><h2>${story.title}</h2><p>${story.text}</p>${speechSupported?'<button type="button" class="quiet" data-play="read-story">Listen to the story</button>':''}</section>`:''}</details><div class="actions">${btn('Santa’s Magic Window','magic-window')}</div>`);
 }
 function play(action){
  const state=playState();
  if(action==='read-story'){if(stories[state.story])speak(stories[state.story].text);return}
- let feedback='';
  if(action.startsWith('story-')){state.story=Number(action.slice(6));if(sound)speak(stories[state.story].text)}
- else if(action==='ring'){state.discovery=true;feedback=discovery()[1];if(sound)speak(feedback)}
- if(action!=='ring')savePreferences();if(!action.startsWith('story-'))chime();render();app.querySelector('.toy-model,.daily-reveal,.story-page')?.classList.add('room-reaction');
+ savePreferences();render();
  app.querySelector(`[data-play="${action}"]`)?.focus({preventScroll:true});
- if(feedback)message(feedback);
 }
 function render(){
- if(route==='village'){app.innerHTML=village();return}
+ if(route==='village'){app.innerHTML=window.kidTracker.village();return}
+ if(route==='tracker'){window.kidTracker.render();return}
+ if(route==='offline'){app.innerHTML=screen('North Pole Village','<p>You’re offline. You can still follow the illustrated Santa HQ journey.</p>'+btn('Open Santa Tracker','tracker','primary'));return}
  if(route==='post'){
   app.innerHTML=screen('North Pole Post',`<div class="post-office-scene"><img class="post-building" src="${art.post}" alt="">
  ${letters.some(l=>l.unread)?'<span class="post-mailbox" aria-label="New letter waiting">✉</span>':''}
@@ -127,13 +128,13 @@ function render(){
   else insertMedia(document.querySelector('#draft-preview'),draft.file);document.querySelector('#send').onclick=send;return
  }
  if(route==='delivery'){app.innerHTML=screen('Off to Santa!',`<div class="delivery">${img('mailbox').replace('<img','<img class="heroart"')}<img class="envelope" src="${art.sealed}" alt=""></div><h2>Your message was saved.</h2>${btn('Back to village','village','primary')}`);return}
- if(['clock','workshop','stables','house'].includes(route)){app.innerHTML=activity();return}
+ if(['workshop','stables','house'].includes(route)){app.innerHTML=activity();return}
  if(['adventure','magic-window'].includes(route)&&window.launchExistingAdventure){app.hidden=true;window.launchExistingAdventure(route==='magic-window'?'santa':'workshop');return}
  if(route==='adventure'){app.innerHTML=screen('North Pole Adventures',`${img('adventure').replace('<img','<img class="heroart"')}<div class="desk"><p>This doorway previews the village entrance. The existing North Pole Adventures game lives in Santa HQ.</p>${btn('Return to village','village','primary')}</div>`);return}
  if(route==='grown'){app.innerHTML=screen('Grown-up sign-in','<form class="desk" id="grown-form"><label>Email <input type="email" name="email" required autocomplete="username"></label><label>Password <input type="password" name="password" required autocomplete="current-password"></label><div class="actions"><button type="submit" class="primary">Return to Santa HQ</button></div></form>');document.querySelector('#grown-form').onsubmit=grownSignIn;return}
 
 }
-function message(text){const status=document.querySelector('#status');if(status)status.textContent=text}
+function message(text){const status=document.querySelector('#status,#sceneStatus,#tracker-announcement');if(status)status.textContent=text}
 app.addEventListener('click',e=>{
  const letter=e.target.closest('[data-letter]');if(letter){openLetter(letter.dataset.letter);return}
  const toy=e.target.closest('[data-play]');if(toy){play(toy.dataset.play);return}
@@ -206,12 +207,25 @@ function resetKidDraft(){clearDraft()}
 window.kidVillageAdventure={back:switching=>{go('village');if(switching)document.querySelector('#child-switch').open=true},sound:()=>sound};
 (async()=>{
  try{await loadTraveler();if(travelers.length)go('village');else go('grown')}
- catch{go('grown');message('A grown-up must sign in to open Kids View.')}
+ catch(error){if(!navigator.onLine||error instanceof TypeError){kidConnectionUnavailable=true;go('offline');return}go('grown');message('A grown-up must sign in to open Kids View.')}
 })();
 setInterval(async()=>{
- if(document.hidden||!child.value||!['village','post'].includes(route)||saving||requestVersion===0)return;
+ if(document.hidden||!child.value||!['village','post'].includes(route)||saving||switchingTraveler||requestVersion===0)return;
  const priorDelivery=toyDelivery,old=letters.map(l=>l.id+':'+l.unread+':'+l.date).join('|'),selected=child.value;
  try{await loadTraveler(selected);if(child.value===selected&&(priorDelivery!==toyDelivery||old!==letters.map(l=>l.id+':'+l.unread+':'+l.date).join('|'))&&['village','post'].includes(route))render()}catch{}
 },15000);
+window.addEventListener('online',async()=>{
+ if(!kidConnectionUnavailable)return;
+ try{
+  await loadTraveler();
+  kidConnectionUnavailable=false;
+  if(route==='offline')go('village');
+ }catch(error){
+  if(error instanceof TypeError)return;
+  kidConnectionUnavailable=false;
+  if(route==='offline')go('grown');
+ }
+});
 window.addEventListener('pagehide',()=>clearDraft());
 bindPlaysets();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
