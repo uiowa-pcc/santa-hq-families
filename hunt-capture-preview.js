@@ -3,11 +3,14 @@
  const mode=new URLSearchParams(location.search).get('mode');
  const sampleRoom='ca970a5eca970a5eca970a5eca970a5'+({'guest':'1','solo':'2','no-photos':'3','ended':'4'}[mode]||'e');
  const me='preview-team',token='a'.repeat(64);
- const now=Date.now(), day=new Intl.DateTimeFormat('en-CA',{year:'numeric',month:'2-digit',day:'2-digit',timeZone:'America/Chicago'}).format(now);
+ const sampleTimeKey='preview-capture-seeded-at:'+sampleRoom;
+ const now=Number(localStorage.getItem(sampleTimeKey))||Date.now();
+ localStorage.setItem(sampleTimeKey,String(now));
+ const day=new Intl.DateTimeFormat('en-CA',{year:'numeric',month:'2-digit',day:'2-digit',timeZone:'America/Chicago'});
  const originalFetch=window.fetch.bind(window);
  const key='preview-fixture:'+mode;
  const players=[{id:me,nickname:'Peppermint Patrol',avatar:'peppermint',members:['Sam','Alex']},{id:'belles',nickname:'Jingle Belles',avatar:'lights:snoopy',score:13},{id:'bulbs',nickname:'Snow Globe Squad',avatar:'lights:olaf',score:9}];
- const hunt={id:sampleRoom,mode:'mega',playMode:mode==='solo'?'solo':'competition',title:'Neighborhood Lights League',seed:'mega-v4-preview',photoMode:mode!=='no-photos',ended:mode==='ended',archived:false,serverNow:now,expiresAt:now+86400000};
+ const hunt={id:sampleRoom,mode:'mega',playMode:mode==='solo'?'solo':'competition',title:'Neighborhood Lights League',seed:'mega-v4-preview',photoMode:mode!=='no-photos',ended:mode==='ended',archived:false,serverNow:Date.now(),expiresAt:Date.now()+86400000};
  const teamProfile={name:'Peppermint Patrol',avatar:'peppermint',members:['Sam','Alex']};
  const photoPath=(n)=>'./capture-preview-media/lights-'+n+'.jpg';
  const basePhotos=hunt.photoMode&&hunt.playMode!=='solo'?[{id:'sample-tree',playerId:'belles',clueIndex:0,shared:true,createdAt:now-35000,sample:1},
@@ -56,7 +59,7 @@
   const photo=data.photos.find(p=>p.id===id), image=data.images[photo?.captureId||id];
   return image?new Response(image,{headers:{'Content-Type':'image/jpeg'}}):json({error:'Preview image unavailable.'},404);
  };
- const find=(player,clue,time)=>({source:'',clue,found_at:time,post_key:'night:'+player+':'+day,player_id:player});
+ const find=(player,clue,time)=>({source:'',clue,found_at:time,post_key:'night:'+player+':'+day.format(time),player_id:player});
  async function api(path,method,body,authorized){
   const data=await fixture;
   if(!path){
@@ -91,7 +94,7 @@
    }));
   }
   if(path==='moments')return json({closed:hunt.ended,moments:data.moments,media:data.media,moderator:false,
-   finds:[...data.found.map(i=>find(me,i,now-20000)),...basePhotos.map(p=>find(p.playerId,p.clueIndex,p.createdAt))],comments:data.comments,reactions:data.reactions});
+   finds:[...data.found.map(i=>find(me,i,data.photos.find(p=>p.clueIndex===i)?.createdAt||now-20000)),...basePhotos.map(p=>find(p.playerId,p.clueIndex,p.createdAt))],comments:data.comments,reactions:data.reactions});
   if(path.startsWith('moments/media/'))return photoResponse(data,path.split('/').at(-1));
   if(path==='moments/create')return json(await update(d=>{
    const id=String(body.get('uploadId')||crypto.randomUUID());

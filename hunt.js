@@ -921,6 +921,7 @@ function renderFeed(){
 let captureDraft=null,restoredCaptureScope='',captureOpener=null,captureScroll=0,previewObject='',captureStatus='',captureWriting=Promise.resolve(),toastTimer;
 const captureSheet=$('photoComposer');
 const captureScope=()=>room&&state.playerId?room+':'+state.playerId:'';
+const canShareCapture=()=>state.hunt?.playMode!=='solo';
 const canCapture=()=>!!(room&&state.playerId&&state.token&&state.photoMode&&!waiting()&&!state.hunt?.ended&&!state.hunt?.archived);
 function rememberCapture(){
  const key=captureScope(),snapshot=captureDraft?.items.length?structuredClone(captureDraft):null;
@@ -954,7 +955,7 @@ function openPhotoCapture(index=null,teamPhoto=false){
  if(!canCapture())return;
  $('huntCaptureToast').hidden=true;
  if(!captureDraft?.items.length){
-  captureDraft={scope:captureScope(),night:state.activeNightId,known:index,teamPhoto,items:[],shared:teamPhoto};
+  captureDraft={scope:captureScope(),night:state.activeNightId,known:index,teamPhoto:teamPhoto&&canShareCapture(),items:[],shared:teamPhoto&&canShareCapture()};
   captureStatus='';
  }
  openCaptureSheet();
@@ -999,7 +1000,7 @@ function drawCapture(){
  $('captureQueue').hidden=captureDraft.items.length<2;
  $('captureQueue').textContent=captureDraft.items.length+' photos left · Save this photo to continue';
  $('capturePickClue').hidden=captureDraft.teamPhoto||captureDraft.known!=null&&!window.huntCapturePreview;
- $('photoShareLabel').hidden=captureDraft.teamPhoto;
+ $('photoShareLabel').hidden=captureDraft.teamPhoto||!canShareCapture();
  $('photoShare').checked=captureDraft.shared;
  $('captureCluePicker').hidden=!hasPhoto||captureDraft.teamPhoto||!!item.indices.length;
  $('capturePickClue').setAttribute('aria-expanded',String(!$('captureCluePicker').hidden));
@@ -1068,7 +1069,7 @@ async function uploadPhoto(){
    form.append('clueIndex',String(targets[0].index));
    if(targets[0].nightId)form.append('nightId',targets[0].nightId);
    if(window.huntCapturePreview&&targets.length>1)form.append('associations',JSON.stringify(targets));
-   form.append('shared',draft.shared?'1':'0');
+   form.append('shared',draft.shared&&canShareCapture()?'1':'0');
   }
   await sendHuntPhoto('/api/hunts/'+room+'/photos/upload',form,percent=>$('photoUploadStatus').textContent=percent===100?'Saving your photo…':'Uploading · '+percent+'%');
   if(!draft.teamPhoto){

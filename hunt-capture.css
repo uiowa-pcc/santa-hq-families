@@ -50,3 +50,6 @@ body #megaMenu #huntCaptureShortcut:not([hidden]){background:#a51f46;color:white
 .hunt-capture-sheet #photoShareLabel{display:flex;align-items:center;gap:.45rem;padding:.35rem 0;min-height:44px}
 .hunt-capture-sheet #photoShare{width:20px;height:20px;accent-color:#a51f46}
 @media print{#huntCaptureShortcut,#huntCaptureFloating,#huntRecentActivity,#huntCaptureToast,.capture-preview-banner{display:none!important}}
+
+#huntCaptureShortcut:focus-visible,#huntRecentOpen:focus-visible,#captureClueResults button:focus-visible{outline:2px solid #a51f46;outline-offset:2px}
+@media(prefers-reduced-motion:reduce){.sticker-just-found{animation:none!important}}
