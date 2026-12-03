@@ -4,7 +4,7 @@
  * Copies ONLY public website assets into public/; worker.js and private source
  * files must never be exposed as static files.
  */
-import { access, copyFile, mkdir, writeFile, readdir } from 'node:fs/promises';
+import { access, copyFile, mkdir, readFile, writeFile, readdir } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
 const websiteFiles = [
@@ -28,8 +28,11 @@ websiteFiles.push('christmas-planner.css','hybrid-home.css','hybrid-home.js', ..
 websiteFiles.push('item-thumbnails.js', ...(await readdir('thumbnail-art')).filter(name => /^[a-z-]+\.webp$/.test(name)).map(name => 'thumbnail-art/' + name));
 websiteFiles.push('family-guide-data.js', 'family-guide-view.js', 'family-guide.css', 'guide-fonts/outfit-latin-wght-normal.woff2', 'guide-fonts/dm-sans-latin-wght-normal.woff2');
 websiteFiles.push('kids.html','kid-playsets.js','kid-village.js','kid-village.css',...(await readdir('kid-art')).filter(name=>/^[a-z-]+\.(?:webp|svg)$/.test(name)).map(name=>'kid-art/'+name));
+websiteFiles.push('hunt-capture.css','hunt-capture-drafts.js','hunt-capture-preview.js','capture-preview-media/lights-1.jpg','capture-preview-media/lights-2.jpg');
 websiteFiles.push('hunt-print.html', 'hunt-print.js','hunt-moments.css','hunt-moments.js');
 websiteFiles.push('mega-hunt-picker-upgrade.js','christmas-plans.js','christmas-plans.css','near-planner.js',...(await readdir('christmas-plans-art')).filter(name=>/^activity-\d+\.webp$/.test(name)).map(name=>'christmas-plans-art/'+name));
+const capturePreview=(await readFile('hunt.html','utf8')).replace('<script src="./hunt.js?v=capture-review-1" defer>', '<script src="./hunt-capture-preview.js" defer></script><script src="./hunt.js?v=capture-review-1" defer>');
+await writeFile('public/hunt-capture-preview.html',capturePreview);
 for (const file of websiteFiles) {
   const destination = join('public', file);
   if (await exists(file)) {
