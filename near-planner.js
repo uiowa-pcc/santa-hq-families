@@ -54,7 +54,7 @@ window.christmasNearPlanner=function({root,app,modal,state,today,add,safe,open,n
    (featured.length?'<h3 class="near-list-heading">This weekend near you</h3><div class="grid near-grid">'+featured.map(eventCard).join('')+'</div>':'')+
    (list.length?'<h3 class="near-list-heading">'+(query.when==='weekend'?'This weekend near you':query.when==='today'?'Today near you':featured.length?'More nearby':'Upcoming near you')+'</h3><div class="grid near-grid">'+list.slice(0,24).map(eventCard).join('')+'</div>':'')+
    (!featured.length&&!list.length&&!leads.length?'<div class="near-empty"><strong>'+safe(results.coverage==='unsupported'?'Coverage is limited here':results.coverage==='temporary_failure'?'Local results are temporarily incomplete':'No matches in the calendars we checked')+'</strong><p>Try a wider radius or pick an at-home activity.</p><div class="row"><button data-near-action="widen">Try 50 miles</button><button data-near-action="import">Add an event link</button><button data-near-action="ideas">Browse at-home ideas</button></div></div>':'')+
-   (leads.length?'<details class="near-more-filters" open><summary>Local listings to check</summary><p class="small muted">Check the organizer’s listing for the date, time and venue before adding an event.</p><ul>'+leads.map((x,i)=>'<li><div class="row">'+external(x.url,safe(x.title))+'<button type="button" data-near-action="review-lead" data-index="'+i+'" aria-label="Review and add '+safe(x.title)+'">Review &amp; add</button></div></li>').join('')+'</ul></details>':'');
+   (leads.length?'<details class="near-more-filters" open><summary>Local listings to check</summary><p class="small muted">Review &amp; add looks up available details for you to confirm.</p><ul>'+leads.map((x,i)=>'<li><div class="row">'+external(x.url,safe(x.title))+'<button type="button" data-near-action="review-lead" data-index="'+i+'" aria-label="Review and add '+safe(x.title)+'">Review &amp; add</button></div></li>').join('')+'</ul></details>':'');
  }
  function markup(){
   const form='<form id="near-search" class="row near-filters"><label>US ZIP <input name="zip" required pattern="[0-9]{5}" inputmode="numeric" autocomplete="postal-code" value="'+safe(query.zip)+'"></label><label class="check"><input name="remember" type="checkbox" '+(state.nearZip?'checked':'')+'> Remember ZIP</label><button class="primary">Find events</button>'+(query.zip?'<button type="button" data-near-action="location">Cancel</button>':'')+'</form>';
@@ -123,10 +123,29 @@ window.christmasNearPlanner=function({root,app,modal,state,today,add,safe,open,n
  const fields=(e,required='')=>'<label>Name<input required maxlength="140" name="name" value="'+safe(e.name)+'"></label><label>Event date<input required type="date" name="date" value="'+safe(e.date)+'"></label><div class="row"><label>Start time<input type="time" name="start"'+required+' value="'+safe(e.start)+'"></label><label>End time<input type="time" name="end" value="'+safe(e.end)+'"></label></div><label>Venue<input name="venue" maxlength="160"'+required+' value="'+safe(e.venue)+'"></label><label>Address<input name="address" maxlength="200" value="'+safe(e.address)+'"></label><label>Cost<input name="cost" maxlength="100" value="'+safe(e.cost)+'"></label><label>Registration details<input name="registration" maxlength="120" value="'+safe(e.registration)+'"></label><label>Registration link<input name="registrationUrl" type="url" value="'+safe(e.registrationUrl)+'"></label>';
  function review(e,mode='extracted'){
   draft=e;
-  const lead=mode==='lead';
-  const guidance={lead:'Fill in the date, start time and venue from the organizer’s listing.',manual:'Copy the details you can verify on the original listing.',extracted:'Check the extracted information before saving.'};
+  const lead=mode.startsWith('lead');
+  const guidance={lead:'Review the details from the listing and fill in any missing fields.', 'lead-manual':'Automatic lookup was unavailable. Enter the date, start time and venue from the listing.',manual:'Copy the details you can verify on the original listing.',extracted:'Check the extracted information before saving.'};
+  const unavailable=['cancelled','postponed'].includes(e.status);
   open('Review event details','<p class="muted">'+safe(guidance[mode])+'</p>'+external(e.url,'Original listing')+
-   '<form id="near-review" class="form"'+(lead?' data-review-lead':'')+'>'+fields(e,lead?' required':'')+'<div class="row"><button name="mode" value="bucket">Save to bucket list</button><button class="primary" name="mode" value="schedule">Add to calendar</button></div></form>');
+   (status(e)?'<p role="status" class="near-notice">'+safe(status(e))+'</p>':'')+
+   '<form id="near-review" class="form"'+(lead?' data-review-lead':'')+'>'+fields(e,lead?' required':'')+'<div class="row"><button name="mode" value="bucket">Save to bucket list</button><button class="primary" name="mode" value="schedule"'+(unavailable?' disabled':'')+'>Add to calendar</button></div></form>');
+ }
+ function chooseListingDate(events,mode){
+  draft=events;
+  open('Choose an event date',events.map((x,i)=>'<p>'+safe(x.name+' · '+format(x))+' <button data-near-action="pick" data-index="'+i+'" data-mode="'+mode+'">Review</button></p>').join(''));
+ }
+ async function reviewLead(lead){
+  const fallback={id:'link:',url:lead.url,name:lead.title.slice(0,140),status:'listed'};
+  draft=fallback;
+  open('Review event details','<p role="status">Checking the original listing…</p>'+external(lead.url,'Original listing')+
+   '<div class="row"><button type="button" data-near-action="lead-manual">Enter details manually</button></div>');
+  const pending=modal.querySelector('[data-near-action="lead-manual"]');
+  const response=await api('import',{url:lead.url}).catch(()=>null);
+  if(!modal.open||!modal.contains(pending))return;
+  const events=response&&!response.stale?(response.events||[]).filter(x=>(x.endDate||x.date)>=today):[];
+  const options=events.map(e=>({...e,id:'link:',url:lead.url}));
+  if(options.length>1){chooseListingDate(options,'lead');return}
+  review(options[0]||fallback,options.length?'lead':'lead-manual');
  }
  function detail(e,index){
   const it=saved(key(e)),k=safe(key(e));
@@ -221,8 +240,7 @@ window.christmasNearPlanner=function({root,app,modal,state,today,add,safe,open,n
    if(!submit?.isConnected||!modal.open)return;
    if(!events.length){review({id:'link:'+raw.origin+raw.pathname,url,status:'listed'},'manual');return}
    if(events.length===1){review(events[0]);return}
-   draft=events;
-   open('Choose an event date',events.map((x,i)=>'<p>'+safe(x.name+' · '+format(x))+' <button data-near-action="pick" data-index="'+i+'">Review</button></p>').join(''));
+   chooseListingDate(events,'extracted');
   }
   if(id==='near-review'){
    if(e.target.hasAttribute('data-review-lead')){
@@ -249,9 +267,10 @@ window.christmasNearPlanner=function({root,app,modal,state,today,add,safe,open,n
   if(action==='import')open('Add an event from a link','<form class="form" id="near-import"><label>Official event link<input name="url" type="url" maxlength="1500" required placeholder="https://"></label><button class="primary">Look up details</button></form>');
   if(action==='review-lead'){
    const lead=results?.leads?.[+index];
-   if(lead&&external(lead.url,''))review({id:'link:',url:lead.url,name:lead.title.slice(0,140),status:'listed'},'lead');
+   if(lead&&external(lead.url,''))reviewLead(lead);
   }
-  if(action==='pick')review(draft[+index]);
+  if(action==='lead-manual')review(draft,'lead-manual');
+  if(action==='pick')review(draft[+index],button.dataset.mode);
   if(action==='schedule'&&item)(saved(key(item))?.date?detail(lookup(key(item)).local):confirm(item));
   if(action==='bucket'&&item){if(saved(key(item))?.bucket){saved(key(item)).bucket=false;change('Removed from bucket list')}else if(saved(key(item))?.date){saved(key(item)).bucket=true;change('Saved to your bucket list')}else store(item,'bucket')}
   if(action==='refresh'&&lookup(k)?.local){button.disabled=true;button.textContent='Checking…';check(lookup(k).local,k)}

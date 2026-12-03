@@ -37,7 +37,7 @@ const norman=[
 ];
 assert.deepEqual(indexedLeads(norman,'Norman','OK',from,to).map(x=>x.date),['2026-12-03','','']);
 console.log('PASS numeric dates, credible undated leads, and exclusion of stale or generic listings');
-const {organizerEvent}=await import('./near-events.js');
+const {handleNearEvents,organizerEvent}=await import('./near-events.js');
 const location={city:'Norman',state:'OK',zone:'America/Chicago'};
 const winter='<h1>Winterfest</h1><p>Saturday, Dec 5, 2026</p><p>3:00 - 6:00 PM</p><p>200 S Jones Ave</p>';
 const parade='<h1>Norman Christmas Holiday Parade</h1><p>December 5, 2026</p><p>201 W Gray St Norman, OK 73069</p><p>6:00 PM to 7:00 PM</p>';
@@ -49,3 +49,25 @@ assert.equal(w.cost,'');
 assert.equal(organizerEvent(winter+'<p>Cancelled</p>',cityURL,location),null);
 assert.equal(organizerEvent(winter.replace('5, 2026','32, 2026'),cityURL,location),null);
 console.log('PASS organizer event fallback for Norman Winterfest and Holiday Parade');
+
+const importConfig={NEAR_ORGANIZER_PAGES:JSON.stringify({'OK:norman':[{url:cityURL,zone:location.zone}]})};
+const importListing=url=>handleNearEvents(new Request('https://preview.example/api/near/import',{
+ method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({url})
+}),importConfig).then(r=>r.json());
+const realFetch=globalThis.fetch;
+let imports=0;
+try{
+ globalThis.fetch=async (url,options)=>{
+  imports++;
+  assert.equal(url,cityURL);
+  assert.equal(options.redirect,'manual');
+  return new Response('<h1>City navigation</h1><main><h1>Find services</h1>'+winter+'</main>');
+ };
+ const {events:[prefill]}=await importListing(cityURL);
+ assert.deepEqual([prefill.date,prefill.start,prefill.venue],['2026-12-05','15:00','200 S Jones Ave, Norman, OK']);
+ assert.deepEqual((await importListing(cityURL)).events,[prefill]);
+ assert.deepEqual((await importListing('https://www.normanok.gov.example/events/winterfest')).events,[]);
+ assert.deepEqual((await importListing('https://www.normanok.gov/events/')).events,[]);
+ assert.equal(imports,1);
+}finally{globalThis.fetch=realFetch}
+console.log('PASS draft autofill from a supported organizer page, cache reuse and unsupported-link handling');

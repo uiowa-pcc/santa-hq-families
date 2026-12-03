@@ -234,10 +234,13 @@ export function structuredEvents(html,url){
 }
 // A trusted single-event page can supply date and time even without JSON-LD.
 export function organizerEvent(html,url,{city,state,zone}){
- const heading=html.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i);
+ const main=html.match(/<main\b[^>]*>([\s\S]*?)<\/main>/i)?.[1]||html;
+ const headings=[...main.matchAll(/<h1\b[^>]*>([\s\S]*?)<\/h1>/gi)];
+ const slug=key(new URL(url).pathname.split('/').filter(Boolean).findLast(part=>/[a-z]/i.test(part)));
+ const heading=headings.length===1?headings[0]:headings.find(h=>key(h[1])===slug);
  if(!heading)return null;
  const name=clean(heading[1],140);
- const fields=html.slice(heading.index+heading[0].length,heading.index+heading[0].length+45000);
+ const fields=main.slice(heading.index+heading[0].length,heading.index+heading[0].length+45000);
  const block=/<\/?(?:div|p|span|time|dt|dd|h[2-6]|li|br|section|address)\b[^>]*>/gi;
  const lines=fields.replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi,'').split(block).map(x=>clean(x)).filter(Boolean).slice(0,70);
  const head=lines.join(' · ');
@@ -258,7 +261,7 @@ export function organizerEvent(html,url,{city,state,zone}){
  const address=lines.find(x=>/^\d{1,5}\s+[A-Za-z].{1,140}\b(?:Ave(?:nue)?|St(?:reet)?|Rd|Road|Dr(?:ive)?|Blvd|Boulevard)\b/i.test(x));
  if(!address)return null;
  const location=address.toLowerCase().includes(city.toLowerCase())?address:address+', '+city+', '+state;
- return event({id:'organizer:'+url+':'+date,name,start:date+'T'+start,end:date+'T'+end,zone,venue:location,address:location,url,source:new URL(url).hostname});
+ return event({id:'organizer:'+url+':'+date,name,start:date+'T'+start,end:date+'T'+end,zone,venue:location,url,source:new URL(url).hostname});
 }
 function configuredOrganizerPages(env,city,state){
  try{
@@ -278,7 +281,7 @@ async function verifyDiscovered(leads,env,origin,city,state){
  const rows=[];
  let unavailable=false;
  for(let i=0;i<selected.length;i+=2){
-  const batch=await Promise.allSettled(selected.slice(i,i+2).map(lead=>shared(origin,'discovered:v2:'+lead.url,async()=>{
+  const batch=await Promise.allSettled(selected.slice(i,i+2).map(lead=>shared(origin,'discovered:v3:'+lead.url,async()=>{
    const html=await request(lead.url,true);
    const structured=structuredEvents(html,lead.url);
    if(!lead.zone)return structured;
@@ -301,9 +304,22 @@ function importUrl(input){
   'www.nycgovparks.org':/^\/events\/\d{4}\/\d\d\/\d\d\/[a-z0-9-]+\/?$/i,
   'calendar.colorado.edu':/^\/event\/[a-z0-9_-]+\/?$/i,
   'northliberty-ia.whofi.com':/^\/calendar\/event\/\d+$/i,
-  'ncsml.org':/^\/event\/[a-z0-9/_-]+$/i
+  'ncsml.org':/^\/event\/[a-z0-9/_-]+$/i,
+  'www.normanok.gov':/^\/events\/[a-z0-9-]+\/?$/i,
+  'www.visitnorman.com':/^\/event\/[a-z0-9-]+\/\d+\/?$/i
  };
  return url.protocol==='https:'&&!url.port&&!url.username&&!url.password&&Object.hasOwn(allowed,url.hostname)&&allowed[url.hostname].test(url.pathname)?url.origin+url.pathname:'';
+}
+function importOrganizer(env,link){
+ try{
+  for(const area of Object.keys(JSON.parse(env.NEAR_ORGANIZER_PAGES||'{}'))){
+   const [state,city]=area.split(':');
+   if(!city||!state)continue;
+   const page=configuredOrganizerPages(env,city,state).find(x=>importUrl(x.url)===link);
+   if(page)return {city:city.replace(/\b[a-z]/g,letter=>letter.toUpperCase()),state,zone:page.zone};
+  }
+ }catch{}
+ return null;
 }
 export async function handleNearEvents(req,env={},url=new URL(req.url)){
  const json=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store'}});
@@ -319,7 +335,14 @@ export async function handleNearEvents(req,env={},url=new URL(req.url)){
   let link='';
   try{link=importUrl(params.url)}catch{}
   if(!link)return json({events:[],reason:'Automatic extraction is unavailable for this website. Enter the details from the original listing.'});
-  try{return json(await shared(url.origin,'import:'+link,async()=>structuredEvents(await request(link,true),link)))}catch{return json({events:[],reason:'The listing could not be read. Enter any details you can verify.'})}
+  try{return json(await shared(url.origin,'import:v2:'+link,async()=>{
+   const html=await request(link,true);
+   const structured=structuredEvents(html,link);
+   if(structured.length)return structured;
+   const organizer=importOrganizer(env,link);
+   const fallback=organizer&&organizerEvent(html,link,organizer);
+   return fallback?[fallback]:[];
+  }))}catch{return json({events:[],reason:'The listing could not be read. Enter any details you can verify.'})}
  }
  const zip=typeof params.zip==='string'?params.zip:'', radius=Number(params.radius||25);
  if(!/^\d{5}$/.test(zip)||![10,25,50].includes(radius))return json({error:'Enter a five-digit US ZIP and choose 10, 25 or 50 miles.'},400);
