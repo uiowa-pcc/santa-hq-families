@@ -232,15 +232,58 @@ export function structuredEvents(html,url){
  }
  return dedupe(rows).slice(0,12);
 }
-async function verifyDiscovered(leads,env,origin){
+// A trusted single-event page can supply date and time even without JSON-LD.
+export function organizerEvent(html,url,{city,state,zone}){
+ const heading=html.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i);
+ if(!heading)return null;
+ const name=clean(heading[1],140);
+ const fields=html.slice(heading.index+heading[0].length,heading.index+heading[0].length+45000);
+ const block=/<\/?(?:div|p|span|time|dt|dd|h[2-6]|li|br|section|address)\b[^>]*>/gi;
+ const lines=fields.replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi,'').split(block).map(x=>clean(x)).filter(Boolean).slice(0,70);
+ const head=lines.join(' · ');
+ if(/\b(?:cancelled|canceled|postponed|rescheduled)\b/i.test(name+' '+head))return null;
+ const match=head.match(/\b(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\.?\s+(\d{1,2}),?\s+(20\d{2})\b/i);
+ if(!match)return null;
+ const timestamp=Date.parse(match[0]+' 12:00 UTC');
+ if(!Number.isFinite(timestamp)||new Date(timestamp).getUTCDate()!==Number(match[2]))return null;
+ const date=new Date(timestamp).toISOString().slice(0,10);
+ const range=head.match(/\b(\d{1,2}):(\d{2})\s*(AM|PM)?\s*(?:[-–—]|\bto\b)\s*(\d{1,2}):(\d{2})\s*(AM|PM)\b/i);
+ if(!range)return null;
+ const time=(hours,minutes,period)=>{
+  const hh=Number(hours);
+  return hh>=1&&hh<=12&&Number(minutes)<60?String(hh%12+(period.toUpperCase()==='PM'?12:0)).padStart(2,'0')+':'+minutes:'';
+ };
+ const start=time(range[1],range[2],range[3]||range[6]),end=time(range[4],range[5],range[6]);
+ if(!start||!end||end<=start)return null;
+ const address=lines.find(x=>/^\d{1,5}\s+[A-Za-z].{1,140}\b(?:Ave(?:nue)?|St(?:reet)?|Rd|Road|Dr(?:ive)?|Blvd|Boulevard)\b/i.test(x));
+ if(!address)return null;
+ const location=address.toLowerCase().includes(city.toLowerCase())?address:address+', '+city+', '+state;
+ return event({id:'organizer:'+url+':'+date,name,start:date+'T'+start,end:date+'T'+end,zone,venue:location,address:location,url,source:new URL(url).hostname});
+}
+function configuredOrganizerPages(env,city,state){
+ try{
+  const records=JSON.parse(env.NEAR_ORGANIZER_PAGES||'{}')[state+':'+city.toLowerCase()]||[];
+  return records.slice(0,3).filter(x=>x?.url&&typeof x.zone==='string');
+ }catch{return []}
+}
+async function verifyDiscovered(leads,env,origin,city,state){
  const approved=new Set(String(env.NEAR_VERIFY_HOSTS||'').split(',').map(x=>x.trim().toLowerCase()).filter(Boolean));
- const selected=leads.filter(lead=>approved.has(new URL(lead.url).hostname)).slice(0,4);
+ const configured=configuredOrganizerPages(env,city,state);
+ const seen=new Set();
+ const selected=[...configured,...leads].filter(lead=>{
+  const url=publicUrl(lead.url);
+  if(!url||!approved.has(new URL(url).hostname)||seen.has(url))return false;
+  seen.add(url);return true;
+ }).slice(0,4);
  const rows=[];
  let unavailable=false;
  for(let i=0;i<selected.length;i+=2){
-  const batch=await Promise.allSettled(selected.slice(i,i+2).map(lead=>shared(origin,'discovered:'+lead.url,async()=>{
+  const batch=await Promise.allSettled(selected.slice(i,i+2).map(lead=>shared(origin,'discovered:v2:'+lead.url,async()=>{
    const html=await request(lead.url,true);
-   return structuredEvents(html,lead.url);
+   const structured=structuredEvents(html,lead.url);
+   if(!lead.zone)return structured;
+   const fallback=organizerEvent(html,lead.url,{city,state,zone:lead.zone});
+   return (structured.length?structured:fallback?[fallback]:[]).map(row=>({...row,organizerCity:city}));
   })));
   for(const item of batch){
    if(item.status==='rejected'){unavailable=true;continue}
@@ -290,7 +333,7 @@ export async function handleNearEvents(req,env={},url=new URL(req.url)){
  const civicFrom=tzDate('UTC');
  if(!eligible.length)loads.push({name:'Public civic calendar lookup',load:shared(url.origin,'civic:'+state+':'+city+':'+civicFrom,()=>civicCatalog(city,state,civicFrom,plus(civicFrom,14)))});
  const [responses,pilot]=await Promise.all([Promise.allSettled(loads.map(s=>s.load)),discoverArea({env,city,state,from:civicFrom,to:plus(civicFrom,14)}).catch(()=>({status:'temporary_failure',leads:[]}))]);
- const verified=await verifyDiscovered(pilot.leads,env,url.origin);
+ const verified=await verifyDiscovered(pilot.leads,env,url.origin,city,state);
  const report=responses.map((r,i)=>({name:loads[i].name,checked:r.status==='fulfilled'?r.value.checked:null,stale:r.status==='fulfilled'&&!!r.value.stale}));
  if(pilot.checked||pilot.diagnostic)report.push({name:'Web discovery'+(pilot.diagnostic?' ('+pilot.diagnostic+')':''),checked:pilot.checked||null,stale:pilot.status==='temporary_failure'});
  for(const row of verified.rows)if(!report.some(src=>src.name===row.source))report.push({name:row.source,checked:row.checked,stale:verified.unavailable});
@@ -298,7 +341,7 @@ export async function handleNearEvents(req,env={},url=new URL(req.url)){
  const rows=dedupe([...responses.flatMap(r=>r.status==='fulfilled'?r.value.events:[]),...verified.rows.filter(e=>e.date>=civicFrom&&e.date<plus(civicFrom,14))]).flatMap(e=>{
   const src=eligible.find(s=>s.name===e.source);
   const distance=e.position?miles(origin,e.position):null;
-  if(distance!==null?distance>radius:!src||miles(origin,src.center)>radius)return [];
+  if(distance!==null?distance>radius:e.organizerCity!==city&&(!src||miles(origin,src.center)>radius))return [];
   return [{...e,image:e.image.startsWith('https:')&&imageHosts.has(new URL(e.image).hostname)?e.image:'',checked:report.find(r=>r.name===e.source)?.checked||undefined,distance:distance===null?null:Math.round(distance*10)/10}];
  }).sort((a,b)=>a.date.localeCompare(b.date)||a.start.localeCompare(b.start)||(a.distance??999)-(b.distance??999));
  const communityCoverage=eligible.length>0||rows.some(e=>e.source==='Public civic calendars');

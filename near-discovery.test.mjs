@@ -37,3 +37,15 @@ const norman=[
 ];
 assert.deepEqual(indexedLeads(norman,'Norman','OK',from,to).map(x=>x.date),['2026-12-03','','']);
 console.log('PASS numeric dates, credible undated leads, and exclusion of stale or generic listings');
+const {organizerEvent}=await import('./near-events.js');
+const location={city:'Norman',state:'OK',zone:'America/Chicago'};
+const winter='<h1>Winterfest</h1><p>Saturday, Dec 5, 2026</p><p>3:00 - 6:00 PM</p><p>200 S Jones Ave</p>';
+const parade='<h1>Norman Christmas Holiday Parade</h1><p>December 5, 2026</p><p>201 W Gray St Norman, OK 73069</p><p>6:00 PM to 7:00 PM</p>';
+const cityURL='https://www.normanok.gov/events/winterfest';
+const tourismURL='https://www.visitnorman.com/event/norman-christmas-holiday-parade/893/';
+const w=organizerEvent(winter,cityURL,location),p=organizerEvent(parade,tourismURL,location);
+assert.deepEqual([w.date,w.start,w.end,p.date,p.start,p.end],['2026-12-05','15:00','18:00','2026-12-05','18:00','19:00']);
+assert.equal(w.cost,'');
+assert.equal(organizerEvent(winter+'<p>Cancelled</p>',cityURL,location),null);
+assert.equal(organizerEvent(winter.replace('5, 2026','32, 2026'),cityURL,location),null);
+console.log('PASS organizer event fallback for Norman Winterfest and Holiday Parade');
