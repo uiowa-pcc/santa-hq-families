@@ -69,5 +69,18 @@ try{
  assert.deepEqual((await importListing('https://www.normanok.gov.example/events/winterfest')).events,[]);
  assert.deepEqual((await importListing('https://www.normanok.gov/events/')).events,[]);
  assert.equal(imports,1);
+
+ const feedURL='https://downtowniowacity.com/event/the-nutcracker/';
+ let feedReads=0;
+ globalThis.fetch=async url=>{
+  feedReads++;
+  assert.equal(new URL(url).pathname,'/wp-json/tribe/events/v1/events');
+  const listing={id:1,url:feedURL,title:'The Nutcracker',start_date:'2026-12-05 19:30:00',venue:{venue:'The Englert Theatre'}};
+  return Response.json({events:[listing,{...listing,id:2,url:feedURL.replace('the-nutcracker','another-event')}]});
+ };
+ const {events:feedMatches}=await importListing(feedURL);
+ assert.deepEqual(feedMatches.map(e=>[e.date,e.start,e.venue]),[['2026-12-05','19:30','The Englert Theatre']]);
+ assert.deepEqual((await importListing(feedURL)).events,feedMatches);
+ assert.equal(feedReads,1);
 }finally{globalThis.fetch=realFetch}
-console.log('PASS draft autofill from a supported organizer page, cache reuse and unsupported-link handling');
+console.log('PASS draft autofill from organizer pages and feeds, cache reuse, exact URL matching and unsupported-link handling');

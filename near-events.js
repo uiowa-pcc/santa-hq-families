@@ -304,6 +304,7 @@ function importUrl(input){
   'www.nycgovparks.org':/^\/events\/\d{4}\/\d\d\/\d\d\/[a-z0-9-]+\/?$/i,
   'calendar.colorado.edu':/^\/event\/[a-z0-9_-]+\/?$/i,
   'northliberty-ia.whofi.com':/^\/calendar\/event\/\d+$/i,
+  'www.coralville.org':/^\/316\/Aisle-of-Lights\/?$/i,
   'ncsml.org':/^\/event\/[a-z0-9/_-]+$/i,
   'www.normanok.gov':/^\/events\/[a-z0-9-]+\/?$/i,
   'www.visitnorman.com':/^\/event\/[a-z0-9-]+\/\d+\/?$/i
@@ -321,6 +322,20 @@ function importOrganizer(env,link){
  }catch{}
  return null;
 }
+function communityListing(origin,s){
+ const from=tzDate(s.zone),to=plus(from,14);
+ return shared(origin,'pilot:'+s.id+':'+from,()=>community(s,from,to));
+}
+async function listingFromFeed(origin,link){
+ const byHost={'downtowniowacity.com':'iowa','ncsml.org':'museum','www.coralville.org':'coral',
+  'northliberty-ia.whofi.com':'northliberty','www.nycgovparks.org':'nyc','calendar.colorado.edu':'boulder'};
+ const source=sources.find(s=>s.id===byHost[new URL(link).hostname]);
+ if(!source)return null;
+ const listing=await communityListing(origin,source).catch(()=>null);
+ if(!listing||listing.stale)return null;
+ const match=listing.events.filter(e=>publicUrl(e.url)&&importUrl(e.url)?.replace(/\/$/,'')===link.replace(/\/$/,''));
+ return match.length?{...listing,events:match}:null;
+}
 export async function handleNearEvents(req,env={},url=new URL(req.url)){
  const json=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store'}});
  if(req.method!=='POST')return json({error:'Method unavailable.'},405);
@@ -335,6 +350,8 @@ export async function handleNearEvents(req,env={},url=new URL(req.url)){
   let link='';
   try{link=importUrl(params.url)}catch{}
   if(!link)return json({events:[],reason:'Automatic extraction is unavailable for this website. Enter the details from the original listing.'});
+  const feed=await listingFromFeed(url.origin,link);
+  if(feed)return json(feed);
   try{return json(await shared(url.origin,'import:v2:'+link,async()=>{
    const html=await request(link,true);
    const structured=structuredEvents(html,link);
@@ -349,10 +366,7 @@ export async function handleNearEvents(req,env={},url=new URL(req.url)){
  if(!Object.hasOwn(postal,zip))return json({error:'This ZIP is missing from the current US postal lookup. Try a nearby ZIP or add a listing from a link.'},422);
  const [city,state,lat,lon]=postal[zip],origin=[lat,lon];
  const eligible=sources.filter(s=>miles(origin,s.center)<=radius+s.reach);
- const loads=eligible.map(s=>{
-  const from=tzDate(s.zone),to=plus(from,14);
-  return {name:s.name,load:shared(url.origin,'pilot:'+s.id+':'+from,()=>community(s,from,to))};
- });
+ const loads=eligible.map(s=>({name:s.name,load:communityListing(url.origin,s)}));
  const civicFrom=tzDate('UTC');
  if(!eligible.length)loads.push({name:'Public civic calendar lookup',load:shared(url.origin,'civic:'+state+':'+city+':'+civicFrom,()=>civicCatalog(city,state,civicFrom,plus(civicFrom,14)))});
  const [responses,pilot]=await Promise.all([Promise.allSettled(loads.map(s=>s.load)),discoverArea({env,city,state,from:civicFrom,to:plus(civicFrom,14)}).catch(()=>({status:'temporary_failure',leads:[]}))]);
