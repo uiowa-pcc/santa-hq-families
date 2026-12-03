@@ -3,6 +3,7 @@
 'use strict';
 const E=v=>escapeHTML(String(v??''));
 const ui={user:null,family:null,queue:{},busy:false,reading:false,timer:null,connected:false,lastError:'',signature:'',applying:false,invite:new URL(location.href).searchParams.get('invite')||'',verify:new URL(location.href).searchParams.get('verify')||'',reset:new URL(location.href).searchParams.get('reset')||'',emailEnabled:false,pendingEmail:'',started:false};
+let reviewOpen=false, access=null, revision=null, privacyEpoch=0, lockPending=false, lastActivity=0, accessIntent='', gateStage='', accessBusy=false, profileOnServer=null;
 const G=document.getElementById('familyGate');
 const LOCAL_PREFIX='santa_hq_multi_queue_';
 const profileFields=['familyName','child1','child2','budget1','budget2','children','grownupPin','traditions','holidayPlans'];
@@ -16,13 +17,16 @@ function childDraftHTML(){return `<div class="fa-signup-children">${childDraft.m
 function captureDraft(){const parent=G.querySelector('#familyChildrenNew');if(!parent)return;for(const kid of childDraft){kid.name=parent.querySelector(`[name="newChildName${kid.id}"]`)?.value||kid.name;kid.budget=parent.querySelector(`[name="newChildBudget${kid.id}"]`)?.value||0;kid.icon=parent.querySelector(`[name="newChildIcon${kid.id}"]:checked`)?.value||kid.icon;}}
 
 function qKey(){return LOCAL_PREFIX+(ui.family?.id||'guest')}
-function saveQueue(){if(ui.family)localStorage.setItem(qKey(),JSON.stringify(ui.queue))}
+function saveQueue(){if(ui.family&&!access)localStorage.setItem(qKey(),JSON.stringify(ui.queue))}
 function countQueue(){return Object.keys(ui.queue).length}
 function feedback(message){const n=document.getElementById('familyError');if(n){n.textContent=message||'';n.hidden=!message}}
 async function api(route,data){
   const response=await fetch(route,{method:data===undefined?'GET':'POST',credentials:'same-origin',cache:'no-store',headers:data===undefined?{}:{'Content-Type':'application/json'},...(data===undefined?{}:{body:JSON.stringify(data)})});
   let result;try{result=await response.json()}catch{result={}};
-  if(!response.ok)throw Error(result.error||`Request failed (${response.status}).`);
+  if(!response.ok){
+    if(access&&response.status===403&&result.error==='Verify your grown-up account first.'&&!route.startsWith('/api/access/'))showWorkshop('admin');
+    throw Object.assign(Error(result.error||`Request failed (${response.status}).`),{status:response.status});
+  }
   return result;
 }
 const escapeInput=v=>E(v).replace(/`/g,'');
@@ -70,21 +74,77 @@ function updateStatus(){
 }
 function enqueue(kind,key,data,deleted=false){
   if(!ui.connected||ui.applying||!ui.family)return;
-  const k=kind+':'+key;
-  ui.queue[k]={kind,id:key,data:deleted?null:data,deleted,nonce:crypto.randomUUID()};
+  const k=kind+':'+key+(access&&!access.unlocked&&kind==='profile'?':shared':'');
+  ui.queue[k]={private:!!access?.unlocked,kind,id:key,data:deleted?null:structuredClone(data),deleted,baseline:access&&kind==='profile'?profileOnServer:undefined,revision:access&&kind==='profile'?revision:undefined,nonce:crypto.randomUUID()};
   saveQueue();updateStatus();schedule();
+}
+function rebaseProfile(base,draft,remote){
+ const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+ const keyed=new Map([['traditions','id'],['todos','id'],['eve','id'],['shoppingItems','id'],['items','key'],['nearEvents','key']]);
+ const record=value=>value&&typeof value==='object'&&!Array.isArray(value);
+ function rebase(was,wanted,now,field){
+  if(same(was,wanted))return now;
+  if(same(was,now)||same(wanted,now))return wanted;
+  const itemKey=keyed.get(field);
+  if(itemKey&&Array.isArray(was)&&Array.isArray(wanted)&&Array.isArray(now)){
+   const toMap=rows=>new Map(rows.map(row=>[String(row?.[itemKey]),row]));
+   const earlier=toMap(was), patch=toMap(wanted), latest=toMap(now);
+   if([earlier,patch,latest].some(map=>map.has('undefined')))throw Error('Review the conflicting saved edit before continuing.');
+   for(const key of new Set([...earlier.keys(),...patch.keys()])){
+    const merged=rebase(earlier.get(key),patch.get(key),latest.get(key));
+    if(merged===undefined)latest.delete(key);else latest.set(key,merged);
+   }
+   return [...latest.values()];
+  }
+  if([was,wanted,now].every(record)){
+   const merged={...now};
+   for(const key of Object.keys(wanted)){
+    const value=rebase(was[key],wanted[key],now[key],key);
+    if(value===undefined)delete merged[key];else Object.defineProperty(merged,key,{value,enumerable:true,configurable:true,writable:true});
+   }
+   return merged;
+  }
+  throw Error('This edit conflicts with a newer change on another device. Your pending edit is still on this device.');
+ }
+ return rebase(base,draft,remote);
 }
 async function flush(){
   if(!ui.connected||ui.busy||!ui.family)return;
   ui.busy=true;
   try{
-    for(const [k,op] of Object.entries(ui.queue)){
-      await api('/api/private/write',{kind:op.kind,id:op.id,data:op.data,deleted:op.deleted});
+    const pending=Object.entries(ui.queue);
+    if(access)pending.sort(([,a],[,b])=>Number(!!a.private)-Number(!!b.private));
+    for(const [k,op] of pending){
+      if(access&&(!access.unlocked&&(op.private||op.kind!=='profile')||!revision&&op.kind==='profile'))continue;
+      const write=(data,expected)=>api('/api/private/write',{kind:op.kind,id:op.id,data,deleted:op.deleted,...(op.preserveMissing?{recoveryUpdatedAt:op.recoveryUpdatedAt}:{}),...(access&&op.kind==='profile'?{revision:expected,preserveMissing:op.preserveMissing===true}:{})});
+      let result;
+      try{result=await write(op.data,op.revision??revision)}catch(err){
+        if(!access||op.kind!=='profile'||err.status!==409||!op.baseline)throw err;
+        const remote=await api('/api/private/state');
+        if(remote.access.unlocked!==op.private)throw err;
+        const current=remote.records.find(row=>row.kind==='profile')?.data;
+        if(!current)throw err;
+        result=await write(rebaseProfile(op.baseline,op.data,current),remote.revision);
+      }
+      if(access&&op.kind==='profile'){
+        const next=ui.queue[k];
+        if(next&&next.nonce!==op.nonce&&next.revision===op.revision)next.revision=result.revision;
+        revision=result.revision;
+        const current=await api('/api/private/state');
+        if(current.revision===revision){
+          profileOnServer=current.records.find(row=>row.kind==='profile')?.data||{};
+          if(next&&next.nonce!==op.nonce)next.baseline=profileOnServer;
+        }
+      }
       if(ui.queue[k]?.nonce===op.nonce)delete ui.queue[k];
+      if(op.preserveMissing){
+        const remaining=JSON.parse(localStorage.getItem(qKey())||'{}');
+        if(remaining[k]?.nonce===op.nonce){delete remaining[k];localStorage.setItem(qKey(),JSON.stringify(remaining));}
+      }
       saveQueue();
     }
     ui.lastError='';
-  }catch(err){ui.lastError=err.message;console.warn('Santa HQ sync:',err);}
+  }catch(err){ui.lastError=err.message;if(access)showToast(err.message);else console.warn('Santa HQ sync:',err);}
   finally{ui.busy=false;updateStatus();}
 }
 function schedule(){clearTimeout(ui.timer);ui.timer=setTimeout(flush,250)}
@@ -99,14 +159,14 @@ function overlayPending(collection,kind){
 async function applyRemote(rows){
   const gifts=overlayPending(rows.filter(r=>r.kind==='gift'&&!r.deleted).map(r=>r.data),'gift');
   const mail=overlayPending(rows.filter(r=>r.kind==='mail'&&!r.deleted).map(r=>r.data),'mail');
-  const p=ui.queue['profile:main']?.data||rows.find(r=>r.kind==='profile'&&r.id==='main'&&!r.deleted)?.data||{};
+  const p=(access?.unlocked?ui.queue['profile:main']:ui.queue['profile:main:shared'])?.data||rows.find(r=>r.kind==='profile'&&r.id==='main'&&!r.deleted)?.data||{};
   const signature=JSON.stringify({gifts,mail,p});if(signature===ui.signature)return;
   ui.applying=true;
   try{
-    await rawReplaceGifts(gifts);await rawReplaceMail(mail);
+    if(!access){await rawReplaceGifts(gifts);await rawReplaceMail(mail);}
     appState.gifts=gifts;appState.messages=mail;
     settings={...DEFAULT,...Object.fromEntries(profileFields.filter(k=>p[k]!==undefined).map(k=>[k,p[k]]))};
-    rawSaveSettings();ui.signature=signature;
+    if(!access)rawSaveSettings();ui.signature=signature;
     const active=document.activeElement;
     const typing=active&&active.matches('input,select,textarea,[contenteditable]')&&active.closest('#content,#overlay,#kidPortal');
     if(!typing&&ui.started&&!appState.kidActive)render();
@@ -116,6 +176,7 @@ async function refresh(){
   if(!ui.connected||ui.reading||document.hidden)return;
   ui.reading=true;
   try{
+    if(access){await syncFamilyAccess();return}
     await flush();if(countQueue())return;
     const r=await api('/api/private/state');await applyRemote(r.records);
     ui.lastError='';
@@ -123,10 +184,10 @@ async function refresh(){
   finally{ui.reading=false;updateStatus()}
 }
 const rawPutGift=putGift,rawRemoveGift=removeGift,rawReplaceGifts=replaceGifts,rawReplaceMail=replaceMail,rawPutMail=putMail,rawSaveSettings=saveSettingsLocal;
-putGift=async g=>{const result=await rawPutGift(g);enqueue('gift',g.id,g);return result};
-removeGift=async id=>{const result=await rawRemoveGift(id);enqueue('gift',id,null,true);return result};
-putMail=async m=>{await rawPutMail(m);enqueue('mail',m.id,m)};
-saveSettingsLocal=function(){rawSaveSettings();enqueue('profile','main',Object.fromEntries(profileFields.map(k=>[k,settings[k]])))};
+putGift=async g=>{const result=access?undefined:await rawPutGift(g);enqueue('gift',g.id,g);return result};
+removeGift=async id=>{const result=access?undefined:await rawRemoveGift(id);enqueue('gift',id,null,true);return result};
+putMail=async m=>{if(!access)await rawPutMail(m);enqueue('mail',m.id,m)};
+saveSettingsLocal=function(){if(!access)rawSaveSettings();enqueue('profile','main',Object.fromEntries(profileFields.map(k=>[k,settings[k]])))};
 function adapter(){return {
   putGift:async g=>{enqueue('gift',g.id,g);return true},deleteGift:async id=>{enqueue('gift',id,null,true);return true},
   putMail:async m=>{enqueue('mail',m.id,m);return true},
@@ -137,16 +198,19 @@ async function activate(data){
   // This part is intentionally family-scoped: a second family using the same browser cannot read the first family's IndexedDB.
   if(db)db.close();
   ui.user=data.user;ui.family=data.family;ui.connected=false;ui.signature='';window.SANTA_FAMILY_ID=data.family.id;
-  try{ui.queue=JSON.parse(localStorage.getItem(qKey())||'{}')}catch{ui.queue={}}
-  db=await initDB();settings={...DEFAULT};appState.gifts=[];appState.messages=[];appState.kidActive=false;
+  access=data.access?.enabled?data.access:null;lockPending=!!access&&sessionStorage.getItem('santa-lock-pending')==='1';
+  try{ui.queue=access?{}:JSON.parse(localStorage.getItem(qKey())||'{}')}catch{ui.queue={}}
+  db=access?null:await initDB();settings={...DEFAULT};appState.gifts=[];appState.messages=[];appState.kidActive=false;
   document.body.classList.remove('kid-open');document.getElementById('kidPortal').hidden=true;
   const initialView=new URLSearchParams(location.search).get('view');
   appState.page=({gifts:'gifts',plans:'traditions','lights-hunt':'traditions','santa-mail':'mailbox',family:'family',settings:'settings'})[initialView]||'dashboard';
   if(appState.page==='traditions')appState.holidayView=initialView==='lights-hunt'?'hunt':'overview';
   ui.connected=true;appState.cloud=adapter();appState.online=true;
-  const r=await api('/api/private/state');await applyRemote(r.records);
+  if(access){if(!await prepareDeviceStorage()){ui.connected=false;return}await syncFamilyAccess(true);if(!profileOnServer)throw Error('Reconnect to verify family access on this device.')}else{const r=await api('/api/private/state');await applyRemote(r.records);}
   ui.started=true;window.dispatchEvent(new CustomEvent('santa-family-changed',{detail:{familyId:data.family.id}}));document.body.classList.add('family-authenticated');G.hidden=true;render();updateStatus();
   if(countQueue())schedule();
+  if(data.access?.offerSetup){showWorkshop('setup');return}
+  if(access&&ui.invite){showWorkshop('invite');return}
   if(ui.invite){
     // An existing signed-in account can use a friend's invitation to join their house.
     if(confirm('Join the family that invited you? Your current household data will stay separate.')){
@@ -165,11 +229,225 @@ async function check(){
     ui.verify='';history.replaceState({},'',location.pathname);gate();return;
   }
   if(ui.reset){G.dataset.mode='reset';gate();return;}
-  try{const r=await api('/api/auth/me');if(r.authenticated){await activate(r);return}if(r.kidsMode){location.replace('./kids.html');return}}
+  try{let r=await api('/api/auth/me');if(r.authorize){await api('/api/access/authorize',{});r=await api('/api/auth/me');}if(r.authenticated){await activate(r);return}if(r.kidsMode){location.replace('./kids.html');return}}
   catch(e){console.warn('Unable to check session:',e)}
   G.dataset.mode='register';gate();
 }
+function pendingLocal(){return !!localStorage.getItem(qKey())&&localStorage.getItem(qKey())!=='{}'}
+function removeLocalCopies(){
+ return new Promise((resolve,reject)=>{
+  localStorage.removeItem('santa_hq_settings_'+ui.family.id);
+  const request=indexedDB.deleteDatabase('santa_hq_family_'+ui.family.id);
+  request.onsuccess=()=>resolve();request.onerror=()=>reject(request.error);
+  request.onblocked=()=>reject(Error('Close other Santa HQ tabs so this device can finish securing its local data.'));
+ });
+}
+async function prepareDeviceStorage(){
+ try{
+  if(pendingLocal()){
+   G.innerHTML='<div class="fa-shell fa-loading"><div><h2>Finish syncing this device</h2><p>Grown-ups need to sync earlier edits before family access opens on this device.</p><button class="primary" type="button" data-sw="restore">Continue as a grown-up</button></div></div>';
+   G.hidden=false;return false;
+  }
+  await removeLocalCopies();
+  return true;
+ }catch(err){
+  G.innerHTML='<div class="fa-shell fa-loading"><div><h2>Secure this device</h2><p>'+E(err.message)+'</p><button class="primary" type="button" data-sw="reload">Try again</button></div></div>';G.hidden=false;return false;
+ }
+}
+const visibility=(value='family',locked=false)=>'<label class="sw-visibility">Who can see this?<select name="visibility" '+(locked?'aria-describedby="surpriseVisibilityHint"':'')+'><option value="family" '+(value==='family'?'selected':'')+'>Family</option><option value="private" '+(value!=='family'?'selected':'')+'>Private Surprise</option></select></label>'+(locked?'<small id="surpriseVisibilityHint">Unlock surprises to save a private item.</small>':'');
+window.santaVisibility=visibility;
+function protectedView(){
+ if(['gifts','planning','wrapping','morning','mailbox','settings','family'].includes(appState.page))return appState.page;
+ if(appState.page==='traditions'&&christmasPlanView.page==='elf'&&appState.holidayView==='overview')return 'elf';
+ return '';
+}
+function updateLockButton(){
+ let button=document.getElementById('swLockSurprises');
+ if(!button){button=document.createElement('button');button.type='button';button.className='sw-lock-surprises';button.id='swLockSurprises';button.dataset.sw='lock';button.textContent='Lock Surprises';document.getElementById('studioShell')?.append(button);}
+ button.hidden=!access?.unlocked;
+}
+function clearExpiredDisplay(){
+ if(access?.unlocked&&access.until<=Date.now()){dropProtected();void lockSurprises();return true}
+ return false;
+}
+function dropProtected(){
+ if(!access)return;
+ privacyEpoch++;access={...access,unlocked:false,adult:false,until:0};
+ appState.gifts=[];appState.messages=[];appState.giftImage='';appState.editingId=null;appState.priceQuotes={};
+ giftPreviewCache.clear();
+ window.dispatchEvent(new Event('santa-surprises-locked'));
+ settings={...DEFAULT,children:[],budget1:0,budget2:0};
+ profileOnServer=null;ui.signature='';revision=null;
+ modalClose();
+ const overlay=document.getElementById('overlay');overlay?.querySelectorAll('#modalHeader,#modalBody,#modalFooter').forEach(node=>node.replaceChildren());
+ document.getElementById('content')?.replaceChildren();
+ document.getElementById('familyAccessPrompt')?.remove();
+ clearSectionToast();updateLockButton();
+}
+function notifyOtherTabs(){localStorage.setItem('santa-access-revoked',crypto.randomUUID())}
+async function syncFamilyAccess(force=false){
+ if(lockPending&&!await finishPendingLock())return;
+ const epoch=privacyEpoch, wasUnlocked=access.unlocked;
+ if(!force){
+  const status=await api('/api/access/status');
+  if(epoch!==privacyEpoch)return;
+  if(access.unlocked&&!status.unlocked){dropProtected();return syncFamilyAccess(true)}
+  if(access.adult&&!status.adult&&appState.page==='settings'){appState.page='more';settings={...DEFAULT};ui.signature='';render()}
+  access=status;
+  await flush();if(Object.values(ui.queue).some(op=>access.unlocked||!op.private))return;
+ }
+ const state=await api('/api/private/state');
+ if(epoch!==privacyEpoch)return;
+ if(access.unlocked&&!state.access.unlocked)dropProtected();
+ access=state.access;revision=state.revision;
+ profileOnServer=state.records.find(record=>record.kind==='profile')?.data||{};
+ // Pending private edits stay in memory and cannot overlay locked responses.
+ if(!access.unlocked){
+  const queued=ui.queue;ui.queue={};
+  try{await applyRemote(state.records)}finally{ui.queue=queued}
+ }else await applyRemote(state.records);
+ if(ui.started&&(force||wasUnlocked!==access.unlocked))render();
+}
+async function finishPendingLock(){
+ try{await api('/api/access/lock',{});lockPending=false;sessionStorage.removeItem('santa-lock-pending');return true}
+ catch{return false}
+}
+async function lockSurprises(){
+ if(accessBusy){dropProtected();lockPending=true;sessionStorage.setItem('santa-lock-pending','1');notifyOtherTabs();void finishPendingLock();return}
+ // Do not navigate away from pending writes. Once lock starts, hide the protected DOM immediately.
+ accessBusy=true;
+ try{
+  const hasEdits=countQueue();
+  dropProtected();lockPending=true;sessionStorage.setItem('santa-lock-pending','1');notifyOtherTabs();
+  if(!await finishPendingLock()){showToast('Surprises are hidden. Reconnect to finish locking.');return}
+  await syncFamilyAccess(true);
+  if(hasEdits)showToast('This device still has pending edits. Reopen Surprises to finish saving them.');
+ }catch(e){showToast(e.message)}
+ finally{accessBusy=false}
+}
+function workshopHTML(stage){
+ const verify=['setup','admin','change','restore','invite'].includes(stage)&&!access?.adult;
+ const setPIN=['setup','change','restore'].includes(stage)&&!access?.pinSet||stage==='change'&&!verify;
+ const setup=stage==='setup'||setPIN;
+ let heading=verify&&!setup?'Grown-up verification':'Santa’s Secret Workshop';
+ const label=verify?'Account password':setPIN?'Choose a four-digit PIN':'Four-digit PIN';
+ const pinInput=(name,title)=>`<label>${title}<span class="sw-pin"><input name="${name}" type="password" class="sw-pin-input" required pattern="[0-9]{4}" maxlength="4" inputmode="numeric" autocomplete="off"><i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i></span></label>`;
+ const fields=verify?'<label>Account password<input name="password" type="password" autocomplete="current-password" required maxlength="128"></label>':stage==='invite'?'':pinInput('pin',label)+(setPIN?pinInput('confirm','Confirm PIN'):'');
+ const description=verify?(setup?'Verify your account to create a PIN.':'Verify your account to continue.'):setPIN?'Keep gifts and other surprises private.':stage==='invite'?'Join the family that invited you?':'Enter your PIN to see gifts and other surprises.';
+ return `<section class="sw-entrance"><div class="sw-entrance-art"><img alt="" src="./peppermint-art/north-pole-doorway.webp"></div><div class="sw-entrance-form"><span class="sw-eyebrow">Grown-ups’ entrance</span><h1>${heading}</h1><p>${description}</p><form class="sw-access-form" data-stage="${stage}">${fields}<p class="sw-form-error" role="alert" hidden></p><button class="primary" type="submit">${verify?'Verify account':setPIN?'Save PIN':stage==='invite'?'Join family':'Unlock Surprises'}</button></form><div class="sw-links">${stage==='unlock'?'<button class="plain-btn" type="button" data-sw="change">Forgot PIN?</button>':''}<button class="plain-btn" type="button" data-sw="close">${setup?'Set up later':'Back to family'}</button></div></div></section>`;
+}
+function showWorkshop(intent='unlock'){
+ if(!access)return;
+ accessIntent=intent;
+ gateStage=intent==='unlock'&&!access.pinSet?'setup':intent;
+ let dialog=document.getElementById('familyAccessPrompt');
+ if(!dialog){
+  dialog=document.createElement('dialog');dialog.id='familyAccessPrompt';dialog.setAttribute('aria-label','Santa’s Secret Workshop');
+  document.body.append(dialog);
+ }
+ dialog.innerHTML=workshopHTML(gateStage);
+ if(!dialog.open)dialog.showModal();
+ dialog.querySelector('input')?.focus();
+}
+function classifyRows(){
+ const profile=profileOnServer||{}, plan=profile.holidayPlans||{},ed=plan.editorial||{};
+ const labels={traditions:'Tradition',todos:'Preparation',eve:'Christmas Eve or Morning',shoppingItems:'Shopping item',items:'Scheduled activity',nearEvents:'Local outing'};
+ return [['traditions',profile.traditions,'id'],['todos',plan.todos,'id'],['eve',plan.eve,'id'],['shoppingItems',plan.shoppingItems,'id'],['items',ed.items,'key'],['nearEvents',ed.nearEvents,'key']].flatMap(([kind,rows,idKey])=>(rows||[])
+  .filter(item=>item.visibility==null&&!item.private&&!item.privateElf&&!['elf','gift'].includes(item.source)&&!/^elf[-_:]/i.test(item.key||item.activityKey||''))
+  .map(item=>({kind,id:String(item[idKey]),name:item.name||item.key||'Untitled preparation',label:labels[kind],date:item.date||''})));
+}
+function accessSettingsHTML(){
+ const review=classifyRows();
+ return `<section class="settings-card full"><h3>Surprises and family access</h3><label>Automatic relock <select id="sw-idle">${[2,5,15,30].map(v=>'<option value="'+v+'" '+(v===access.idleMinutes?'selected':'')+'>'+v+' minutes</option>').join('')}</select></label><p>Entering Kids View always locks surprises.</p><div class="actions-inline"><button class="secondary" type="button" data-sw="change">Change PIN</button><button class="secondary" type="button" data-fa="invite">Invite another caregiver</button><button class="secondary" type="button" data-fa="new-recovery">Create recovery code</button><button class="secondary" type="button" data-fa="legacy">Restore original Santa HQ backup</button><button class="secondary" type="button" data-fa="signout">Sign out</button></div>${review.length?'<details id="sw-older-review" '+(reviewOpen?'open':'')+'><summary>Review older plans and supplies ('+review.length+')</summary><p>Older items are private until you review them.</p><ul class="sw-review">'+review.map((r,i)=>'<li><span>'+E(r.name)+'<small>'+E(r.label+(r.date?' · '+r.date:''))+'</small></span><span><button class="plain-btn" type="button" data-sw="classify" data-i="'+i+'" data-visibility="family">Share with family</button><button class="plain-btn" type="button" data-sw="classify" data-i="'+i+'" data-visibility="private">Keep private</button></span></li>').join('')+'</ul></details>':''}</section>`;
+}
+document.addEventListener('input',e=>{
+ const field=e.target;if(!field.classList.contains('sw-pin-input'))return;
+ field.value=field.value.replace(/[^0-9]/g,'').slice(0,4);
+ [...field.parentElement.querySelectorAll('i')].forEach((slot,i)=>{slot.textContent=i<field.value.length?'●':'';slot.classList.toggle('sw-cursor',i===field.value.length)});
+ const form=field.form;
+ if(field.value.length===4&&form.dataset.stage==='unlock')form.requestSubmit();
+ else if(field.value.length===4&&field.name==='pin')form.elements.confirm?.focus();
+});
+document.addEventListener('submit',async e=>{
+ const form=e.target;if(!form.matches('.sw-access-form'))return;
+ e.preventDefault();if(accessBusy)return;accessBusy=true;
+ const btn=form.querySelector('button[type=submit]');btn.disabled=true;
+ const stage=form.dataset.stage,values=Object.fromEntries(new FormData(form)),fail=form.querySelector('.sw-form-error');
+ try{
+  if(values.password!==undefined){
+   await api('/api/access/verify',{password:values.password});
+   access={...access,adult:true};
+   if(stage==='admin'&&!access.unlocked){showWorkshop('unlock');return}
+   if(stage==='admin'){form.closest('dialog')?.close();render();return}
+   showWorkshop(stage);return;
+  }
+  if(stage==='invite'){
+   const data=await api('/api/auth/accept',{invite:ui.invite});
+   ui.invite='';history.replaceState({},'',location.pathname);form.closest('dialog')?.close();await activate(data);return;
+  }
+  if(values.confirm!==undefined&&values.confirm!==values.pin)throw Error('The PINs don’t match.');
+  const outcome=await api(values.confirm!==undefined?'/api/access/pin':'/api/access/unlock',{pin:values.pin});
+  access={...access,unlocked:true,pinSet:true,until:outcome.until};
+  if(stage==='restore'||pendingLocal()){
+   if(!access.adult){showWorkshop('restore');return}
+   const raw=JSON.parse(localStorage.getItem(qKey())||'{}');
+   const remote=await api('/api/private/state');
+   const current=new Map(remote.records.map(row=>[row.kind+':'+row.id,row]));
+   const conflicts=Object.values(raw).filter(op=>{
+     const existing=current.get(op.kind+':'+op.id);
+     return existing&&(!!existing.deleted!==!!op.deleted||!op.deleted&&JSON.stringify(existing.data)!==JSON.stringify(op.data));
+   });
+   if(!confirm(conflicts.length
+     ? 'Some pending edits change items already saved online. Apply the versions from this device? Cancel to leave both copies untouched.'
+     : 'Sync pending edits from this device? Other saved items will stay in your family.'))return;
+   for(const op of Object.values(raw)){op.private=true;op.preserveMissing=true;op.recoveryUpdatedAt=current.get(op.kind+':'+op.id)?.updated_at??null;}
+   ui.queue=raw;ui.connected=true;revision=remote.revision;
+   await flush();if(countQueue())throw Error(ui.lastError||'Earlier edits could not sync. Try again when connected.');
+   localStorage.removeItem(qKey());await removeLocalCopies();location.reload();return;
+  }
+  form.closest('dialog')?.close();
+  await syncFamilyAccess(true);
+  if(!protectedView())showToast('Surprises unlocked.');
+ }catch(err){
+  if(access){fail.hidden=false;fail.textContent=err.message;}
+  if(form.elements.pin){form.elements.pin.value='';form.elements.pin.dispatchEvent(new Event('input',{bubbles:true}));form.elements.pin.focus();}
+ }finally{btn.disabled=false;accessBusy=false}
+});
+document.addEventListener('click',async e=>{
+ const b=e.target.closest('[data-sw]');if(!b||!access)return;
+ switch(b.dataset.sw){
+  case 'lock':await lockSurprises();break;
+  case 'change':showWorkshop('change');break;
+  case 'restore':showWorkshop('restore');break;
+  case 'reload':location.reload();break;
+  case 'close':if(!b.closest('dialog'))navigate('dashboard');else b.closest('dialog').close();break;
+  case 'classify':{
+   if(!access.unlocked||!access.adult)return showWorkshop('admin');
+   const row=classifyRows()[Number(b.dataset.i)];if(!row)return;
+   const plans=settings.holidayPlans, data=row.kind==='traditions'?settings.traditions:['items','nearEvents'].includes(row.kind)?plans.editorial[row.kind]:plans[row.kind];
+   const item=data.find(x=>String(x.id??x.key)===row.id);if(!item)return;
+   if(b.dataset.visibility==='family'&&!confirm('Share “'+row.name+'” with your family? It can appear in shared calendars and lists.'))return;
+   reviewOpen=true;item.visibility=b.dataset.visibility;
+   saveSettingsLocal();await flush();await syncFamilyAccess(true);
+   if(!countQueue())showToast(b.dataset.visibility==='family'?'Shared with family.':'Kept private.');
+   break;
+  }
+ }
+});
+document.addEventListener('change',async e=>{
+ if(e.target.id!=='sw-idle'||!access?.adult)return;
+ try{await api('/api/access/settings',{minutes:Number(e.target.value)});await syncFamilyAccess(true)}catch(err){showToast(err.message)}
+});
+function keepAccessActive(e){
+ if(!e.isTrusted||!access?.unlocked||Date.now()-lastActivity<45000||!e.target.closest('#content,#overlay'))return;
+ lastActivity=Date.now();const epoch=privacyEpoch;
+ api('/api/access/activity',{}).then(r=>{if(epoch===privacyEpoch)access.until=r.until}).catch(()=>{if(epoch===privacyEpoch)void lockSurprises()});
+}
+document.addEventListener('pointerdown',keepAccessActive);document.addEventListener('keydown',keepAccessActive);
+setInterval(()=>{if(access)clearExpiredDisplay()},1000);
+window.addEventListener('beforeunload',event=>{if(access&&countQueue()){event.preventDefault();event.returnValue=''}});
 function accountHTML(){
+  if(access)return accessSettingsHTML();
   const verified=!!ui.user?.emailVerified;
   return `<section class="settings-card full fa-account"><h3>Your private family account</h3>
   <p>Signed in as <strong>${E(ui.user?.email)}</strong> · ${E(ui.family?.name)}. Other households cannot see your gifts or traditions.</p>
@@ -183,7 +461,22 @@ function accountHTML(){
 }
 // The old Firebase controls are hidden; this account panel lives in existing Settings.
 const oldRender=render;
-render=function(){oldRender();if(appState.page==='settings')document.getElementById('content')?.querySelector('.settings-grid')?.insertAdjacentHTML('afterbegin',accountHTML());updateStatus()};
+render=function(){
+ if(access){
+  clearExpiredDisplay();
+  const content=document.getElementById('content'), section=protectedView();
+  if(section&&(!access.unlocked||section==='settings'&&!access.adult)){
+   clearSectionToast();renderNav();
+   content.dataset.page=appState.page;
+   content.innerHTML=workshopHTML(section==='settings'?'admin':access.pinSet?'unlock':'setup');
+   updateLockButton();return;
+  }
+ }
+ oldRender();
+ if(appState.page==='settings')document.getElementById('content')?.querySelector('.settings-grid')?.insertAdjacentHTML('afterbegin',accountHTML());
+ if(access)updateLockButton();
+ updateStatus();
+};
 function legacyDB(){return new Promise((resolve,reject)=>{const request=indexedDB.open('santa_hq_data',2);request.onupgradeneeded=()=>{const d=request.result;for(const kind of ['gifts','mail'])if(!d.objectStoreNames.contains(kind))d.createObjectStore(kind,{keyPath:'id'})};request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error)})}
 async function readLegacy(){const old=await legacyDB();try{return await new Promise((resolve,reject)=>{const t=old.transaction(['gifts','mail'],'readonly');const g=t.objectStore('gifts').getAll(),m=t.objectStore('mail').getAll();t.oncomplete=()=>resolve({gifts:g.result||[],messages:m.result||[]});t.onerror=()=>reject(t.error)})}finally{old.close()}}
 async function importLegacy(){
@@ -214,6 +507,7 @@ async function signout(){
   ui.queue={};window.dispatchEvent(new CustomEvent('santa-family-changed',{detail:{familyId:null}}));
   // Clear local cached family records on sign-out; private server records remain intact.
   if(oldId){localStorage.removeItem(LOCAL_PREFIX+oldId);localStorage.removeItem('santa_hq_settings_'+oldId);indexedDB.deleteDatabase('santa_hq_family_'+oldId)}
+  access=null;revision=null;profileOnServer=null;lockPending=false;document.getElementById('swLockSurprises')?.remove();
   G.dataset.mode='signin';gate();
 }
 G.addEventListener('click',e=>{const btn=e.target.closest('[data-child-count]');if(!btn)return;captureDraft();const count=Number(btn.dataset.childCount);if(!Number.isInteger(count)||count<1||count>6)return;let source=childDraft.slice(0,count);while(source.length<count){const id=String(source.length+1);const icons=Object.keys(FAMILY_ELVES);source.push({id,name:'',budget:250,icon:icons[source.length%icons.length]});}childDraft=source;const block=G.querySelector('#familyChildrenNew');if(block){block.innerHTML=childCountButtons()+childDraftHTML();}});
@@ -271,7 +565,8 @@ document.addEventListener('click',async e=>{
     try{await navigator.clipboard.writeText(value);showToast('Recovery code copied. Save it somewhere private.')}catch{prompt('Copy your recovery code:',value)}
     return;
   }
-  if(act==='invite'){
+  if(act==='invite'&&access&&!access.adult){showWorkshop('admin');return;}
+ if(act==='invite'){
     try{const r=await api('/api/auth/invite',{});if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(r.inviteUrl);showToast('Private caregiver invitation copied. Expires in seven days.')}else prompt('Copy this private family invitation:',r.inviteUrl)}
     catch(err){showToast(err.message)}
   }
@@ -284,9 +579,10 @@ function lockParentDisplay(){
  document.body.classList.remove('family-authenticated');
  document.querySelectorAll('.app,#mobileNav,#mobileAdd,#overlay,#kidPortal').forEach(el=>{el.hidden=true});
 }
-window.addEventListener('pagehide',event=>{if(event.persisted)lockParentDisplay()});
+window.addEventListener('pagehide',event=>{if(access){if(access.unlocked)dropProtected();lockParentDisplay()}else if(event.persisted)lockParentDisplay()});
 window.addEventListener('pageshow',event=>{if(event.persisted)location.reload()});
 window.addEventListener('storage',event=>{
+ if(event.key==='santa-access-revoked'&&event.newValue&&access){dropProtected();lockPending=true;void syncFamilyAccess(true);return}
  if(event.key==='santa-hq-kid-lock'&&event.newValue&&ui.connected){
   lockParentDisplay();if(db)db.close();location.replace('./kids.html');
  }
@@ -298,7 +594,10 @@ async function switchToKids(){
  try{
   await flush();
   if(countQueue())throw Error('Please reconnect and sync your changes before opening Kids View.');
+  if(access){dropProtected();lockPending=true;sessionStorage.setItem('santa-lock-pending','1');notifyOtherTabs();}
   await api('/api/kids/enter',{});
+  if(access){lockPending=false;sessionStorage.removeItem('santa-lock-pending');}
+  if(access){notifyOtherTabs();location.replace('./kids.html');return}
   const oldId=ui.family.id;
   ui.connected=false;ui.started=false;window.SANTA_FAMILY_ID='';appState.online=false;appState.cloud=null;
   lockParentDisplay();
@@ -309,9 +608,10 @@ async function switchToKids(){
    indexedDB.deleteDatabase('santa_hq_family_'+oldId);
   }catch{}
   location.replace('./kids.html');
- }catch(error){enteringKids=false;showToast(error.message)}
+ }catch(error){enteringKids=false;if(access)void syncFamilyAccess(true);showToast(error.message)}
 }
 window.SantaFamilies={api,switchToKids,isConnected:()=>ui.connected,family:()=>ui.family,refresh,queueCount:countQueue};
+window.Surprises={enabled:()=>!!access,unlocked:()=>!!access?.unlocked,adult:()=>!!access?.adult,request:showWorkshop};
 window.SantaCloudSync={isConnected:()=>ui.connected,refresh};
 (async()=>{for(let i=0;i<80;i++){if(db&&document.querySelector('#desktopNav .nav-btn'))break;await new Promise(r=>setTimeout(r,80))}await check()})();
 })();

@@ -1,3 +1,4 @@
+import { familyAccessEnabled, familyDevice, accessState, handleFamilyAccess, issueFamilyDevice, clearAccessCookies, revokeAccess, projectFamilyProfile, mergeFamilyProfile } from './family-access.js';
 import { handleNearEvents } from './near-events.js';
 import { handleMoments } from "./hunt-moments-api.js";
 import { handleKids, retireKidsSession, kidToken } from "./kid-api.js";
@@ -50,13 +51,14 @@ async function startToken(db,userId,purpose,lifetime){
   return token;
 }
 function recoveryDigest(email,code,pepper){return digest('recovery|'+email+'|'+code.toLowerCase().replace(/[^0-9a-f]/g,'')+'|'+pepper)}
-async function changePassword(db,userId,password,pepper){
+async function changePassword(db,userId,password,pepper,accessEnabled){
   const salt=hex(bytes(16)),hash=await hashPassword(password,salt,pepper);
   await db.batch([
     db.prepare('UPDATE users SET salt=?,password_hash=?,failed_attempts=0,locked_until=0,recovery_hash=NULL WHERE id=?').bind(salt,hash,userId),
     db.prepare('DELETE FROM sessions WHERE user_id=?').bind(userId),
     db.prepare('DELETE FROM kid_sessions WHERE user_id=?').bind(userId),
-    db.prepare('DELETE FROM account_tokens WHERE user_id=?').bind(userId)
+    db.prepare('DELETE FROM account_tokens WHERE user_id=?').bind(userId),
+    ...(accessEnabled?[db.prepare('DELETE FROM family_devices WHERE user_id=?').bind(userId)]:[])
   ]);
 }
 async function sendVerification(db,env,url,user){
@@ -308,7 +310,24 @@ async function handleApi(request,env,url){
     if(path!=='/api/private/media'&&path!=='/api/kids/media-message'&&!/^\/api\/hunts\/[a-f0-9]{32}\/photos\/upload$/.test(path)&&!/^\/api\/hunts\/[a-f0-9]{32}\/moments\/create$/.test(path)&&!(request.headers.get('Content-Type')||'').startsWith('application/json'))return error('JSON required.',415);
   }
   const ip=request.headers.get('CF-Connecting-IP')||'local';
-  if(path.startsWith('/api/kids/'))return handleKids(request,env,url,{json,error,session,digest,hex,bytes,bodyJSON,profile,id,guardLimit,expireCookie,uploadMailMedia,ip});
+  const accessEnabled=familyAccessEnabled(env), kids=!!kidToken(request);
+  const device=accessEnabled?await familyDevice(request,db,digest):null;
+  const grant=device?await accessState(request,db,device,digest,kids):null;
+  const adult=grant?.adult===true, unlocked=grant?.unlocked===true;
+  const familyIdentity=()=>accessEnabled?(kids?null:device):session(request,db);
+  const describe=async(user,access=grant)=>accessEnabled?
+    {authenticated:true,family:{id:user.household_id,name:user.family_name,role:access?.adult?user.role:'family'},access}:
+    who(db,user);
+  const accessHelpers={json,error,digest,hex,bytes,bodyJSON,hashPassword,equal,ip,kids};
+  if(accessEnabled&&path==='/api/access/authorize'&&method==='POST'){
+    const legacy=await session(request,db);
+    if(!legacy)return error('Sign in to authorize this family device.',401);
+    const headers=new Headers({'Set-Cookie':expireCookie});
+    await issueFamilyDevice(db,legacy,headers,accessHelpers,device);
+    return json({ok:true},200,headers);
+  }
+  if(accessEnabled&&path.startsWith('/api/access/'))return handleFamilyAccess(request,env,path,device,grant,accessHelpers);
+  if(path.startsWith('/api/kids/'))return handleKids(request,env,url,{json,error,session,digest,hex,bytes,bodyJSON,profile,id,guardLimit,expireCookie,uploadMailMedia,ip,accessEnabled,device,revokeAccess});
   if(path==='/api/auth/capabilities'&&method==='GET')return json({emailEnabled:emailReady(env),recoveryCodes:true});
   if(path==='/api/auth/verify'&&method==='POST'){
     const b=await bodyJSON(request),token=String(b.token||'');
@@ -347,7 +366,7 @@ async function handleApi(request,env,url){
     if(!/^[0-9a-f]{64}$/.test(token)||!validPass(password))return error('Use a valid reset link and a password of at least 12 characters.');
     const row=await db.prepare("SELECT user_id FROM account_tokens WHERE token_hash=? AND purpose='reset' AND used_at IS NULL AND expires_at>?").bind(await digest(token),Date.now()).first();
     if(!row)return error('This reset link is invalid or expired.',400);
-    await changePassword(db,row.user_id,password,env.PASSWORD_PEPPER);
+    await changePassword(db,row.user_id,password,env.PASSWORD_PEPPER,familyAccessEnabled(env));
     return json({ok:true,message:'Your password has been changed. Sign in with your new password.'});
   }
   if(path==='/api/auth/recovery/reset'&&method==='POST'){
@@ -357,7 +376,7 @@ async function handleApi(request,env,url){
     const user=await db.prepare('SELECT id,recovery_hash FROM users WHERE email=?').bind(email).first();
     const attempt=await recoveryDigest(email,code,env.PASSWORD_PEPPER);
     if(!user?.recovery_hash||!equal(attempt,user.recovery_hash))return error('Recovery code is invalid or already used.',400);
-    await changePassword(db,user.id,password,env.PASSWORD_PEPPER);
+    await changePassword(db,user.id,password,env.PASSWORD_PEPPER,familyAccessEnabled(env));
     return json({ok:true,message:'Password updated. Your recovery code has been used. Sign in and create a new one.'});
   }
 
@@ -514,7 +533,7 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
     if(!allowChanges(room,collection,now))return error('This competition is archived and read-only.',409);
     await ensureHuntHQTables(db);
     if(method==='POST'&&!nightId){
-      const current=await session(request,db);
+      const current=await familyIdentity();
       if(!current||current.household_id!==room.household_id)return error('Only the family hosting this competition can add a themed night.',403);
       if(!await guardLimit(db,'hunt-night-create',huntId,25,86400000))return error('Too many theme nights created today.',429);
       const b=await bodyJSON(request),theme=String(b.theme||''),spec=NIGHT_THEMES[theme];
@@ -609,17 +628,18 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
   const huntClueCount = (room,collection) => collection?.kind==='standalone'?JSON.parse(collection.clues_json||'[]').length:publicHuntMode(room)==='mega'?(isDecemberMega(room.seed)?125:30):room.mode==='family'?16:9;
   // Private owner index is authoritative across devices; guest links never expose household IDs.
   if(path==='/api/hunts/mine'&&method==='GET'){
-    const owner=await session(request,db);if(!owner)return error('Sign in to see your hunts.',401);
+    const owner=await familyIdentity();if(!owner)return error('Sign in to see your hunts.',401);
     const results=await db.prepare(`SELECT h.id,h.mode,h.seed,h.created_at,h.expires_at,c.title,c.kind,c.theme,c.play_mode,c.archived_at,c.clues_json
       FROM hunts h LEFT JOIN hunt_collections c ON c.hunt_id=h.id WHERE h.household_id=? ORDER BY h.created_at DESC LIMIT 100`).bind(owner.household_id).all();
     return json({hunts:(results.results||[]).map(r=>({id:r.id,mode:r.kind&&r.kind!=='legacy'?r.kind:publicHuntMode(r),title:r.title||(publicHuntMode(r)==='mega'?'Mega Lights Hunt':'Classic Lights Hunt'),theme:r.theme||'',playMode:r.play_mode||'competition',archived:!!r.archived_at,ended:megaEnded(r),startAt:megaStartAt(r),pending:megaPending(r)&&!r.archived_at,endAt:megaEndAt(r),createdAt:r.created_at,expiresAt:r.expires_at,photoMode:huntOptions(r).photoMode,clueCount:huntClueCount(r,r),goal:isDecemberMega(r.seed)?100:publicHuntMode(r)==='mega'?30:undefined}))});
   }
   const manageRoute=path.match(/^\/api\/hunts\/([a-f0-9]{32})\/manage$/);
   if(manageRoute&&method==='POST'){
-    const owner=await session(request,db);if(!owner)return error('Sign in to manage your hunts.',401);
+    const owner=await familyIdentity();if(!owner)return error('Sign in to manage your hunts.',401);
     const huntId=manageRoute[1],room=await db.prepare('SELECT household_id,mode,seed,created_at,expires_at FROM hunts WHERE id=?').bind(huntId).first();
     if(!room||room.household_id!==owner.household_id)return error('Hunt not found in your family.',404);
     const body=await bodyJSON(request);
+    if(accessEnabled&&!adult)return error('Verify your grown-up account to manage this competition.',403);
     if(body.action==='players'||body.action==='remove-player'){
       if(owner.role!=='owner')return error('Only the hosting family owner can manage competition entries.',403);
       if(body.action==='players'){
@@ -857,7 +877,7 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
         return issueHuntToken(row);
       }
       if(action==='account'){
-        const user=await session(request,db);if(!user)return error('Sign in to Santa HQ first, or use your team PIN.',401);
+        const user=await familyIdentity();if(!user)return error('Sign in to Santa HQ first, or use your team PIN.',401);
         const player=await db.prepare('SELECT p.id,p.nickname FROM hunt_access a JOIN hunt_players p ON p.id=a.player_id WHERE a.hunt_id=? AND a.user_id=?').bind(huntId,user.user_id).first();
         if(!player)return error('No team is linked to this Santa HQ account in this hunt. Join or resume using a PIN first.',404);
         return issueHuntToken(player);
@@ -866,7 +886,7 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
       const prior=await db.prepare('SELECT * FROM hunt_access WHERE player_id=?').bind(player.id).first();
       if(action==='access'){
         if(b.linkAccount){
-          const user=await session(request,db);if(!user)return error('Sign in to Santa HQ first.',401);
+          const user=await familyIdentity();if(!user)return error('Sign in to Santa HQ first.',401);
           if(!prior)return error('Set up your PIN first.');
           if(prior.user_id&&prior.user_id!==user.user_id)return error('This team is already linked to another account.',409);
           try{await db.prepare('UPDATE hunt_access SET user_id=? WHERE player_id=? AND (user_id IS NULL OR user_id=?)').bind(user.user_id,player.id,user.user_id).run()}catch{return error('This account is already linked to another team in this hunt.',409)}
@@ -963,6 +983,11 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
     }
     const token=await makeSession(db,userId,houseId);
     const newUser=await db.prepare(`SELECT s.token_hash,s.user_id,s.household_id,m.role,u.email,u.email_verified_at,u.verification_required,h.name AS family_name FROM sessions s JOIN memberships m ON m.user_id=s.user_id AND m.household_id=s.household_id JOIN users u ON u.id=s.user_id JOIN households h ON h.id=s.household_id WHERE s.token_hash=?`).bind(await digest(token)).first();
+    if(accessEnabled){
+      const headers=new Headers({'Set-Cookie':expireCookie});
+      await issueFamilyDevice(db,newUser,headers,accessHelpers,device);
+      return json({ok:true,...await describe(newUser,{enabled:true,pinSet:false,offerSetup:!invitation,idleMinutes:15})},201,headers);
+    }
     return json({ok:true,...await who(db,newUser)},201,{'Set-Cookie':cookie(token)});
   }
   if(path==='/api/auth/login'&&method==='POST'){
@@ -982,8 +1007,13 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
     if(!preferred)return error('Account has no family.',403);
     const token=await makeSession(db,user.id,preferred.household_id);
     const cur=await session(new Request(url.origin,{headers:{Cookie:`__Host-santa_session=${token}`}}),db);
-    const headers=new Headers({'Set-Cookie':cookie(token)});
+    const headers=new Headers({'Set-Cookie':accessEnabled?expireCookie:cookie(token)});
     await retireKidsSession(request,db,digest,headers);
+    if(accessEnabled){
+      await issueFamilyDevice(db,cur,headers,accessHelpers,device);
+      const pinSet=!!await db.prepare('SELECT 1 FROM surprise_pins WHERE household_id=?').bind(cur.household_id).first();
+      return json({ok:true,...await describe(cur,{enabled:true,pinSet,idleMinutes:15})},200,headers);
+    }
     return json({ok:true,...await who(db,cur)},200,headers);
   }
   // Photo Hunt is capability-link based: guest player tokens grant rights to THEIR
@@ -997,8 +1027,8 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
     if(!hunt)return error('Hunt unavailable.',404);
     const collection=await collectionFor(huntId);
     if(collection?.play_mode==='solo')return error('Christmas Moments is for shared competitions.',404);
-    const owner=await session(request,db);
-    const moderator=owner?.household_id===hunt.household_id&&owner?.role==='owner';
+    const owner=await familyIdentity();
+    const moderator=owner?.household_id===hunt.household_id&&owner?.role==='owner'&&(!accessEnabled||adult);
     try{
       return await handleMoments(request,env,{hunt,player,moderator,action,mediaId,json,error,id,digest,bodyJSON,guardLimit,closed:!!collection?.archived_at});
     }catch(e){
@@ -1252,9 +1282,19 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
     }
     return error('Not found.',404);
   }
-  const me=await session(request,db);
-  if(path==='/api/auth/me'&&method==='GET')return me?json({authenticated:true,...await who(db,me)}):json({authenticated:false,kidsMode:!!kidToken(request)});
+  const me=await familyIdentity();
+  if(path==='/api/auth/me'&&method==='GET'){
+    if(me)return json({authenticated:true,...await describe(me)});
+    const authorize=accessEnabled&&!kids&&!!await session(request,db);
+    return json({authenticated:false,kidsMode:kids,authorize,accessEnabled});
+  }
   if(!me)return error('Please sign in to your family.',401);
+  if(accessEnabled){
+    const protectedPath=(path.startsWith('/api/private/')&&!['/api/private/state','/api/private/write'].includes(path))||path.startsWith('/api/family/');
+    if(protectedPath&&!unlocked)return error('Unlock Santa’s Secret Workshop first.',403);
+    const verifiedPath=['/api/private/media/abandon','/api/private/mail/delete','/api/auth/invite','/api/auth/accept','/api/family/publish','/api/family/release'].includes(path);
+    if(verifiedPath&&!adult)return error('Verify your grown-up account first.',403);
+  }
   // Kid photos and videos live in a PRIVATE R2 bucket, not in D1 or the relatives' list.
   // The ID is random, and the object key is scoped to the authenticated household.
   const mediaMatch=path.match(/^\/api\/private\/media\/([a-f0-9-]{36})$/i);
@@ -1349,6 +1389,11 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
   }
   const family=me.household_id;
   if(path==='/api/auth/logout'&&method==='POST'){
+    if(accessEnabled){
+      await db.prepare('DELETE FROM family_devices WHERE token_hash=?').bind(me.token_hash).run();
+      const headers=new Headers({'Set-Cookie':expireCookie});clearAccessCookies(headers);
+      return json({ok:true},200,headers);
+    }
     await db.prepare('DELETE FROM sessions WHERE token_hash=?').bind(me.token_hash).run();
     return json({ok:true},200,{'Set-Cookie':expireCookie});
   }
@@ -1362,8 +1407,16 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
     const b=await bodyJSON(request),inv=await validInvitation(db,String(b.invite||''));
     if(!inv)return error('Invitation expired or already used.',410);
     const houseId=await acceptInvitation(db,String(b.invite),me.user_id);
+    if(accessEnabled){
+      const token=await makeSession(db,me.user_id,houseId);
+      const account=await session(new Request(url.origin,{headers:{Cookie:cookie(token)}}),db);
+      const headers=new Headers({'Set-Cookie':expireCookie});
+      await issueFamilyDevice(db,account,headers,accessHelpers,device);
+      const pinSet=!!await db.prepare('SELECT 1 FROM surprise_pins WHERE household_id=?').bind(houseId).first();
+      return json({ok:true,...await describe(account,{enabled:true,pinSet,idleMinutes:15})},200,headers);
+    }
     await db.prepare('UPDATE sessions SET household_id=? WHERE token_hash=?').bind(houseId,me.token_hash).run();
-    const newUser=await session(request,db);
+    const newUser=await familyIdentity();
     return json({ok:true,...await who(db,newUser)});
   }
   if(path==='/api/private/amazon-lookup'&&method==='POST'){
@@ -1403,8 +1456,13 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
     return quote.error?error(quote.error,quote.status||422):json({ok:true,...quote});
   }
   if(path==='/api/private/state'&&method==='GET'){
-    const rows=await db.prepare('SELECT kind,id,data,deleted,updated_at FROM records WHERE household_id=? ORDER BY updated_at').bind(family).all();
-    return json({records:(rows.results||[]).map(r=>({...r,deleted:!!r.deleted,data:r.data?JSON.parse(r.data):null}))});
+    const rows=await db.prepare("SELECT kind,id,data,deleted,updated_at FROM records WHERE household_id=? AND (? OR kind='profile') ORDER BY updated_at").bind(family,!accessEnabled||unlocked?1:0).all();
+    const records=(rows.results||[]).map(r=>{
+      const raw=r.data?JSON.parse(r.data):null;
+      return {...r,deleted:!!r.deleted,data:accessEnabled&&r.kind==='profile'?projectFamilyProfile(raw,unlocked):raw};
+    });
+    const revision=accessEnabled?await digest(JSON.stringify(records.find(row=>row.kind==='profile')?.data||{})):null;
+    return json(accessEnabled?{records,access:grant,revision}:{records});
   }
   if(path==='/api/private/write'&&method==='POST'){
     const b=await bodyJSON(request),kind=String(b.kind||''),recordId=String(b.id||'');
@@ -1412,7 +1470,34 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
     if(kind==='profile'&&recordId!=='main')return error('Invalid profile.');
     if(!b.deleted&&(!b.data||typeof b.data!=='object'||Array.isArray(b.data)))return error('Invalid data.');
     if(kind==='profile'&&b.deleted)return error('Cannot delete family settings.');
+    if(accessEnabled&&kind!=='profile'&&(!unlocked||b.deleted&&!adult))return error('Unlock surprises and verify any destructive change.',403);
+    if(accessEnabled&&kind==='profile'){
+      const existing=await db.prepare("SELECT data FROM records WHERE household_id=? AND kind='profile' AND id='main' AND deleted=0").bind(family).first();
+      if(!existing)return error('Family profile is unavailable.',404);
+      const original=JSON.parse(existing.data), projected=projectFamilyProfile(original,unlocked);
+      if(b.revision!==await digest(JSON.stringify(projected)))return error('Your family updated these plans. Refresh before trying again.',409);
+      let merged;
+      try{merged=mergeFamilyProfile(original,b.data,{unlocked,adult,preserveMissing:b.preserveMissing===true})}catch(e){return error(e.message,403)}
+      const payload=JSON.stringify(merged);
+      if(payload.length>740000)return error('The updated family profile is too large.');
+      const changed=await db.prepare("UPDATE records SET data=?,updated_at=? WHERE household_id=? AND kind='profile' AND id='main' AND data=?").bind(payload,Date.now(),family,existing.data).run();
+      if(!changed.meta.changes)return error('Your family updated these plans. Refresh before trying again.',409);
+      if(adult&&unlocked&&typeof merged.familyName==='string'&&merged.familyName.trim())await db.prepare('UPDATE households SET name=? WHERE id=?').bind(merged.familyName.trim().slice(0,70),family).run();
+      return json({ok:true,revision:await digest(JSON.stringify(projectFamilyProfile(merged,unlocked)))});
+    }
     const payload=b.deleted?null:JSON.stringify(b.data);
+    if(accessEnabled&&Object.hasOwn(b,'recoveryUpdatedAt')&&kind!=='profile'){
+      if(!adult||!unlocked)return error('Verify your grown-up account first.',403);
+      if(payload&&payload.length>740000)return error('This photo or voice message is too large.');
+      const expected=b.recoveryUpdatedAt;
+      if(expected!==null&&!Number.isSafeInteger(expected))return error('Invalid recovery revision.');
+      const statement=expected===null
+        ? db.prepare('INSERT INTO records(household_id,kind,id,data,deleted,updated_at) VALUES(?,?,?,?,?,?) ON CONFLICT DO NOTHING').bind(family,kind,recordId,payload,b.deleted?1:0,Date.now())
+        : db.prepare('UPDATE records SET data=?,deleted=?,updated_at=? WHERE household_id=? AND kind=? AND id=? AND updated_at=?').bind(payload,b.deleted?1:0,Date.now(),family,kind,recordId,expected);
+      const result=await statement.run();
+      if(!result.meta.changes)return error('This item changed online. Reopen the pending edits review to compare it again.',409);
+      return json({ok:true});
+    }
     if(payload&&payload.length>740000)return error('This photo or voice message is too large.');
     await db.prepare(`INSERT INTO records(household_id,kind,id,data,deleted,updated_at) VALUES(?,?,?,?,?,?)
       ON CONFLICT(household_id,kind,id) DO UPDATE SET data=excluded.data,deleted=excluded.deleted,updated_at=excluded.updated_at`)

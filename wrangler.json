@@ -45,6 +45,9 @@
         "binding": "MEDIA",
         "bucket_name": "santa-hq-family-access-preview"
       }
-    ]
+    ],
+    "vars": {
+      "FAMILY_ACCESS_ENABLED": "1"
+    }
   }
 }
