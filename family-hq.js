@@ -95,7 +95,9 @@ async function load(){if(current.loading||!window.SantaFamilies.isConnected())re
  catch(err){current.error=err.message;current.loaded=true;if(appState.page==='family')render()}
  finally{current.loading=false}
 }
-window.addEventListener('santa-family-changed',()=>{document.querySelectorAll('[data-mf-touched]').forEach(el=>delete el.dataset.mfTouched);current.ideas=[];current.bag=[];current.shareId='';current.includeProductPhotos=false;current.includePrices=false;childId='';guideChild='';mobilePreview=false;previewAvailable=false;current.claims=[];current.loaded=false;current.loading=false;current.dirty=false;current.error=''});
+const resetSharing=()=>{document.querySelectorAll('[data-mf-touched]').forEach(el=>delete el.dataset.mfTouched);current.ideas=[];current.bag=[];current.shareId='';current.includeProductPhotos=false;current.includePrices=false;childId='';guideChild='';mobilePreview=false;previewAvailable=false;current.claims=[];current.loaded=false;current.loading=false;current.dirty=false;current.error=''};
+window.addEventListener('santa-family-changed',resetSharing);
+window.addEventListener('santa-surprises-locked',resetSharing);
 const base=render;
 render=function(){
  if(appState.page!=='family')return base();

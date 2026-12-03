@@ -1520,7 +1520,7 @@ function open(title,contents){
  if(!modal.open)modal.showModal();
  modal.scrollTop=0;
 }
-function upsert(key){let it=saved(key);if(!it){it={key};state.items.push(it)}return it}
+function upsert(key){let it=saved(key);if(!it){it={key,...(bridge.accessEnabled?.()?{visibility:lookup(key)?.art==='elf'?'private':'family'}:{})};state.items.push(it)}return it}
 function change(msg){persist();render();if(msg)notify(msg)}
 function entry(it,sub=''){
  const a=lookup(it.key);return '<button class="entry" data-detail="'+safe(it.key)+'">'+picture(a)+'<span><b>'+safe(a.name)+'</b><small>'+safe(a.local&&sub!=='Preparation'?near.summary(a.local):sub||a.duration+' min')+'</small></span><span aria-hidden="true">'+(it.done?'✓':'›')+'</span></button>';
@@ -1556,9 +1556,10 @@ function detail(key){
  '<h3>'+ (elf?'Set up the surprise':'What to do')+'</h3><p>'+safe(a.steps)+'</p>'+(a.variation?'<h3>Try it another way</h3><p>'+safe(a.variation)+'</p>':'')+
  (a.art==='lights'?'<button data-hunt class="quiet">Open Lights &amp; Hunts</button>':'')+
  (key.startsWith('legacy-')?'<button data-edit-tradition="'+safe(key.slice(7))+'" class="quiet">Edit tradition details</button>':'')+
- (!elf&&a.supplies.length?'<form id="supplies" class="form gap"><h3>Supplies</h3>'+a.supplies.map(s=>'<label class="check"><input name="supply" value="'+safe(s)+'" type="checkbox"> '+safe(s)+'</label>').join('')+'<button>Add selected to Shopping</button></form>':a.supplies.length?'<p><b>Supplies</b> '+a.supplies.map(safe).join(', ')+'</p>':'')+
+ (a.supplies.length?'<form id="supplies" data-key="'+safe(key)+'" class="form gap"><h3>Supplies</h3>'+a.supplies.map(s=>'<label class="check"><input name="supply" value="'+safe(s)+'" type="checkbox"> '+safe(s)+'</label>').join('')+'<button>Add selected to Shopping</button></form>':a.supplies.length?'<p><b>Supplies</b> '+a.supplies.map(safe).join(', ')+'</p>':'')+
  '<form id="schedule" data-key="'+safe(key)+'" class="form surface gap"><label>'+(elf?'Surprise date':'Activity date')+'<input name="day" type="date" required value="'+safe(it.date||date)+'"></label>'+
  '<label class="check"><input type="checkbox" name="prep" '+((it.prep??elf)?'checked':'')+'> '+(elf?'Remind me the evening before':'Add preparation the day before')+'</label>'+
+ (elf?'':bridge.visibilityField?.(it.visibility||(saved(key)?'private':'family'))||'')+
  '<div class="row"><button class="primary">'+(it.date?'Move activity':'Schedule activity')+'</button>'+(it.date?'<button type="button" data-unschedule="'+safe(key)+'">Remove from calendar</button>':'')+'</div></form>'+
  '<div class="row gap"><button data-inspire="'+safe(key)+'">'+(inspired?'Remove saved idea':elf?'Save favorite':'Save inspiration')+'</button>'+
  (!elf&&!key.startsWith('legacy-')?'<button data-bucket-add="'+safe(key)+'">'+(it.bucket?'Remove from bucket list':'Add to bucket list')+'</button>':'')+
@@ -1619,6 +1620,7 @@ root.addEventListener('click',e=>{
  const d=b.dataset;
  if(d.native){bridge.navigate(d.native)}
  else if(d.page==='shopping'){bridge.navigate('shopping')}
+ else if(d.page==='elf'&&bridge.accessEnabled?.()&&!bridge.surprisesUnlocked?.()){bridge.unlockSurprises?.()}
  else if(d.page){clearNotice();page=d.page;render();window.scrollTo(0,0)}
  else if(d.planDate){quickSuggest(d.planDate,d.range||'date')}
  else if(d.elfDate){elfDate=d.elfDate;render()}
@@ -1653,7 +1655,7 @@ root.addEventListener('click',e=>{
  else if(d.clearFilters!==undefined){if(page==='elf'){elfFilters={};elfGroup='';elfOnHand=false}else{filters={};quick='';discoverQuery=''}render()}
  else if(d.bucketFilter){bucketFilter=d.bucketFilter;render()}
  else if(d.assistant!==undefined||d.elfPlan!==undefined){assistant(d.elfPlan!==undefined)}
- else if(d.own!==undefined){open('Add a family tradition','<form id="custom" class="form"><label>Name<input name="name" required maxlength="80"></label><label>What you’ll do<textarea name="steps" required maxlength="300"></textarea></label><label class="check"><input type="checkbox" name="must"> Must-do this season</label><button class="primary">Add to bucket list</button></form>')}
+ else if(d.own!==undefined){open('Add a family tradition','<form id="custom" class="form"><label>Name<input name="name" required maxlength="80"></label><label>What you’ll do<textarea name="steps" required maxlength="300"></textarea></label>'+ (bridge.visibilityField?.('family')||'') +'<label class="check"><input type="checkbox" name="must"> Must-do this season</label><button class="primary">Add to bucket list</button></form>')}
  else if(d.editTradition){modal.close();bridge.editTradition(d.editTradition)}
  else if(d.hunt!==undefined){modal.close();bridge.navigate('hunt')}
  else if(d.inspire||d.bucketAdd||d.done||d.unschedule){
@@ -1701,20 +1703,22 @@ root.addEventListener('submit',async e=>{
  if(id==='assistant'){suggest(data,f.dataset.elf==='true');return}
  if(id==='custom'){
   if(!data.name.trim()||!data.steps.trim())return;
+  if(data.visibility==='private'&&!bridge.surprisesUnlocked?.()){bridge.unlockSurprises?.();return}
   const key='legacy-'+bridge.id();
   state.custom.push({key,name:data.name.trim(),steps:data.steps.trim(),category:'Family traditions',art:'crafts',age:3,duration:20,prep:0,cost:0,place:'Indoor',supplies:[]});
-  Object.assign(upsert(key),{bucket:true,must:!!data.must});bucketFilter='All';modal.close();change('Tradition added');
+  Object.assign(upsert(key),{bucket:true,must:!!data.must},data.visibility?{visibility:data.visibility}:{});bucketFilter='All';modal.close();change('Tradition added');
  }
  if(id==='supplies'){
   const selected=fields.getAll('supply');
-  if(selected.length)addShopping(selected);else notify('Choose supplies to add.');
+  if(selected.length)addShopping(selected,f.dataset.key||'');else notify('Choose supplies to add.');
  }
  if(id==='schedule'){
   const existing=saved(f.dataset.key),isElf=lookup(f.dataset.key).art==='elf';
   if(isElf&&dayItems(data.day,true).some(it=>it.key!==f.dataset.key)){notify('There is already an elf surprise on that date.');return}
+  if(data.visibility==='private'&&!bridge.surprisesUnlocked?.()){bridge.unlockSurprises?.();return}
   const it=upsert(f.dataset.key);const was=existing?.date;
   if(isElf)elfDate=data.day;
-  Object.assign(it,{date:data.day,prep:!!data.prep});modal.close();
+  Object.assign(it,{date:data.day,prep:!!data.prep},bridge.accessEnabled?.()?{visibility:isElf?'private':data.visibility||it.visibility||'family'}:{});modal.close();
   if(page==='plan')date=data.day;change(was?'Activity moved':'Activity scheduled');
  }
  if(id==='memory'){
@@ -1752,7 +1756,7 @@ function imageCard(a,caption){
 }
 function weekPrepData(){
  const start=weekStart(date),end=add(start,6);
- const upcoming=publicItems().filter(it=>it.date>=start&&it.date<=end&&!it.done&&(start!==weekStart(today)||it.date>=today)).sort((a,b)=>a.date.localeCompare(b.date));
+ const upcoming=publicItems().filter(it=>(!bridge.accessEnabled?.()||it.visibility==='family')&&it.date>=start&&it.date<=end&&!it.done&&(start!==weekStart(today)||it.date>=today)).sort((a,b)=>a.date.localeCompare(b.date));
  const prep=upcoming.filter(it=>it.prep&&lookup(it.key).prep>0);
  const supplies=[...new Map(upcoming.flatMap(it=>lookup(it.key).supplies).map(name=>[supplyKey(name),name])).values()];
  const stock=new Set((state.pantry||[]).map(supplyKey));
@@ -1768,12 +1772,16 @@ function weeklyPrep(){
  return `<label class="check"><input type="checkbox" data-week-stock="${safe(name)}" ${stock.has(supplyKey(name))?'checked':''}><span>${safe(name)}${inList?' <small>On Shopping List</small>':''}</span></label>`;
  }).join('')||'<p class="muted">No supplies needed for these plans.</p>'}</div></fieldset></div></section>`;
 }
-function addShopping(names){
- const existing=new Set(state.shopping.map(item=>supplyKey(item.name)));
+function addShopping(names,activityKey=''){
+ const scoped=bridge.accessEnabled?.(), isElf=lookup(activityKey)?.art==='elf';
+ const privateItem=isElf||(activityKey&&saved(activityKey)&&saved(activityKey).visibility!=='family');
+ const visibility=privateItem?'private':'family';
+ if(scoped&&privateItem&&!bridge.surprisesUnlocked?.()){bridge.unlockSurprises?.();return}
+ const existing=new Set(state.shopping.filter(item=>!scoped||item.visibility===visibility).map(item=>supplyKey(item.name)));
  let added=0;
  for(const name of names){
   const key=supplyKey(name);if(existing.has(key))continue;
-  state.shopping.push({id:bridge.id(),name,done:false,source:'activity'});existing.add(key);added++;
+  state.shopping.push({id:bridge.id(),name,done:false,source:isElf?'elf':'activity',...(scoped?{visibility,...(activityKey&&saved(activityKey)?{activityKey}:{})}:{})});existing.add(key);added++;
  }
  change(added?added+' added to Shopping':'Everything selected is already on the list.');
 }

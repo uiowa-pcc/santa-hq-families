@@ -24,6 +24,9 @@ async function loadTraveler(id='',switching=false){
  const version=++requestVersion;
  const data=await kidApi('view'+(id?'?child='+encodeURIComponent(id):''));
  if(version!==requestVersion)return;
+ const grown=document.querySelector('#grown');
+ grown.textContent=data.familyExit?'Family Home':'Grown-ups';
+ grown.dataset.familyExit=String(data.familyExit===true);
  travelers=data.children;child.value=data.selected;letters=data.letters;toyDelivery=data.toyDelivery||'';activeScope=data.scope;
  if(switching||!playByChild.has(child.value)){playByChild.set(child.value,{color:0,bow:false,star:false,feed:false,brush:false,story:-1,...data.preferences});sound=data.preferences.sound===true;}
  document.querySelector('#sound').setAttribute('aria-pressed',String(sound));drawTravelers();
@@ -81,7 +84,14 @@ function chime(){if(!sound)return;const Audio=window.AudioContext||window.webkit
 document.querySelector('.snow').innerHTML=Array.from({length:20},(_,i)=>`<i style="--x:${i*29%100}%;--t:${7+i%9}s;--d:-${i*.71}s"></i>`).join('');
 document.querySelector('#sound').onclick=e=>{if(!child.value)return;sound=!sound;e.currentTarget.setAttribute('aria-pressed',String(sound));if(!sound&&speechSupported)speechSynthesis.cancel();savePreferences();chime()};
 function clearDraft(){recordingRequest++;if(recorder?.state==='recording')recorder.stop();stream?.getTracks().forEach(t=>t.stop());stream=null;recorder=null;if(previewUrl)URL.revokeObjectURL(previewUrl);previewUrl='';draft=null}
-document.querySelector('#grown').onclick=()=>go('grown');
+document.querySelector('#grown').onclick=async event=>{
+ const button=event.currentTarget;
+ if(button.dataset.familyExit!=='true'){go('grown');return}
+ if(saving||switchingTraveler)return;
+ button.disabled=true;
+ try{await preferenceQueue;await kidApi('exit',{});location.replace('./');}
+ catch(e){button.disabled=false;message(e.message||'Reconnect to return to family Home.');}
+};
 function go(next){if(saving||switchingTraveler)return;if(!child.value&&next==='village')next=kidConnectionUnavailable||!navigator.onLine?'offline':'grown';if(route==='tracker')window.kidTracker.leave();resetPlaysetInput();const initial=!route;if(speechSupported)speechSynthesis.cancel();if(!['post','write','draw','talk','media','review'].includes(next))clearDraft();route=next;document.querySelector('.world').dataset.scene=next;document.querySelector('#kidPortal').hidden=true;app.hidden=false;render();window.scrollTo(0,0);if(!initial)app.querySelector('h1')?.focus({preventScroll:true});if(sound&&next==='village')speak('Welcome to North Pole Village. Tap a building to visit it.');if(sound&&next==='post')speak('Welcome to North Pole Post. Choose how to make a message.');if(sound&&roomInstructions[next])speak(roomInstructions[next])}
 const btn=(label,page,cls='quiet')=>`<button type="button" class="${cls}" data-go="${page}">${label}</button>`;
 const screen=(title,body,back='village')=>`<section class="screen"><div class="subbar">${btn(back==='post'?'‹ Post Office':'‹ Village',back)}</div><h1 tabindex="-1">${title}</h1>${body}<p class="status" role="status" id="status"></p></section>`;

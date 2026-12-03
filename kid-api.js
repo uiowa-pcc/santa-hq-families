@@ -12,12 +12,19 @@ export function kidToken(request){
  return (request.headers.get('Cookie')||'').match(/(?:^|;\s*)__Host-santa_kid=([a-f0-9]{64})(?:;|$)/)?.[1]||'';
 }
 export async function handleKids(request,env,url,helpers){
- const {json,error,session,digest,hex,bytes,bodyJSON,profile,id,guardLimit,expireCookie,uploadMailMedia,ip}=helpers;
+ const {json,error,session,digest,hex,bytes,bodyJSON,profile,id,guardLimit,expireCookie,uploadMailMedia,ip,accessEnabled,device,revokeAccess}=helpers;
  const path=url.pathname,method=request.method,db=env.DB,now=Date.now();
  if(path==='/api/kids/enter'&&method==='POST'){
-  const parent=await session(request,db);
+  const parent=accessEnabled?device:await session(request,db);
   if(!parent)return error('A grown-up must sign in first.',401);
   const token=hex(bytes(32)),tokenHash=await digest(token);
+  if(accessEnabled){
+   await revokeAccess(db,parent);
+   const headers=new Headers();await retireKidsSession(request,db,digest,headers);
+   await db.prepare('INSERT INTO kid_sessions(token_hash,household_id,user_id,expires_at) VALUES(?,?,?,?)').bind(tokenHash,parent.household_id,parent.user_id,now+TTL*1000).run();
+   headers.append('Set-Cookie',kidCookie(token,TTL));
+   return json({ok:true},200,headers);
+  }
   await db.batch([
    db.prepare('DELETE FROM kid_sessions WHERE expires_at<=?').bind(now),
    db.prepare('INSERT INTO kid_sessions(token_hash,household_id,user_id,expires_at) SELECT ?,household_id,user_id,? FROM sessions WHERE token_hash=? AND expires_at>?').bind(tokenHash,now+TTL*1000,parent.token_hash,now),
@@ -30,6 +37,13 @@ export async function handleKids(request,env,url,helpers){
  const childSession=token&&await db.prepare('SELECT k.household_id,k.user_id FROM kid_sessions k JOIN memberships m ON m.household_id=k.household_id AND m.user_id=k.user_id WHERE k.token_hash=? AND k.expires_at>?').bind(await digest(token),now).first();
  if(!childSession)return error('Ask a grown-up to open Kids View.',401);
  const household=childSession.household_id;
+ const familyExit=!!device&&device.household_id===household&&device.user_id===childSession.user_id;
+ if(path==='/api/kids/exit'&&method==='POST'){
+  if(!familyExit)return error('Ask a grown-up to authorize family access on this device.',403);
+  await revokeAccess(db,device);
+  const headers=new Headers();await retireKidsSession(request,db,digest,headers);
+  return json({ok:true},200,headers);
+ }
  const p=await profile(db,household);
  const children=(Array.isArray(p.children)&&p.children.length?p.children:[{id:'1',name:p.child1,icon:'elf-pink-girl'},{id:'2',name:p.child2,icon:'elf-green-boy'}])
   .filter(c=>c&&/^[1-6]$/.test(String(c.id))).slice(0,6).map(c=>({id:String(c.id),name:String(c.name||'Little elf').slice(0,50),icon:/^elf-[a-z-]+$/.test(c.icon)?c.icon:'elf-mint'}));
@@ -46,7 +60,7 @@ export async function handleKids(request,env,url,helpers){
    AND json_extract(data,'$.type') IN ('Toy creation awaiting approval','Toy creation delivered to Santa')
    ORDER BY updated_at DESC LIMIT 1`).bind(household,selected).first();
   const saved=await db.prepare('SELECT data FROM kid_preferences WHERE household_id=? AND child_id=?').bind(household,selected).first();
-  return json({children,selected,toyDelivery:deliveries?.status||'',scope:(await digest('kid-activity|'+household)).slice(0,32),letters:results.map(r=>({id:r.id,date:r.updated_at,text:r.reply.slice(0,650),unread:r.opened!==r.reply})),preferences:saved?JSON.parse(saved.data):{}});
+  return json({children,selected,familyExit,toyDelivery:deliveries?.status||'',scope:(await digest('kid-activity|'+household)).slice(0,32),letters:results.map(r=>({id:r.id,date:r.updated_at,text:r.reply.slice(0,650),unread:r.opened!==r.reply})),preferences:saved?JSON.parse(saved.data):{}});
  }
  if(path==='/api/kids/preferences'&&method==='POST'){
   const body=await bodyJSON(request);

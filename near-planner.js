@@ -84,7 +84,7 @@ window.christmasNearPlanner=function({root,app,modal,state,today,add,safe,open,n
  }
  function store(e,mode,attendance){
   const k=key(e), previous=lookup(k);
-  const draft={key:k,name:e.name,steps:e.description||'',category:'Local outings',art:'cocoa',age:e.minAge??0,duration:duration(e),prep:0,place:'Outing',supplies:[],local:clip(e)};
+  const draft={key:k,visibility:previous?.visibility||'family',name:e.name,steps:e.description||'',category:'Local outings',art:'cocoa',age:e.minAge??0,duration:duration(e),prep:0,place:'Outing',supplies:[],local:clip(e)};
   if(previous)Object.assign(previous,draft);else state.custom.push(draft);
   const it=upsert(k);
   if(mode==='schedule'){it.date=attendance?.date||e.date;if(attendance){it.attendance=attendance;it.prep=attendance.prep}}

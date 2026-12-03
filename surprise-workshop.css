@@ -1,0 +1,29 @@
+.sw-lock-surprises{border:0;border-radius:100px;padding:.55rem .9rem;min-height:44px;background:#f9e4e9;color:#8b1736;font-family:inherit;font-weight:750;font-size:.83rem;white-space:nowrap}
+.sw-entrance{width:min(100%,800px);margin:1rem auto;background:#fffcf5;border:1px solid #e9ded7;border-radius:26px;overflow:hidden;display:grid;grid-template-columns:.85fr 1fr;color:#183c32;box-shadow:0 12px 34px #17504413}
+.sw-entrance-art{position:relative;min-height:335px;background:linear-gradient(#174c3d40,#25544806),url('./peppermint-art/snowy-north-pole-landscape.webp') center/cover;display:grid;place-items:center}
+.sw-entrance-art img{position:absolute;inset:6% 0;margin:auto;height:88%;width:auto;max-width:88%;object-fit:contain;filter:drop-shadow(0 12px 14px #173b3528)}
+.sw-entrance-art:after{content:'';position:absolute;inset:auto 0 0;height:6px;background:repeating-linear-gradient(-55deg,#a31f41 0 11px,#fff5f3 11px 22px)}
+.sw-entrance-form{padding:clamp(1rem,3vw,2.35rem);align-content:center}
+.sw-entrance h1{margin:.2rem 0 .55rem;font-size:clamp(1.65rem,5vw,2.7rem);line-height:1.06;letter-spacing:-.028em}
+.sw-entrance p{margin:.5rem 0 .85rem;line-height:1.42}
+.sw-eyebrow{font-weight:850;color:#8b1736;font-size:.77rem;text-transform:uppercase;letter-spacing:.1em}
+.sw-entrance label,.sw-visibility{display:block;margin:.75rem 0;font-weight:720}
+.sw-entrance input[type=password]:not(.sw-pin-input){display:block;width:100%;max-width:23rem;height:46px;margin:.3rem 0;padding:.45rem;border:1px solid #9c9b90;border-radius:10px;background:white;font-size:1rem}
+.sw-pin{position:relative;width:min(100%,250px);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.4rem;margin:.4rem 0 .65rem}
+.sw-pin i{display:grid;place-content:center;min-height:48px;background:white;border:1px solid #a29c8c;border-radius:10px;color:#183c32;font-style:normal;font-size:1.35rem;pointer-events:none}
+.sw-pin input.sw-pin-input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:text;font-size:16px}
+.sw-pin:focus-within i{border-color:#286956}
+.sw-pin:focus-within i.sw-cursor{outline:2px solid #286956;outline-offset:2px}
+.sw-entrance .sw-form-error{color:#891d3d;font-weight:700}
+.sw-links{display:flex;gap:.6rem;flex-wrap:wrap;margin-top:.4rem;align-items:center}
+.sw-links button{min-height:44px}
+.sw-visibility select{font-size:16px;display:block;margin:.25rem 0;width:100%;min-height:44px}
+.sw-review{display:grid;gap:.5rem;margin:.6rem 0}
+.sw-review li{display:flex;justify-content:space-between;align-items:center;gap:.5rem;overflow-wrap:anywhere}
+#familyAccessPrompt{padding:0;border:0;background:transparent;border-radius:26px;width:min(94vw,800px);color:#183c32;max-height:88dvh}
+#familyAccessPrompt::backdrop{background:#142a26a1}
+#familyAccessPrompt .sw-entrance{margin:0}
+@media(max-width:650px){.sw-entrance{grid-template-columns:1fr;margin:.5rem 0}.sw-entrance-art{min-height:0;height:clamp(144px,25svh,202px)}.sw-lock-surprises{padding:.5rem .6rem;font-size:.74rem}}
+
+.sw-review small{display:block;margin-top:.2rem;color:#50655b}
+@media(max-width:420px){.sw-review li{align-items:flex-start;flex-direction:column;gap:.2rem}}

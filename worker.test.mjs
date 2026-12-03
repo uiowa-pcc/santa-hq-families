@@ -387,3 +387,124 @@ console.log('PASS: Team Profile preserves identity and finds, resumes via PIN, a
  console.log('PASS: private Moments, multi-photo posts, reactions, comments, cross-device PIN resume and undo-safe recap totals.');
  console.log('PASS: team photo feed posting and owner-only removal leave scores unchanged.');
 }
+
+{
+ const preserved=['users','households','memberships','records','public_lists','public_claims','hunts','hunt_players','kid_preferences','hunt_capture_clues','hunt_moments'];
+ const before=new Map(preserved.map(table=>[table,sql.prepare('SELECT * FROM '+table+' ORDER BY rowid').all()]));
+ sql.exec(readFileSync(path.join(root,'0010_family_access.sql'),'utf8'));
+ for(const [table,rows] of before)assert.deepEqual(sql.prepare('SELECT * FROM '+table+' ORDER BY rowid').all(),rows,table);
+ const familyID=a.data.family.id;
+ const original=sql.prepare("SELECT data FROM records WHERE household_id=? AND kind='profile' AND id='main'").get(familyID);
+ const profile=JSON.parse(original.data);
+ const fixture={
+  ...profile,grownupPin:'991233',budget1:98765,
+  traditions:[{id:'kept-private',name:'SENSITIVE tradition'},{id:'shared-tradition',name:'Cocoa night',visibility:'family'}],
+  holidayPlans:{secret:'SENSITIVE plan',todos:[{id:'ordinary',name:'Buy cocoa',visibility:'family'},{id:'surprise',name:'SENSITIVE task'}],
+   shoppingItems:[{id:'cocoa',name:'Cocoa',visibility:'family'},{id:'linked',name:'SENSITIVE related',visibility:'family',taskId:'surprise',taskKind:'todos'},{id:'elf',name:'SENSITIVE elf',source:'elf',visibility:'family'}],
+   editorial:{items:[{key:'elf-1',visibility:'family',note:'SENSITIVE elf plan'},{key:'legacy-kept-private',visibility:'family',note:'SENSITIVE tradition plan'},{key:'public-cocoa',visibility:'family'}],nearZip:'52240'}}
+ };
+ sql.prepare("UPDATE records SET data=? WHERE household_id=? AND kind='profile' AND id='main'").run(JSON.stringify(fixture),familyID);
+ const storedMedia='9ab12d99-5000-4000-a000-12a50385c583';
+ const enabled={...env,FAMILY_ACCESS_ENABLED:'1',SURPRISES_PEPPER:'isolated-test-surprises-pepper-at-least-32',MEDIA:{
+  get:async key=>key===familyID+'/mail/'+storedMedia?{body:'sample media bytes',size:18,range:{offset:0,length:6},httpMetadata:{contentType:'image/png'}}:null
+ }};
+ function jar(initial={}){return new Map(Object.entries(initial))}
+ async function accessApi(j,url,body,opts={}){
+  const headers=new Headers(opts.headers);
+  headers.set('Cookie',[...j].map(([key,value])=>key+'='+value).join('; '));
+  headers.set('CF-Connecting-IP',opts.ip||'203.0.113.77');
+  if(body!==undefined){headers.set('Origin',opts.origin||BASE);headers.set('Content-Type','application/json')}
+  const res=await worker.fetch(new Request(BASE+url,{method:body===undefined?'GET':'POST',headers,body:body===undefined?undefined:JSON.stringify(body)}),enabled);
+  for(const cookie of res.headers.getSetCookie()){
+   const pair=cookie.split(';')[0], split=pair.indexOf('='), key=pair.slice(0,split), value=pair.slice(split+1);
+   if(value)j.set(key,value);else j.delete(key)
+  }
+  const data=await res.json().catch(()=>null);
+  return {status:res.status,data,headers:res.headers};
+ }
+ const legacyLogin=await api('/api/auth/login',{email:'a@example.org',password:'very-secure-strong-password'});
+ assert.equal(legacyLogin.status,200);
+ const device=jar({'__Host-santa_session':legacyLogin.token});
+ const hit=(url,body,options)=>accessApi(device,url,body,options);
+ assert.equal((await hit('/api/private/state')).status,401);
+ assert.equal((await hit('/api/auth/me')).data.authorize,true);
+ assert.equal((await hit('/api/access/authorize',{}, {origin:'https://elsewhere.test'})).status,403);
+ assert.equal((await hit('/api/access/authorize',{})).status,200);
+ assert(!device.has('__Host-santa_session'));
+ const state=await hit('/api/private/state');
+ assert.equal(state.headers.get('Cache-Control'),'no-store');
+ const locked=JSON.stringify(state.data);
+ for(const secret of ['SENSITIVE','98765','991233','Alpha Secret','grownupPin','budget1'])assert(!locked.includes(secret),secret);
+ assert.deepEqual(state.data.records[0].data.holidayPlans.shoppingItems.map(x=>x.id),['cocoa']);
+ assert.equal((await hit('/api/private/media/9ab12d99-5000-4000-a000-12a50385c583',undefined,{headers:{Range:'bytes=0-5'}})).status,403);
+ assert.equal((await hit('/api/family/list')).status,403);
+ const originalGuide=await api('/api/public/list?share='+p.data.shareId);
+ assert.deepEqual((await accessApi(jar(),'/api/public/list?share='+p.data.shareId)).data,originalGuide.data);
+ const activeHunt=sql.prepare('SELECT id FROM hunts WHERE expires_at>? ORDER BY created_at DESC LIMIT 1').get(Date.now());
+ if(activeHunt)assert.equal((await accessApi(jar(),'/api/hunts/'+activeHunt.id)).status,200);
+ assert.equal((await hit('/api/auth/invite',{})).status,403);
+ assert.equal((await hit('/api/access/pin',{pin:'0842'})).status,403);
+ assert.equal((await hit('/api/access/settings',{minutes:30})).status,403);
+ assert.equal((await hit('/api/private/write',{kind:'gift',id:'a',data:{name:'No'}})).status,403);
+ const edit=structuredClone(state.data.records[0].data);
+ edit.holidayPlans.shoppingItems[0].done=true;
+ edit.holidayPlans.todos.push({id:'new-task',name:'Pick a movie',visibility:'family'});
+ edit.holidayPlans.shoppingItems.push({id:'new-supply',name:'Popcorn',visibility:'family',taskId:'new-task',taskKind:'todos'});
+ const editResult=await hit('/api/private/write',{kind:'profile',id:'main',data:edit,revision:state.data.revision});
+ assert.equal(editResult.status,200,JSON.stringify(editResult.data));
+ assert.equal((await hit('/api/private/write',{kind:'profile',id:'main',data:edit,revision:state.data.revision})).status,409);
+ const dataAfter=JSON.parse(sql.prepare("SELECT data FROM records WHERE household_id=? AND kind='profile' AND id='main'").get(familyID).data);
+ assert.equal(dataAfter.budget1,98765);
+ assert.equal(dataAfter.holidayPlans.shoppingItems[1].name,'SENSITIVE related');
+ assert.equal(dataAfter.holidayPlans.shoppingItems.find(x=>x.id==='cocoa').done,true);
+ assert.equal((await hit('/api/access/verify',{password:'bogus'})).status,403);
+ assert.equal((await hit('/api/access/verify',{password:'very-secure-strong-password'})).status,200);
+ assert.equal((await hit('/api/access/pin',{pin:'0842'})).status,200);
+ const dbPin=sql.prepare('SELECT * FROM surprise_pins WHERE household_id=?').get(familyID);
+ assert.match(dbPin.verifier,/^[a-f0-9]{64}$/);assert.notEqual(dbPin.verifier,'0842');
+ assert.equal((await hit('/api/access/settings',{minutes:30})).status,200);
+ assert.equal((await hit('/api/access/status')).data.idleMinutes,30);
+ const recoveryGift={kind:'gift',id:'pending-offline-gift',data:{name:'Recovered on this device'},recoveryUpdatedAt:null};
+ assert.equal((await hit('/api/private/write',recoveryGift)).status,200);
+ assert.equal((await hit('/api/private/write',{...recoveryGift,data:{name:'Stale retry'}})).status,409);
+ const savedRecovery=sql.prepare("SELECT data,updated_at FROM records WHERE household_id=? AND kind='gift' AND id=?").get(familyID,recoveryGift.id);
+ assert.equal(JSON.parse(savedRecovery.data).name,'Recovered on this device');
+ assert.equal((await hit('/api/private/write',{...recoveryGift,recoveryUpdatedAt:savedRecovery.updated_at-1})).status,409);
+ assert.equal((await hit('/api/private/write',{...recoveryGift,recoveryUpdatedAt:savedRecovery.updated_at,data:{name:'Reviewed offline edit'}})).status,200);
+ const open=await hit('/api/private/state');
+ assert.equal((await hit('/api/private/media/'+storedMedia,undefined,{headers:{Range:'bytes=0-5'}})).status,206);
+ assert.equal((await hit('/api/family/list')).data.shareId,p.data.shareId);
+ assert(JSON.stringify(open.data).includes('SENSITIVE'));
+ assert(!JSON.stringify(open.data).includes('991233'));
+ const publishState=structuredClone(open.data.records.find(x=>x.kind==='profile').data);
+ publishState.traditions.find(x=>x.id==='kept-private').visibility='family';
+ assert.equal((await hit('/api/private/write',{kind:'profile',id:'main',data:publishState,revision:open.data.revision})).status,200);
+ const oldGrant=new Map(device);
+ assert.equal((await hit('/api/kids/enter',{})).status,200);
+ assert.equal((await hit('/api/private/state')).status,401);
+ const kidsView=await hit('/api/kids/view');
+ assert.equal(kidsView.data.familyExit,true);
+ assert(!JSON.stringify(kidsView.data).includes('SENSITIVE'));
+ assert.equal((await hit('/api/kids/exit',{})).status,200);
+ const afterExit=await hit('/api/private/state');
+ assert.equal(afterExit.data.access.unlocked,false);
+ assert(!JSON.stringify(afterExit.data).includes('SENSITIVE related'));
+ assert.equal((await accessApi(oldGrant,'/api/access/status')).data.unlocked,false);
+ const second=jar();
+ assert.equal((await accessApi(second,'/api/auth/login',{email:'a@example.org',password:'very-secure-strong-password'})).status,200);
+ assert.equal((await accessApi(second,'/api/access/unlock',{pin:'0842'})).status,200);
+ assert.equal((await accessApi(second,'/api/auth/invite',{})).status,403);
+ assert.equal((await accessApi(second,'/api/private/write',{kind:'gift',id:'both-households-same-id',deleted:true})).status,403);
+ assert.equal((await accessApi(second,'/api/hunts/mine')).status,200);
+ assert.equal((await hit('/api/access/unlock',{pin:'0842'})).status,200);
+ assert.equal((await hit('/api/access/lock',{})).status,200);
+ assert.equal((await accessApi(second,'/api/access/status')).data.unlocked,true);
+ assert.equal((await hit('/api/access/verify',{password:'very-secure-strong-password'})).status,200);
+ assert.equal((await hit('/api/access/pin',{pin:'3399'})).status,200);
+ assert.equal((await accessApi(second,'/api/access/status')).data.unlocked,false);
+ const guesses=await Promise.all(Array.from({length:8},()=>accessApi(second,'/api/access/unlock',{pin:'0000'})));
+ assert(guesses.filter(g=>g.status===429).length>=3);
+ sql.prepare("UPDATE surprise_unlocks SET expires_at=?").run(Date.now()-1);
+ assert.equal((await hit('/api/access/activity',{})).status,403);
+ console.log('PASS: additive family migration, server scopes, nested plan and supply projections, origin, media, PIN enrollment and concurrent throttle, two devices, relock, child exit, adult verification and stale writes.');
+}
