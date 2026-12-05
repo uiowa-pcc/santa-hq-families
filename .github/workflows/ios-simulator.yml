@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   simulator:
-    if: github.ref_name == 'ios-testflight-readiness'
+    if: github.ref_name == 'ios-testflight-readiness' && vars.SANTA_HQ_IOS_CI == 'enabled'
     runs-on: macos-26
     timeout-minutes: 20
     steps:

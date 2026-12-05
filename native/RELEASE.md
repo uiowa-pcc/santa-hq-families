@@ -8,7 +8,7 @@ The preceding rollback target is Worker version `1b460f34` from commit `95d2f358
 
 ## Release sequence
 
-1. Compile the unsigned simulator app from the isolated iOS branch. Before pushing, confirm that Cloudflare excludes the branch from builds and that the GitHub Actions account has included macOS minutes with spending blocked. The branch-filtered workflow runs on push. GitHub only offers manual dispatch for workflows present on the default branch.
+1. Compile the unsigned simulator app from the isolated iOS branch. The macOS job is gated by the repository Actions variable `SANTA_HQ_IOS_CI=enabled`. Enable it only after verifying included macOS capacity and blocking paid usage. A subsequent branch push that touches native code or the workflow triggers the build. Review the Cloudflare preview settings separately and keep native testing on fictional D1/R2 data.
 2. Connect the full bundled interface to a protected Cloudflare test environment with separate D1, R2 and fictional accounts. Then validate the authentication and sync contract below. Keep the production website and its service worker independent of the native package.
 3. Register the final bundle identifier and app record, sign a Release archive and upload through App Store Connect. `com.santahq.families` is provisional. Restrict the first TestFlight group to authorized App Store Connect users and use fictional data. Wider external TestFlight distribution has a separate Apple beta review path.
 4. Clear the public distribution gates, validate the complete build on a physical iPhone and prepare App Review. Do not submit a printable-hunt shell as the full Santa HQ app.
@@ -27,6 +27,12 @@ The preceding rollback target is Worker version `1b460f34` from commit `95d2f358
 | Native value | Deliver working native capture, reliable offline play and uploads, verified link handling and system print/share integration around the full Santa HQ experience. Review with Apple guideline 4.2 in mind. |
 
 On a physical iPhone, test account resumption, PIN relock and browser Back, photo picker return, rear camera, denied permissions, interrupted upload and retry, child voice permission, family switching, tracker handoff, shared links, airplane-mode use, print preview and readable text at large accessibility sizes. Verify against fictional D1/R2 data before real account access.
+
+## TestFlight acceptance
+
+The simulator build is a compile check for the current offline printable-hunt prototype. The first internal TestFlight build should include the full approved web experience. Use the protected staging backend and a fictional household to verify sign-in and device restart, server-enforced PIN relock, shared links, photo picking and capture, microphone consent and interruptions, and retrying an interrupted upload. Confirm that a signed-out or child session cannot open grown-up records or media. On device, also validate app switching, VoiceOver, offline state, and native printing.
+
+Track the first signed archive separately from public submission. Create the App Store Connect app record only after the account holder confirms the seller and bundle identifier. Verify the SDK used by the archive against Apple's current upload requirement. Use an internal group for the first build. An external group requires TestFlight review and review credentials.
 
 ## Public distribution gates
 
