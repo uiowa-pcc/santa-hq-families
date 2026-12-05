@@ -1,5 +1,9 @@
 # Santa HQ for iPhone
 
+## Approved web baseline
+
+Production commit `95d2f358f5ed3cadcdcebcc7542bab07bfc57216` (December 5, 2026) includes the usability release and the server-side guard for asynchronous gift metadata. Physical iPhone Home Screen and VoiceOver checks passed on the protected preview. The public release assets were verified after rollout. Previous production Worker version `128bb3a1` remains the rollback reference. Native work stays on this branch.
+
 ## Release sequence
 
 1. Compile the unsigned simulator app from the isolated iOS branch. Before pushing, confirm that Cloudflare excludes the branch from builds and that the GitHub Actions account has included macOS minutes with spending blocked. The branch-filtered workflow runs on push. GitHub only offers manual dispatch for workflows present on the default branch.
