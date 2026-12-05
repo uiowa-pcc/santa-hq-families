@@ -2,7 +2,9 @@
 
 ## Approved web baseline
 
-Production commit `95d2f358f5ed3cadcdcebcc7542bab07bfc57216` (December 5, 2026) includes the usability release and the server-side guard for asynchronous gift metadata. Physical iPhone Home Screen and VoiceOver checks passed on the protected preview. The public release assets were verified after rollout. Previous production Worker version `128bb3a1` remains the rollback reference. Native work stays on this branch.
+The feature-complete web baseline is production commit `5a82a17a878f2f4e9e004746fb2875ec470b7e99` (December 5, 2026), deployed as Cloudflare Worker version `683f4202`. It includes the six Tradition Planners and the final quantity and completion wording. The physical iPhone Home Screen upgrade, VoiceOver with offline sync, and locked privacy checks passed on the protected preview. Production smoke checks verified the released assets and denial of unauthenticated access to family state and private Memory Book media.
+
+The preceding rollback target is Worker version `1b460f34` from commit `95d2f358f5ed3cadcdcebcc7542bab07bfc57216`. Roll back Worker traffic through Cloudflare Deployments while retaining existing D1 and R2 data. Native development stays on this branch.
 
 ## Release sequence
 
