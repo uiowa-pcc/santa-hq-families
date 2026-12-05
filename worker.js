@@ -966,13 +966,12 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
     if(!invitation){
       calls.push(db.prepare('INSERT INTO households(id,name,created_at) VALUES(?,?,?)').bind(houseId,familyName,now));
       calls.push(db.prepare("INSERT INTO memberships(user_id,household_id,role) VALUES(?,?,'owner')").bind(userId,houseId));
-      const defaults=[{id:'1',name:'Child 1',icon:'star',budget:250},{id:'2',name:'Child 2',icon:'heart',budget:250}];
       const allowedIcons=['star','heart','flower','moon','sparkle','snow','elf-purple-girl','elf-pink-girl','elf-red-girl','elf-lilac-girl','elf-green-boy','elf-blue-boy','elf-teal-boy','elf-navy-boy','elf-gold','elf-mint','elf-coral','elf-classic'] ;
       const submitted=Array.isArray(b.children)?b.children:null;
       const chosen=submitted||[{id:'1',name:b.child1||'Child 1',budget:b.budget1??250,icon:'star'},{id:'2',name:b.child2||'Child 2',budget:b.budget2??250,icon:'heart'}];
-      if(chosen.length<1||chosen.length>6||chosen.some((c,i)=>!c||String(c.id)!==String(i+1)||typeof c.name!=='string'||!c.name.trim()||c.name.length>50||!allowedIcons.includes(c.icon)||!Number.isFinite(Number(c.budget))||Number(c.budget)<0||Number(c.budget)>1000000))return error('Enter 1–6 children with names, icons and valid budgets.');
+      if((!chosen.length&&b.deferSurprisesSetup!==true)||chosen.length>6||chosen.some((c,i)=>!c||String(c.id)!==String(i+1)||typeof c.name!=='string'||!c.name.trim()||c.name.length>50||!allowedIcons.includes(c.icon)||!Number.isFinite(Number(c.budget))||Number(c.budget)<0||Number(c.budget)>1000000))return error('Enter up to six children with names, icons and valid budgets.');
       const children=chosen.map(c=>({id:String(c.id),name:c.name.trim().slice(0,50),icon:c.icon,budget:Number(c.budget)}));
-      const p={familyName,child1:children[0]?.name||'Child 1',child2:children[1]?.name||'Child 2',budget1:children[0]?.budget||0,budget2:children[1]?.budget||0,children,traditions:[]};
+      const p={familyName,child1:children.length?(children[0]?.name||'Child 1'):'',child2:children.length?(children[1]?.name||'Child 2'):'',budget1:children[0]?.budget||0,budget2:children[1]?.budget||0,children,traditions:[]};
       calls.push(db.prepare("INSERT INTO records(household_id,kind,id,data,deleted,updated_at) VALUES(?,'profile','main',?,0,?)").bind(houseId,JSON.stringify(p),now));
     } else calls.push(db.prepare("INSERT INTO memberships(user_id,household_id,role) VALUES(?,?,'parent')").bind(userId,houseId));
     try{await db.batch(calls)}catch(e){if(/UNIQUE/i.test(String(e)))return error('Account already exists.',409);throw e}
@@ -986,7 +985,7 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
     if(accessEnabled){
       const headers=new Headers({'Set-Cookie':expireCookie});
       await issueFamilyDevice(db,newUser,headers,accessHelpers,device);
-      return json({ok:true,...await describe(newUser,{enabled:true,pinSet:false,offerSetup:!invitation,idleMinutes:15})},201,headers);
+      return json({ok:true,...await describe(newUser,{enabled:true,pinSet:false,offerSetup:!invitation&&b.deferSurprisesSetup!==true,idleMinutes:15})},201,headers);
     }
     return json({ok:true,...await who(db,newUser)},201,{'Set-Cookie':cookie(token)});
   }
@@ -1463,6 +1462,25 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
     });
     const revision=accessEnabled?await digest(JSON.stringify(records.find(row=>row.kind==='profile')?.data||{})):null;
     return json(accessEnabled?{records,access:grant,revision}:{records});
+  }
+  if(path==='/api/private/gift-metadata'&&method==='POST'){
+    const {id:giftId,expected,title,image}=await bodyJSON(request);
+    if(typeof giftId!=='string'||!giftId||giftId.length>160||!expected||typeof expected!=='object'||Array.isArray(expected))return error('Invalid gift preview.');
+    const snapshot=JSON.stringify(expected);
+    if(snapshot.length>740000)return error('Invalid gift preview.');
+    const existing=await db.prepare("SELECT data FROM records WHERE household_id=? AND kind='gift' AND id=? AND deleted=0").bind(family,giftId).first();
+    if(!existing||existing.data!==snapshot)return error('The gift changed while the preview was loading.',409);
+    const updated={...JSON.parse(existing.data)};
+    const name=typeof title==='string'?title.trim().slice(0,160):'';
+    if(name&&typeof updated.name==='string'&&updated.name.startsWith('Gift idea from '))updated.name=name;
+    if(typeof image==='string'&&image.length<=2048&&!updated.image&&!updated.illustration){
+      try{const url=new URL(image);if(['http:','https:'].includes(url.protocol)&&!url.username&&!url.password)updated.image=url.href}catch{}
+    }
+    updated.updatedAt=new Date().toISOString();
+    const result=await db.prepare("UPDATE records SET data=?,updated_at=? WHERE household_id=? AND kind='gift' AND id=? AND deleted=0 AND data=?")
+      .bind(JSON.stringify(updated),Date.now(),family,giftId,existing.data).run();
+    if(!result.meta.changes)return error('The gift changed while the preview was loading.',409);
+    return json({ok:true,gift:updated});
   }
   if(path==='/api/private/write'&&method==='POST'){
     const b=await bodyJSON(request),kind=String(b.kind||''),recordId=String(b.id||'');

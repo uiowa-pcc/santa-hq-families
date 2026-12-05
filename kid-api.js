@@ -45,10 +45,12 @@ export async function handleKids(request,env,url,helpers){
   return json({ok:true},200,headers);
  }
  const p=await profile(db,household);
- const children=(Array.isArray(p.children)&&p.children.length?p.children:[{id:'1',name:p.child1,icon:'elf-pink-girl'},{id:'2',name:p.child2,icon:'elf-green-boy'}])
+ const noProfiles=Array.isArray(p.children)&&!p.children.length&&p.child1===''&&p.child2==='';
+ const children=(noProfiles?[]:Array.isArray(p.children)&&p.children.length?p.children:[{id:'1',name:p.child1,icon:'elf-pink-girl'},{id:'2',name:p.child2,icon:'elf-green-boy'}])
   .filter(c=>c&&/^[1-6]$/.test(String(c.id))).slice(0,6).map(c=>({id:String(c.id),name:String(c.name||'Little elf').slice(0,50),icon:/^elf-[a-z-]+$/.test(c.icon)?c.icon:'elf-mint'}));
  const hasChild=value=>children.some(c=>c.id===value);
  if(path==='/api/kids/view'&&method==='GET'){
+  if(noProfiles&&!url.searchParams.has('child'))return json({children:[],selected:'',familyExit,letters:[],preferences:{}});
   const selected=url.searchParams.get('child')||children[0]?.id;
   if(!hasChild(selected))return error('Choose a traveler.',400);
   const {results=[]}=await db.prepare(`SELECT r.id,r.updated_at,json_extract(r.data,'$.reply') AS reply, o.reply AS opened

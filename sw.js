@@ -1,5 +1,5 @@
 /* Santa HQ family edition. Never cache account, gift, invitation, or claim API responses. */
-const CACHE='santa-hq-v144-hunt-print';
+const CACHE='santa-hq-v145-usability';
 const CORE=['./','./index.html','./parent-finish.css','./santa-hq-design.css','./santa-hq-details.css','./gift-studio.css','./hunt-stickers.css','./hunt-village.css','./christmas-planner.css','./item-thumbnails.js','./santa-home.webp','./family-sync.js','./family-hq.js','./family-guide-data.js','./family-guide-view.js','./family-guide.css','./family.html','./hunt.html','./hunt.js','./hunt-photos.webp','./elf-avatars.webp','./kid-santa-new.webp'];
 CORE.push('./surprise-workshop.css','./hunt-capture.css?v=capture-polish-1','./hunt-capture-drafts.js','./hybrid-home.css','./hybrid-home.js','./village-art/landscape.webp','./hunt-village.css?v=20261202-village-polish','./christmas-plans.js','./christmas-plans.css','./near-planner.js','./hunt-moments.js?v=capture-polish-1','./hunt-moments.css?v=capture-polish-1','./hunt.js?v=capture-polish-1','./hunt-print.js?v=20261201-category-order','./hunt-print.html');
 CORE.push('./kids.html','./kid-village.js','./kid-village.css','./kid-playsets.js','./kid-tracker.js','./kid-tracker.css','./north-pole-adventure.js','./guide-fonts/outfit-latin-wght-normal.woff2');

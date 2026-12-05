@@ -69,3 +69,4 @@ dialog a{color:#922344}
 .near-suggestion{display:flex;gap:9px;align-items:start;margin:.4rem 0}.near-suggestion p{margin:.25rem 0}.near-alternative{margin-top:.55rem}.near-alternative summary{cursor:pointer;color:#355b4f}
 .modal-head{position:sticky;top:-18px;z-index:1;background:var(--paper);padding:5px 0}.mini-plan small{display:block;font-weight:400}
 @media(max-width:510px){.near-section{padding-inline:0}.near-grid{gap:7px}.near-location{gap:4px}.suggestion{padding:8px 0}.suggestion .suggested-image{width:48px;height:48px}}
+.planner-shell .planner-elf-shortcut {min-height:44px;margin:4px 0 8px;background:#f8e5e9;color:#622036;border-color:#d8b5c0}

@@ -7,14 +7,8 @@ let reviewOpen=false, access=null, revision=null, privacyEpoch=0, lockPending=fa
 const G=document.getElementById('familyGate');
 const LOCAL_PREFIX='santa_hq_multi_queue_';
 const profileFields=['familyName','child1','child2','budget1','budget2','children','grownupPin','traditions','holidayPlans'];
-const FAMILY_ICONS={star:'★',heart:'♥',flower:'✿',moon:'☾',sparkle:'✦',snow:'❄'};
-const FAMILY_COLORS={star:'#7657c5',heart:'#c44f86',flower:'#bb759c',moon:'#586ab2',sparkle:'#ad823a',snow:'#487baf'};
-const FAMILY_ELVES={'elf-purple-girl':'Purple girl elf','elf-pink-girl':'Pink girl elf','elf-red-girl':'Red girl elf','elf-lilac-girl':'Lilac girl elf','elf-green-boy':'Green boy elf','elf-blue-boy':'Blue boy elf','elf-teal-boy':'Teal boy elf','elf-navy-boy':'Navy boy elf','elf-gold':'Golden elf','elf-mint':'Mint elf','elf-coral':'Coral elf','elf-classic':'Classic elf'};
-
-let childDraft=[{id:'1',name:'',budget:250,icon:'elf-purple-girl'},{id:'2',name:'',budget:250,icon:'elf-pink-girl'}];
-function childCountButtons(){return `<fieldset class="fa-count"><legend>How many children?</legend><div class="fa-count-buttons">${[1,2,3,4,5,6].map(n=>`<button type="button" data-child-count="${n}" class="${childDraft.length===n?'active':''}" aria-pressed="${childDraft.length===n}">${n}</button>`).join('')}</div></fieldset>`}
-function childDraftHTML(){return `<div class="fa-signup-children">${childDraft.map((kid,i)=>`<fieldset class="fa-signup-child"><legend>Child ${i+1}</legend><div class="fa-half"><label>Name<input name="newChildName${kid.id}" required maxlength="50" value="${E(kid.name)}" placeholder="Child’s name"></label><label>Gift budget ($)<input name="newChildBudget${kid.id}" type="number" min="0" step=".01" value="${Number(kid.budget)||0}"></label></div><div class="fa-signup-icons" role="radiogroup" aria-label="Choose an elf for child ${i+1}">${Object.entries(FAMILY_ELVES).map(([id,label])=>`<label title="${label}"><input type="radio" name="newChildIcon${kid.id}" aria-label="${label}" value="${id}" ${kid.icon===id?'checked':''}><span class="elf-avatar" data-elf="${id}" aria-hidden="true"></span></label>`).join('')}</div></fieldset>`).join('')}</div>`}
-function captureDraft(){const parent=G.querySelector('#familyChildrenNew');if(!parent)return;for(const kid of childDraft){kid.name=parent.querySelector(`[name="newChildName${kid.id}"]`)?.value||kid.name;kid.budget=parent.querySelector(`[name="newChildBudget${kid.id}"]`)?.value||0;kid.icon=parent.querySelector(`[name="newChildIcon${kid.id}"]:checked`)?.value||kid.icon;}}
+const startingViews={gifts:'gifts',plans:'traditions',shopping:'shopping',home:'dashboard'};
+const startingChoiceKey='santa-hq-starting-choice';
 
 function qKey(){return LOCAL_PREFIX+(ui.family?.id||'guest')}
 function saveQueue(){if(ui.family&&!access)localStorage.setItem(qKey(),JSON.stringify(ui.queue))}
@@ -40,7 +34,7 @@ function gate(){
     title=signing?'Welcome back!':'Make Christmas magic.';
     lede=invite?'You have been invited to plan Christmas together. Sign in or create your account to join this family.':'One beautiful planner for gifts, stockings, traditions and all the little moments.';
     fields=`<form id="familyAuthForm" class="fa-form">
-      ${!signing&&!invite?`<label>Family name<input name="familyName" required maxlength="70" placeholder="e.g. The Smiths’ North Pole"></label><div id="familyChildrenNew">${childCountButtons()}${childDraftHTML()}</div>`:''}
+      ${!signing&&!invite?`<label>Family name (optional)<input name="familyName" maxlength="70" placeholder="Our North Pole"></label><label>Where would you like to start? (optional)<select name="startingView"><option value="">Choose later</option><option value="gifts">Organize gifts</option><option value="plans">Plan Christmas fun</option><option value="shopping">Start a shopping list</option><option value="home">Explore with my family</option></select></label>`:''}
       <label>Email address<input name="email" type="email" autocomplete="email" required placeholder="you@example.com" value="${E(ui.pendingEmail)}"></label>
       <label>Password<input name="password" type="password" autocomplete="${signing?'current-password':'new-password'}" required minlength="${signing?1:12}" placeholder="${signing?'Your password':'At least 12 characters'}"></label>
       ${!signing?`<p class="fa-help">Use a unique password of at least 12 characters. ${E(emailNote)}</p>`:''}
@@ -190,11 +184,18 @@ putMail=async m=>{if(!access)await rawPutMail(m);enqueue('mail',m.id,m)};
 saveSettingsLocal=function(){if(!access)rawSaveSettings();enqueue('profile','main',Object.fromEntries(profileFields.map(k=>[k,settings[k]])))};
 function adapter(){return {
   putGift:async g=>{enqueue('gift',g.id,g);return true},deleteGift:async id=>{enqueue('gift',id,null,true);return true},
+  enrichGift:async (gift,title,image,allowed)=>{
+    if(!ui.connected||!allowed())return;
+    await flush();
+    if(ui.queue['gift:'+gift.id]||!allowed()||appState.editingId===gift.id||JSON.stringify(appState.gifts.find(item=>item.id===gift.id))!==JSON.stringify(gift))return;
+    const result=await api('/api/private/gift-metadata',{id:gift.id,expected:gift,title,image});
+    return result.gift;
+  },
   putMail:async m=>{enqueue('mail',m.id,m);return true},
   putProfile:async p=>{enqueue('profile','main',{...Object.fromEntries(profileFields.map(k=>[k,settings[k]])),...p});return true},
   getAllGiftIds:async()=>{const r=await api('/api/private/state');return r.records.filter(x=>x.kind==='gift'&&!x.deleted).map(x=>x.id)}
 }}
-async function activate(data){
+async function activate(data,startingView){
   // This part is intentionally family-scoped: a second family using the same browser cannot read the first family's IndexedDB.
   if(db)db.close();
   ui.user=data.user;ui.family=data.family;ui.connected=false;ui.signature='';window.SANTA_FAMILY_ID=data.family.id;
@@ -209,13 +210,15 @@ async function activate(data){
   if(access){if(!await prepareDeviceStorage()){ui.connected=false;return}await syncFamilyAccess(true);if(!profileOnServer)throw Error('Reconnect to verify family access on this device.')}else{const r=await api('/api/private/state');await applyRemote(r.records);}
   ui.started=true;window.dispatchEvent(new CustomEvent('santa-family-changed',{detail:{familyId:data.family.id}}));document.body.classList.add('family-authenticated');G.hidden=true;render();updateStatus();
   if(countQueue())schedule();
-  if(data.access?.offerSetup){showWorkshop('setup');return}
   if(access&&ui.invite){showWorkshop('invite');return}
   if(ui.invite){
     // An existing signed-in account can use a friend's invitation to join their house.
     if(confirm('Join the family that invited you? Your current household data will stay separate.')){
       try{const joined=await api('/api/auth/accept',{invite:ui.invite});ui.invite='';history.replaceState({},'',location.pathname);await activate(joined);return}catch(e){showToast(e.message)}
     }
+  }
+  if(!ui.invite&&!initialView&&!location.hash&&Object.hasOwn(startingViews,startingView)){
+    navigate(startingViews[startingView]);
   }
   ui.invite='';history.replaceState({},'',location.pathname+location.hash);
   openPendingSharedGift();
@@ -510,7 +513,6 @@ async function signout(){
   access=null;revision=null;profileOnServer=null;lockPending=false;document.getElementById('swLockSurprises')?.remove();
   G.dataset.mode='signin';gate();
 }
-G.addEventListener('click',e=>{const btn=e.target.closest('[data-child-count]');if(!btn)return;captureDraft();const count=Number(btn.dataset.childCount);if(!Number.isInteger(count)||count<1||count>6)return;let source=childDraft.slice(0,count);while(source.length<count){const id=String(source.length+1);const icons=Object.keys(FAMILY_ELVES);source.push({id,name:'',budget:250,icon:icons[source.length%icons.length]});}childDraft=source;const block=G.querySelector('#familyChildrenNew');if(block){block.innerHTML=childCountButtons()+childDraftHTML();}});
 G.addEventListener('submit',async e=>{
   const form=e.target,id=form.id;
   if(!['familyAuthForm','familyForgotForm','familyResetForm','familyRecoveryForm','familyResendForm'].includes(id))return;
@@ -519,14 +521,25 @@ G.addEventListener('submit',async e=>{
   try{
     if(id==='familyAuthForm'){
       const signing=G.dataset.mode==='signin';ui.pendingEmail=String(values.email||'');
-      const payload={...values,...(ui.invite?{invite:ui.invite}:{})};
-      if(!signing&&!ui.invite){captureDraft();payload.children=childDraft.map(c=>({id:String(c.id),name:String(c.name||'').trim(),icon:c.icon,budget:Number(c.budget)||0}));
-       if(payload.children.some(c=>!c.name)){feedback('Enter a name for each child.');return;}}
-
+      const {startingView,...credentials}=values;
+      const isNewFamily=!signing&&!ui.invite;
+      const payload={...credentials,...(ui.invite?{invite:ui.invite}:{}),...(isNewFamily?{children:[]}:{}),...(!signing?{deferSurprisesSetup:true}:{})};
       const result=await api(signing?'/api/auth/login':'/api/auth/register',payload);
+      if(isNewFamily&&Object.hasOwn(startingViews,startingView)){
+        try{sessionStorage.setItem(startingChoiceKey,JSON.stringify({email:ui.pendingEmail.trim().toLowerCase(),view:startingView}));}catch{}
+      }
       if(result.verificationPending){ui.invite='';ui.pendingEmail=result.email;G.dataset.mode='pending';gate();return;}
+      let nextView='';
+      if(!ui.invite){
+        try{
+          const next=JSON.parse(sessionStorage.getItem(startingChoiceKey)||'null');
+          if(next?.email===ui.pendingEmail.trim().toLowerCase()){
+            nextView=next.view;sessionStorage.removeItem(startingChoiceKey);
+          }
+        }catch{}
+      }
       if(!signing&&ui.invite)ui.invite='';
-      await activate(result);return;
+      await activate(result,nextView);return;
     }
     if(id==='familyForgotForm'){ui.pendingEmail=values.email;await api('/api/auth/forgot',{email:values.email});G.dataset.mode='sent';gate();return;}
     if(id==='familyResendForm'){ui.pendingEmail=values.email;await api('/api/auth/verify-request',{email:values.email});showToast('If the account exists, a verification link will be sent.');return;}
@@ -590,6 +603,10 @@ window.addEventListener('storage',event=>{
 async function switchToKids(){
  if(enteringKids)return;
  if(!ui.connected){showToast('A grown-up must sign in first.');return}
+ if(!childIds().length){
+  modalOpen('Who’s visiting the North Pole?','<p>Add a child profile so Santa HQ can keep their letters and creations together.</p>','<button type="button" class="secondary" data-action="close">Later</button><button type="button" class="primary" data-action="village-settings">Set up a child profile</button>');
+  return;
+ }
  enteringKids=true;
  try{
   await flush();

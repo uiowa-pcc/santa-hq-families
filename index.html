@@ -1769,13 +1769,15 @@ const CHILD_ICONS={star:{symbol:'★',label:'Star',color:'#7657c5',tint:'#f0eaff
 const ELF_ICONS={'elf-purple-girl':'Purple girl elf','elf-pink-girl':'Pink girl elf','elf-red-girl':'Red girl elf','elf-lilac-girl':'Lilac girl elf','elf-green-boy':'Green boy elf','elf-blue-boy':'Blue boy elf','elf-teal-boy':'Teal boy elf','elf-navy-boy':'Navy boy elf','elf-gold':'Golden elf','elf-mint':'Mint elf','elf-coral':'Coral elf','elf-classic':'Classic elf'};
 const CHILD_ICON_NAMES=[...Object.keys(ELF_ICONS),...Object.keys(CHILD_ICONS)];
 function configuredChildren(){
+ // An explicitly empty new profile is different from a legacy profile with two child fields.
+ if(Array.isArray(settings.children)&&!settings.children.length&&settings.child1===''&&settings.child2==='')return [];
  const raw=Array.isArray(settings.children)&&settings.children.length?settings.children:null;
  if(!raw)return [{id:'1',name:String(settings.child1||'Child 1'),icon:'star',budget:cents(settings.budget1)},{id:'2',name:String(settings.child2||'Child 2'),icon:'heart',budget:cents(settings.budget2)}];
  const ids=new Set();return raw.filter(x=>x&&/^([1-6])$/.test(String(x.id))&&!ids.has(String(x.id))&&ids.add(String(x.id))).slice(0,6).map((c,i)=>({...c,id:String(c.id),name:String(c.name||'Child '+(i+1)).slice(0,50),icon:(CHILD_ICONS[c.icon]||ELF_ICONS[c.icon])?c.icon:CHILD_ICON_NAMES[i%CHILD_ICON_NAMES.length],budget:cents(c.budget),interests:String(c.interests||'').slice(0,350),favorites:String(c.favorites||'').slice(0,350),favoriteColors:String(c.favoriteColors||'').slice(0,120),favoriteCharacters:String(c.favoriteCharacters||'').slice(0,120),favoriteActivities:String(c.favoriteActivities||'').slice(0,120),favoriteThings:String(c.favoriteThings||'').slice(0,120),giftAvoid:String(c.giftAvoid||'').slice(0,160),giftExperiences:String(c.giftExperiences||'').slice(0,160),giftInspiration:String(c.giftInspiration||'').slice(0,160),giftSizes:String(c.giftSizes||'').slice(0,120),favoriteBooks:String(c.favoriteBooks||'').slice(0,160),shareFavorites:c.shareFavorites===true}));
 }
 function childIds(){return configuredChildren().map(c=>c.id)}
 function validRecipient(k){return childIds().includes(String(k))||k==='both'||k==='unassigned'}
-function sharedLabel(){return childIds().length===2?'Both kids':'All children'}
+function sharedLabel(){return !childIds().length?'Family':childIds().length===2?'Both kids':'All children'}
 function childFor(id){return configuredChildren().find(c=>c.id===String(id))}
 function childBudget(id){return childFor(id)?.budget||0}
 function iconHTML(icon,className='kid-symbol'){
@@ -1832,7 +1834,7 @@ function showToast(msg,undo=false){const el=document.getElementById('toast');el.
   const button=document.createElement('button');
   button.type='button';
   button.textContent='Undo';
-  button.addEventListener('click',undoBoardMove);
+  button.addEventListener('click',typeof undo==='function'?undo:undoBoardMove,{once:true});
   el.append(' ',button);
  }
  el.classList.add('show');
@@ -1977,6 +1979,45 @@ function openRecipientQuickAdd(kid='unassigned',category='undecided',compact=fal
 let quickImportImage='';
 
 const giftPreviewCache=new Map();
+async function freeGiftMetadata(url,signal){
+ const cached=giftPreviewCache.get(url);
+ if(cached)return cached;
+ const response=await fetch('https://api.microlink.io?url='+encodeURIComponent(url),{signal:AbortSignal.any([signal,AbortSignal.timeout(12000)]),credentials:'omit',referrerPolicy:'no-referrer'});
+ if(response.status===429)throw Error('Free preview limit reached. You can still save the link.');
+ const result=await response.json();
+ if(!response.ok||result.status!=='success'||!result.data)throw Error('No free preview available. You can still save the link.');
+ if(!signal.aborted){
+  giftPreviewCache.set(url,result.data);
+  if(giftPreviewCache.size>100)giftPreviewCache.delete(giftPreviewCache.keys().next().value);
+ }
+ return result.data;
+}
+const quickGiftLookups=new Set();
+for(const event of ['santa-surprises-locked','santa-family-changed']){
+ window.addEventListener(event,()=>{for(const controller of quickGiftLookups)controller.abort();quickGiftLookups.clear()});
+}
+async function enrichQuickGift(gift,family){
+ const url=new URL(gift.link);
+ if(url.username||url.password||!url.hostname.includes('.')||/^\d+(?:\.\d+){3}$/.test(url.hostname)||/\.(?:local|localhost|internal|test)$/i.test(url.hostname))return;
+ const allowed=()=>family===window.SANTA_FAMILY_ID&&(!window.Surprises?.enabled()||window.Surprises.unlocked());
+ if(!allowed())return;
+ const controller=new AbortController();
+ quickGiftLookups.add(controller);
+ try{
+  const details=await freeGiftMetadata(url.href,controller.signal);
+  const original=appState.gifts.find(item=>item.id===gift.id);
+  if(controller.signal.aborted||!allowed()||!original||JSON.stringify(original)!==JSON.stringify(gift)||appState.editingId===gift.id)return;
+  const title=String(details.title||'').split(' | ')[0].trim().slice(0,160);
+  const image=safeLink(details.image?.url);
+  if(!title&&!image)return;
+  const updated=await appState.cloud?.enrichGift?.(gift,title,image,()=>!controller.signal.aborted&&allowed());
+  if(!updated||controller.signal.aborted||!allowed()||appState.gifts.find(item=>item.id===gift.id)!==original||appState.editingId===gift.id)return;
+  appState.gifts=appState.gifts.map(item=>item===original?updated:item);
+  const tile=[...document.querySelectorAll('[data-gift-tile]')].find(el=>el.dataset.sqCard===gift.id);
+  if(tile&&!tile.contains(document.activeElement))tile.outerHTML=studioTile(updated,appState.giftView==='compare');
+ }catch{/* The link and editable placeholder remain saved. */}
+ finally{quickGiftLookups.delete(controller)}
+}
 function giftLinkField(id,value='',quick=false){
  return `<div class="field unified-gift-link"><label for="${id}">Product link (optional)</label><input id="${id}" ${id==='mfGiftLink'?'name="link"':''} type="url" placeholder="Paste a store product link…" value="${escapeHTML(value)}"><small class="link-status" data-lookup-status role="status">Paste a link to automatically find a photo and available details for free.</small>${quick?'<div data-lookup-photo hidden><img alt="Product preview"></div>':''}<div class="gift-lookup-row"><button type="button" class="plain-btn" data-preview-retry hidden>Try preview again</button><button type="button" class="secondary" data-paid-lookup hidden>Check Amazon price <small>(paid)</small></button></div></div>`;
 }
@@ -2010,7 +2051,7 @@ function bindGiftLinkLookup(form,fields){
    let details;
    if(full){details=await amazonDetails(url);if(!current())return;if(!applyAmazonDetails(form,fields,details,url))return;lastLink=safeLink(input.value);if(Number.isFinite(details.price)){const section=price.closest('details');if(section)section.open=true;}}
    else{
-    let data=giftPreviewCache.get(url);if(!data){const response=await fetch('https://api.microlink.io?url='+encodeURIComponent(url),{signal:AbortSignal.any([controller.signal,AbortSignal.timeout(12000)])});if(response.status===429)throw Error('Free preview limit reached. You can still save the link.');const result=await response.json();if(!response.ok||result.status!=='success'||!result.data)throw Error('No free preview available. You can still save the link.');data=result.data;giftPreviewCache.set(url,data);if(giftPreviewCache.size>100)giftPreviewCache.delete(giftPreviewCache.keys().next().value);}
+    const data=await freeGiftMetadata(url,controller.signal);
     if(!current())return;details={title:String(data.title||'').split(' | ')[0].trim().slice(0,160),image:data.image?.url,store:storeNameFromLink(url)};if(!name.value.trim()&&details.title){name.value=details.title;autoTitle=details.title;form.sharedTitle=details.title;}
    }
    const image=safeLink(details.image);if(image&&(!fields.getImage()||fields.getImage()===form.previewImage)){fields.setImage(image);form.previewImage=image;display(image);const img=(photo||smallPhoto)?.querySelector('img');if(img)img.onerror=()=>{if(form.isConnected&&form.previewToken===token&&fields.getImage()===image){fields.setImage('');form.previewImage='';display('');status.textContent='The store blocked the photo. You can still save the link.';}};}
@@ -2237,13 +2278,19 @@ const cancel=()=>{document.removeEventListener('pointermove',onMove);document.re
 function giftListRows(gs){
  return gs.map(g=>`<article class="gp-gift-row"><div class="gp-gift-thumb">${itemThumbnail(g)}</div><div class="gp-gift-info"><strong>${escapeHTML(g.name)}</strong><small>${escapeHTML(kidName(g.kid))} · ${escapeHTML(g.category)} · ${giftPriceLabel(g)}</small>${g.sourceLetterId?`<span class="gp-letter-source">From Santa letter</span>`:''}</div><label class="gp-stage-label"><span>Stage</span><select class="gp-stage" data-gift-stage data-id="${escapeHTML(g.id)}" aria-label="Stage for ${escapeHTML(g.name)}">${stages.map(st=>`<option value="${st}" ${g.status===st?'selected':''}>${st}</option>`).join('')}</select></label><button type="button" class="tp-small gp-edit" data-action="duplicate" data-id="${escapeHTML(g.id)}">Add for another child</button><button type="button" class="tp-small gp-edit" data-action="edit" data-id="${escapeHTML(g.id)}">Edit</button></article>`).join('');
 }
-async function setGiftStatus(id,status){
+async function setGiftStatus(id,status,{offerUndo=false}={}){
  if(!stages.includes(status))return;
  const g=appState.gifts.find(x=>x.id===id);if(!g||g.status===status)return;
  const updated={...g,status,lockedIn:g.lockedIn??isLocked(g),updatedAt:new Date().toISOString()};
  // Shopping stage never changes the selected stocking/tree/undecided placement.
  if(['stocking','tree','undecided'].includes(updated.giftPlacement))updated.planLane=placementLane(updated);
- try{await putGift(updated);appState.gifts=appState.gifts.map(x=>x.id===id?updated:x);render();await cloudPutGift(updated);showToast(status==='Bought'?'Marked purchased':status==='To buy'?'Added to shopping list':'Gift status updated');}
+ const family=window.SANTA_FAMILY_ID;
+ try{await putGift(updated);appState.gifts=appState.gifts.map(x=>x.id===id?updated:x);render();await cloudPutGift(updated);
+  if(family!==window.SANTA_FAMILY_ID)return;
+  showToast(status==='Bought'?'Marked purchased':status==='To buy'?'Added to shopping list':'Gift status updated',offerUndo&&(()=>{
+   const latest=appState.gifts.find(x=>x.id===id);
+   if(family===window.SANTA_FAMILY_ID&&latest?.updatedAt===updated.updatedAt&&(!window.Surprises?.enabled()||window.Surprises.unlocked()))void setGiftStatus(id,g.status);
+  }));}
  catch(err){console.error(err);showToast('Could not update this gift.');render();}
 }
 function giftPlannerList(){
@@ -2606,11 +2653,16 @@ function giftPlannerIdeas(){
     <div class="studio-popover">
      <button type="button" data-action="home-open-plan" data-view="shopping">${ico('bag')} Shopping List</button>
      <button type="button" data-action="board-paste">${studioIcon('list')} Paste a gift list</button>
-     <form id="boardInlineAdd" data-kid="${selectedBoardRecipient()}"><label for="studioQuickName">Quick add for ${escapeHTML(kidName(selectedBoardRecipient()))}</label><div><input id="studioQuickName" name="giftName" maxlength="160" placeholder="Gift idea" required><button type="submit" aria-label="Save quick idea">${ico('plus')}</button></div></form>
+
      <div class="studio-menu-totals">${gifts.length} gifts · ${gifts.filter(morningConfirmed).length} confirmed · ${gifts.filter(bought).length} purchased</div>
     </div>
    </details>
   </div>
+  <form id="boardInlineAdd" class="inline-quick-add">
+   <label><span>Gift name or product link</span><input id="studioQuickName" name="giftName" maxlength="2048" required autocomplete="off"></label>
+   <label><span>Recipient</span><select name="recipient"><option value="unassigned">Decide later</option>${[...configuredChildren().map(k=>[k.id,k.name]),['both',sharedLabel()]].map(([id,label])=>`<option value="${escapeHTML(id)}" ${id===current?'selected':''}>${escapeHTML(label)}</option>`).join('')}</select></label>
+   <button type="submit" class="primary">Save idea</button>
+  </form>
   <div class="studio-recipients studio-placement-tabs" role="group" aria-label="Gift placement">
    ${[['all','All placements'],...Object.entries(giftPileLabels)].map(([place,label])=>`<button type="button" data-action="studio-board-pile" data-place="${place}" aria-pressed="${place===studioBoardPile}">${label}</button>`).join('')}
   </div>
@@ -2625,24 +2677,28 @@ function giftPlannerIdeas(){
 async function saveInlineBoardGift(event){
  event.preventDefault();
  const form=event.target;
- const name=form.elements.giftName.value.trim(),kid=form.dataset.kid;
- if(!name||!validRecipient(kid))return;
+ const raw=form.elements.giftName.value.trim(),kid=form.elements.recipient.value;
+ if(!raw||!validRecipient(kid)||window.Surprises?.enabled()&&!window.Surprises.unlocked())return;
+ const link=safeLink(raw);
+ if(!link&&(/^[a-z][a-z0-9+.-]*:\/\//i.test(raw)||raw.length>160)){
+  showToast('Enter a gift name or a valid product link.');return;
+ }
+ const name=link?'Gift idea from '+storeNameFromLink(link):raw;
  const submit=form.querySelector('[type=submit]');
  if(submit.disabled)return;
  submit.disabled=true;
- studioBoardPile='all';
+ const family=window.SANTA_FAMILY_ID;
  try{
-  await persistNewIdea(newIdeaGift({name,kid,placement:'undecided'}));
-  if(document.activeElement===document.body){
-   const input=document.querySelector('#boardInlineAdd input');
-   if(input){
-    input.closest('details').open=true;
-    input.focus({preventScroll:true});
-   }
+  studioBoardPile='all';
+  const gift=newIdeaGift({name,kid,link,placement:'undecided'});
+  await persistNewIdea(gift);
+  if(family===window.SANTA_FAMILY_ID&&appState.page==='gifts'&&(!window.Surprises?.enabled()||window.Surprises.unlocked())){
+   const next=document.getElementById('boardInlineAdd');
+   if(next){next.elements.recipient.value=kid;next.elements.giftName.focus({preventScroll:true});showToast('Gift idea saved');}
   }
+  if(link)void enrichQuickGift(gift,family);
  }catch(error){
-  console.error(error);
-  showToast('Could not save this gift idea.');
+  console.error(error);showToast('Could not save this gift idea.');
  }finally{
   submit.disabled=false;
  }
@@ -2661,7 +2717,7 @@ function openBoardGift(id){
   ${g.notes?`<p>${escapeHTML(g.notes)}</p>`:''}
   ${link?`<a href="${escapeHTML(link)}" target="_blank" rel="noopener noreferrer">Open product link</a>`:''}
   <div class="gift-board-tabs" role="group" aria-label="Move to another pile">${moves.map(([place,label])=>`<button type="button" data-action="board-move" data-id="${escapeHTML(id)}" data-kid="${escapeHTML(g.kid)}" data-place="${place}">Move to ${label}</button>`).join('')}</div>
- </div>`,`<button type="button" class="secondary" data-action="edit" data-id="${escapeHTML(id)}">Edit details</button><button type="button" class="secondary" data-action="board-move-menu" data-id="${escapeHTML(id)}">Change recipient</button><button type="button" class="secondary" data-action="duplicate" data-id="${escapeHTML(id)}">Duplicate</button>${eligible?`<button type="button" class="${confirmed?'secondary':'primary'}" data-action="board-confirm-row" aria-pressed="${confirmed}" data-id="${id}" data-place="${place}">${confirmed?'Remove from Christmas Morning':confirmLabel}</button>`:''}`);
+ </div>`,`<button type="button" class="secondary" data-action="edit" data-id="${escapeHTML(id)}">${link&&g.name==='Gift idea from '+storeNameFromLink(link)?'Rename or edit':'Edit details'}</button><button type="button" class="secondary" data-action="board-move-menu" data-id="${escapeHTML(id)}">Change recipient</button><button type="button" class="secondary" data-action="duplicate" data-id="${escapeHTML(id)}">Duplicate</button>${eligible?`<button type="button" class="${confirmed?'secondary':'primary'}" data-action="board-confirm-row" aria-pressed="${confirmed}" data-id="${id}" data-place="${place}">${confirmed?'Remove from Christmas Morning':confirmLabel}</button>`:''}`);
 }
 
 function openBoardMove(id){
@@ -2819,7 +2875,7 @@ function giftPlannerCompare(confirmedOnly=false,showControls=false){
   return `<div class="studio-person">${childChoiceIcon(kid)}<strong>${escapeHTML(kidName(kid))}</strong><small>${confirmed.length} confirmed${confirmed.some(g=>savedPrice(g)!==null)?' · '+money(total):''}</small></div>`;
  }).join('');
  const controls=showControls?`<div class="studio-compare-tools"><div class="studio-compare-filter" role="group" aria-label="Compare gift filter">${[[false,'All Gifts'],[true,'Confirmed Only']].map(([only,label])=>`<button type="button" data-action="compare-scope" data-confirmed-only="${only}" aria-pressed="${confirmedOnly===only}">${label}</button>`).join('')}</div><small>★ Confirmed · ✓ Purchased</small></div>`:'';
- return `<div class="studio-compare">${controls}<div class="studio-compare-scroll" tabindex="0" aria-label="Gift comparison columns"><div class="studio-compare-track" style="--lanes:${children.length}"><div class="studio-people">${people}</div>${Object.entries(giftPileLabels).filter(([place])=>!confirmedOnly||place!=='undecided').map(([place,label])=>section(place,label)).join('')}</div></div></div>`;
+ return `<div class="studio-compare">${controls}<div class="studio-compare-scroll" tabindex="0" aria-label="Gift comparison columns"><div class="studio-compare-track" style="--lanes:${Math.max(1,children.length)}"><div class="studio-people">${people}</div>${Object.entries(giftPileLabels).filter(([place])=>!confirmedOnly||place!=='undecided').map(([place,label])=>section(place,label)).join('')}</div></div></div>`;
 }
 
 function listRow(g,mode){const isWrap=mode==='wrapping';let next=isWrap?'Wrapped':'Bought';return `<div class="shopping-row"><div class="shopping-thumb">${itemThumbnail(g)}</div><div class="shopping-detail"><strong>${escapeHTML(g.name)}</strong><small>${escapeHTML(kidName(g.kid))} · ${escapeHTML(g.category)} ${g.store?'· '+escapeHTML(g.store):''}</small>${g.storage&&isWrap?`<div class="quiet">Hiding spot: ${escapeHTML(g.storage)}</div>`:''}</div><div class="shop-pricing">${giftPriceLabel(g)}</div><div class="shopping-actions">${g.link&&safeLink(g.link)?`<button class="icon-btn" title="View product" data-action="open-link" data-id="${g.id}">${ico('external')}</button>`:''}<button class="small-action" data-action="next" data-next="${next}" data-id="${g.id}">${ico('check')} ${isWrap?'Wrapped!':'Bought!'}</button><button class="icon-btn" title="Edit" data-action="edit" data-id="${g.id}">${ico('edit')}</button></div></div>`}
@@ -2828,7 +2884,7 @@ function wrappingPage(){const gs=appState.gifts.filter(g=>['Bought','Arrived','O
 function settingsPage(){return heading('','Account Settings','Manage your family, sign-in and backups.',false)+`<div class="settings-grid"><section class="settings-card"><h3>Your family</h3><p>Use nicknames if you want to keep names private.</p><form id="familyForm"><div class="field"><label for="familyName">Family / workshop name</label><input id="familyName" maxlength="70" value="${escapeHTML(settings.familyName)}" required></div>
    <p class="helper">Add up to six children. You can change their names, icons, and budgets at any time.</p>
    <div class="fa-child-settings" id="familyChildCards">${configuredChildren().map((c,i)=>`<div class="fa-settings-child" data-family-child="${c.id}"><div class="fa-child-title"><strong>Child ${i+1}</strong>${configuredChildren().length>1?`<button type="button" class="plain-btn" data-action="child-remove" data-kid="${c.id}">Remove</button>`:''}</div><div class="field"><label>Name</label><input name="kidName-${c.id}" maxlength="50" required value="${escapeHTML(c.name)}"></div><div class="field"><label>Gift budget ($)</label><input name="kidBudget-${c.id}" min="0" type="number" step=".01" value="${c.budget}"></div><div class="fa-icon-row fa-elf-options" role="radiogroup" aria-label="Elf avatar for ${escapeHTML(c.name)}">${Object.entries(ELF_ICONS).map(([id,label])=>`<label class="fa-icon-option" title="${label}"><input type="radio" name="kidIcon-${c.id}" aria-label="${label}" value="${id}" ${c.icon===id?'checked':''}><span class="elf-avatar" data-elf="${id}" aria-hidden="true"></span></label>`).join('')}</div><details class="fa-legacy-picker" ${ELF_ICONS[c.icon]?'':'open'}><summary>Prefer a classic symbol?</summary><div class="fa-icon-row" role="radiogroup" aria-label="Classic icons for ${escapeHTML(c.name)}">${Object.entries(CHILD_ICONS).map(([id,ic])=>`<label class="fa-icon-option" title="${ic.label}"><input type="radio" name="kidIcon-${c.id}" aria-label="${ic.label}" value="${id}" ${c.icon===id?'checked':''}><span title="${ic.label}" style="--child-accent:${ic.color};--child-tint:${ic.tint}">${ic.symbol}</span></label>`).join('')}</div></details></div>`).join('')}</div>
-   ${childIds().length<6?'<button type="button" class="secondary" data-action="child-add">+ Add another child</button>':''}
+   ${childIds().length<6?'<button type="button" class="secondary" data-action="child-add">+ Add a child profile</button>':''}
    <button class="primary" type="submit">Save family settings</button></form></section>
 <section class="settings-card"><h3>Kids View</h3><p>Children can play, send messages and read your Santa replies. ${window.Surprises?.enabled()?'Returning to family Home keeps surprises locked.':'Returning to grown-up pages requires signing in again.'}</p><button type="button" class="secondary" data-action="enter-kid">Open Kids View</button></section><section class="settings-card"><h3>Gift data</h3><p>Save a copy of your gifts, export a spreadsheet or restore a backup.</p><div class="actions-inline"><button class="secondary" data-action="export">${ico('download')} Backup gifts</button><button class="secondary" data-action="csv">${ico('download')} Export CSV</button><button class="secondary" data-action="import">${ico('upload')} Restore backup</button></div><input id="importFile" class="hidden" type="file" accept=".json,application/json"><details class="settings-advanced"><summary>Data management</summary><button class="plain-btn danger" data-action="clear">Delete gifts</button></details></section></div>`}
 const MAIL_STORAGE='santa_hq_mail_v2';
@@ -3421,18 +3477,18 @@ async function importJSON(file){if(window.Surprises?.enabled()&&!window.Surprise
 async function saveFamily(e){
  e.preventDefault();
  const cards=[...document.querySelectorAll('#familyChildCards [data-family-child]')];
- if(!cards.length||cards.length>6)return;
+ if(cards.length>6)return;
  const children=cards.map(card=>{const id=card.dataset.familyChild;return {...childFor(id),id,name:card.querySelector(`[name="kidName-${id}"]`)?.value.trim().slice(0,50),budget:cents(card.querySelector(`[name="kidBudget-${id}"]`)?.value),icon:card.querySelector(`[name="kidIcon-${id}"]:checked`)?.value||'star',interests:childFor(id)?.interests||'',favorites:childFor(id)?.favorites||'',favoriteColors:childFor(id)?.favoriteColors||'',favoriteCharacters:childFor(id)?.favoriteCharacters||'',favoriteActivities:childFor(id)?.favoriteActivities||'',favoriteThings:childFor(id)?.favoriteThings||'',giftAvoid:childFor(id)?.giftAvoid||'',giftExperiences:childFor(id)?.giftExperiences||'',giftInspiration:childFor(id)?.giftInspiration||'',giftSizes:childFor(id)?.giftSizes||'',favoriteBooks:childFor(id)?.favoriteBooks||'',shareFavorites:childFor(id)?.shareFavorites===true}});
  if(children.some(c=>!c.name||(!CHILD_ICONS[c.icon]&&!ELF_ICONS[c.icon]))){showToast('Give each child a name and an icon.');return;}
  settings.familyName=document.getElementById('familyName').value.trim()||DEFAULT.familyName;
- settings.children=children;syncLegacyChildren();saveSettingsLocal();render();showToast('Family settings saved');await cloudPutProfile();
+ settings.children=children;if(!children.length){settings.child1='';settings.child2='';settings.budget1=0;settings.budget2=0;}else syncLegacyChildren();saveSettingsLocal();render();showToast('Family settings saved');await cloudPutProfile();
 }
 function addChildSettings(){
  const cards=[...document.querySelectorAll('#familyChildCards [data-family-child]')];if(cards.length>=6)return;
  const current=cards.map(card=>{const k=card.dataset.familyChild;return {...childFor(k),id:k,name:card.querySelector(`[name="kidName-${k}"]`)?.value||'',budget:card.querySelector(`[name="kidBudget-${k}"]`)?.value||0,icon:card.querySelector(`[name="kidIcon-${k}"]:checked`)?.value||'star',interests:childFor(k)?.interests||'',favorites:childFor(k)?.favorites||'',favoriteColors:childFor(k)?.favoriteColors||'',favoriteCharacters:childFor(k)?.favoriteCharacters||'',favoriteActivities:childFor(k)?.favoriteActivities||'',favoriteThings:childFor(k)?.favoriteThings||'',giftAvoid:childFor(k)?.giftAvoid||'',giftExperiences:childFor(k)?.giftExperiences||'',giftInspiration:childFor(k)?.giftInspiration||'',giftSizes:childFor(k)?.giftSizes||'',favoriteBooks:childFor(k)?.favoriteBooks||'',shareFavorites:childFor(k)?.shareFavorites===true}});
  const next=String([1,2,3,4,5,6].find(n=>!current.some(c=>c.id===String(n))));if(next==='undefined')return;
  const name=document.getElementById('familyName')?.value||settings.familyName;
- settings={...settings,familyName:name,children:[...current,{id:next,name:'Child '+next,icon:Object.keys(ELF_ICONS)[(Number(next)-1)%Object.keys(ELF_ICONS).length],budget:250}]};render();
+ settings={...settings,familyName:name,children:[...current,{id:next,name:'Child '+next,icon:Object.keys(ELF_ICONS)[(Number(next)-1)%Object.keys(ELF_ICONS).length],budget:0}]};render();
 }
 function removeChildSettings(id){
  if(appState.gifts.some(g=>g.kid===id)||appState.messages.some(m=>m.kid===id)){showToast('Reassign this child’s gifts and Santa letters before removing them.');return;}
@@ -3507,7 +3563,7 @@ case 'board-confirm-row': {
  break;
 }
 case 'board-reorder':modalClose();reorderMorningGift(id,Number(el.dataset.direction));break;
-case 'morning-size':appState.morningCompact=!appState.morningCompact;render();break;case 'morning-prices':appState.morningPrices=!appState.morningPrices;render();break;case 'plan-menu':planMoveMenu(id);break;case 'plan-move':{const lane=el.dataset.lane;modalClose();moveToPlan(id,lane);break}case 'plan-up':shiftPlanCard(id,-1);break;case 'plan-down':shiftPlanCard(id,1);break;case 'nav':navigate(el.dataset.page);break;case 'home-open-plan':openHolidaySection(el.dataset.view||'overview');if(appState.holidayView==='hunt'){void loadHuntHQRounds();void loadUploadedHuntCharacters()}break;case 'home-open-gifts':appState.giftView='ideas';navigate('gifts');break;case 'enter-kid':enterKid();break;case 'change-pin':{if(settings.grownupPin&&prompt('Current PIN:')!==settings.grownupPin){showToast('Incorrect PIN.');break}const pin=prompt('Set a new 4–6 digit PIN:');if(pin===null)break;if(!/^\d{4,6}$/.test(pin)){showToast('Choose 4–6 digits.');break}settings.grownupPin=pin;saveSettingsLocal();showToast('Kid View PIN updated');break}case 'exit-kid':exitKid();break;case 'child-add':addChildSettings();break;case 'child-remove':removeChildSettings(el.dataset.kid);break;case 'kid-select':resetKidDraft();appState.kidSelected=el.dataset.kid;renderKidPortal();break;case 'kid-choice':appState.kidChoice=el.dataset.choice;document.querySelectorAll('.kid-topic').forEach(b=>b.classList.toggle('active',b.dataset.choice===appState.kidChoice));break;case 'kid-mode':resetKidDraft();appState.kidMode=el.dataset.mode;renderKidPortal();break;case 'kid-record':if(kidRecorder?.state==='recording')finishKidRecording();else startKidRecording();break;case 'kid-redo-record':resetKidDraft();renderKidPortal();break;case 'kid-dictate':kidDictate();break;case 'kid-color':kidDrawColor=el.dataset.color;document.querySelectorAll('.kid-color').forEach(b=>b.classList.toggle('active',b.dataset.color===kidDrawColor));break;case 'kid-undo':case 'kid-clear':kidCanvasAction(action);break;case 'kid-insert':{const input=document.getElementById('kidMessage');if(input)input.value+=(input.value?' ':'')+el.dataset.text.replace(/^[^ ]+ /,'');break}case 'kid-again':renderKidPortal();break;case 'delete-mail':deleteKidLetter(id);break;case 'mail-to-gift':openLetterGiftIdea(id);break;case 'approve-toy':void approveToyMail(id,el);break;case 'reply-mail':replyMail(id);break;case 'read-mail':{const m=appState.messages.find(x=>x.id===id);if(m){putMail({...m,read:true}).then(render)}break}case 'gift-view':appState.giftView=el.dataset.view;render();break;case 'gift-ready':setGiftStatus(id,'To buy');break;case 'gift-watch':openGiftWatch(id);break;case 'gift-refresh-price':if(el.hasAttribute('data-close-options'))modalClose();void refreshDealPrices(id);break;case 'add-link':openLinkedGift();break;case 'gift-refresh-all':refreshDealPrices();break;case 'gift-unwatch':stopGiftWatch(id);break;case 'gift-go-shopping':appState.page='traditions';appState.holidayView='shopping';render();break;case 'go-lights-hunt':appState.page='traditions';appState.holidayView='hunt';render();void loadHuntHQRounds();void loadUploadedHuntCharacters();window.scrollTo({top:0,behavior:'smooth'});break;case 'shop-check':{const gift=appState.gifts.find(g=>g.id===id);if(gift&&gift.status==='To buy')setGiftStatus(id,'Bought');break;}case 'shop-undo':{const gift=appState.gifts.find(g=>g.id===id);if(gift&&bought(gift))setGiftStatus(id,'To buy');break;}case 'paste-gifts':openPasteGifts();break;case 'paste-back':pasteNavigate(-1);break;case 'paste-next':pasteNavigate(1);break;case 'paste-default-rest':pasteUseDefaults();break;case 'paste-duplicate':pasteDuplicateStockings();break;case 'paste-remove-copy':pasteRemoveCopy();break;case 'paste-review-back':pasteReviewBack();break;case 'paste-save':savePastedGifts();break;case 'sq-lock':nwSelectedId=null;void sqLock(id);break;case 'sq-unlock':void sqUnlock(id);break;case 'sq-move-menu':sqMoveMenu(id);break;case 'nw-select':nwSelect(id);break;case 'nw-ideas-toggle':{nwIdeasExpanded=!nwIdeasExpanded;const tray=document.querySelector('.nw-ideas');tray?.classList.toggle('is-expanded',nwIdeasExpanded);el.setAttribute('aria-expanded',String(nwIdeasExpanded));el.textContent=nwIdeasExpanded?'Show fewer ideas':`Show all ${el.dataset.ideasCount} ideas`;break;}case 'nw-drop':nwDropSelected(el.dataset.kid,el.dataset.place);break;case 'wb-options':wbOptionsMenu(id);break;case 'wb-unassigned':wbUnassignedMenu();break;case 'wb-assign':modalClose();void assignIdeaRecipient(id,el.dataset.kid);break;case 'wb-unlock':modalClose();void sqUnlock(id);break;case 'sq-move-to':modalClose();void sqMove(id,el.dataset.kid,el.dataset.place);break;case 'idea-quick':openRecipientQuickAdd(el.dataset.kid,el.dataset.category);break;case 'idea-assign':assignIdeaRecipient(id,el.dataset.kid);break;case 'add':openRecipientQuickAdd();break;case 'add-detailed':{const seed={name:document.getElementById('recipientQuickName')?.value.trim()||'',kid:document.querySelector('#recipientQuickForm input[name="quickKid"]:is(:checked,[type=hidden])')?.value||'unassigned',category:categoryFromPlacement(document.querySelector('#recipientQuickForm input[name="quickPlace"]:is(:checked,[type=hidden])')?.value||'undecided'),price:document.getElementById('recipientQuickPrice')?.value||'',notes:document.getElementById('recipientQuickNotes')?.value||'',link:safeLink(document.getElementById('recipientQuickLink')?.value)||'',image:quickImportImage,keepAsIdea:!!document.querySelector('#recipientQuickForm input[name="quickPlace"][type=hidden]')};openGift(null,seed);break}case 'duplicate':openDuplicateGift(id);break;case 'idea-compare':toggleIdeaCompare(id);break;case 'gift-lock-tree':lockGiftIn(id,'tree');break;case 'gift-lock-stocking':lockGiftIn(id,'stocking');break;case 'idea-confirm-tree':changeIdeaPlacement(id,'tree');break;case 'idea-placement':changeIdeaPlacement(id,el.dataset.category);break;case 'close':modalClose();break;case 'edit':openGift(appState.gifts.find(g=>g.id===id));break;case 'delete':deleteGift(id);break;case 'next':advanceGift(id,el.dataset.next);break;case 'open-link':{let g=appState.gifts.find(x=>x.id===id);if(safeLink(g?.link))window.open(g.link,'_blank','noopener,noreferrer');break}case 'export':exportJSON();break;case 'csv':exportCSV();break;case 'import':document.getElementById('importFile')?.click();break;case 'clear':if(appState.online){showToast('Disconnect family sync before clearing local gifts.');return}if(confirm('Delete all gift records saved on this device? Export a backup first if you want one.'))replaceGifts([]).then(()=>{appState.gifts=[];render();showToast('Device data cleared')});break;case 'generate-id':document.getElementById('familyId').value='northpole-'+makeId().slice(0,16);break;case 'signin':cloudSignIn();break;case 'signout':cloudSignOut();break;case 'invite':copyInvite();break}}
+case 'morning-size':appState.morningCompact=!appState.morningCompact;render();break;case 'morning-prices':appState.morningPrices=!appState.morningPrices;render();break;case 'plan-menu':planMoveMenu(id);break;case 'plan-move':{const lane=el.dataset.lane;modalClose();moveToPlan(id,lane);break}case 'plan-up':shiftPlanCard(id,-1);break;case 'plan-down':shiftPlanCard(id,1);break;case 'nav':navigate(el.dataset.page);break;case 'home-open-plan':openHolidaySection(el.dataset.view||'overview');if(appState.holidayView==='hunt'){void loadHuntHQRounds();void loadUploadedHuntCharacters()}break;case 'home-open-gifts':appState.giftView='ideas';navigate('gifts');break;case 'enter-kid':enterKid();break;case 'change-pin':{if(settings.grownupPin&&prompt('Current PIN:')!==settings.grownupPin){showToast('Incorrect PIN.');break}const pin=prompt('Set a new 4–6 digit PIN:');if(pin===null)break;if(!/^\d{4,6}$/.test(pin)){showToast('Choose 4–6 digits.');break}settings.grownupPin=pin;saveSettingsLocal();showToast('Kid View PIN updated');break}case 'exit-kid':exitKid();break;case 'child-add':addChildSettings();break;case 'child-remove':removeChildSettings(el.dataset.kid);break;case 'kid-select':resetKidDraft();appState.kidSelected=el.dataset.kid;renderKidPortal();break;case 'kid-choice':appState.kidChoice=el.dataset.choice;document.querySelectorAll('.kid-topic').forEach(b=>b.classList.toggle('active',b.dataset.choice===appState.kidChoice));break;case 'kid-mode':resetKidDraft();appState.kidMode=el.dataset.mode;renderKidPortal();break;case 'kid-record':if(kidRecorder?.state==='recording')finishKidRecording();else startKidRecording();break;case 'kid-redo-record':resetKidDraft();renderKidPortal();break;case 'kid-dictate':kidDictate();break;case 'kid-color':kidDrawColor=el.dataset.color;document.querySelectorAll('.kid-color').forEach(b=>b.classList.toggle('active',b.dataset.color===kidDrawColor));break;case 'kid-undo':case 'kid-clear':kidCanvasAction(action);break;case 'kid-insert':{const input=document.getElementById('kidMessage');if(input)input.value+=(input.value?' ':'')+el.dataset.text.replace(/^[^ ]+ /,'');break}case 'kid-again':renderKidPortal();break;case 'delete-mail':deleteKidLetter(id);break;case 'mail-to-gift':openLetterGiftIdea(id);break;case 'approve-toy':void approveToyMail(id,el);break;case 'reply-mail':replyMail(id);break;case 'read-mail':{const m=appState.messages.find(x=>x.id===id);if(m){putMail({...m,read:true}).then(render)}break}case 'gift-view':appState.giftView=el.dataset.view;render();break;case 'gift-ready':setGiftStatus(id,'To buy');break;case 'gift-watch':openGiftWatch(id);break;case 'gift-refresh-price':if(el.hasAttribute('data-close-options'))modalClose();void refreshDealPrices(id);break;case 'add-link':openLinkedGift();break;case 'gift-refresh-all':refreshDealPrices();break;case 'gift-unwatch':stopGiftWatch(id);break;case 'gift-go-shopping':appState.page='traditions';appState.holidayView='shopping';render();break;case 'go-lights-hunt':appState.page='traditions';appState.holidayView='hunt';render();void loadHuntHQRounds();void loadUploadedHuntCharacters();window.scrollTo({top:0,behavior:'smooth'});break;case 'shop-check':{const gift=appState.gifts.find(g=>g.id===id);if(gift&&gift.status==='To buy')setGiftStatus(id,'Bought',{offerUndo:true});break;}case 'shop-undo':{const gift=appState.gifts.find(g=>g.id===id);if(gift&&bought(gift))setGiftStatus(id,'To buy',{offerUndo:true});break;}case 'paste-gifts':openPasteGifts();break;case 'paste-back':pasteNavigate(-1);break;case 'paste-next':pasteNavigate(1);break;case 'paste-default-rest':pasteUseDefaults();break;case 'paste-duplicate':pasteDuplicateStockings();break;case 'paste-remove-copy':pasteRemoveCopy();break;case 'paste-review-back':pasteReviewBack();break;case 'paste-save':savePastedGifts();break;case 'sq-lock':nwSelectedId=null;void sqLock(id);break;case 'sq-unlock':void sqUnlock(id);break;case 'sq-move-menu':sqMoveMenu(id);break;case 'nw-select':nwSelect(id);break;case 'nw-ideas-toggle':{nwIdeasExpanded=!nwIdeasExpanded;const tray=document.querySelector('.nw-ideas');tray?.classList.toggle('is-expanded',nwIdeasExpanded);el.setAttribute('aria-expanded',String(nwIdeasExpanded));el.textContent=nwIdeasExpanded?'Show fewer ideas':`Show all ${el.dataset.ideasCount} ideas`;break;}case 'nw-drop':nwDropSelected(el.dataset.kid,el.dataset.place);break;case 'wb-options':wbOptionsMenu(id);break;case 'wb-unassigned':wbUnassignedMenu();break;case 'wb-assign':modalClose();void assignIdeaRecipient(id,el.dataset.kid);break;case 'wb-unlock':modalClose();void sqUnlock(id);break;case 'sq-move-to':modalClose();void sqMove(id,el.dataset.kid,el.dataset.place);break;case 'idea-quick':openRecipientQuickAdd(el.dataset.kid,el.dataset.category);break;case 'idea-assign':assignIdeaRecipient(id,el.dataset.kid);break;case 'add':openRecipientQuickAdd();break;case 'add-detailed':{const seed={name:document.getElementById('recipientQuickName')?.value.trim()||'',kid:document.querySelector('#recipientQuickForm input[name="quickKid"]:is(:checked,[type=hidden])')?.value||'unassigned',category:categoryFromPlacement(document.querySelector('#recipientQuickForm input[name="quickPlace"]:is(:checked,[type=hidden])')?.value||'undecided'),price:document.getElementById('recipientQuickPrice')?.value||'',notes:document.getElementById('recipientQuickNotes')?.value||'',link:safeLink(document.getElementById('recipientQuickLink')?.value)||'',image:quickImportImage,keepAsIdea:!!document.querySelector('#recipientQuickForm input[name="quickPlace"][type=hidden]')};openGift(null,seed);break}case 'duplicate':openDuplicateGift(id);break;case 'idea-compare':toggleIdeaCompare(id);break;case 'gift-lock-tree':lockGiftIn(id,'tree');break;case 'gift-lock-stocking':lockGiftIn(id,'stocking');break;case 'idea-confirm-tree':changeIdeaPlacement(id,'tree');break;case 'idea-placement':changeIdeaPlacement(id,el.dataset.category);break;case 'close':modalClose();break;case 'edit':openGift(appState.gifts.find(g=>g.id===id));break;case 'delete':deleteGift(id);break;case 'next':advanceGift(id,el.dataset.next);break;case 'open-link':{let g=appState.gifts.find(x=>x.id===id);if(safeLink(g?.link))window.open(g.link,'_blank','noopener,noreferrer');break}case 'export':exportJSON();break;case 'csv':exportCSV();break;case 'import':document.getElementById('importFile')?.click();break;case 'clear':if(appState.online){showToast('Disconnect family sync before clearing local gifts.');return}if(confirm('Delete all gift records saved on this device? Export a backup first if you want one.'))replaceGifts([]).then(()=>{appState.gifts=[];render();showToast('Device data cleared')});break;case 'generate-id':document.getElementById('familyId').value='northpole-'+makeId().slice(0,16);break;case 'signin':cloudSignIn();break;case 'signout':cloudSignOut();break;case 'invite':copyInvite();break}}
 async function boot(){try{db=await initDB();appState.gifts=await readGifts()}catch(e){alert('This browser could not open its local gift database. Please try Safari or Chrome, or host this app online.');return}try{settings={...DEFAULT,...JSON.parse(localStorage.getItem('santa_hq_settings_'+(window.SANTA_FAMILY_ID||'guest'))||'{}')}}catch{}appState.messages=await loadMail();processIncoming();render();document.addEventListener('click',actionHandler);document.addEventListener('pointerdown',planningPointerDown,{passive:false});document.addEventListener('pointerdown',sqPointerDown,{passive:false});document.addEventListener('keydown',e=>{let h=e.target.closest?.('[data-sq-grab]');if(h&&h.tagName!=='BUTTON'&&(e.key==='Enter'||e.key===' ')){e.preventDefault();sqMoveMenu(h.dataset.sqGrab)}});document.getElementById('mobileAdd').addEventListener('click',()=>openRecipientQuickAdd());document.getElementById('overlay').addEventListener('click',e=>{if(e.target.id==='overlay')modalClose()});document.addEventListener('keydown',e=>{if(e.key==='Escape')modalClose()});document.addEventListener('submit',e=>{if(e.target.id==='holidayTaskForm')saveHolidayTask(e);if(e.target.id==='holidaySupplyForm')saveHolidaySupply(e);if(e.target.getAttribute('id')==='traditionForm')saveTradition(e);if(e.target.id==='pasteGiftForm')beginPasteSort(e);if(e.target.id==='pasteCardForm'){e.preventDefault();pasteNavigate(1)}if(e.target.id==='recipientQuickForm')saveRecipientQuickIdea(e);if(e.target.id==='boardInlineAdd')void saveInlineBoardGift(e);if(e.target.id==='giftWatchForm')saveGiftWatch(e);if(e.target.id==='duplicateGiftForm')saveDuplicateGift(e);if(e.target.id==='ideaQuickForm')addQuickIdea(e);if(e.target.id==='familyForm')saveFamily(e);if(e.target.id==='firebaseForm')saveCloudConfig(e);if(e.target.id==='kidMessageForm'){void submitKidMessage(e);} if(e.target.id==='replyMailForm'){e.preventDefault();const id=document.getElementById('replyId')?.value,msg=appState.messages.find(m=>m.id===id);if(msg){putMail({...msg,reply:document.getElementById('santaReply').value.trim(),read:true}).then(()=>{modalClose();render();showToast('Santa’s reply is ready ')})}}});document.addEventListener('change',e=>{if(e.target.id==='huntGoalYear'){
  const year=Number(e.target.value);
  if(Number.isInteger(year)&&year>=2000&&year<=new Date().getFullYear()){
@@ -3663,6 +3719,7 @@ function holidayShoppingPage(){
  const prepSupplies=supplies.filter(i=>i.source!=='activity');
  const priced=gifts.filter(g=>g.price!==null&&g.price!==undefined&&g.price!=='');
  return `<div class="pp-page pp-shopping"><header class="pp-title"><h1>Shopping List</h1><button class="pp-text" type="button" data-action="holiday-add-shop">Add item</button></header>
+ <form id="shoppingQuickAdd" class="inline-quick-add"><label><span>Add to family shopping</span><input name="name" maxlength="100" autocomplete="off" required></label><button type="submit" class="primary">Add</button></form>
  ${locked?'<button class="pp-text" type="button" data-action="unlock-private-shopping">Unlock private shopping</button>':''}
  <div class="pp-shop-bar"><div class="pp-segments" role="group" aria-label="Purchase status"><button type="button" data-action="holiday-shopping-tab" data-tab="open" aria-pressed="${!isPurchased}">To buy <span>${outstanding}</span></button><button type="button" data-action="holiday-shopping-tab" data-tab="purchased" aria-pressed="${isPurchased}">Purchased <span>${purchased}</span></button></div>
  <label class="pp-recipient" ${locked?'hidden':''}><span class="sr-only">Filter by recipient</span><select id="ppRecipient"><option value="all">All recipients</option>${giftViewRecipients(all).map(id=>`<option value="${escapeHTML(id)}" ${recipient===id?'selected':''}>${escapeHTML(studioRecipient(id))}</option>`).join('')}</select></label></div>
@@ -4008,6 +4065,22 @@ function openHolidaySupplyEditor(kind,taskId,itemId){
  modalOpen(item?'Edit shopping item':'Add shopping item',html,'<button type="button" class="secondary" data-action="close">Cancel</button><button type="submit" class="primary" form="holidaySupplyForm">'+(item?'Save changes':'Add to shopping list')+'</button>');
  document.querySelector('#holidaySupplyForm [name=name]')?.focus();
 }
+document.addEventListener('submit',event=>{
+ const form=event.target;
+ if(form.id!=='shoppingQuickAdd')return;
+ event.preventDefault();
+ const name=form.elements.name.value.trim();
+ if(!name)return;
+ const plan=holidayPlan();
+ const scoped=window.Surprises?.enabled();
+ if(plan.shoppingItems.some(item=>(!scoped||item.visibility==='family')&&normalizeHolidaySupply(item.name)===normalizeHolidaySupply(name))){
+  showToast('That item is already on your family shopping list.');return;
+ }
+ plan.shoppingItems.push({id:makeId(),name,taskId:'',taskKind:'',done:false,createdAt:new Date().toISOString(),...(scoped?{visibility:'family'}:{})});
+ appState.shoppingTab='open';appState.shoppingRecipient='all';holidayWrite(plan);
+ document.querySelector('#shoppingQuickAdd input')?.focus({preventScroll:true});
+ showToast('Added to your shopping list');
+});
 function saveHolidaySupply(e){
  e.preventDefault();const values=Object.fromEntries(new FormData(e.target)),name=String(values.name||'').trim().slice(0,100);
  if(!name){showToast('Enter what you need to buy.');return}
@@ -4144,7 +4217,16 @@ function holidayAction(action,el){const kind=el.dataset.kind,id=el.dataset.id;
  if(action==='holiday-shop-edit'){const plan=holidayPlan(),item=plan.shoppingItems.find(i=>i.id===id);if(item)openHolidaySupplyEditor(item.taskKind,item.taskId,item.id);return}
  if(action==='holiday-shop-toggle'||action==='holiday-shop-delete'){
   const plan=holidayPlan(),item=plan.shoppingItems.find(i=>i.id===id);if(!item)return;
-  if(action==='holiday-shop-toggle'){item.done=!item.done;holidayWrite(plan);showToast(item.done?'Marked as picked up':'Returned to shopping list');return}
+  if(action==='holiday-shop-toggle'){
+   const before=!!item.done,family=window.SANTA_FAMILY_ID;
+   item.done=!before;holidayWrite(plan);
+   showToast(item.done?'Marked as picked up':'Returned to shopping list',()=>{
+    if(family!==window.SANTA_FAMILY_ID)return;
+    const latest=holidayPlan(),row=latest.shoppingItems.find(x=>x.id===id);
+    if(!row||!!row.done===before||(window.Surprises?.enabled()&&row.visibility!=='family'&&!window.Surprises.unlocked()))return;
+    row.done=before;holidayWrite(latest);
+   });return;
+  }
   if(!confirm('Remove this item from the shopping list? The related to-do will stay.'))return;
   plan.shoppingItems=plan.shoppingItems.filter(i=>i.id!==id);holidayWrite(plan);showToast('Shopping item removed');return;
  }
