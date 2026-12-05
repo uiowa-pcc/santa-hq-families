@@ -368,6 +368,10 @@ console.log('PASS: Team Profile preserves identity and finds, resumes via PIN, a
  const captureFile='/photos/file/'+receipt.photoId;
  assert.equal((await send(captureFile,team.playerToken)).status,200);
  assert.equal((await send(captureFile,other.playerToken)).status,404);
+ const captureRows=sql.prepare('SELECT * FROM hunt_captures ORDER BY rowid').all();
+ for(let i=0;i<2;i++)sql.exec(readFileSync(path.join(root,'0011_hunt_capture_captions.sql'),'utf8'));
+ assert.deepEqual(sql.prepare('SELECT * FROM hunt_captures ORDER BY rowid').all(),captureRows);
+ assert.deepEqual(await (await send('/photos/upload',team.playerToken,capture)).json(),receipt);
  console.log('PASS: non-destructive capture migration, retry receipts, shared media across clue links, and private photo access.');
 
  const selectedObject=sql.prepare('SELECT object_key FROM hunt_team_photos WHERE player_id=?').get(team.playerId).object_key;

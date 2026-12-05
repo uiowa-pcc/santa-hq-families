@@ -262,7 +262,7 @@ function setMegaView(view){
 }
 $('megaMenu').addEventListener('click',e=>{const b=e.target.closest('[data-mega-view]');if(b)setMegaView(b.dataset.megaView)});
 function updateMegaMenu(){
- const mega=state.hunt?.mode==='mega',solo=state.hunt?.playMode==='solo';
+ const mega=state.hunt?.mode==='mega'||state.hunt?.mode==='standalone',solo=state.hunt?.playMode==='solo';
  document.body.classList.toggle('hunt-bottom-nav',mega&&!!state.playerId&&!waiting());
  $('huntCaptureShortcut').hidden=!canCapture();
  $('huntCaptureFloating').hidden=mega||!canCapture();
@@ -772,6 +772,7 @@ function renderLeaders(){
 }
 async function api(path,body){const response=await fetch(path,{method:body?'POST':'GET',credentials:'same-origin',headers:body?{'Content-Type':'application/json'}:{},...(body?{body:JSON.stringify(body)}:{})});let data={};try{data=await response.json()}catch{}if(!response.ok)throw Object.assign(Error(data.error||'Could not connect to the hunt'),{status:response.status});return data}
 function clearPlayer(){
+ $('photoViewer').hidden=true;$('photoViewerImg').removeAttribute('src');
  clearQuickStatus();quickAlbumOpen=false;quickMode='suggestions';$('quickSearch').value='';
  if(captureDraft){hideCapture();captureDraft=null;}
  restoredCaptureScope='';
@@ -1011,7 +1012,7 @@ function updateCaptureAssignment(){
  const clues=indices.map(i=>state.picks[i]).filter(Boolean);
  $('captureClueSummary').hidden=!clues.length;
  $('captureClueSummary').innerHTML=clues.map(clue=>`<li><img src="${safe(captureClueArt(clue))}" alt=""><span>${safe(clue.name)}</span></li>`).join('');
- $('capturePickClue').textContent=!clues.length?'Choose a clue':clues.length<6?'+ Add or edit clues':'Edit clues';
+ $('capturePickClue').textContent=!clues.length?'Match to clues (optional)':clues.length<6?'+ Add or edit clues':'Edit clues';
  $('photoClueSelect').replaceChildren(...(item?.indices||[]).map(i=>new Option(state.picks[i]?.name,i)));
  $('photoSave').disabled=state.photoBusy||!captureDraft.teamPhoto&&!clues.length;
  for(const control of ['captureCameraButton','captureLibraryButton','capturePickClue','photoShare','captureSearch'])$(control).disabled=state.photoBusy||!!item?.attempted;
@@ -1022,11 +1023,10 @@ function updateCaptureAssignment(){
  $('captureShareScope').hidden=$('captureShareAction').hidden;
  $('captureShareScope').textContent='Visible to teams in '+(state.hunt.title||'this competition')+'.';
  $('captureShareAction').textContent=clues.length?'Collect & share':'Share with friends';
- $('captureCaptionLabel').hidden=!item||(!window.huntPlayPreview&&(!!clues.length||!canShareCapture()));
+ $('captureCaptionLabel').hidden=!item;
  $('captureCaption').disabled=state.photoBusy||!!item?.attempted;
- $('photoSave').disabled=state.photoBusy||(!clues.length&&!window.huntPlayPreview);
- $('photoSave').hidden=!item||(!clues.length&&!window.huntPlayPreview&&!item.attempted);
- if(item?.attempted)$('photoSave').disabled=state.photoBusy;
+ $('photoSave').disabled=state.photoBusy;
+ $('photoSave').hidden=!item;
 
 }
 function drawCapture(){
@@ -1046,8 +1046,9 @@ function drawCapture(){
  $('capturePickClue').hidden=captureDraft.teamPhoto;
  $('photoShareLabel').hidden=true;
  $('captureCaption').value=item?.caption||'';
+ $('captureCaptionLabel').open=!!item?.caption;
  $('photoShare').checked=captureDraft.shared;
- $('captureCluePicker').hidden=!hasPhoto||captureDraft.teamPhoto||!!item.indices.length;
+ $('captureCluePicker').hidden=true;
  $('capturePickClue').setAttribute('aria-expanded',String(!$('captureCluePicker').hidden));
  $('captureSearch').value='';
  $('photoUploadStatus').textContent=captureStatus||(item?.attempted?'Save not confirmed. Retry to finish.':'');
@@ -1093,7 +1094,7 @@ function sendHuntPhoto(url,form,report){
 }
 async function uploadPhoto(){
  const draft=captureDraft,item=draft?.items[0];
- if(!canCapture()||state.photoBusy||!item||(!draft.shared&&!item.indices.length&&!window.huntPlayPreview))return;
+ if(!canCapture()||state.photoBusy||!item)return;
  if(draft.scope!==captureScope()||draft.night!==state.activeNightId)return;
  state.photoBusy=true;
  for(const id of ['photoSave','photoCancel','captureDiscard','captureCameraButton','captureLibraryButton','capturePickClue','photoShare','captureSearch'])$(id).disabled=true;
@@ -1103,6 +1104,7 @@ async function uploadPhoto(){
   if(state.pendingOps?.length){await sendProgress();if(state.pendingOps?.length)throw Error('Your earlier finds are still syncing. Retry when connected.')}
   const blob=item.blob??=await resizeForHunt(item.file);
   item.file=null;
+  item.route??=!item.attempted&&!item.indices.length&&draft.shared?'moments':'capture';
   item.attempted=true;
   const savedChoices=state.crossCandidates.filter((c,i)=>$('otherHuntChoices').querySelector('[data-cross-index="'+i+'"]')?.checked);
   await rememberCapture();
@@ -1125,7 +1127,7 @@ async function uploadPhoto(){
   if(item.caption)form.append('caption',item.caption);
   let endpoint='/api/hunts/'+room+'/photos/upload';
   let payload=form;
-  if(!window.huntPlayPreview&&!item.indices.length&&draft.shared){
+  if(item.route==='moments'){
    endpoint='/api/hunts/'+room+'/moments/create';
    payload=new FormData();
    payload.append('uploadId',item.id);
@@ -1133,7 +1135,7 @@ async function uploadPhoto(){
    payload.append('caption',item.caption||'');
   }
   const saved=await sendHuntPhoto(endpoint,payload,percent=>$('photoUploadStatus').textContent=percent===100?'Saving your photo…':'Uploading · '+percent+'%');
-  if(!draft.teamPhoto){
+  if(item.indices.length){
    const additions=item.indices.filter(index=>!state.found.has(index));
    if(additions.length&&!saved?.progressSaved)queueProgress(additions,[]);
    item.indices.forEach(index=>state.found.add(index));
@@ -1156,7 +1158,7 @@ async function uploadPhoto(){
    sticker?.classList.add('sticker-just-found');
   }
   void (async()=>{
-   if(!draft.teamPhoto)await sendProgress();
+   if(item.indices.length)await sendProgress();
    await loadGallery();window.huntMoments?.refresh(true);
    void refresh();
    const failures=[];
@@ -1246,7 +1248,6 @@ $('photoSave').onclick=()=>{
 };
 $('captureShareAction').onclick=()=>{
  if(!canShareCapture()||!captureDraft||captureDraft.items[0]?.attempted)return;
- if(!captureDraft.items[0]?.indices.length&&!window.huntPlayPreview)captureDraft.teamPhoto=true;
  captureDraft.shared=true;
  void uploadPhoto();
 };
@@ -1270,7 +1271,7 @@ async function init(){
  catch(e){errors(e.message);$('joinPanel').hidden=true;return}
  await loadPhotoOverrides();state.photoMode=!!state.hunt.photoMode;state.picks=legacy?legacyCards(legacy):state.hunt.mode==='standalone'?state.hunt.clues.map(cardFromClue):generate(state.hunt.seed,state.hunt.mode);state.megaPicks=state.picks.slice();loadLocal();rememberJoined();$('playerName').value=state.nickname;switchNight(requestedNight&&state.nights.some(n=>n.id===requestedNight)?requestedNight:'',false);if(room){if(state.playerId&&state.token)await refresh();if(state.photoMode&&state.playerId){await loadGallery();void restoreCapture()}setInterval(refresh,8000);setInterval(updateCountdown,1000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()})}
 }
-$('backToMega').addEventListener('click',()=>{state.personalActive=false;store();setMegaView('play');switchNight('');$('boardTitle').scrollIntoView({block:'start'});});
+$('backToMega').addEventListener('click',()=>{state.personalActive=false;store();setMegaView('play');switchNight('');$('quickTitle').focus({preventScroll:true});});
 $('startBtn').addEventListener('click',()=>start('join'));
 $('resumeBtn').addEventListener('click',()=>start('resume'));
 $('accountResume').addEventListener('click',()=>start('account'));
@@ -1342,17 +1343,38 @@ function quickMatches(clue,query){
  const words=slugFor([clue.name,clue.category,clue.hint,quickAliases[key]].filter(Boolean).join(' '));
  return tokens.every(word=>words.includes(word));
 }
+function renderPrivateMoments(){
+ const section=$('quickPrivateAlbum'),list=$('quickPrivatePhotos');
+ const photos=state.photos.filter(photo=>photo.playerId===state.playerId&&photo.teamPhoto&&!photo.shared);
+ section.hidden=!photos.length;
+ const markup=photos.map(photo=>`<figure><button type="button" data-private-moment="${safe(photo.id)}">View private photo</button>
+ ${photo.caption?`<figcaption>${safe(photo.caption)}</figcaption>`:''}
+ <button type="button" data-photo-remove="${safe(photo.id)}">Remove photo</button></figure>`).join('');
+ if(list.dataset.markup!==markup){list.innerHTML=markup;list.dataset.markup=markup}
+}
+$('quickPrivatePhotos').onclick=async event=>{
+ const open=event.target.closest('[data-private-moment]'),remove=event.target.closest('[data-photo-remove]');
+ if(remove){await changePhoto(remove.dataset.photoRemove,'delete');return}
+ if(!open)return;
+ const photo=state.photos.find(row=>row.id===open.dataset.privateMoment&&row.playerId===state.playerId&&!row.shared);
+ if(!photo)return;
+ const token=state.token,src=await cacheHuntPhoto(photo.id);
+ if(src&&token===state.token){
+  $('photoViewerImg').src=src;$('photoViewerTitle').textContent=photo.caption||'Private Christmas moment';$('photoViewer').hidden=false;$('photoViewerClose').focus()
+ }
+};
 function renderQuickHunt(){
- const enabled=!!state.playerId&&state.hunt?.mode==='mega'&&!waiting();
+ const enabled=!!state.playerId&&['mega','standalone'].includes(state.hunt?.mode)&&!waiting();
  const playing=enabled&&megaView==='play'&&!quickAlbumOpen;
  document.body.classList.toggle('hunt-quick',playing);
  $('quickHunt').hidden=!playing;
  $('quickAlbumBack').hidden=!(enabled&&megaView==='play'&&quickAlbumOpen);
- $('quickFromLibrary').hidden=!canCapture();
+ $('quickPhoto').hidden=!canCapture();
+ renderPrivateMoments();
  $('quickMini').hidden=!isDecemberMega(state.hunt?.seed)||!!(activeNight()||personalBoard())||!!state.hunt?.ended||!!state.hunt?.archived;
  if(!playing)return;
  const focus=document.activeElement;
- const focusedRow=$('quickResults').contains(focus)?focus.dataset.quickFind??focus.dataset.quickPhoto:null;
+ const focusedRow=$('quickResults').contains(focus)?focus.dataset.quickFind:null;
  $('quickTitle').textContent=$('boardTitle').textContent;
  $('quickTeam').textContent=state.nickname+(personalBoard()?' · Counts toward Mega':'');
  const available=personalIndices();
@@ -1379,23 +1401,22 @@ function renderQuickHunt(){
  const locked=!!state.hunt.archived||!!state.hunt.ended;
  const markup=shown.map(i=>{
   const clue=state.picks[i],found=state.found.has(i),rarity=stickerRarities[clue.tier]?.[0];
-  return `<li class="quick-row${found?' is-found':''}"><button class="quick-collect" type="button" data-quick-find="${i}" aria-disabled="${found||locked}" aria-label="${safe(clue.name)}${found?', collected':', collect'}"><img src="${safe(captureClueArt(clue))}" alt="" loading="lazy"><span>${safe(clue.name)}${rarity?'<small>'+rarity+'</small>':''}</span><span class="quick-command" aria-hidden="true">${found?'✓':locked?'':'Collect'}</span></button>${canCapture()?'<button type="button" data-quick-photo="'+i+'" aria-label="Add photo for '+safe(clue.name)+'">Photo</button>':''}</li>`;
+  return `<li class="quick-tile${found?' is-found':''}"><button class="quick-collect" type="button" data-quick-find="${i}" aria-disabled="${locked}" aria-label="${safe(clue.name)}${found?', collected':', collect'}"><span class="quick-sticker"><img src="${safe(captureClueArt(clue))}" alt="" loading="lazy">${found?'<span class="quick-check" aria-hidden="true">✓</span>':''}</span><strong>${safe(clue.name)}</strong>${rarity?'<small>'+rarity+'</small>':''}</button></li>`;
  }).join('');
  if($('quickResults').dataset.markup!==markup){
   $('quickResults').innerHTML=markup;
   $('quickResults').dataset.markup=markup;
   if(focusedRow!==null&&focusedRow!==undefined){
-   const key=focus.dataset.quickPhoto!=null?'photo':'find';
-   ($('quickResults').querySelector(`[data-quick-${key}="${focusedRow}"]`)||$('quickResults').querySelector('button')||$('quickSearch')).focus({preventScroll:true});
+   ($('quickResults').querySelector(`[data-quick-find="${focusedRow}"]`)||$('quickResults').querySelector('button')||$('quickSearch')).focus({preventScroll:true});
   }
  }
 }
-function showQuickStatus(index){
+function showQuickStatus(index,showUndo=true){
  clearTimeout(quickUndoTimer);
  const clue=state.picks[index];
  quickUndo={scope:captureScope(),board:state.activeNightId,index};
  $('quickStatus').textContent=clue.name+' collected';
- $('quickUndo').hidden=false;
+ $('quickUndo').hidden=!showUndo;
  $('quickActions').hidden=false;
  quickUndoTimer=setTimeout(clearQuickStatus,9000);
 }
@@ -1435,16 +1456,22 @@ $('quickStartMini').onclick=()=>{
  $('quickSearch').value='';quickMode='suggestions';quickAlbumOpen=false;
  startPersonal($('quickTheme').value);
 };
-$('quickFromLibrary').onclick=()=>{openPhotoCapture();if(!captureDraft?.items.length)$('photoCapture').click()};
+$('quickPhoto').onclick=()=>{
+ if(quickUndo?.scope===captureScope()&&quickUndo.board===state.activeNightId)openPhotoCapture(quickUndo.index,false,true)
+};
 $('quickResults').onclick=event=>{
- const photo=event.target.closest('[data-quick-photo]');
- if(photo){openPhotoCapture(Number(photo.dataset.quickPhoto),false,true);return}
  const button=event.target.closest('[data-quick-find]');
  if(!button||button.getAttribute('aria-disabled')==='true')return;
- const index=Number(button.dataset.quickFind);
- if(!state.found.has(index))toggleFind(index,state.photoMode);
- if(state.found.has(index)){showQuickStatus(index);renderQuickHunt()}
+ const index=Number(button.dataset.quickFind),alreadyFound=state.found.has(index);
+ if(!alreadyFound)toggleFind(index,state.photoMode);
+ if(state.found.has(index)){showQuickStatus(index,!alreadyFound);renderQuickHunt()}
 };
+$('quickResults').addEventListener('contextmenu',event=>{
+ const button=event.target.closest('[data-quick-find]');
+ if(!button||!canCapture())return;
+ event.preventDefault();
+ openPhotoCapture(Number(button.dataset.quickFind));
+});
 $('quickUndo').onclick=()=>{
  const undo=quickUndo;
  if(undo?.scope===captureScope()&&undo.board===state.activeNightId&&state.found.has(undo.index)){

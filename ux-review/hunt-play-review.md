@@ -43,3 +43,13 @@ npm run build
 python ux-review/package-hunt-play.py /tmp/Santa-HQ-Lights-Hunts-Preview.html
 python ux-review/hunt-play-smoke.py /tmp/Santa-HQ-Lights-Hunts-Preview.html
 ```
+
+## Sticker and capture refinement
+
+The active Hunt view uses a two-column illustration-first board on phones, with whole-tile collection, a strong collected checkmark, contextual photo access and Undo. Search and All clues are immediately available. Sticker Album and Mini adventures remain adjacent as secondary actions. The full collector's album is still the route for inspecting individual clue options before collecting. Smaller standalone hunts now use the same board and navigation. Pre-collection legacy hunt formats keep their original surface.
+
+Patch `0011_hunt_capture_captions.sql` adds a caption table keyed by capture ID. Existing upload fingerprints are unchanged when the caption is empty. A private unscored capture uses the existing private photo store with no clue association and no score mutation. It is available under More → Private moments to the owning team. Intentional unscored sharing uses the existing Christmas Moments endpoint, including its upload receipt and social actions. Attempted drafts retain their chosen route so resuming an older upload does not submit it to a different endpoint.
+
+In local Wrangler with separate D1 and R2 emulation, the real Worker passed receipt replay, caption conflict, one multi-clue photo with unique scores, other-team and cross-competition access checks, a second PIN session, and independent solo scoring. A mobile Chromium session collected offline, synced after reconnecting, restored a captioned private photo draft after reloading, and saved it with the correct team scope. The Node regression suite also checked old capture receipts after the additive migration. The comparison includes the actual previously approved web client with fictional transport.
+
+Physical iPhone Safari and Home Screen camera permission, camera cancel and retry, photo-library selection, VoiceOver, and older Home Screen upgrade still require hands-on verification. Do not apply the migration to production or promote this branch before the release gate.

@@ -1,0 +1,165 @@
+"""Exercise the real Worker against local Wrangler D1/R2 bindings only."""
+import argparse
+import io
+import uuid
+from http.cookies import SimpleCookie
+from urllib.parse import urlsplit
+
+import json
+from types import SimpleNamespace
+from urllib.request import build_opener, ProxyHandler, Request
+from urllib.error import HTTPError
+from PIL import Image
+
+parser = argparse.ArgumentParser()
+parser.add_argument('origin')
+parser.add_argument('--chromium')
+args = parser.parse_args()
+origin = args.origin.rstrip('/')
+url = urlsplit(origin)
+assert url.scheme == 'http' and url.hostname in ('127.0.0.1', 'localhost') and url.port
+client = build_opener(ProxyHandler({}))
+
+def call(path, body=None, token=None, photo=None, status=200, cookie=None):
+    headers = {'Origin': origin}
+    if cookie:
+        headers['Cookie'] = cookie
+    if token:
+        headers['Authorization'] = 'Bearer ' + token
+    payload = None
+    if photo:
+        boundary = uuid.uuid4().hex
+        headers['Content-Type'] = 'multipart/form-data; boundary=' + boundary
+        fields = [f'--{boundary}\r\nContent-Disposition: form-data; name="{key}"\r\n\r\n{value}\r\n'.encode()
+                  for key, value in body.items()]
+        name, content, mime = photo['photo']
+        fields.extend([f'--{boundary}\r\nContent-Disposition: form-data; name="photo"; filename="{name}"\r\nContent-Type: {mime}\r\n\r\n'.encode(), content, f'\r\n--{boundary}--\r\n'.encode()])
+        payload = b''.join(fields)
+    elif body is not None:
+        headers['Content-Type'] = 'application/json'
+        payload = json.dumps(body).encode()
+    try:
+        response = client.open(Request(origin + path, data=payload, headers=headers), timeout=12)
+    except HTTPError as error:
+        response = error
+    with response:
+        content = response.read()
+        assert response.status == status, (path, response.status, content[:300])
+        return SimpleNamespace(content=content, headers=response.headers, json=lambda: json.loads(content))
+
+jpeg = io.BytesIO()
+Image.new('RGB', (48, 48), (22, 99, 72)).save(jpeg, format='JPEG')
+files = {'photo': ('fictional-light.jpg', jpeg.getvalue(), 'image/jpeg')}
+registration = call('/api/auth/register',{'email': 'hunt-'+uuid.uuid4().hex+'@example.invalid',
+                    'password': 'local-fixture-hunt-2026', 'familyName':'Fictional Snowdrop Family'}, status=201)
+cookies = SimpleCookie()
+for header in registration.headers.get_all('Set-Cookie'):
+    cookies.load(header)
+cookie = '; '.join(f'{name}={value.value}' for name,value in cookies.items() if value.value)
+assert cookie
+base = '/api/hunts'
+main = call(base, {'mode': 'mega', 'title': 'Isolated Snowdrop Lights', 'photoMode': True}, cookie=cookie).json()['hunt']
+route = base + '/' + main['id']
+
+def enter(path, verb, name):
+    return call(path + '/' + verb, {'nickname': name, 'pin': '7582'}).json()['playerToken']
+
+team = enter(route, 'join', 'Snowdrop Scouts')
+second = enter(route, 'resume', 'Snowdrop Scouts')
+other = enter(route, 'join', 'Peppermint Pals')
+
+def upload(path, token, **body):
+    return call(path + '/photos/upload', body, token, files).json()
+
+def photos(path, token):
+    return call(path + '/photos', token=token).json()['photos']
+
+def score(path, token):
+    return set(call(path, token=token).json()['myProgress']['found'])
+
+# Old app payload and new scorer use the same durable scoring primitives.
+legacy = {'uploadId': uuid.uuid4().hex, 'clueIndex': '0', 'shared': '0'}
+old = upload(route, team, **legacy)
+assert upload(route, second, **legacy) == old
+capture = {'uploadId': uuid.uuid4().hex, 'shared': '1', 'caption': 'Two lights, one photo',
+           'associations': '[{"index":1,"nightId":""},{"index":3,"nightId":""}]'}
+saved = upload(route, team, **capture)
+assert upload(route, second, **capture) == saved
+call(route + '/photos/upload', {**capture, 'caption': 'Changed on retry'}, team, files, 409)
+assert score(route, second) == {0, 1, 3}
+visible = [row for row in photos(route, other) if row.get('caption') == capture['caption']]
+assert len(visible) == 2 and len({row['captureId'] for row in visible}) == 1
+assert call(route + '/photos/file/' + saved['photoId'], token=other).content == jpeg.getvalue()
+
+private = {'uploadId': uuid.uuid4().hex, 'privateMoment': '1', 'caption': 'Our private cocoa stop'}
+moment = upload(route, team, **private)
+assert not moment['shared']
+assert upload(route, second, **private) == moment
+assert score(route, second) == {0, 1, 3}
+assert sum(row.get('caption') == private['caption'] for row in photos(route, second)) == 1
+assert all(row.get('caption') != private['caption'] for row in photos(route, other))
+media = route + '/photos/file/' + moment['photoId']
+assert call(media, token=second).headers['Cache-Control'] == 'private, no-store'
+call(media, token=other, status=404)
+call(media, status=401)
+call(route + '/photos/visibility/' + moment['photoId'], {'shared': True}, other, status=403)
+call(route + '/photos/upload', {**private, 'shared': '1'}, team, files, 400)
+call(route + '/photos/upload', {'privateMoment': '1'}, team, files, 400)
+
+small = call(base, {'mode': 'standalone', 'theme': 'colors', 'title': 'Color Quest', 'photoMode': True, 'playMode': 'solo'}, cookie=cookie).json()['hunt']
+small_route = base + '/' + small['id']
+solo = enter(small_route, 'join', 'Color Scout')
+call(small_route + '/photos', token=team, status=401)
+upload(small_route, solo, **{**private, 'uploadId': uuid.uuid4().hex})
+assert score(small_route, solo) == set()
+upload(small_route, solo, uploadId=uuid.uuid4().hex, clueIndex='0', caption='A color find', shared='0')
+assert score(small_route, solo) == {0}
+assert score(route, team) == {0, 1, 3}
+print('PASS: isolated D1/R2, older capture payload and retry, score deduplication, shared caption, private unscored photo, two device tokens, authorization, and independent solo scoring.')
+
+if args.chromium:
+    from playwright.sync_api import sync_playwright, expect
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(executable_path=args.chromium, args=['--no-sandbox'])
+        handheld = browser.new_context(viewport={'width':390,'height':844}, has_touch=True, is_mobile=True,
+                                       reduced_motion='reduce', service_workers='block')
+        page = handheld.new_page()
+        page.set_default_timeout(8000)
+        page.goto(origin + '/hunt.html#room=' + main['id'])
+        page.locator('#quickJoinModes [data-join-mode=resume]').click()
+        page.locator('#playerName').fill('Snowdrop Scouts')
+        page.locator('#playerPin').fill('7582')
+        page.locator('#resumeBtn').click()
+        expect(page.locator('#quickProgress')).to_contain_text('3 found')
+        page.locator('#quickAll').click()
+        tile = page.locator('[data-quick-find="5"]')
+        handheld.set_offline(True)
+        tile.focus()
+        tile.press('Enter')
+        expect(page.locator('#quickProgress')).to_contain_text('4 found')
+        assert score(route, second) == {0, 1, 3}
+        handheld.set_offline(False)
+        from time import sleep
+        for _ in range(30):
+            if score(route, second) == {0, 1, 3, 5}:
+                break
+            sleep(.1)
+        assert score(route, second) == {0, 1, 3, 5}
+        with page.expect_file_chooser() as selection:
+            page.locator('#huntCaptureShortcut').click()
+        selection.value.set_files({'name':'fictional.jpg','mimeType':'image/jpeg','buffer':jpeg.getvalue()})
+        expect(page.locator('#photoPreview')).to_be_visible()
+        page.locator('#captureCaptionLabel summary').click()
+        page.locator('#captureCaption').fill('Restored draft')
+        page.locator('#photoCancel').click()
+        expect(page.locator('#photoActionStatus')).to_contain_text('Photo draft ready')
+        page.reload()
+        expect(page.locator('#photoActionStatus')).to_contain_text('Photo draft ready')
+        page.locator('#huntCaptureAgain').click()
+        expect(page.locator('#captureCaption')).to_have_value('Restored draft')
+        page.locator('#photoSave').click()
+        expect(page.locator('#photoActionStatus')).to_contain_text('Moment saved privately')
+        assert any(row.get('caption') == 'Restored draft' for row in photos(route, second))
+        assert all(row.get('caption') != 'Restored draft' for row in photos(route, other))
+        assert score(route, second) == {0, 1, 3, 5}
+        print('PASS: real mobile browser sign-in, keyboard collection while offline, reconnection sync, private photo draft across reload, and a second device token.')

@@ -3,8 +3,10 @@
  const review=parent.santaReview,room=review.room, session=review.session;
  const assets=review.assets, version=review.variant, scope=version+':'+room;
  const matches=review.hunts[room];
- const store=session[scope]??={found:[],photos:[],reactions:[],comments:[],adventure:null,teams:{}};
- const hunt={id:room,title:matches,mode:'mega',seed:'mega-v4-preview',clueCount:125,photoMode:true};
+ const store=session[scope]??={found:[],photos:[],moments:[],reactions:[],comments:[],adventure:null,teams:{}};
+ const smaller=room==='e'.repeat(32);
+ const clues=['Red lights','Green lights','Blue lights','White lights','Pink lights','Rainbow lights'].map(name=>({name,category:'Colors'}));
+ const hunt={id:room,title:matches,mode:smaller?'standalone':'mega',seed:smaller?'demo-standalone':'mega-v4-preview',theme:smaller?'colors':'',clueCount:smaller?clues.length:125,clues:smaller?clues:[],photoMode:true};
  const ownId='review-team';
  const timestamp=review.createdAt;
  const seedPost={id:'friend-first',player_id:'neighbor-team',created_at:timestamp,caption:'The Snowflakes found this on their cocoa drive!'};
@@ -50,7 +52,20 @@
    const photo=store.photos.find(p=>p.id===parts.at(-1)&&(p.shared||p.playerId===player.id));
    return photo?review.readAsset(photo.encoded):respond({},404);
   }
-  if(route==='moments')return respond({moments:[seedPost],media:[{id:'friend-photo',moment_id:seedPost.id}],finds:[],reactions:store.reactions,comments:store.comments});
+  if(route==='moments/create'){
+   const id=body.get('uploadId');
+   if(!store.moments.some(post=>post.id===id)){
+    const file=body.get('photos');
+    const encoded=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(file)});
+    store.moments.push({id,player_id:player.id,created_at:Date.now(),caption:body.get('caption')||'',encoded});
+   }
+   return respond({id},201);
+  }
+  if(route==='moments')return respond({moments:[seedPost,...store.moments.map(({encoded,...post})=>post)],media:[{id:'friend-photo',moment_id:seedPost.id},...store.moments.map(post=>({id:post.id,moment_id:post.id}))],finds:[],reactions:store.reactions,comments:store.comments});
+  if(route.startsWith('moments/media/')&&parts.at(-1)!=='friend-photo'){
+   const post=store.moments.find(row=>row.id===parts.at(-1));
+   return post?review.readAsset(post.encoded):respond({},404);
+  }
   if(route==='moments/media/friend-photo')return review.readAsset(assets['planner-art/lights.webp']);
   if(route==='moments/react'){
    store.reactions=store.reactions.filter(row=>!(row.post_key===body.post&&row.reaction===body.reaction&&row.player_id===player.id));

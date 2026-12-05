@@ -16,17 +16,10 @@ body.hunt-quick[data-mega-view="play"] .hunt-main-header { display: none !import
 .quick-search { display: grid; gap: 5px; margin: 14px 0 8px; font-weight: 800; }
 #quickSearch { min-height: 48px; font-size: 16px; }
 .quick-tools { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 9px; }
-.quick-tools button, .quick-row button, #quickActions button, #quickJoinModes button, #captureShareAction { min-height: 44px; border: 1px solid #a9c8bc; color: #254f42; background: #fff; border-radius: 11px; font: 750 .85rem DM Sans,system-ui; padding: 6px 9px; cursor: pointer; }
+#quickTools button, .quick-tools button, #quickActions button, #quickJoinModes button, #captureShareAction { min-height: 44px; border: 1px solid #a9c8bc; color: #254f42; background: #fff; border-radius: 11px; font: 750 .85rem DM Sans,system-ui; padding: 6px 9px; cursor: pointer; }
 .quick-tools button[aria-pressed="true"], #quickJoinModes button[aria-pressed="true"] { background: #e1f2e9; border-color: #568673; }
 .quick-heading { margin: 13px 0 6px; font: 800 1.07rem Outfit,system-ui; }
 .quick-results { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.quick-row { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 5px; background: #fff; padding: 5px; border: 1px solid #d7e7df; border-radius: 13px; }
-.quick-row .quick-collect { display: grid; grid-template-columns: 40px minmax(0,1fr) auto; align-items:center; gap: 7px; text-align: left; border-color: transparent; padding: 2px 5px; }
-.quick-row img { width: 40px; height: 40px; object-fit: contain; }
-.quick-row .quick-collect small { color: #5a776b; display: block; font-weight: 600; }
-.quick-command { color: #8e2149; font-weight: 850; }
-.quick-row.is-found { border-color: #a4ccb5; background: #edf8f0; }
-.quick-row .quick-collect[aria-disabled="true"] { cursor: default; }
 #quickActions { position: sticky; bottom: 78px; z-index: 6; display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; padding: 5px 8px; border-radius: 12px; background: #214a3c; color: #fff; }
 #quickJoinModes { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
 #quickHunt :focus-visible, #quickActions :focus-visible { outline: 3px solid #9a2550; outline-offset: 2px; }
@@ -38,3 +31,30 @@ body.hunt-quick[data-mega-view="play"] #huntRecentActivity { margin: 8px auto; }
 @media (prefers-reduced-motion: reduce) {
  .hunt-quick *, .hunt-quick *::before, .hunt-quick *::after { animation-duration: .01ms !important; scroll-behavior: auto !important; }
 }
+
+.quick-results { grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; }
+.quick-tile { min-width:0; }
+.quick-tile .quick-collect {
+ position:relative; display:grid; grid-template-rows:auto auto auto; justify-items:center;
+ align-content:center; gap:1px; width:100%; min-height:110px; height:100%;
+ border:1px solid #d6e8dc; border-radius:16px; padding:4px 5px;
+ background:linear-gradient(155deg,#fffffc,#edf6f1); color:#214b3b;
+ font:800 .92rem Outfit,system-ui; cursor:pointer; text-align:center;
+}
+.quick-tile .quick-collect[aria-disabled="true"] { cursor:default; }
+.quick-tile .quick-sticker { position:relative; display:block; width:100%; height:clamp(54px,18vw,86px); }
+.quick-tile img { width:100%; height:100%; object-fit:contain; filter:drop-shadow(0 2px 2px #214b3b22); }
+.quick-tile small { font:650 .68rem DM Sans,system-ui; color:#546e60; }
+.quick-tile.is-found .quick-collect { border-color:#77a98b; background:#e0f4e6; }
+.quick-check { position:absolute; right:4px; top:1px; display:grid; place-items:center; background:#255c42; color:white; width:25px; height:25px; border-radius:50%; animation:sticker-pop .22s ease-out; }
+@keyframes sticker-pop { from { transform:scale(.65); opacity:.5; } to { transform:scale(1); opacity:1; } }
+#quickAll { background:#1e5847; color:#fff; border-color:#1e5847; }
+.quick-tools .quick-secondary { border-color:transparent; background:transparent; color:#3e6557; padding-inline:5px; }
+#quickHunt #huntRecentActivity button { padding:4px 6px; min-height:44px; background:transparent; box-shadow:none; }
+#quickHunt #huntRecentActivity img { width:26px; height:26px; }
+#captureCaptionLabel summary,#quickPrivateAlbum summary { min-height:44px; padding-top:10px; cursor:pointer; }
+#captureShareScope { font-size:.82rem; margin:0; }
+#quickPrivatePhotos figure { margin:8px 0; }
+#quickPrivatePhotos button { min-height:44px; }
+.moments-photo-caption { display:block; color:#233f35; padding:4px 6px; font-size:.9rem; }
+@media(min-width:640px) { .quick-results { grid-template-columns:repeat(4,minmax(0,1fr)); } }

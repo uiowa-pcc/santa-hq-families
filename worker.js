@@ -1104,16 +1104,23 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
         .bind(...delta,now,playerId,captureId);
     return [initialize,award,...sum];
   }
-  async function uploadCapture(form,room,collection,player,now){
-    const huntId=room.id,requestId=form.get('uploadId'),teamPhoto=form.get('teamPhoto')==='1';
+  async function uploadCapture(form,room,collection,player,now,captionsReady){
+    const huntId=room.id,requestId=form.get('uploadId');
+    const privateMoment=form.get('privateMoment')==='1',legacyTeamPhoto=form.get('teamPhoto')==='1';
+    const teamPhoto=privateMoment||legacyTeamPhoto,captionField=form.get('caption');
+    if(privateMoment&&(legacyTeamPhoto||form.get('shared')==='1'||form.has('clueIndex')||form.has('associations')))return error('Private moments cannot be shared or scored during upload.',400);
+    if(captionField!==null&&typeof captionField!=='string')return error('Enter a text caption.',400);
+    const caption=(captionField||'').trim();
+    if(caption.length>160)return error('Use a caption of 160 characters or fewer.',400);
+    if(caption&&!captionsReady)return error('Caption storage is unavailable. Your photo can be retried later.',503);
     if(typeof requestId!=='string'||!/^[a-f0-9]{32}$/.test(requestId))return error('Invalid capture ID.',400);
     const file=form.get('photo');
     if(!file||typeof file.arrayBuffer!=='function'||file.type!=='image/jpeg')return error('Choose a supported JPEG photo.',415);
     if(!file.size||file.size>2*1024*1024)return error('Photo must be smaller than 2 MB.',413);
     const buffer=await file.arrayBuffer(),magic=new Uint8Array(buffer.slice(0,3));
     if(magic[0]!==255||magic[1]!==216||magic[2]!==255)return error('This is not a valid JPEG photo.',415);
-    const solo=collection?.play_mode==='solo',shared=!solo&&(teamPhoto||form.get('shared')==='1');
-    if(solo&&teamPhoto)return error('Team photos are available in shared competitions.',403);
+    const solo=collection?.play_mode==='solo',shared=!privateMoment&&!solo&&(legacyTeamPhoto||form.get('shared')==='1');
+    if(solo&&legacyTeamPhoto)return error('Team photos are available in shared competitions.',403);
     const nightId=String(form.get('captureNightId')||form.get('nightId')||''),maximum=huntClueCount(room,collection);
     const mega=publicHuntMode(room)==='mega';
     const raw=form.get('associations');
@@ -1126,7 +1133,7 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
     }
     if(nightId&&(!mega||!/^[a-f0-9]{32}$/.test(nightId)))return error('Invalid themed hunt.',400);
     const imageHash=hex(new Uint8Array(await crypto.subtle.digest('SHA-256',buffer)));
-    const fingerprint=await digest(JSON.stringify({teamPhoto,shared,nightId,targets,imageHash}));
+    const fingerprint=await digest(JSON.stringify({teamPhoto,shared,nightId,targets,imageHash,...(caption?{caption}:{})}));
     const receipt=()=>db.prepare('SELECT id,fingerprint,removed FROM hunt_captures WHERE hunt_id=? AND player_id=? AND request_id=?').bind(huntId,player.id,requestId).first();
     const acknowledgement=async(row)=>{
       if(row.fingerprint!==fingerprint)return error('This upload ID was already used for a different photo or selection.',409);
@@ -1157,6 +1164,8 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
     const statements=[db.prepare(`INSERT OR IGNORE INTO hunt_captures(id,hunt_id,player_id,request_id,fingerprint,object_key,shared,team_photo,created_at)
       SELECT ?,?,?,?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM hunt_players WHERE id=? AND hunt_id=? AND ?<(SELECT expires_at FROM hunts WHERE id=?) AND NOT EXISTS (SELECT 1 FROM hunt_collections WHERE hunt_id=? AND archived_at IS NOT NULL))`)
       .bind(captureId,huntId,player.id,requestId,fingerprint,objectKey,shared?1:0,teamPhoto?1:0,now,player.id,huntId,Date.now(),huntId,huntId)];
+    if(caption)statements.push(db.prepare(`INSERT INTO hunt_capture_captions(capture_id,caption)
+      SELECT ?,? WHERE EXISTS (SELECT 1 FROM hunt_captures WHERE id=?)`).bind(captureId,caption,captureId));
     for(const target of targets){
       statements.push(db.prepare(`INSERT INTO hunt_capture_clues(id,capture_id,night_id,clue_index)
         SELECT ?,?,?,? WHERE EXISTS (SELECT 1 FROM hunt_captures WHERE id=?)`)
@@ -1190,6 +1199,7 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
       object_key TEXT NOT NULL,created_at INTEGER NOT NULL
     )`).run();
     const capturesReady=!!await db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='hunt_captures'").first();
+    const captionsReady=capturesReady&&['list','upload'].includes(action)&&!!await db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='hunt_capture_captions'").first();
     if(action==='list'&&method==='GET'){
       const rows=await db.prepare(`SELECT hp.id,hp.player_id,hp.clue_index,hp.shared,hp.created_at,p.nickname
        FROM hunt_photos hp JOIN hunt_players p ON p.id=hp.player_id
@@ -1207,8 +1217,10 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
         JOIN hunt_players p ON p.id=t.player_id WHERE t.hunt_id=? ORDER BY t.created_at DESC LIMIT 1000`).bind(huntId).all();
       combined.push(...(teamPhotos.results||[]).map(r=>({id:r.id,playerId:r.player_id,createdAt:r.created_at,nickname:r.nickname,teamPhoto:true,shared:true})));
       if(capturesReady){
-        const captured=await db.prepare(captureColumns+` WHERE c.hunt_id=? AND c.removed=0 AND (c.shared=1 OR c.player_id=?) ORDER BY c.created_at DESC LIMIT 1000`).bind(huntId,player.id).all();
-        combined.push(...(captured.results||[]).map(r=>({id:r.association_id||r.id,captureId:r.id,playerId:r.player_id,clueIndex:r.clue_index,nightId:r.night_id||null,shared:!!r.shared,createdAt:r.created_at,teamPhoto:!!r.team_photo})));
+        const columns=captionsReady?captureColumns.replace('SELECT ', 'SELECT cap.caption, ')+
+          ' LEFT JOIN hunt_capture_captions cap ON cap.capture_id=c.id':captureColumns;
+        const captured=await db.prepare(columns+` WHERE c.hunt_id=? AND c.removed=0 AND (c.shared=1 OR c.player_id=?) ORDER BY c.created_at DESC LIMIT 1000`).bind(huntId,player.id).all();
+        combined.push(...(captured.results||[]).map(r=>({id:r.association_id||r.id,captureId:r.id,playerId:r.player_id,clueIndex:r.clue_index,nightId:r.night_id||null,shared:!!r.shared,createdAt:r.created_at,teamPhoto:!!r.team_photo,...(r.caption?{caption:r.caption}:{})})));
       }
       return json({photos:combined.sort((a,b)=>b.createdAt-a.createdAt).slice(0,1000)});
     }
@@ -1228,7 +1240,8 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
       if(!(request.headers.get('Content-Type')||'').toLowerCase().startsWith('multipart/form-data'))return error('Upload a photo.',415);
       if(Number(request.headers.get('Content-Length')||0)>2.3*1024*1024)return error('Photo exceeds the 2 MB upload limit.',413);
       const fd=await request.formData();
-      if(fd.has('uploadId'))return capturesReady?uploadCapture(fd,room,collection,player,now):error('This capture update is not available yet.',503);
+      if(fd.has('uploadId'))return capturesReady?uploadCapture(fd,room,collection,player,now,captionsReady):error('This capture update is not available yet.',503);
+      if(fd.has('privateMoment')||fd.has('caption'))return error('An upload ID is required for this photo.',400);
       if(megaPending(room,now))return pendingError();
       if(!allowChanges(room,collection,now))return error('This hunt is archived or has ended.',409);
       if(!await guardLimit(db,'hunt-photo-upload',huntId+':'+player.id,45,86400000))return error('Photo limit reached for today.',429);
