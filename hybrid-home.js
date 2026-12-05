@@ -74,44 +74,60 @@ function villageActiveHunts(plan){
 }
 function villageData(){
  const today=villageDate(),tomorrow=villageDayAfter(today),plan=holidayPlan(),catalog=window.christmasHomeActivity;
- const activities=[...(Array.isArray(plan.editorial?.items)?plan.editorial.items:[]),...(Array.isArray(settings.traditions)?settings.traditions:[]).filter(it=>it?.id!=null).map(it=>({key:'legacy-'+it.id,date:it.date,done:it.done,prep:it.plannerPrep,name:it.name}))].filter(it=>it&&it.date&&!it.done).map(it=>{
+ const activities=[...(Array.isArray(plan.editorial?.items)?plan.editorial.items:[]),...(Array.isArray(settings.traditions)?settings.traditions:[]).filter(it=>it?.id!=null).map(it=>({key:'legacy-'+it.id,date:it.date,done:it.done,prep:it.plannerPrep,name:it.name,visibility:it.visibility}))].filter(it=>it&&it.date&&!it.done).map(it=>{
   const card=catalog?.(it.key)||plan.editorial?.nearEvents?.find(x=>x.key===it.key);
   return {...it,name:card?.name||it.name,elf:card?.art==='elf'};
  }).filter(it=>it.name);
- const publicPlans=activities.filter(it=>!it.elf);
+ const publicPlans=activities.filter(it=>!it.elf&&(!window.Surprises?.enabled()||it.visibility==='family'));
  const current=publicPlans.filter(it=>it.date===today).sort((a,b)=>(a.attendance?.time||'99:99').localeCompare(b.attendance?.time||'99:99'))[0];
  const prep=publicPlans.find(it=>it.prep&&it.date===tomorrow);
  const elf=activities.some(it=>it.elf&&it.date===tomorrow);
- const task=plan.todos.find(it=>it&&!it.done&&it.date&&it.date<=tomorrow);
+ const task=plan.todos.find(it=>it&&!it.done&&it.date&&it.date<=tomorrow&&(!window.Surprises?.enabled()||it.visibility==='family'));
  const unread=(appState.messages||[]).filter(it=>!it.read).sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt)));
  const purchases=[...appState.gifts.filter(it=>it.status==='To buy'),...plan.shoppingItems.filter(it=>!it.done)];
  const upcoming=villageNearby.get(villageNearbyKey()?.key)?.events?.filter(it=>it.status==='listed'&&it.date>today&&it.date<=villageDayAfter(villageDayAfter(villageDayAfter(tomorrow)))).sort((a,b)=>a.date.localeCompare(b.date)||(b.rank||0)-(a.rank||0))[0];
  const hunts=villageActiveHunts(plan),eve=today.endsWith('-12-24'),christmas=today.endsWith('-12-25');
  return {today,tomorrow,current,prep,elf,task,unread,purchases,upcoming,hunts,eve,christmas};
 }
-function villageNotes(data){
- const {prep,elf,task,upcoming,tomorrow,eve,christmas}=data;
- const notes=[];
- if(prep)notes.push(['Get ready for '+prep.name,'activity',prep.key,prep.date]);
- if(task)notes.push([task.name,'task',task.id]);
- if(elf)notes.push(['Tonight’s private elf setup','elf','',tomorrow]);
- if(eve||christmas)notes.push([eve?'Christmas Eve checklist':'Christmas Morning','eve','',eve?'eve':'morning']);
- if(upcoming&&!eve&&!christmas)notes.push([upcoming.name+' · Nearby','event',upcoming.id,upcoming.date]);
- return notes;
+function villageSeasonalIdea(data){
+ const shortIdeas=['extra-8','extra-14','extra-12','extra-5','extra-3','extra-16'];
+ const editorial=holidayPlan().editorial||{};
+ const taken=new Set((editorial.items||[]).filter(item=>(item.date||item.done)&&(!window.Surprises?.enabled()||item.visibility==='family')).map(item=>item.key));
+ const familyAge=configuredChildren().map(c=>Number(c.age)).filter(age=>age>0);
+ const age=familyAge.length?Math.min(...familyAge):3;
+ const eligible=shortIdeas.map(key=>window.christmasHomeActivity?.(key))
+  .filter(idea=>idea&&idea.age<=age&&!taken.has(idea.key));
+ if(!eligible.length)return null;
+ // Use the local calendar day so the idea stays put during a visit and rotates between days.
+ const day=Math.floor(Date.parse(data.today+'T00:00:00Z')/86400000);
+ const idea=eligible[day%eligible.length];
+ return ['Try today · '+idea.name,'activity',idea.key,data.today];
 }
-function villageMagic(data){
- if(data.eve)return ['Leave a little note for Santa','eve','','eve'];
- if(data.christmas)return ['Make a Christmas morning memory','eve','','morning'];
- if(data.current&&data.prep)return null;
- const {editorial}=holidayPlan();
- const ages=configuredChildren().map(child=>Number(child.age||child.guideAge)).filter(age=>age>=1&&age<=17);
- const minAge=ages.length?Math.min(...ages):null;
- const candidates=(window.christmasHomeIdeas?.()||[]).filter(a=>a.duration<=(data.current?15:20)&&a.prep<=5&&a.art!=='elf'&&(!minAge||a.age<=minAge)&&!editorial?.items?.some(it=>it.key===a.key&&(it.date||it.done)));
- const suggestion=candidates.find(a=>editorial?.inspiration?.includes(a.key))||candidates[0];
- return suggestion?[suggestion.name,'activity',suggestion.key,data.today]:null;
+function villageNotes(data){
+ const {current,prep,task,upcoming,eve,christmas,purchases}=data;
+ const picks=[];
+ const scoped=window.Surprises?.enabled();
+ const publicItem=item=>item&&(!scoped||item.visibility==='family');
+ if(eve||christmas)picks.push([eve?'Christmas Eve checklist':'Christmas Morning','eve','',eve?'eve':'morning']);
+ if(publicItem(current))picks.push(['Today · '+current.name,'activity',current.key,current.date]);
+ if(publicItem(prep))picks.push(['Get ready · '+prep.name,'activity',prep.key,prep.date]);
+ if(publicItem(task))picks.push([task.name,'task',task.id]);
+ const supply=purchases.find(item=>publicItem(item)&&!item.done&&item.status===undefined);
+ if(supply)picks.push(['Pick up '+supply.name,'shop',supply.id]);
+ if(!current&&!prep&&!publicItem(task)&&!eve&&!christmas){
+  const idea=villageSeasonalIdea(data);
+  if(idea)picks.push(idea);
+ }
+ if(upcoming&&!eve&&!christmas)picks.push([upcoming.name+' · Nearby','event',upcoming.id,upcoming.date]);
+ const seen=new Set();
+ return picks.filter(([label,action,id])=>{
+  const key=id?action+':'+id:label;
+  if(seen.has(key))return false;
+  seen.add(key);return true;
+ }).slice(0,3);
 }
 function villageDashboard(){
- const d=villageData(),sleeps=daysToChristmas(),notes=villageNotes(d),magic=villageMagic(d);
+ const d=villageData(),sleeps=daysToChristmas(),notes=villageNotes(d);
  const name=settings.familyName||'Santa HQ';
  const hunt=d.hunts.length===1?d.hunts[0]:null;
  const saved=hunt?savedHuntProgress(hunt.id):null;
@@ -120,12 +136,11 @@ function villageDashboard(){
  return '<section class="hv-scene" aria-label="The Christmas village"><div class="hv-top"><div class="hv-santa-spot"><span class="hv-snow-bank"></span>'+villageImage('santa')+'</div>'+
  '<div class="hv-greeting"><span class="hv-count">'+villageImage('pin')+(sleeps===0?'Merry Christmas!':sleeps+' '+(sleeps===1?'sleep':'sleeps')+' until Christmas')+villageImage('pin')+'</span><p class="hv-family">'+escapeHTML(name)+'</p><h1>'+(d.eve?'It’s Christmas Eve!':d.christmas?'Merry Christmas!':'Welcome to Santa HQ')+'</h1></div>'+
  '</div><nav class="hv-street" aria-label="Village destinations">'+
- villagePlace('bakery','Christmas Plans',d.current?'Today · '+d.current.name:d.eve?'Christmas Eve checklist':d.christmas?'Christmas Morning':d.prep?'Get ready · '+d.prep.name:'Find something to do','plans')+
+ villagePlace('bakery','Christmas Plans','','plans')+
  '<button class="hv-gate" type="button" data-action="enter-kid"><span class="hv-snow-bank"></span>'+villageImage('door','hv-door')+villageSign('Kids View')+'</button>'+
  villagePlace('arch','Lights & Hunts',huntText,'hunts')+'</nav>'+
- (magic||notes.length||d.unread.length?'<div class="hv-notice">'+(magic?'<button type="button" class="hv-letter" data-action="village-'+magic[1]+'" data-id="'+escapeHTML(magic[2])+'" data-date="'+escapeHTML(magic[3])+'">'+villageImage('pin')+'<span><b>A little magic for today</b><small>'+escapeHTML(magic[0])+'</small></span></button>':'')+
- (d.unread.length?'<button type="button" class="hv-village-post" data-action="village-mail" data-id="'+escapeHTML(d.unread[0].id)+'"><span>Santa Mail</span> · '+d.unread.length+' unread '+(d.unread.length===1?'letter':'letters')+' ›</button>':'')+
- (notes.length?'<button type="button" class="hv-village-post" data-action="village-post"><span>Family updates</span> · '+escapeHTML(notes.length===1?notes[0][0]:notes.length+' to see')+' ›</button>':'')+'</div>':'')+'</section>';
+ (notes.length?'<div class="hv-notice" aria-label="For your family">'+notes.map(([label,action,id='',date=''])=>'<button type="button" class="hv-village-post" data-action="village-'+action+'" data-id="'+escapeHTML(id)+'" data-date="'+escapeHTML(date)+'">'+escapeHTML(label)+'</button>').join('')+'</div>':'')+'</section>';
+
 }
 function villageMore(){
  return '<section><h1 class="heading hv-title">More</h1><div class="hv-more">'+[
@@ -183,9 +198,5 @@ function handleVillageAction(action,el){
   return;
  }
  if(action==='hunt-library'){modalClose();openHolidaySection('hunt');void loadHuntHQRounds();void loadUploadedHuntCharacters();return}
- if(action==='post'){
-  const notes=villageNotes(villageData());
-  if(notes.length===1){const [,action,id,date]=notes[0];handleVillageAction(action,{dataset:{id,date}});return}
-  modalOpen('Family updates','<p>Timely updates for your family.</p><div class="hv-more">'+notes.map(args=>villageButton(...args)).join('')+'</div>','');
- }
+
 }

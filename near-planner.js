@@ -1,4 +1,4 @@
-window.christmasNearPlanner=function({root,app,modal,state,today,add,safe,open,notify,change,persist,lookup,saved,upsert,dayItems,art,long}){
+window.christmasNearPlanner=function({root,app,modal,state,today,add,safe,open,notify,change,persist,lookup,saved,upsert,dayItems,art,long,showAtHome}){
  let query={zip:state.nearZip||'',radius:'25',when:'week',type:'',free:false,age:''}, results=null,busy=false,sequence=0,loadedAt=0,draft=null,notice='',editing=false,homeEvent='',attendanceOptions=[];
  const api=async(path,params)=>{
   const response=await fetch('/api/near/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(params),credentials:'same-origin',cache:'no-store'});
@@ -263,7 +263,7 @@ window.christmasNearPlanner=function({root,app,modal,state,today,add,safe,open,n
   if(action==='location'){editing=!editing;app.querySelector('.near-section').outerHTML=markup();if(editing)app.querySelector('[name=zip]')?.focus()}
   if(action==='detail'&&item)detail(item,+index);
   if(action==='widen'){const radius=app.querySelector('#near-search [name=radius]');if(radius)radius.value='50';search(query.zip,'50')}
-  if(action==='ideas')app.querySelector('#discover-search')?.scrollIntoView({block:'center'});
+  if(action==='ideas')showAtHome?.();
   if(action==='import')open('Add an event from a link','<form class="form" id="near-import"><label>Official event link<input name="url" type="url" maxlength="1500" required placeholder="https://"></label><button class="primary">Look up details</button></form>');
   if(action==='review-lead'){
    const lead=results?.leads?.[+index];

@@ -77,3 +77,4 @@
  background:var(--finish-mint)!important;border-color:var(--finish-line)!important;color:var(--finish-ink)!important
 }
 .app #content:is([data-page=settings],[data-page=mailbox]) .primary{background:var(--finish-red)!important;color:#fff!important}
+#familyAuthForm select {width:100%;min-height:44px;border:1px solid #c7d4cb;border-radius:12px;background:#fffdf9;color:#173e34;padding:9px 10px;font:inherit;font-size:16px}

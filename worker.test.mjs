@@ -496,6 +496,28 @@ console.log('PASS: Team Profile preserves identity and finds, resumes via PIN, a
  assert.equal((await accessApi(second,'/api/auth/invite',{})).status,403);
  assert.equal((await accessApi(second,'/api/private/write',{kind:'gift',id:'both-households-same-id',deleted:true})).status,403);
  assert.equal((await accessApi(second,'/api/hunts/mine')).status,200);
+ const lookupGift={id:'metadata-race',name:'Gift idea from example.org',link:'https://example.org/product',image:'',status:'Idea',updatedAt:'2026-12-05T00:00:00.000Z'};
+ const lookupRequest={id:lookupGift.id,expected:lookupGift,title:'Store title',image:'https://example.org/photo.webp'};
+ assert.equal((await accessApi(second,'/api/private/write',{kind:'gift',id:lookupGift.id,data:lookupGift})).status,200);
+ assert.equal((await hit('/api/private/gift-metadata',lookupRequest)).status,403);
+ const otherDevice=jar();
+ assert.equal((await accessApi(otherDevice,'/api/auth/login',{email:'a@example.org',password:'very-secure-strong-password'})).status,200);
+ assert.equal((await accessApi(otherDevice,'/api/access/unlock',{pin:'0842'})).status,200);
+ const manual={...lookupGift,name:'Name chosen on the other phone',notes:'A manual edit',status:'To buy'};
+ assert.equal((await accessApi(otherDevice,'/api/private/write',{kind:'gift',id:lookupGift.id,data:manual})).status,200);
+ assert.equal((await accessApi(second,'/api/private/gift-metadata',lookupRequest)).status,409);
+ const persisted=(await accessApi(second,'/api/private/state')).data.records.find(row=>row.id===lookupGift.id).data;
+ assert.deepEqual(persisted,manual);
+ const freshLookup={...lookupGift,id:'metadata-success'};
+ assert.equal((await accessApi(second,'/api/private/write',{kind:'gift',id:freshLookup.id,data:freshLookup})).status,200);
+ const enriched=await accessApi(second,'/api/private/gift-metadata',{...lookupRequest,id:freshLookup.id,expected:freshLookup});
+ assert.equal(enriched.status,200,JSON.stringify(enriched.data));
+ assert.equal(enriched.data.gift.name,'Store title');
+ assert.equal(enriched.data.gift.image,lookupRequest.image);
+ assert.equal(enriched.data.gift.link,freshLookup.link);
+ assert.equal(enriched.data.gift.status,'Idea');
+ console.log('PASS: delayed metadata cannot overwrite another device’s gift edits; unchanged placeholders can be enriched.');
+
  assert.equal((await hit('/api/access/unlock',{pin:'0842'})).status,200);
  assert.equal((await hit('/api/access/lock',{})).status,200);
  assert.equal((await accessApi(second,'/api/access/status')).data.unlocked,true);
@@ -506,5 +528,31 @@ console.log('PASS: Team Profile preserves identity and finds, resumes via PIN, a
  assert(guesses.filter(g=>g.status===429).length>=3);
  sql.prepare("UPDATE surprise_unlocks SET expires_at=?").run(Date.now()-1);
  assert.equal((await hit('/api/access/activity',{})).status,403);
+ const fresh=jar();
+ const signup=await accessApi(fresh,'/api/auth/register',{
+  email:'progressive@example.org',password:'another-strong-password',
+  children:[],deferSurprisesSetup:true
+ });
+ assert.equal(signup.status,201,JSON.stringify(signup.data));
+ assert.equal(signup.data.verificationPending,true);
+ assert.equal((await accessApi(fresh,'/api/private/state')).status,401);
+ const progressiveToken=new URL(messages.at(-1).text.match(/https:\/\/[^\s]+\?verify=[0-9a-f]+/)[0]).searchParams.get('verify');
+ assert.equal((await accessApi(fresh,'/api/auth/verify',{token:progressiveToken})).status,200);
+ const progressiveLogin=await accessApi(fresh,'/api/auth/login',{email:'progressive@example.org',password:'another-strong-password'});
+ assert.equal(progressiveLogin.status,200);
+ assert.equal(progressiveLogin.data.access.pinSet,false);
+ const emptyState=await accessApi(fresh,'/api/private/state');
+ assert.equal(emptyState.data.access.unlocked,false);
+ const emptyProfile=emptyState.data.records.find(row=>row.kind==='profile').data;
+ assert.deepEqual(emptyProfile.children,[]);
+ assert.equal(emptyProfile.child1,'');
+ assert.equal(emptyProfile.child2,'');
+ assert.equal((await accessApi(fresh,'/api/private/write',{kind:'gift',id:'locked',data:{name:'Locked attempt'}})).status,403);
+ assert.equal((await accessApi(fresh,'/api/kids/enter',{})).status,200);
+ const emptyKids=await accessApi(fresh,'/api/kids/view');
+ assert.deepEqual(emptyKids.data.children,[]);
+ assert.equal((await accessApi(fresh,'/api/kids/view?child=1')).status,400);
+ assert.equal((await accessApi(fresh,'/api/kids/exit',{})).status,200);
+ console.log('PASS: progressive registration stores an empty family, enforces scoped access, and creates no phantom Kids View traveler.');
  console.log('PASS: additive family migration, server scopes, nested plan and supply projections, origin, media, PIN enrollment and concurrent throttle, two devices, relock, child exit, adult verification and stale writes.');
 }
