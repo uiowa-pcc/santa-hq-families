@@ -7,6 +7,10 @@
 import { access, copyFile, mkdir, writeFile, readdir } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
+if (process.env.WORKERS_CI_BRANCH === 'lights-hunt-play-preview') {
+  throw new Error('Lights & Hunts review branch is intentionally excluded from Worker deployment.');
+}
+
 const websiteFiles = [
   'index.html', 'parent-finish.css', 'santa-hq-design.css', 'santa-hq-details.css', 'gift-studio.css', 'hunt-stickers.css', 'sticker-art/mega-album.webp', 'sticker-art/neighborhood.webp', 'sticker-art/animals.webp',
   'peppermint-art/cartoon-shop-windows.webp',
@@ -28,7 +32,7 @@ websiteFiles.push('christmas-planner.css','hybrid-home.css','hybrid-home.js', ..
 websiteFiles.push('item-thumbnails.js', ...(await readdir('thumbnail-art')).filter(name => /^[a-z-]+\.webp$/.test(name)).map(name => 'thumbnail-art/' + name));
 websiteFiles.push('family-guide-data.js', 'family-guide-view.js', 'family-guide.css', 'guide-fonts/outfit-latin-wght-normal.woff2', 'guide-fonts/dm-sans-latin-wght-normal.woff2');
 websiteFiles.push('kids.html','kid-playsets.js','kid-village.js','kid-village.css','kid-tracker.js','kid-tracker.css',...(await readdir('kid-art')).filter(name=>/^[a-z-]+\.(?:webp|svg)$/.test(name)).map(name=>'kid-art/'+name));
-websiteFiles.push('surprise-workshop.css', 'hunt-capture.css','hunt-capture-drafts.js');
+websiteFiles.push('surprise-workshop.css', 'hunt-capture.css','hunt-capture-drafts.js','hunt-play.css');
 websiteFiles.push('hunt-print.html', 'hunt-print.js','hunt-moments.css','hunt-moments.js');
 websiteFiles.push('mega-hunt-picker-upgrade.js','christmas-plans.js','christmas-plans.css','near-planner.js','tradition-tools.js','tradition-catalog.js','tradition-planners.js',...(await readdir('christmas-plans-art')).filter(name=>/^activity-\d+\.webp$/.test(name)).map(name=>'christmas-plans-art/'+name));
 for (const file of websiteFiles) {

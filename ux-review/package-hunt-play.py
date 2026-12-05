@@ -1,0 +1,62 @@
+"""Package the current and proposed hunt with offline fictional competition data."""
+from pathlib import Path
+import base64
+import gzip
+import json
+import re
+import subprocess
+import sys
+from io import BytesIO
+from PIL import Image
+
+baseline = '5a82a17a878f2f4e9e004746fb2875ec470b7e99'
+public = Path('public')
+fixture = Path('ux-review/hunt-play-fixture.js').read_text()
+assets = {}
+for asset in public.rglob('*'):
+    rel = asset.relative_to(public).as_posix()
+    if not asset.is_file() or asset.suffix not in {'.webp', '.woff2', '.svg', '.png'} or rel.startswith('hunt-images/'):
+        continue
+    content = asset.read_bytes()
+    if asset.suffix == '.webp' and len(content) > 22000:
+        im = Image.open(asset)
+        im.thumbnail((900, 700))
+        buf = BytesIO()
+        im.save(buf, format='WEBP', quality=77)
+        content = min((content, buf.getvalue()), key=len)
+    mime = {'.webp': 'image/webp', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.png': 'image/png'}[asset.suffix]
+    assets[rel] = 'data:'+mime+';base64,'+base64.b64encode(content).decode()
+assets['hunt-images/manifest.json'] = 'data:application/json;base64,e30='
+
+def content(name, current=False):
+    if current and name in ('hunt.html', 'hunt.js', 'hunt-moments.js'):
+        return subprocess.check_output(['git', 'show', f'{baseline}:{name}'], text=True)
+    return (public / name).read_text()
+
+def css_urls(css):
+    return re.sub(r"""url\((["']?)\./([^)"']+)\1\)""", lambda m:'url("'+assets.get(m[2],m[2])+'")', css)
+
+for asset in public.glob('*.css'):
+    assets[asset.name] = 'data:text/css;base64,'+base64.b64encode(css_urls(asset.read_text()).encode()).decode()
+
+security = """<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' blob: data:; style-src 'unsafe-inline' data:; img-src data: blob:; font-src data:; media-src data: blob:; connect-src data: blob:; form-action 'none'">"""
+fonts = """<style>@font-face{font-family:Outfit;src:url(@@guide-fonts/outfit-latin-wght-normal.woff2@@);font-weight:100 900}@font-face{font-family:'DM Sans';src:url(@@guide-fonts/dm-sans-latin-wght-normal.woff2@@);font-weight:100 900}</style>"""
+def make_page(current):
+    html = content('hunt.html',current)
+    html = re.sub(r'<link\b[^>]+https?://[^>]+>', '', html, flags=re.I)
+    html = re.sub(r'<link\b[^>]*rel="(?:manifest|icon|apple-touch-icon)"[^>]*>', '', html, flags=re.I)
+    html = re.sub(r'(<link\b[^>]*href=")\./([^"?]+\.css)(?:\?[^"]*)?(")', lambda m:m[1]+'@@'+m[2]+'@@'+m[3], html)
+    html = re.sub(r'<style>(.*?)</style>', lambda m:'<style>'+css_urls(m[1])+'</style>', html, flags=re.S)
+    def inline(m):
+        script=content(m[2],current).replace('const frag=location.hash;', "const frag='#room='+parent.santaReview.room;").replace("history.replaceState(null,'',location.pathname+location.search+'#room='+room+(id?'&night='+id:''));", 'void id;')
+        if current and m[2]=='hunt.js':
+            script=script.replace('function sendHuntPhoto(url,form,report){', 'function sendHuntPhoto(url,form,report){ return fetch(url,{method:"POST",body:form,headers:photoAuth()}).then(res=>res.json());')
+        return '<script'+m[1]+'>'+script.replace('</script','<\\/script')+'</script>'
+    html = re.sub(r'<script([^>]*)\bsrc="\./([^"?]+)(?:\?[^"]*)?"[^>]*>\s*</script>',inline,html)
+    html = re.sub(r'\b(src|srcset)="\./([^"?]+)"',lambda m:m[1]+'="'+('@@'+m[2]+'@@' if m[2] in assets else './'+m[2])+'"',html)
+    return html.replace('<head>','<head>'+security+fonts+'<script>'+fixture+'</script>',1)
+
+data = json.dumps({'assets':assets,'proposed':make_page(False),'current':make_page(True)},ensure_ascii=False)
+encoded=base64.b64encode(gzip.compress(data.encode(),mtime=0)).decode()
+shell=Path('ux-review/hunt-play-preview-shell.html').read_text()
+Path(sys.argv[1]).write_text(shell.replace('PACKED_PREVIEW',encoded))

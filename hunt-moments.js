@@ -37,7 +37,7 @@ window.mountHuntMoments=({$,state,room,safe,slugFor,coordinatedFinds,teamIcon,ph
   for(const row of data.finds)recap(row.post_key,row.player_id,row.found_at).finds.push(clueRef(row.source,row.clue));
   for(const photo of state.photos.filter(row=>row.shared)){
    const image={...pic(photo.id,true),team:photo.playerId};
-   if(photo.teamPhoto){posts.push({id:'legacy:'+photo.id,team:photo.playerId,at:photo.createdAt,caption:'Out hunting together',photos:[image]});continue}
+   if(photo.teamPhoto){posts.push({id:'legacy:'+photo.id,team:photo.playerId,at:photo.createdAt,caption:photo.caption||'Out hunting together',photos:[image]});continue}
    image.find=clueRef(photo.nightId,photo.clueIndex);
    image.finds=[image.find];
    const sameNight=recap('night:'+photo.playerId+':'+localDay.format(photo.createdAt),photo.playerId,photo.createdAt);
@@ -101,7 +101,7 @@ window.mountHuntMoments=({$,state,room,safe,slugFor,coordinatedFinds,teamIcon,ph
   const signature=pictures.map(p=>p.key).join(',');
   if(!recent.hidden&&recent.dataset.photos!==signature){
    recent.dataset.photos=signature;
-   recent.innerHTML=`<button id="huntRecentOpen" type="button">${pictures.map(p=>photoMarkup(p,'')).join('')}<span>New from other teams</span><span class="hunt-feed-peek-action">View Feed ›</span></button>`;
+   recent.innerHTML=`<button id="huntRecentOpen" type="button">${pictures.map(p=>photoMarkup(p,'')).join('')}<span>New from other teams</span><span class="hunt-feed-peek-action">See Friends ›</span></button>`;
    observe(recent);
   }
   return hasActivity;
@@ -133,7 +133,7 @@ window.mountHuntMoments=({$,state,room,safe,slugFor,coordinatedFinds,teamIcon,ph
   intro.hidden=!available||opened||inAlbum||!!readFlag('intro');
   const unseen=available&&updateRecent();
   $('momentsActivityDot').hidden=$('momentsActivityLabel').hidden=!unseen;
-  document.querySelector('#megaMenu [data-mega-view=photos]')?.setAttribute('aria-label',unseen?'Feed, new activity':'Feed');
+  document.querySelector('#megaMenu [data-mega-view=photos]')?.setAttribute('aria-label',unseen?'Friends, new activity':'Friends');
  }
  function markSeen(){
   const shared=state.photos.filter(photo=>photo.shared&&photo.playerId!==state.playerId).map(photo=>photo.createdAt);
@@ -237,7 +237,7 @@ window.mountHuntMoments=({$,state,room,safe,slugFor,coordinatedFinds,teamIcon,ph
   const posts=feed();
   renderedPosts=posts.slice(0,visibleCount).map(post=>post.id);
   host.innerHTML=`<header class="moments-heading"><img src="./peppermint-art/peppermint-pinwheel.webp" alt=""><h2>Christmas Moments</h2>${state.hunt.mode==='mega'?'<button type="button" class="moments-text" data-mom-hunt>‹ Hunt</button>':''}</header>
-   <nav aria-label="Christmas Moments">${[['feed','Feed'],['albums','Albums'],['teams','Teams']].map(([id,title])=>`<button type="button" data-mom-tab="${id}" aria-current="${tab===id?'page':'false'}">${title}</button>`).join('')}</nav>
+   <nav aria-label="Christmas Moments">${[['feed','Activity'],['albums','Albums'],['teams','Teams']].map(([id,title])=>`<button type="button" data-mom-tab="${id}" aria-current="${tab===id?'page':'false'}">${title}</button>`).join('')}</nav>
    ${tab==='feed'?`${data.closed?'':`<div class="moments-compose">${teamIcon(team(state.playerId).avatar)}<button type="button" data-mom-compose>Share a Christmas moment</button><button type="button" class="moments-camera" data-mom-compose aria-label="Share a Christmas moment">${icon('camera')}</button></div>`}
     ${state.photoMode&&!data.closed&&!state.hunt.ended&&!document.body.classList.contains('hunt-bottom-nav')?`<button class="btn secondary moments-find-action" type="button" data-mom-find-photo>${icon('camera')} Share a light you found</button>`:''}<div class="moments-activity" aria-label="Team scrapbooks">${latestTeams(posts).map(id=>`<button type="button" data-mom-team="${safe(id)}">${teamIcon(team(id).avatar)||'<img src="./kid-art/star.webp" alt="">'}<span>${safe(team(id).nickname)}</span></button>`).join('')}</div>
     <button id="momentsNewActivity" class="btn secondary moments-new" type="button" data-mom-new hidden>See new activity</button>${posts.slice(0,visibleCount).map(postMarkup).join('')||emptyFeed()}${posts.length>visibleCount?'<button type="button" class="btn secondary" data-mom-more>More memories</button>':''}`:tab==='albums'?albums(posts):scrapbook(posts)}<p role="status" id="momentsStatus"></p>`;

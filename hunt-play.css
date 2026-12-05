@@ -1,0 +1,40 @@
+/* The active board keeps the illustrated book available as a separate view. */
+body.hunt-quick[data-mega-view="play"] #huntBoard,
+body.hunt-quick[data-mega-view="play"] #decemberFilters,
+body.hunt-quick[data-mega-view="play"] #playProgress,
+body.hunt-quick[data-mega-view="play"] #momentsEntry,
+body.hunt-quick[data-mega-view="play"] #momentsIntro,
+body.hunt-quick[data-mega-view="play"] .hunt-main-header { display: none !important; }
+
+.hunt-quick [hidden], #quickHunt[hidden], #quickActions[hidden] { display: none !important; }
+#quickHunt { margin: 0 auto; max-width: 48rem; color: #20493b; }
+.quick-mast { display: flex; justify-content: space-between; align-items: start; gap: 12px; padding: 10px 12px; border-radius: 16px; background: #edf7f2; }
+.quick-mast h2 { margin: 0; font: 800 clamp(1.15rem,5vw,1.65rem)/1.15 Outfit,system-ui; }
+.quick-mast p { margin: 4px 0 0; font-size: .86rem; }
+.quick-progress { flex: none; align-self: center; background: white; border: 1px solid #a5cbbd; border-radius: 12px; padding: 6px 9px; font-weight: 800; text-align: center; }
+.quick-progress small { display: block; font-weight: 600; }
+.quick-search { display: grid; gap: 5px; margin: 14px 0 8px; font-weight: 800; }
+#quickSearch { min-height: 48px; font-size: 16px; }
+.quick-tools { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 9px; }
+.quick-tools button, .quick-row button, #quickActions button, #quickJoinModes button, #captureShareAction { min-height: 44px; border: 1px solid #a9c8bc; color: #254f42; background: #fff; border-radius: 11px; font: 750 .85rem DM Sans,system-ui; padding: 6px 9px; cursor: pointer; }
+.quick-tools button[aria-pressed="true"], #quickJoinModes button[aria-pressed="true"] { background: #e1f2e9; border-color: #568673; }
+.quick-heading { margin: 13px 0 6px; font: 800 1.07rem Outfit,system-ui; }
+.quick-results { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.quick-row { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 5px; background: #fff; padding: 5px; border: 1px solid #d7e7df; border-radius: 13px; }
+.quick-row .quick-collect { display: grid; grid-template-columns: 40px minmax(0,1fr) auto; align-items:center; gap: 7px; text-align: left; border-color: transparent; padding: 2px 5px; }
+.quick-row img { width: 40px; height: 40px; object-fit: contain; }
+.quick-row .quick-collect small { color: #5a776b; display: block; font-weight: 600; }
+.quick-command { color: #8e2149; font-weight: 850; }
+.quick-row.is-found { border-color: #a4ccb5; background: #edf8f0; }
+.quick-row .quick-collect[aria-disabled="true"] { cursor: default; }
+#quickActions { position: sticky; bottom: 78px; z-index: 6; display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; padding: 5px 8px; border-radius: 12px; background: #214a3c; color: #fff; }
+#quickJoinModes { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+#quickHunt :focus-visible, #quickActions :focus-visible { outline: 3px solid #9a2550; outline-offset: 2px; }
+#quickLibrary, #quickAlbumBack { min-height: 44px; display: inline-flex; align-items: center; color: #812247; font-weight: 800; }
+body.hunt-quick[data-mega-view="play"] #quickAlbumBack { display: none; }
+body.hunt-quick[data-mega-view="play"] #huntRecentActivity { margin: 8px auto; }
+#huntCaptureShortcut:not([hidden]) { background: #a82850; color: white; }
+#captureShareAction { background: #9a2550; color: white; border-color: #9a2550; }
+@media (prefers-reduced-motion: reduce) {
+ .hunt-quick *, .hunt-quick *::before, .hunt-quick *::after { animation-duration: .01ms !important; scroll-behavior: auto !important; }
+}

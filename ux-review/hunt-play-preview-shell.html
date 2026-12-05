@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Santa HQ · Lights & Hunts Preview</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#edf5ef;color:#20493b;font:15px/1.4 system-ui;display:flex;flex-direction:column;height:100dvh}
+header{display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding:8px 12px;background:#fff8f6;border-bottom:1px solid #ccdcd1}header p{margin:0 8px 0 0}small{display:block}
+button{background:white;color:#20493b;border:1px solid #a4bfb0;border-radius:9px;min-height:44px;padding:7px 10px;font:700 .86rem system-ui}button[aria-pressed=true]{background:#f7dfe7;color:#812348}
+:focus-visible{outline:3px solid #8b2950;outline-offset:2px}main{display:grid;grid-template-columns:1fr;min-height:0;flex:1}
+main.compare{grid-template-columns:repeat(2,minmax(0,1fr))}.pane{display:flex;flex-direction:column;min-height:0;min-width:0}
+.pane h2{margin:0;padding:5px 12px;font-size:.9rem;background:#dcece2}.pane[hidden]{display:none}iframe{border:0;width:100%;min-height:0;flex:1}
+@media(max-width:720px){main.compare{grid-template-columns:1fr;grid-template-rows:1fr 1fr}}
+</style>
+</head>
+<body>
+<header><p><strong>Lights &amp; Hunts</strong><small>Fictional teams · Use any four-digit PIN</small></p><button data-view="proposed" aria-pressed="true">Proposed</button><button data-view="current" aria-pressed="false">Current</button><button data-view="compare" aria-pressed="false">Side by side</button><button id="reopen">Reopen invitation</button></header>
+<main id="views">
+ <section class="pane" id="proposed-pane"><h2>Proposed experience</h2><iframe title="Proposed Santa HQ hunt" sandbox="allow-scripts allow-same-origin allow-forms allow-modals"></iframe></section>
+ <section class="pane" id="current-pane" hidden><h2>Current experience</h2><iframe title="Current Santa HQ hunt" sandbox="allow-scripts allow-same-origin allow-forms allow-modals"></iframe></section>
+</main>
+<script>
+(async()=>{
+ const bytes=Uint8Array.from(atob('PACKED_PREVIEW'),c=>c.charCodeAt(0));
+ const pages=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).json();
+ const readAsset=fetch.bind(window);
+ let mode='proposed';
+ for(const variant of ['proposed','current']){
+  const frame=document.querySelector('#'+variant+'-pane iframe');
+  const rooms=(variant==='proposed'?['d','e']:['b','c']).map(x=>x.repeat(32));
+  const hunts={[rooms[0]]:'Snowdrop Christmas Lights', [rooms[1]]:'Peppermint Lane Lights'};
+  const review={variant,hunts,room:rooms[0],assets:pages.assets,session:{},createdAt:Date.now(),readAsset,
+   open(page){
+    if(page==='library'){
+     const art=pages.assets['village-art/open.webp'];
+     frame.srcdoc='<main style="max-width:34rem;margin:auto;padding:1rem;background:#fff7f5;color:#20493b;font:16px system-ui"><h1>Adventure Library</h1><img style="width:100%;max-height:15rem;object-fit:contain" src="'+art+'" alt=""><h2>Your hunts</h2><p>Independent hunts keep their own scores. Mini adventures inside your Mega Hunt contribute to its goal.</p>'+rooms.map(id=>'<p><button style="min-height:44px;font:700 16px system-ui" onclick="parent.switchPreviewHunt(window,\''+id+'\')">'+(id===review.room?'Continue ':'Open ')+hunts[id]+'</button></p>').join('')+'</main>';
+     return;
+    }
+    frame.srcdoc=pages[variant].replace(/@@([a-z0-9_./-]+)@@/gi,(token,path)=>pages.assets[path]||token);
+   }
+  };
+  frame.santaReview=review;
+ }
+ const panes=[...document.querySelectorAll('.pane')];
+ const visible=()=>panes.filter(pane=>!pane.hidden);
+ function openPane(pane){const frame=pane.querySelector('iframe');window.santaReview=frame.santaReview;frame.santaReview.open();}
+ // Both iframes look up their own fixture through their frame element.
+ for(const variant of ['proposed','current'])pages[variant]=pages[variant].replaceAll('parent.santaReview','window.frameElement.santaReview');
+ window.switchPreviewHunt=(child,id)=>{
+  const frame=panes.map(p=>p.querySelector('iframe')).find(f=>f.contentWindow===child);
+  if(frame&&Object.hasOwn(frame.santaReview.hunts,id)){frame.santaReview.room=id;frame.santaReview.open()}
+ };
+ document.querySelector('header').addEventListener('click',event=>{
+  const button=event.target.closest('[data-view]');
+  if(button){
+   mode=button.dataset.view;
+   document.querySelectorAll('[data-view]').forEach(b=>b.setAttribute('aria-pressed',String(b===button)));
+   document.getElementById('views').classList.toggle('compare',mode==='compare');
+   for(const pane of panes){pane.hidden=mode!=='compare'&&!pane.id.startsWith(mode);if(!pane.hidden&&!pane.querySelector('iframe').srcdoc)openPane(pane)}
+  }
+  if(event.target.id==='reopen')for(const pane of visible())openPane(pane);
+ });
+ for(const room of ['b','c','d','e'])for(const prefix of ['santa_hq_hunt_player_v2_']){
+  try{localStorage.removeItem(prefix+room.repeat(32))}catch{}
+ }
+ openPane(panes[0]);
+})().catch(error=>{document.getElementById('views').textContent='This preview could not open: '+error.message});
+</script>
+</body>
+</html>
