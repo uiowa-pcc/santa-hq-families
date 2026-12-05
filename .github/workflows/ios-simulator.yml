@@ -1,0 +1,44 @@
+name: iPhone simulator build
+
+on:
+  push:
+    branches: [ios-testflight-readiness]
+    paths:
+      - native/**
+      - .github/workflows/ios-simulator.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-simulator-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  simulator:
+    if: github.ref_name == 'ios-testflight-readiness'
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify Apple toolchain
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          sdk="$(xcrun --sdk iphoneos --show-sdk-version)"
+          test "${sdk%%.*}" -ge 26
+      - run: npm run build
+      - run: npm ci --prefix native
+      - run: npm run bundle --prefix native
+      - run: npm test --prefix native
+      - run: npm run sync:ios --prefix native
+      - name: Compile for iPhone Simulator
+        run: |
+          xcodebuild -project native/ios/App/App.xcodeproj \
+            -scheme App -configuration Debug -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath native/.derived-data CODE_SIGNING_ALLOWED=NO build

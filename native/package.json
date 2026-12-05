@@ -1,0 +1,18 @@
+{
+  "name": "santa-hq-ios",
+  "private": true,
+  "version": "0.1.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "bundle": "node bundle.mjs",
+    "test": "node --test bundle.test.mjs",
+    "sync:ios": "cap sync ios"
+  },
+  "dependencies": {
+    "@capacitor/cli": "8.3.7",
+    "@capacitor/core": "8.3.7",
+    "@capacitor/ios": "8.3.7"
+  }
+}
