@@ -10,6 +10,21 @@ export async function handleMoments(request,env,context){
  const all=async(sql,...params)=>(await db.prepare(sql).bind(...params).all()).results||[];
  const one=(sql,...params)=>db.prepare(sql).bind(...params).first();
  const write=(sql,...params)=>db.prepare(sql).bind(...params).run();
+ // Legacy team photos now use the same social controls as other posts.
+ // Only currently shared, live photos in this competition can be social targets.
+ const legacyTables=async()=>{
+  const rows=await all("SELECT name FROM sqlite_master WHERE type='table' AND name IN ('hunt_team_photos','hunt_captures')");
+  return rows.map(row=>row.name);
+ };
+ const sharedLegacyWhere=table=>table==='hunt_captures'?' AND shared=1 AND team_photo=1 AND removed=0':'';
+ const sharedLegacy=async key=>{
+  const photoId=key.match(/^legacy:([a-f0-9-]{36})$/)?.[1];
+  if(!photoId)return false;
+  for(const table of await legacyTables()){
+   if(await one('SELECT id FROM '+table+' WHERE hunt_id=? AND id=?'+sharedLegacyWhere(table),huntId,photoId))return true;
+  }
+  return false;
+ };
  if(request.method==='GET'&&action==='media'){
   const media=await one('SELECT m.object_key FROM hunt_moment_media m JOIN hunt_moments p ON p.id=m.moment_id WHERE p.hunt_id=? AND m.id=?',huntId,mediaId);
   if(!media||!env.MEDIA)return error('Photo unavailable.',404);
@@ -24,7 +39,16 @@ export async function handleMoments(request,env,context){
    all('SELECT id,post_key,player_id,text,created_at FROM hunt_moment_comments WHERE hunt_id=? ORDER BY created_at DESC LIMIT 750',huntId),
    all('SELECT post_key,player_id,reaction FROM hunt_moment_reactions WHERE hunt_id=?',huntId)
   ]);
-  return json({moments,media,finds:finds.map(row=>({...row,post_key:recapKey(row.player_id,row.found_at)})),comments,reactions,moderator,closed,timezone:'America/Chicago'});
+  const legacyKeys=new Set([...comments,...reactions].filter(row=>row.post_key.startsWith('legacy:')).map(row=>row.post_key));
+  const visibleLegacy=new Set();
+  if(legacyKeys.size){
+   for(const table of await legacyTables()){
+    const rows=await all('SELECT id FROM '+table+' WHERE hunt_id=?'+sharedLegacyWhere(table),huntId);
+    for(const {id:photoId} of rows)if(legacyKeys.has('legacy:'+photoId))visibleLegacy.add('legacy:'+photoId);
+   }
+  }
+  const visible=row=>!row.post_key.startsWith('legacy:')||visibleLegacy.has(row.post_key);
+  return json({moments,media,finds:finds.map(row=>({...row,post_key:recapKey(row.player_id,row.found_at)})),comments:comments.filter(visible),reactions:reactions.filter(visible),moderator,closed,timezone:'America/Chicago'});
  }
  if(request.method!=='POST')return error('Not found.',404);
  const limited=async()=>!await guardLimit(db,'hunt-moments',huntId+':'+player.id,90,3600000);
@@ -122,7 +146,7 @@ export async function handleMoments(request,env,context){
   return json({ok:true});
  }
  if(closed)return error('This hunt is archived.',409);
- if(!moment){
+ if(!moment&&!await sharedLegacy(post)){
   const recap=post.match(/^night:([a-f0-9-]{36}):(\d{4}-\d\d-\d\d)$/);
   if(!recap||!await one('SELECT id FROM hunt_players WHERE hunt_id=? AND id=?',huntId,recap[1]))return error('Post unavailable.',404);
   // Validate the day within the hunt’s actual history, including legacy photo-only recaps.

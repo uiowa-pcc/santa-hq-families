@@ -104,7 +104,7 @@ const frag=location.hash;
 const room=(frag.match(/^#room=([a-f0-9]{32})(?:&|$)/)||[])[1]||'';
 const legacy=(frag.match(/^#h=([ef]_[a-f0-9]{24})$/)||[])[1]||'';
 const requestedNight=(frag.match(/(?:^|&)night=([a-f0-9]{32})/)||[])[1]||'';
-const state={crossCandidates:[],room,legacy,hunt:null,picks:[],photoOverrides:{},playerId:'',token:'',nickname:'',found:new Set(),leaders:[],saving:false,error:'',offline:false,photos:[],photoUrls:{},feedExpanded:false,photoMode:false,photoBusy:false,photoSignature:'',megaPicks:[],megaFound:new Set(),directFound:new Set(),nights:[],nightLeaders:{},nightFound:{},completionYears:{},activeNightId:'',nightRequest:false,resend:false};
+const state={crossCandidates:[],room,legacy,hunt:null,picks:[],photoOverrides:{},playerId:'',token:'',nickname:'',found:new Set(),leaders:[],saving:false,error:'',offline:false,photos:[],photoUrls:{},photoMode:false,photoBusy:false,photoSignature:'',megaPicks:[],megaFound:new Set(),directFound:new Set(),nights:[],nightLeaders:{},nightFound:{},completionYears:{},activeNightId:'',nightRequest:false,resend:false};
 const key='santa_hq_hunt_player_v2_'+(room||legacy);
 const slugFor=name=>String(name||'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
 // The Cloudflare build automatically generates this manifest from the actual
@@ -292,7 +292,7 @@ function switchNight(id,updateURL=true){
   state.found=new Set(state.nightFound[night.id]||[]);
  }else{state.picks=state.megaPicks;state.found=new Set(state.megaFound)}
  if(updateURL&&room)history.replaceState(null,'',location.pathname+location.search+'#room='+room+(id?'&night='+id:''));
- renderBoard();renderLeaders();if(state.photoMode)renderFeed();
+ renderBoard();renderLeaders();
 }
 function applyRoomData(data){
  if(!data||!state.hunt)return;
@@ -641,7 +641,7 @@ function renderBoard(){
  $('joinPanel').hidden=!!state.playerId;
  $('gamePanel').hidden=!state.playerId;
  if(state.hunt?.mode!=='mega'&&$('teamAccess').parentElement!==$('gamePanel'))$('gamePanel').append($('teamAccess'));
- $('classicHuntIntro').hidden=state.photoMode; $('photoModeIntro').hidden=!state.photoMode; $('photoFeedPanel').hidden=!room||!state.playerId||state.hunt?.playMode==='solo'; $('photoTakeBtn').hidden=true;
+ $('classicHuntIntro').hidden=state.photoMode; $('photoModeIntro').hidden=!state.photoMode; $('photoFeedPanel').hidden=!room||!state.playerId||state.hunt?.playMode==='solo';
  $('backToMega').hidden=!(state.hunt?.mode==='mega'&&(personal||night));
  const themeTitle=THEME_DEFS.find(x=>x[0]===theme)?.[1]||night?.title||'';
  document.body.dataset.stickerTheme=theme||'';
@@ -661,7 +661,7 @@ function renderBoard(){
  $('linkAccountBtn').hidden=!state.access?.pinSet||!!state.access?.accountLinked;
  $('accessStatus').textContent=state.access?.pinSet?'Cross-device access enabled. Use your team name and PIN on another device.':'Set up a PIN to keep this team accessible on another device.';
 
- $('photoTakeBtn').disabled=!!state.hunt?.archived;$('resetBtn').disabled=!!state.hunt?.archived;
+ $('resetBtn').disabled=!!state.hunt?.archived;
  $('progressCount').textContent=december?Math.min(done,100)+' / 100':done+' / '+count;
  $('progressLabel').textContent=december
   ? [done+' found',done>=goal?'Goal reached':'Goal: '+goal+' finds',count+' clues available'].join(' · ')
@@ -877,7 +877,7 @@ function loadGallery(){
    const shared=new Set(photos.filter(photo=>photo.shared).map(photo=>photo.id));
    for(const image of $('clueAlbumPhotos').querySelectorAll('[data-album-photo]'))if(!shared.has(image.dataset.albumPhoto))image.closest('figure').remove();
    state.photoSignature=signature;
-   renderBoard();renderFeed();window.huntMoments?.photosChanged();
+   renderBoard();window.huntMoments?.photosChanged();
   }catch(e){if(token===state.token)errors(e.message)}
  })().finally(()=>{if(galleryRequest?.promise===promise)galleryRequest=null});
  galleryRequest={token,promise};
@@ -925,24 +925,6 @@ $('huntBoard').addEventListener('click',event=>{
  const button=event.target.closest('[data-clue-album]');
  if(button)openClueAlbum(Number(button.dataset.clueAlbum));
 });
-$('photoFeedAdd').onclick=()=>openPhotoCapture();
-$('teamPhotoAdd').onclick=()=>openPhotoCapture(null,true);
-function renderFeed(){
- if(window.huntMoments)return;
- const el=$('familyPhotoFeed');if(!el)return;
- const photos=state.photos.filter(p=>p.shared).sort((a,b)=>b.createdAt-a.createdAt);
- $('teamPhotoAdd').hidden=$('photoFeedAdd').hidden=!state.playerId||!!state.hunt?.archived||!!state.hunt?.ended;
- $('photoFeedCount').textContent=photos.length+' shared';
- $('photoFeedExpand').hidden=photos.length<=8;
- $('photoFeedExpand').textContent=state.feedExpanded?'Show fewer':'See all '+photos.length;
- const visible=state.feedExpanded?photos:photos.slice(0,8);
- el.innerHTML=visible.length?visible.map(p=>{
-   const name=p.teamPhoto?'Team out hunting':p.clueName||state.megaPicks[p.clueIndex]?.name||state.picks[p.clueIndex]?.name||'Christmas light';
-   const team=state.leaders.find(t=>t.id===p.playerId);
-   const who=photoTeamName(p),date=new Date(p.createdAt);
-   return `<article class="feed-post"><header>${teamIcon(team?.avatar)}<strong>${safe(who)}</strong><time datetime="${date.toISOString()}">${safe(date.toLocaleDateString(undefined,{month:'short',day:'numeric'}))}</time></header><button class="feed-card" type="button" data-photo-view="${safe(p.id)}"><img src="${safe(photoUrl(p.id))}" loading="lazy" alt="${safe(name)} shared by ${safe(who)}"></button><p>${safe(name)}</p>${p.teamPhoto&&p.playerId===state.playerId?`<button type="button" class="btn white" data-photo-remove="${safe(p.id)}">Remove photo</button>`:""}</article>`;
- }).join(''):'<p class="muted">No shared photos yet. Be the first to share a find!</p>';
-}
 let captureDraft=null,restoredCaptureScope='',captureOpener=null,captureScroll=0,previewObject='',captureStatus='',captureWriting=Promise.resolve(),toastTimer;
 const captureSheet=$('photoComposer');
 const captureScope=()=>room&&state.playerId?room+':'+state.playerId:'';
@@ -1017,12 +999,12 @@ function updateCaptureAssignment(){
  $('photoSave').disabled=state.photoBusy||!captureDraft.teamPhoto&&!clues.length;
  for(const control of ['captureCameraButton','captureLibraryButton','capturePickClue','photoShare','captureSearch'])$(control).disabled=state.photoBusy||!!item?.attempted;
  $('captureClueResults').inert=!!item?.attempted;
- $('photoSave').textContent=item?.attempted?'Retry save':'Save privately';
+ $('photoSave').textContent=item?.attempted?'Retry Save':'Save Privately';
  $('captureShareAction').hidden=!item||!canShareCapture()||!!item.attempted;
  $('captureShareAction').disabled=state.photoBusy;
  $('captureShareScope').hidden=$('captureShareAction').hidden;
  $('captureShareScope').textContent='Visible to teams in '+(state.hunt.title||'this competition')+'.';
- $('captureShareAction').textContent=clues.length?'Collect & share':'Share with friends';
+ $('captureShareAction').textContent=clues.length?'Collect & Share':'Share with Friends';
  $('captureCaptionLabel').hidden=!item;
  $('captureCaption').disabled=state.photoBusy||!!item?.attempted;
  $('photoSave').disabled=state.photoBusy;
@@ -1031,7 +1013,8 @@ function updateCaptureAssignment(){
 }
 function drawCapture(){
  const item=captureDraft.items[0],hasPhoto=!!item;
- $('photoComposerTitle').textContent=captureDraft.teamPhoto?'Share a team photo':'Capture a find';
+ captureSheet.classList.toggle('has-photo',hasPhoto);
+ $('photoComposerTitle').textContent=hasPhoto?'Your photo':'Snap';
  if(previewObject)URL.revokeObjectURL(previewObject);
  previewObject=item?URL.createObjectURL(item.blob||item.file):'';
  $('photoPreview').hidden=!hasPhoto;
@@ -1039,7 +1022,7 @@ function drawCapture(){
  $('captureCameraButton').textContent=hasPhoto?'Retake':'Take photo';
  $('captureCameraButton').classList.toggle('primary',!hasPhoto);
  $('captureCameraButton').classList.toggle('white',hasPhoto);
- $('captureLibraryButton').textContent=hasPhoto?'Choose a different photo':'Choose photos';
+ $('captureLibraryButton').textContent=hasPhoto?'Choose Different Photo':'Photo Library';
  $('captureAssignment').hidden=$('photoSave').hidden=$('captureDiscard').hidden=!hasPhoto;
  $('captureQueue').hidden=captureDraft.items.length<2;
  $('captureQueue').textContent=captureDraft.items.length+' photos left · Save this photo to continue';
@@ -1189,7 +1172,6 @@ async function changePhoto(id,operation){
   state.photoSignature='';await loadGallery();
  }catch(e){errors(e.message)}
 }
-$('photoTakeBtn').addEventListener('click',()=>openPhotoCapture());
 $('huntCaptureShortcut').onclick=$('huntCaptureFloating').onclick=()=>openPhotoCapture(null,false,true);
 $('huntCaptureAgain').onclick=()=>{const resume=!!captureDraft?.items.length;openPhotoCapture();if(!resume&&captureSheet.open)$('captureCamera').click()};
 $('huntCaptureDismiss').onclick=()=>{$('huntCaptureToast').hidden=true};
@@ -1251,18 +1233,10 @@ $('captureShareAction').onclick=()=>{
  captureDraft.shared=true;
  void uploadPhoto();
 };
-$('photoFeedExpand').addEventListener('click',()=>{state.feedExpanded=!state.feedExpanded;renderFeed()});
 $('huntBoard').addEventListener('click',e=>{
  const shot=e.target.closest('[data-photo-for]');if(shot){openPhotoCapture(Number(shot.dataset.photoFor));return}
  const share=e.target.closest('[data-photo-share]');if(share){changePhoto(share.dataset.photoShare,'visibility');return}
  const remove=e.target.closest('[data-photo-remove]');if(remove){changePhoto(remove.dataset.photoRemove,'delete');return}
-});
-$('familyPhotoFeed').addEventListener('click',e=>{
- const remove=e.target.closest('[data-photo-remove]');if(remove){changePhoto(remove.dataset.photoRemove,'delete');return}
- const b=e.target.closest('[data-photo-view]');if(!b)return;
- const p=state.photos.find(x=>x.id===b.dataset.photoView);if(!p)return;
- $('photoViewerImg').src=photoUrl(p.id);$('photoViewerTitle').textContent=(p.teamPhoto?'Team out hunting':p.clueName||state.megaPicks[p.clueIndex]?.name||state.picks[p.clueIndex]?.name||'Holiday lights')+' · '+photoTeamName(p);
- $('photoViewer').hidden=false;
 });
 $('photoViewerClose').addEventListener('click',()=>{$('photoViewer').hidden=true;$('photoViewerImg').removeAttribute('src')});
 async function init(){
@@ -1321,6 +1295,7 @@ $('printBtn').addEventListener('click',()=>window.print());
 $('shareBtn').addEventListener('click',async()=>{const url=room?location.origin+location.pathname+'#room='+room:location.href;try{if(navigator.share){await navigator.share({title:'Santa HQ Christmas lights hunt',url,text:'Join our Christmas lights hunt!'});return}await navigator.clipboard.writeText(url);$('shareBtn').textContent='Link copied!';setTimeout(()=>$('shareBtn').textContent='Share hunt',2200)}catch(e){if(e.name!=='AbortError')prompt('Copy the hunt link:',url)}});
 window.addEventListener('online',()=>{if(room){sendProgress();refresh()}});
 let quickMode='suggestions', quickAlbumOpen=false, quickUndo=null, quickUndoTimer, quickJoinMode='join';
+let quickSuggestions={key:'',slots:[],offset:0};
 const quickAliases={
  'snowman':'snow man snowperson snow person',
  'grogu-baby-yoda':'yoda baby alien mandalorian',
@@ -1389,19 +1364,31 @@ function renderQuickHunt(){
   const exact=slugFor(query);
   shown.sort((a,b)=>Number(slugFor(state.picks[b].name)===exact)-Number(slugFor(state.picks[a].name)===exact));
  }else if(quickMode!=='all'){
-  const familiar=['Snowman','Santa Claus','Candy cane','Christmas tree'];
-  const preferred=familiar.map(name=>ids.find(i=>state.picks[i]?.name===name)).filter(i=>i!==undefined&&!state.found.has(i));
-  const recent=quickUndo?.board===state.activeNightId&&state.found.has(quickUndo.index)?[quickUndo.index]:[];
-  shown=[...new Set(recent.concat(preferred,shown.filter(i=>!state.found.has(i))))].slice(0,4);
+  const key=JSON.stringify([state.playerId,state.activeNightId,personalBoard()?.theme||'',available]);
+  if(quickSuggestions.key!==key)quickSuggestions={key,slots:[],offset:0};
+  if(!quickSuggestions.slots.length){
+   const familiar=['Snowman','Santa Claus','Candy cane','Christmas tree'];
+   const uncollected=shown.filter(i=>!state.found.has(i));
+   const preferred=familiar.map(name=>uncollected.find(i=>state.picks[i].name===name)).filter(i=>i!==undefined);
+   const other=uncollected.filter(i=>!preferred.includes(i));
+   const rotation=other.length?new Date().getDate()%other.length:0;
+   const pool=preferred.concat(other.slice(rotation),other.slice(0,rotation));
+   const offset=pool.length?quickSuggestions.offset%pool.length:0;
+   quickSuggestions.slots=pool.slice(offset).concat(pool.slice(0,offset)).slice(0,6);
+  }
+  shown=quickSuggestions.slots;
  }
+ $('quickNext').hidden=!!query||quickMode==='all'||!ids.some(i=>!state.found.has(i)&&!shown.includes(i));
+
  $('quickHeading').textContent=query?shown.length+' matching clues':quickMode==='all'?'All clues · '+shown.length:'Look for these';
  $('quickAll').setAttribute('aria-pressed',String(quickMode==='all'));
  $('quickEmpty').hidden=!!shown.length;
  $('quickEmpty').textContent=query?'No matching clues. Try a shorter name.':'Every clue here is collected!';
  const locked=!!state.hunt.archived||!!state.hunt.ended;
+ const justFound=quickUndo?.board===state.activeNightId&&quickUndo.celebrate?quickUndo.index:-1;
  const markup=shown.map(i=>{
   const clue=state.picks[i],found=state.found.has(i),rarity=stickerRarities[clue.tier]?.[0];
-  return `<li class="quick-tile${found?' is-found':''}"><button class="quick-collect" type="button" data-quick-find="${i}" aria-disabled="${locked}" aria-label="${safe(clue.name)}${found?', collected':', collect'}"><span class="quick-sticker"><img src="${safe(captureClueArt(clue))}" alt="" loading="lazy">${found?'<span class="quick-check" aria-hidden="true">✓</span>':''}</span><strong>${safe(clue.name)}</strong>${rarity?'<small>'+rarity+'</small>':''}</button></li>`;
+  return `<li class="quick-tile${found?' is-found':''}${i===justFound?' just-collected':''}"><button class="quick-collect" type="button" data-quick-find="${i}" aria-disabled="${locked}" aria-label="${safe(clue.name)}${found?', collected':', collect'}"><span class="quick-sticker"><img src="${safe(captureClueArt(clue))}" alt="" loading="lazy">${found?'<span class="quick-check" aria-hidden="true">✓</span>':''}</span><strong>${safe(clue.name)}</strong>${rarity?'<small>'+rarity+'</small>':''}</button></li>`;
  }).join('');
  if($('quickResults').dataset.markup!==markup){
   $('quickResults').innerHTML=markup;
@@ -1414,11 +1401,17 @@ function renderQuickHunt(){
 function showQuickStatus(index,showUndo=true){
  clearTimeout(quickUndoTimer);
  const clue=state.picks[index];
- quickUndo={scope:captureScope(),board:state.activeNightId,index};
- $('quickStatus').textContent=clue.name+' collected';
+ quickUndo={scope:captureScope(),board:state.activeNightId,index,celebrate:showUndo};
+ const rare=showUndo&&['rare','legendary'].includes(clue.tier);
+ $('quickActions').classList.toggle('quick-celebration',rare);
+ $('quickStatus').textContent=(rare?stickerRarities[clue.tier][0]+' find! ':'')+clue.name+' collected';
  $('quickUndo').hidden=!showUndo;
  $('quickActions').hidden=false;
- quickUndoTimer=setTimeout(clearQuickStatus,9000);
+ const dismiss=()=>{
+  if($('quickActions').contains(document.activeElement))quickUndoTimer=setTimeout(dismiss,1200);
+  else clearQuickStatus();
+ };
+ quickUndoTimer=setTimeout(dismiss,9000);
 }
 function clearQuickStatus(){
  quickUndo=null;
@@ -1440,6 +1433,11 @@ $('quickJoinModes').onclick=event=>{
  if(button)setQuickJoin(button.dataset.joinMode);
 };
 $('quickSearch').oninput=renderQuickHunt;
+$('quickNext').onclick=()=>{
+ quickSuggestions.offset+=6;quickSuggestions.slots=[];
+ renderQuickHunt();
+ if($('quickNext').hidden)$('quickResults').querySelector('button')?.focus({preventScroll:true});
+};
 $('quickAll').onclick=()=>{quickMode=quickMode==='all'?'suggestions':'all';$('quickSearch').value='';renderQuickHunt()};
 $('quickAlbum').onclick=()=>{quickAlbumOpen=true;setMegaView('play');openAlbumPage('index')};
 $('quickAlbumBack').onclick=()=>{quickAlbumOpen=false;renderQuickHunt();$('quickAlbum').focus({preventScroll:true})};

@@ -4,7 +4,6 @@ window.mountHuntMoments=({$,state,room,safe,slugFor,coordinatedFinds,teamIcon,ph
  const host=document.createElement('div');
  host.className='moments';
  panel.prepend(host);
- for(const node of [...panel.children].slice(1))node.hidden=true;
  const dateLabel=new Intl.DateTimeFormat('en-US',{timeZone:'America/Chicago',month:'short',day:'numeric'});
  const clock=new Intl.DateTimeFormat('en-US',{timeZone:'America/Chicago',hour:'numeric',minute:'2-digit'});
  const localDay=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Chicago',year:'numeric',month:'2-digit',day:'2-digit'});
@@ -35,9 +34,14 @@ window.mountHuntMoments=({$,state,room,safe,slugFor,coordinatedFinds,teamIcon,ph
    const row=recaps.get(id);row.at=Math.max(row.at,at);return row;
   };
   for(const row of data.finds)recap(row.post_key,row.player_id,row.found_at).finds.push(clueRef(row.source,row.clue));
+  const legacyKeys=new Set();
   for(const photo of state.photos.filter(row=>row.shared)){
    const image={...pic(photo.id,true),team:photo.playerId,caption:photo.caption};
-   if(photo.teamPhoto){posts.push({id:'legacy:'+photo.id,team:photo.playerId,at:photo.createdAt,caption:photo.caption||'Out hunting together',photos:[image]});continue}
+   if(photo.teamPhoto){
+    const key='legacy:'+(photo.captureId||photo.id);
+    if(!legacyKeys.has(key))posts.push({id:key,team:photo.playerId,at:photo.createdAt,caption:photo.caption||'Out hunting together',photos:[image]});
+    legacyKeys.add(key);continue;
+   }
    image.find=clueRef(photo.nightId,photo.clueIndex);
    image.finds=[image.find];
    const sameNight=recap('night:'+photo.playerId+':'+localDay.format(photo.createdAt),photo.playerId,photo.createdAt);
@@ -67,14 +71,14 @@ window.mountHuntMoments=({$,state,room,safe,slugFor,coordinatedFinds,teamIcon,ph
    :`${team(post.team).nickname} shared lights from ${dateLabel.format(post.at)}.`:post.caption;
   return `<article class="moments-post" data-mom-post="${safe(post.id)}"><header>${postAvatar(post.team)}<div>${teamButton(post.team)}<small>${post.finds?recapLabel:'Christmas moment'} · ${dateLabel.format(post.at)}, ${clock.format(post.at)}</small></div>
    ${actions?`<details class="moments-options"><summary aria-label="Post options">•••</summary>${editable&&own&&!data.closed?'<button type="button" data-mom-edit>Edit caption</button>':''}<button type="button" data-mom-remove>Remove post</button></details>`:''}</header>
-   ${heading?`<p class="moments-caption">${safe(heading)}</p>`:''}
    ${rail(post.photos)}
-   ${!legacy?`<div class="moments-social">${['heart','sparkle'].map(kind=>{
+   ${heading?`<p class="moments-caption">${safe(heading)}</p>`:''}
+   <div class="moments-social">${['heart','sparkle'].map(kind=>{
     const matches=reactions.filter(r=>r.reaction===kind),selected=matches.some(r=>r.player_id===state.playerId);
     return `<button type="button" class="moments-icon" data-mom-react="${kind}" aria-pressed="${selected}" aria-label="${kind==='heart'?'Love':'Sparkle'} · ${matches.length}" ${data.closed?'disabled':''}>${icon(kind)} ${matches.length}</button>`;
    }).join('')}<button type="button" class="moments-icon" data-mom-comments aria-label="Comments · ${comments.length}">${icon('comment')} ${comments.length}</button></div>
    ${comments.length?`<p class="moments-peek"><b>${safe(team(comments[0].player_id).nickname)}</b> ${safe(comments[0].text)}</p>`:''}
-   <details class="moments-comments" ${expanded.has(post.id)?'open':''}><summary class="moments-text">${comments.length?'View comments':'Add a comment'}</summary><ul>${comments.map(c=>`<li><b>${safe(team(c.player_id).nickname)}</b> ${safe(c.text)} ${c.player_id===state.playerId||data.moderator?`<button type="button" class="moments-text" data-mom-delete-comment="${safe(c.id)}">Remove</button>`:''}</li>`).join('')}</ul>${data.closed?'':`<form class="moments-comment"><input maxlength="240" required aria-label="Write a comment" placeholder="Leave a little cheer"><button class="btn secondary">Post</button></form>`}</details>`:''}
+   <details class="moments-comments" ${expanded.has(post.id)?'open':''}><summary class="moments-text">${comments.length?'View comments':'Add a comment'}</summary><ul>${comments.map(c=>`<li><b>${safe(team(c.player_id).nickname)}</b> ${safe(c.text)} ${c.player_id===state.playerId||data.moderator?`<button type="button" class="moments-text" data-mom-delete-comment="${safe(c.id)}">Remove</button>`:''}</li>`).join('')}</ul>${data.closed?'':`<form class="moments-comment"><input maxlength="240" required aria-label="Write a comment" placeholder="Leave a little cheer"><button class="btn secondary">Post</button></form>`}</details>
    ${post.finds?.length?`<div class="moments-stickers ${post.photos.length?'':'is-illustrated'}"><small>Collected stickers</small><div>${post.finds.slice(0,4).map(sticker).join('')}</div>${post.finds.length>4?`<details><summary class="moments-text">See all ${post.finds.length} discoveries</summary><div>${post.finds.slice(4).map(sticker).join('')}</div></details>`:''}</div>`:''}
   </article>`;
  }
@@ -219,7 +223,7 @@ window.mountHuntMoments=({$,state,room,safe,slugFor,coordinatedFinds,teamIcon,ph
     if(before&&after){before.replaceWith(after);if(selector==='.moments-carousel')after.querySelector('.moments-rail').scrollLeft=slide;observe(after)}
     else if(before)before.remove();
     else if(after&&selector==='.moments-carousel'){
-     (node.querySelector('.moments-caption')||node.querySelector('header')).after(after);observe(after);
+     node.querySelector('header').after(after);observe(after);
     }else if(after&&selector==='.moments-peek')node.querySelector('.moments-social')?.after(after);
    }
   }
@@ -237,8 +241,8 @@ window.mountHuntMoments=({$,state,room,safe,slugFor,coordinatedFinds,teamIcon,ph
   const posts=feed();
   renderedPosts=posts.slice(0,visibleCount).map(post=>post.id);
   host.innerHTML=`<header class="moments-heading"><img src="./peppermint-art/peppermint-pinwheel.webp" alt=""><h2>Friends</h2>${['mega','standalone'].includes(state.hunt.mode)?'<button type="button" class="moments-text" data-mom-hunt>‹ Hunt</button>':''}</header>
-   <nav aria-label="Christmas Moments">${[['feed','Activity'],['albums','Albums'],['teams','Teams']].map(([id,title])=>`<button type="button" data-mom-tab="${id}" aria-current="${tab===id?'page':'false'}">${title}</button>`).join('')}</nav>
-   ${tab==='feed'?`${data.closed?'':`<div class="moments-compose">${teamIcon(team(state.playerId).avatar)}<button type="button" data-mom-compose>Share a Christmas moment</button><button type="button" class="moments-camera" data-mom-compose aria-label="Share a Christmas moment">${icon('camera')}</button></div>`}
+   <nav aria-label="Browse Friends">${[['feed','Activity'],['albums','Albums'],['teams','Teams']].map(([id,title])=>`<button type="button" data-mom-tab="${id}" aria-current="${tab===id?'page':'false'}">${title}</button>`).join('')}</nav>
+   ${tab==='feed'?`${data.closed?'':`<div class="moments-compose">${teamIcon(team(state.playerId).avatar)}<button type="button" data-mom-compose>${icon('camera')} Share a Christmas moment</button></div>`}
     ${state.photoMode&&!data.closed&&!state.hunt.ended&&!document.body.classList.contains('hunt-bottom-nav')?`<button class="btn secondary moments-find-action" type="button" data-mom-find-photo>${icon('camera')} Share a light you found</button>`:''}<div class="moments-activity" aria-label="Team scrapbooks">${latestTeams(posts).map(id=>`<button type="button" data-mom-team="${safe(id)}">${teamIcon(team(id).avatar)||'<img src="./kid-art/star.webp" alt="">'}<span>${safe(team(id).nickname)}</span></button>`).join('')}</div>
     <button id="momentsNewActivity" class="btn secondary moments-new" type="button" data-mom-new hidden>See new activity</button>${posts.slice(0,visibleCount).map(postMarkup).join('')||emptyFeed()}${posts.length>visibleCount?'<button type="button" class="btn secondary" data-mom-more>More memories</button>':''}`:tab==='albums'?albums(posts):scrapbook(posts)}<p role="status" id="momentsStatus"></p>`;
   observe(host);

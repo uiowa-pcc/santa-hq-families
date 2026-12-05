@@ -106,6 +106,38 @@ call(route + '/photos/visibility/' + moment['photoId'], {'shared': True}, other,
 call(route + '/photos/upload', {**private, 'shared': '1'}, team, files, 400)
 call(route + '/photos/upload', {'privateMoment': '1'}, team, files, 400)
 
+# The unified Friends stream reuses old team photos without copying their media.
+old_team_photo=call(route + '/photos/upload', {'teamPhoto':'1'}, team, files).json()
+old_post='legacy:'+old_team_photo['photoId']
+call(route + '/moments/react', {'post':old_post,'reaction':'heart','active':True}, other)
+call(route + '/moments/comment', {'post':old_post,'text':'Love these lights!'}, other)
+social=call(route+'/moments', token=second).json()
+assert any(row['post_key']==old_post for row in social['reactions'])
+assert any(row['post_key']==old_post for row in social['comments'])
+call(route + '/moments/comment', {'post':'legacy:'+moment['photoId'],'text':'Private target'}, other, status=404)
+# A previously shared capture stops appearing in Friends when the owner makes it private.
+general=upload(route, team, uploadId=uuid.uuid4().hex, teamPhoto='1', caption='Older team photo')
+general_post='legacy:'+general['photoId']
+call(route+'/moments/comment', {'post':general_post,'text':'Nice photo!'}, other)
+call(route+'/photos/visibility/'+general['photoId'], {'shared':False}, second)
+assert all(row['post_key']!=general_post for row in call(route+'/moments', token=other).json()['comments'])
+call(route+'/moments/react', {'post':general_post,'reaction':'heart','active':True}, other, status=404)
+
+for mode in ('easy', 'family'):
+    original = call(base, {'mode':mode, 'title':'Isolated '+mode, 'photoMode':True}, cookie=cookie).json()['hunt']
+    original_route = base + '/' + original['id']
+    original_team = enter(original_route,'join','Legacy Scout')
+    assert original['clueCount'] == (9 if mode=='easy' else 16)
+    upload(original_route,original_team,uploadId=uuid.uuid4().hex,clueIndex='0',shared='0')
+    assert score(original_route,enter(original_route,'resume','Legacy Scout'))=={0}
+theme = call(route+'/nights', {'theme':'neighborhood'}, cookie=cookie).json()['night']
+mapped = next((index,clue['megaIndex']) for index,clue in enumerate(theme['clues'])
+              if isinstance(clue.get('megaIndex'),int) and clue['megaIndex'] not in {0,1,3,5})
+call(route+'/nights/'+theme['id']+'/progress', {'playerToken':team,'add':[mapped[0]],'remove':[]}, team)
+assert score(route,second)=={0,1,3,mapped[1]}
+call(route+'/nights/'+theme['id']+'/progress', {'playerToken':team,'add':[],'remove':[mapped[0]]}, team)
+assert score(route,second)=={0,1,3}
+
 small = call(base, {'mode': 'standalone', 'theme': 'colors', 'title': 'Color Quest', 'photoMode': True, 'playMode': 'solo'}, cookie=cookie).json()['hunt']
 small_route = base + '/' + small['id']
 solo = enter(small_route, 'join', 'Color Scout')
@@ -115,7 +147,7 @@ assert score(small_route, solo) == set()
 upload(small_route, solo, uploadId=uuid.uuid4().hex, clueIndex='0', caption='A color find', shared='0')
 assert score(small_route, solo) == {0}
 assert score(route, team) == {0, 1, 3}
-print('PASS: isolated D1/R2, older capture payload and retry, score deduplication, shared caption, private unscored photo, two device tokens, authorization, and independent solo scoring.')
+print('PASS: isolated D1/R2, older capture payload and retry, score deduplication, shared caption, private unscored photo, two device tokens, authorization, unified legacy social posts, linked challenges, older easy/family modes, and independent solo scoring.')
 
 if args.chromium:
     from playwright.sync_api import sync_playwright, expect

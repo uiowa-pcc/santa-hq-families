@@ -99,7 +99,7 @@
 .photo-find-actions .btn{font-size:11px;padding:8px 10px;flex:1 1 auto}
 .photo-small-action{border:1px solid #e4f1eb;background:white;color:#685abb;border-radius:9px;padding:7px 8px;font-size:10px;font-weight:800}
 .photo-composer{background:#fafcfb;border:1px solid #daece4;border-radius:17px;padding:15px;margin:12px 0;display:grid;gap:11px}
-.photo-composer[hidden],.photo-feed-section[hidden],.photo-viewer[hidden],#photoTakeBtn[hidden],#photoFeedExpand[hidden],#photoModeIntro[hidden],#classicHuntIntro[hidden]{display:none!important}
+.photo-composer[hidden],.photo-feed-section[hidden],.photo-viewer[hidden],#photoModeIntro[hidden],#classicHuntIntro[hidden]{display:none!important}
 .photo-composer h3{font-size:18px}.photo-composer>img{display:block;width:100%;max-height:300px;object-fit:contain;background:#eff6f3;border-radius:13px}
 .photo-composer label{display:grid;gap:5px;font-size:12px;font-weight:800}
 .photo-composer select{width:100%;border:1px solid #d8eae2;border-radius:12px;padding:10px;font-size:15px;background:white}
@@ -213,7 +213,6 @@ body.mega-clean{background:#f7f5ef;color:#203d30}
 .mega-clean #resetBtn{color:#9b3540}
 .mega-clean #leaderPanel{position:static;margin:0}
 .mega-clean #photoFeedPanel{margin:0;background:#f9faf5;border-color:#dde5d8}
-.mega-clean .photo-capture-actions:has(#photoTakeBtn[hidden]){display:none!important}
 .mega-clean #huntEndedNote{margin:8px 0;padding:8px 10px}
 .mega-clean:not([data-mega-view=play]) :is(.play-only,#huntBoard,#decemberFilters,#decSearchWrap,#decemberMilestones,#winBanner,#backToMega,#joinPanel){display:none!important}
 .mega-clean:not([data-mega-view=adventures]) #nightNav{display:none!important}
@@ -320,20 +319,19 @@ body.mega-clean{--dark:#25473a;--muted:#657e75;--purple:#c93448;--line:#e5f1ec;b
 <label class="quick-search" for="quickSearch">Find a clue<input type="search" id="quickSearch" autocomplete="off" placeholder="Try snowman or Baby Yoda"></label>
 <div class="quick-tools"><button type="button" id="quickAll" aria-pressed="false">All clues</button><button type="button" class="quick-secondary" id="quickAlbum">Sticker album</button><button type="button" class="quick-secondary" id="quickMini" aria-expanded="false" aria-controls="quickMiniOptions">Mini adventures</button></div>
 <div id="quickMiniOptions" hidden><p>Find a few lights from this Mega Hunt. Each new find counts once.</p><label for="quickTheme">Choose a theme</label><select id="quickTheme"></select><button type="button" class="btn primary" id="quickStartMini">Start mini adventure</button></div>
-<h3 id="quickHeading" class="quick-heading">Look for these</h3><ul class="quick-results" id="quickResults"></ul><p id="quickEmpty" hidden>No matching clues. Try a shorter name.</p>
+<div class="quick-suggestions"><h3 id="quickHeading" class="quick-heading">Look for these</h3><button id="quickNext" type="button" hidden>More ideas</button></div><ul class="quick-results" id="quickResults"></ul><p id="quickEmpty" hidden>No matching clues. Try a shorter name.</p>
 <section id="huntRecentActivity" hidden aria-label="Recent team photos"></section><div id="quickActions" hidden><span id="quickStatus" role="status"></span><button type="button" id="quickPhoto" hidden>Add photo</button><button type="button" id="quickUndo">Undo</button></div>
 </section><button type="button" class="btn white" id="quickAlbumBack" hidden>Back to Hunt</button><div class="play-only" id="playProgress"><div class="progressmeta"><span id="progressLabel">Start spotting!</span><span id="progressPct">0%</span></div><div class="progress"><span id="progressBar"></span></div><p class="muted" id="classicHuntIntro">Tap a sticker to collect it.</p><p class="muted" id="photoModeIntro" hidden>Tap to collect. Tap again for Undo or a photo.</p></div>
 <details class="album-quick-tools more-only"><summary>Print clues, photos &amp; milestones</summary>
-<div class="album-tool-content"><button type="button" class="btn white" id="printBtn">Print clues</button><div class="photo-capture-actions"><button class="btn primary" type="button" id="photoTakeBtn" hidden>Add photo</button><input id="photoCapture" type="file" accept="image/*" multiple hidden></div></div>
+<div class="album-tool-content"><button type="button" class="btn white" id="printBtn">Print clues</button></div>
 </details>
 <button id="huntCaptureFloating" class="btn primary" type="button" hidden>Capture</button><div id="huntCaptureToast" class="hunt-capture-toast" hidden><span id="photoActionStatus" role="status"></span><button id="huntCaptureAgain" type="button">Capture Another</button><button id="huntCaptureDismiss" type="button" aria-label="Dismiss capture status">×</button></div>
 <dialog id="photoComposer" class="hunt-capture-sheet" aria-labelledby="photoComposerTitle">
  <header><h2 id="photoComposerTitle">Capture a find</h2><button id="photoCancel" class="btn white" type="button" aria-label="Close capture">×</button></header>
  <div class="capture-sheet-scroll">
-  <ul id="captureClueSummary" aria-label="Selected clues" hidden></ul>
   <img id="photoPreview" alt="Preview of your photo" hidden>
-  <div id="captureSources"><button class="btn primary" id="captureCameraButton" type="button">Take photo</button><button class="btn white" id="captureLibraryButton" type="button">Choose photos</button></div>
-  <input id="captureCamera" type="file" accept="image/*" capture="environment" hidden>
+  <ul id="captureClueSummary" aria-label="Selected clues" hidden></ul>
+  <input id="captureCamera" type="file" accept="image/*" capture="environment" hidden><input id="photoCapture" type="file" accept="image/*" multiple hidden>
   <div id="captureAssignment" hidden>
    <div id="captureQueue" hidden></div>
    <button id="capturePickClue" class="btn white" type="button" aria-expanded="false" aria-controls="captureCluePicker">Choose a clue</button>
@@ -342,10 +340,11 @@ body.mega-clean{--dark:#25473a;--muted:#657e75;--purple:#c93448;--line:#e5f1ec;b
    <label id="photoShareLabel" class="photo-share"><input id="photoShare" type="checkbox"> Share with teams in this competition</label>
    <details id="captureCaptionLabel" hidden><summary>Add a caption</summary><label for="captureCaption" class="sticker-sr">Caption (optional)</label><input id="captureCaption" maxlength="160" placeholder="A little detail to remember"></details><div class="other-hunts" id="otherHuntChoices" hidden></div>
   </div>
+  <div id="captureSources"><button class="btn primary" id="captureCameraButton" type="button">Take photo</button><button class="btn white" id="captureLibraryButton" type="button">Choose photos</button><button class="btn white" type="button" id="captureDiscard" hidden>Discard draft</button></div>
  </div>
- <footer><span id="photoUploadStatus" role="status"></span><button class="btn primary" type="button" id="photoSave" hidden>Save privately</button><p id="captureShareScope" hidden></p><button type="button" id="captureShareAction" aria-describedby="captureShareScope" hidden>Collect &amp; share</button><button class="btn white" type="button" id="captureDiscard" hidden>Discard draft</button></footer>
+ <footer><span id="photoUploadStatus" role="status"></span><p id="captureShareScope" hidden></p><div class="capture-save-actions"><button type="button" id="captureShareAction" aria-describedby="captureShareScope" hidden>Collect &amp; Share</button><button class="btn white" type="button" id="photoSave" hidden>Save Privately</button></div></footer>
 </dialog>
-<details class="challenge-progress more-only"><summary id="challengeSummary">Challenge progress</summary><ul id="challengeClues"></ul></details><div id="huntBoard" class="board"></div><div id="stickerAnnouncement" class="sticker-sr" role="status"></div><div class="complete" id="winBanner" hidden>🎄 Every clue found! Well done!</div><section id="photoFeedPanel" class="photo-feed-section" hidden><div class="photo-feed-head"><div><h3>Team photo feed <span id="photoFeedCount"></span></h3><small>Share your finds or a photo of your team out hunting. Team photos don’t count toward your score.</small></div><button type="button" class="btn primary" id="photoFeedAdd" hidden>Share a find</button><button type="button" class="btn secondary" id="teamPhotoAdd" hidden>Share team photo</button><button type="button" class="btn secondary" id="photoFeedExpand" hidden>See all</button></div><div id="familyPhotoFeed" class="photo-feed"></div></section>
+<details class="challenge-progress more-only"><summary id="challengeSummary">Challenge progress</summary><ul id="challengeClues"></ul></details><div id="huntBoard" class="board"></div><div id="stickerAnnouncement" class="sticker-sr" role="status"></div><div class="complete" id="winBanner" hidden>🎄 Every clue found! Well done!</div><section id="photoFeedPanel" class="photo-feed-section" aria-label="Friends activity" hidden></section>
 <div class="actions hunt-more-actions more-only"><a id="quickLibrary" href="./?view=lights-hunt">Adventure Library</a><details id="quickPrivateAlbum" hidden><summary>Private moments</summary><div id="quickPrivatePhotos"></div></details><button type="button" class="btn secondary" id="shareBtn">Share hunt</button><button type="button" class="btn white" id="resetBtn">Clear my finds</button></div></div><p class="status" id="errorBox" hidden></p></main>
 <aside class="panel leaderpanel" id="leaderPanel"><div class="panelhead"><h2>Competition scoreboard</h2><span class="pill" id="liveStatus">Live scores</span></div><p class="leaderhelp">Updates automatically. Teams can resume using their name and PIN on any device.</p><div class="winner" id="leaderText">Start playing to see who's ahead!</div><div class="leader" id="leaderboard"></div><div id="megaNightStandings" class="mega-night-standings" hidden><strong>Overall Mega Hunt leaders</strong><div id="megaNightList"></div><small>Points here count unique Mega clues from every night.</small></div><div class="hint">Only nicknames and scores appear here. Account details aren't shared. Finds are on the honor system.</div></aside></div><footer class="mutedfooter">Designed for outdoor decoration spotting. Stay on sidewalks, watch traffic, and don't enter private property.</footer></div>
 <div id="photoViewer" class="photo-viewer" hidden><div class="photo-viewer-card"><button class="btn white" type="button" id="photoViewerClose">Close photo</button><img id="photoViewerImg" alt="Shared Christmas lights photo"><strong id="photoViewerTitle"></strong></div></div>

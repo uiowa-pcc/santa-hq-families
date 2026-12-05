@@ -15,16 +15,18 @@ fixture = Path('ux-review/hunt-play-fixture.js').read_text()
 assets = {}
 for asset in public.rglob('*'):
     rel = asset.relative_to(public).as_posix()
-    if not asset.is_file() or asset.suffix not in {'.webp', '.woff2', '.svg', '.png'} or rel.startswith('hunt-images/'):
+    if not asset.is_file() or asset.suffix not in {'.webp', '.woff2', '.svg', '.png', '.jpg', '.jpeg'}:
         continue
     content = asset.read_bytes()
-    if asset.suffix == '.webp' and len(content) > 22000:
+    mime = {'.webp': 'image/webp', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg'}[asset.suffix]
+    clue_art=rel.startswith('hunt-images/')
+    if clue_art or asset.suffix == '.webp' and len(content) > 22000:
         im = Image.open(asset)
-        im.thumbnail((900, 700))
+        im.thumbnail((350, 350) if clue_art else (900, 700))
         buf = BytesIO()
         im.save(buf, format='WEBP', quality=77)
-        content = min((content, buf.getvalue()), key=len)
-    mime = {'.webp': 'image/webp', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.png': 'image/png'}[asset.suffix]
+        if len(buf.getvalue()) < len(content):
+            content, mime = buf.getvalue(), 'image/webp'
     assets[rel] = 'data:'+mime+';base64,'+base64.b64encode(content).decode()
 assets['hunt-images/manifest.json'] = 'data:application/json;base64,e30='
 
