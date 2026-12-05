@@ -1,7 +1,14 @@
 /* Preview-only endpoint fixture. This file is excluded from the production asset build. */
 (() => {
  const {assets, scenario, room}=parent.santaReview;
- const populated=scenario==='populated';
+ const populated=scenario!=='empty';
+ if(scenario==='late'){
+  const Clock=window.Date,preview=new Clock(2026,11,22,12).getTime(),since=Clock.now();
+  window.Date=class extends Clock{
+   constructor(...args){super(...(args.length?args:[preview+Clock.now()-since]));}
+   static now(){return preview+Clock.now()-since;}
+  };
+ }
  const today=new Date(), iso=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
  const tomorrow=iso(new Date(today.getFullYear(),today.getMonth(),today.getDate()+1));
  const children=populated?[{id:'1',name:'Poppy',icon:'star',budget:125},{id:'2',name:'Jamie',icon:'heart',budget:125}]:[];
@@ -17,6 +24,26 @@
   traditions:populated?[{id:'cocoa',name:'Cocoa and Christmas stories',date:iso(today),visibility:'family'},{id:'ornaments',name:'Make paper ornaments',date:tomorrow,plannerPrep:true,visibility:'family'},{id:'secret',name:'Private stocking surprise',date:tomorrow,plannerPrep:true,visibility:'private'}]:[],
   holidayPlans:{todos:[],eve:[],hunts:populated?[hunt]:[],shoppingItems:populated?[{id:'icing',name:'Cookie icing',visibility:'family',done:false},{id:'ribbon',name:'Elf ribbon',visibility:'private',done:false}]:[],editorial:{items:[],nearZip:populated?'52240':''}}
  };
+ if(scenario==='collection'){
+  const editorial=profile.holidayPlans.editorial,day=iso(today),year=today.getFullYear();
+  const entry=(id,title,date=day,extra={})=>({id,title,date,status:'',...extra});
+  const collection=(kind,entries,extra={})=>({key:'demo-'+kind,kind,start:year+'-12-01',visibility:'family',favorites:[],custom:[],entries,...extra});
+  editorial.seriesBooks=[
+   {key:'demo-book-snow',title:'The Snowy Day',author:'Ezra Jack Keats',acquisition:'owned',visibility:'private'},
+   {key:'demo-book-mitten',title:'The Mitten',author:'Jan Brett',acquisition:'borrowed',visibility:'private'},
+   {key:'demo-book-dasher',title:'Dasher',author:'Matt Tavares',acquisition:'borrow',visibility:'private'}
+  ];
+  editorial.seriesCatalog=[{key:'demo-movie-library',kind:'movie',catalog:'film-2003-elf',title:'Elf',year:2003,minutes:97,rating:'PG',favorite:true,must:true,visibility:'family'}];
+  editorial.series=[
+   collection('kindness',[entry('demo-kind-one','Make a paper thank-you',day,{steps:'Draw a picture or write a short note for someone who helped your family.',supplies:['Paper','Markers'],type:'kindness'}),entry('demo-kind-two','Set the table together',tomorrow)],{reveal:true}),
+   collection('storybook',[entry('demo-story-one','The Snowy Day',day,{item:'demo-book-snow',type:'storybook',wrapped:true,ready:true}),entry('demo-story-two','The Mitten',tomorrow,{item:'demo-book-mitten',type:'storybook'}),entry('demo-story-open','',year+'-12-24')],{visibility:'private',surprise:true,shareGeneric:true,wrap:true,number:true}),
+   collection('movie',[entry('demo-movie-one','Elf',day,{item:'demo-movie-library',type:'movie',supplies:['Popcorn']}),entry('demo-movie-open','',tomorrow)]),
+   collection('baking',[entry('demo-bake-one','Decorated sugar cookies',tomorrow,{item:'recipe-sugar-cookies',type:'baking',batches:2}),entry('demo-bake-two','Gingerbread stars',tomorrow,{item:'recipe-gingerbread',type:'baking',batches:1})]),
+   collection('memory',[entry('demo-memory-one','A cozy moment together',day,{type:'memory'}),entry('demo-memory-saved','Something magical we noticed',year+'-12-01',{type:'memory',status:'done'})],{visibility:'private'}),
+   collection('advent',[entry('demo-advent-one','A secret skating surprise',day,{private:true,revealGeneric:true,prepText:'Find the blue skating bag.'}),entry('demo-advent-two','Make a paper snowflake',tomorrow,{type:'kindness'}),entry('demo-advent-link','Linked family activity',tomorrow,{ref:{seriesKey:'demo-baking',entryId:'demo-bake-one'}})])
+  ];
+  editorial.seriesMemories=[{key:'demo-memory-note',seriesKey:'demo-memory',entryId:'demo-memory-saved',date:year+'-12-01',prompt:'Something magical we noticed',note:'We took the long way home to see our first neighborhood lights.',visibility:'private'}];
+ }
  let unlocked=false,pinSet=populated,rev=1,found=[],signedIn=populated,previewEmail='fictional@example.invalid';
  const session=parent.santaReview.session;
  if(session.profile){profile=session.profile;records=session.records;pinSet=session.pinSet;found=session.found;signedIn=session.signedIn;previewEmail=session.previewEmail;}
@@ -28,15 +55,7 @@
  const until=()=>Date.now()+15*60000;
  const access=()=>({enabled:true,unlocked,pinSet,adult:true,minutes:15,until:unlocked?until():0});
  const auth=()=>({authenticated:true,family:{id:'ux-review-'+scenario,name:profile.familyName},access:access()});
- const recordList=()=>{
-  const p=structuredClone(profile);
-  if(!unlocked){
-   p.traditions=p.traditions.filter(row=>row.visibility==='family');
-   for(const key of ['todos','eve','shoppingItems'])p.holidayPlans[key]=(p.holidayPlans[key]||[]).filter(row=>row.visibility==='family');
-   p.holidayPlans.editorial.items=(p.holidayPlans.editorial.items||[]).filter(row=>row.visibility==='family');
-  }
-  return [{kind:'profile',id:'main',data:p},...(unlocked?records:[])];
- };
+ const recordList=()=>[{kind:'profile',id:'main',data:window.santaReviewAccess.projectFamilyProfile(structuredClone(profile),unlocked)},...(unlocked?records:[])];
  const response=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json'}});
  window.fetch=async(input,options={})=>{
   const requested=new URL(typeof input==='string'?input:input.url,'https://santa-preview.invalid/');
@@ -68,15 +87,9 @@
     throw new TypeError('Preview is offline');
    }
    if(data.kind==='profile'){
-    // Preserve non-projected rows when the fixture receives locked edits.
-    if(unlocked)profile=data.data;
-    else{
-     const next=data.data, old=profile.holidayPlans, nextPlan=next.holidayPlans;
-     const keep=(previous,incoming)=>[...(previous||[]).filter(row=>row.visibility!=='family'),...(incoming||[]).filter(row=>row.visibility==='family')];
-     profile={...profile,...next,traditions:keep(profile.traditions,next.traditions),holidayPlans:{...old,...nextPlan,
-      todos:keep(old.todos,nextPlan.todos),eve:keep(old.eve,nextPlan.eve),shoppingItems:keep(old.shoppingItems,nextPlan.shoppingItems),
-      editorial:{...old.editorial,...nextPlan.editorial,items:keep(old.editorial.items,nextPlan.editorial?.items)}}};
-    }
+    try{profile=window.santaReviewAccess.mergeFamilyProfile(profile,data.data,{unlocked,adult:unlocked,preserveMissing:true});}
+    catch(error){return response({error:error.message},403);}
+
    }else{
     if(!unlocked)return response({error:'Surprises are locked'},403);
     const slot=records.findIndex(x=>x.kind===data.kind&&x.id===data.id);
@@ -97,7 +110,7 @@
   if(path==='api/near/events')return response({city:'Iowa City',state:'IA',coverage:'checked',sources:[],leads:[],events:populated?[{
    id:'preview-library',name:'Sample library ornament workshop',date:tomorrow,start:'15:00',end:'16:00',zone:'America/Chicago',venue:'Fictional community library',cost:'Free',distance:3,type:'Library',status:'listed',description:'A fictional listing to demonstrate the Near You layout.'
   }]:[]});
-  if(path==='api/kids/view')return response({familyExit:true,children,selected:children.find(c=>String(input).endsWith('='+c.id))?.id||children[0]?.id||'',letters:[],scope:'preview',preferences:{}});
+  if(path==='api/kids/view')return response({familyExit:true,children,traditions:window.santaReviewAccess.projectKidsTraditions(profile),selected:children.find(c=>String(input).endsWith('='+c.id))?.id||children[0]?.id||'',letters:[],scope:'preview',preferences:{}});
   if(path.startsWith('api/'))return response({});
   if(assets[path])return parent.santaReview.readAsset(assets[path]);
   return new Response('',{status:404});
@@ -122,8 +135,10 @@
   if(node.hasAttribute('style')){const prior=node.getAttribute('style'),next=css(prior);if(next!==prior)attr.call(node,'style',next);}
  }
  function markup(html){return html.replace(/\b(src|poster|href)=(["'])([^"']+)\2/g,(m,k,q,path)=>k+'='+q+asset(path)+q);}
- const inner=Object.getOwnPropertyDescriptor(Element.prototype,'innerHTML');
- Object.defineProperty(Element.prototype,'innerHTML',{...inner,set(html){inner.set.call(this,markup(String(html)));}});
+ for(const prototype of [Element.prototype,ShadowRoot.prototype]){
+  const inner=Object.getOwnPropertyDescriptor(prototype,'innerHTML');
+  Object.defineProperty(prototype,'innerHTML',{...inner,set(html){inner.set.call(this,markup(String(html)));}});
+ }
  new MutationObserver(changes=>changes.forEach(change=>change.addedNodes.forEach(n=>{map(n);n.querySelectorAll?.('[src],[poster],[style],link').forEach(map);}))).observe(document,{childList:true,subtree:true});
  document.addEventListener('click',e=>{
   const link=e.target.closest('a[href]');if(!link)return;

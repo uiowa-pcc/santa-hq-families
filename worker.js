@@ -300,6 +300,52 @@ async function uploadMailMedia(request,env,me){
     await env.MEDIA.put(key,buffer,{httpMetadata:{contentType:mime},customMetadata:{mime,uploadedBy:me.user_id,householdId:me.household_id}});
     return json({ok:true,mediaId,mime,format:mime.startsWith('image/')?'photo':'video'});
 }
+const memoryPhotoPath='/api/private/memory-photo';
+const memoryPhotoLimit=1024*1024;
+const memoryPhotoId=value=>typeof value==='string'&&/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(value);
+const memoryKey=value=>typeof value==='string'&&/^[A-Za-z0-9_-]{1,180}$/.test(value);
+const memoryPhotoKey=(household,photoId)=>household+'/tradition-memory/'+photoId;
+function memories(profile){
+ const rows=profile?.holidayPlans?.editorial?.seriesMemories;
+ return Array.isArray(rows)?rows:[];
+}
+async function validNewMemoryPhotos(env,household,original,merged){
+ const current=new Map(memories(original).filter(Boolean).map(row=>[row.key,row.photoId]));
+ for(const row of memories(merged)){
+  if(!row?.photoId||current.get(row.key)===row.photoId)continue;
+  if(!memoryKey(row.key)||!memoryPhotoId(row.photoId)||!env.MEDIA?.head)return false;
+  const photo=await env.MEDIA.head(memoryPhotoKey(household,row.photoId));
+  if(photo?.customMetadata?.memoryKey!==row.key||photo.httpMetadata?.contentType!=='image/jpeg')return false;
+ }
+ return true;
+}
+async function uploadMemoryPhoto(request,env,me){
+ if(!env.MEDIA)return error('Private memory photo storage is unavailable.',503);
+ const key=request.headers.get('X-Memory-Key')||'';
+ if(!memoryKey(key))return error('Invalid memory key.',400);
+ if(request.headers.get('Content-Type')?.split(';')[0].toLowerCase()!=='image/jpeg')return error('Choose a JPEG photo.',415);
+ if(Number(request.headers.get('Content-Length')||0)>memoryPhotoLimit)return error('Choose a photo smaller than 1 MiB.',413);
+ const stream=request.body?.getReader();
+ if(!stream)return error('Choose a photo.',400);
+ const chunks=[];let length=0;
+ try{
+  for(;;){
+   const {value,done}=await stream.read();
+   if(done)break;
+   length+=value.byteLength;
+   if(length>memoryPhotoLimit){await stream.cancel();return error('Choose a photo smaller than 1 MiB.',413);}
+   chunks.push(value);
+  }
+ }finally{stream.releaseLock();}
+ const bytes=new Uint8Array(length);
+ let offset=0;
+ for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength;}
+ if(length<4||bytes[0]!==255||bytes[1]!==216||bytes[length-2]!==255||bytes[length-1]!==217)return error('This file does not match the JPEG format.',415);
+ if(!await guardLimit(env.DB,'private-memory-photo-upload',me.user_id,80,86400000))return error('Too many memory photo uploads today. Try again tomorrow.',429);
+ const photoId=id();
+ await env.MEDIA.put(memoryPhotoKey(me.household_id,photoId),bytes,{httpMetadata:{contentType:'image/jpeg'},customMetadata:{memoryKey:key}});
+ return json({ok:true,photoId});
+}
 async function handleApi(request,env,url){
   if(!env.DB||!env.PASSWORD_PEPPER)return error('Server setup is incomplete. Ask the site administrator to configure DB and PASSWORD_PEPPER.',503);
   const db=env.DB,path=url.pathname,method=request.method;
@@ -307,7 +353,7 @@ async function handleApi(request,env,url){
   if(method==='POST'){
     // Cookie-authenticated writes must originate from THIS website; no cross-origin credential APIs.
     if(request.headers.get('Origin')!==url.origin)return error('Origin check failed.',403);
-    if(path!=='/api/private/media'&&path!=='/api/kids/media-message'&&!/^\/api\/hunts\/[a-f0-9]{32}\/photos\/upload$/.test(path)&&!/^\/api\/hunts\/[a-f0-9]{32}\/moments\/create$/.test(path)&&!(request.headers.get('Content-Type')||'').startsWith('application/json'))return error('JSON required.',415);
+    if(path!=='/api/private/media'&&path!==memoryPhotoPath&&path!=='/api/kids/media-message'&&!/^\/api\/hunts\/[a-f0-9]{32}\/photos\/upload$/.test(path)&&!/^\/api\/hunts\/[a-f0-9]{32}\/moments\/create$/.test(path)&&!(request.headers.get('Content-Type')||'').startsWith('application/json'))return error('JSON required.',415);
   }
   const ip=request.headers.get('CF-Connecting-IP')||'local';
   const accessEnabled=familyAccessEnabled(env), kids=!!kidToken(request);
@@ -1294,6 +1340,20 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
     const verifiedPath=['/api/private/media/abandon','/api/private/mail/delete','/api/auth/invite','/api/auth/accept','/api/family/publish','/api/family/release'].includes(path);
     if(verifiedPath&&!adult)return error('Verify your grown-up account first.',403);
   }
+  if(path===memoryPhotoPath&&method==='POST')return uploadMemoryPhoto(request,env,me);
+  if(path.startsWith(memoryPhotoPath+'/')&&method==='GET'){
+    if(!env.MEDIA)return error('Private memory photo storage is unavailable.',503);
+    const photoId=path.slice(memoryPhotoPath.length+1);
+    if(!memoryPhotoId(photoId))return error('This private memory photo is unavailable.',404);
+    const record=memories(await profile(db,me.household_id)).find(row=>row?.photoId===photoId);
+    if(!record)return error('This private memory photo is unavailable.',404);
+    const object=await env.MEDIA.get(memoryPhotoKey(me.household_id,photoId));
+    if(object?.customMetadata?.memoryKey!==record.key||object.httpMetadata?.contentType!=='image/jpeg')return error('This private memory photo is unavailable.',404);
+    return new Response(object.body,{headers:{
+      'Content-Type':'image/jpeg','Cache-Control':'private, no-store, max-age=0','Cross-Origin-Resource-Policy':'same-origin',
+      'X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; sandbox"
+    }});
+  }
   // Kid photos and videos live in a PRIVATE R2 bucket, not in D1 or the relatives' list.
   // The ID is random, and the object key is scoped to the authenticated household.
   const mediaMatch=path.match(/^\/api\/private\/media\/([a-f0-9-]{36})$/i);
@@ -1455,10 +1515,12 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
     return quote.error?error(quote.error,quote.status||422):json({ok:true,...quote});
   }
   if(path==='/api/private/state'&&method==='GET'){
-    const rows=await db.prepare("SELECT kind,id,data,deleted,updated_at FROM records WHERE household_id=? AND (? OR kind='profile') ORDER BY updated_at").bind(family,!accessEnabled||unlocked?1:0).all();
+    // A shared queued edit must keep its original scope even after the device unlocks.
+    const includePrivate=unlocked&&url.searchParams.get('view')!=='shared';
+    const rows=await db.prepare("SELECT kind,id,data,deleted,updated_at FROM records WHERE household_id=? AND (? OR kind='profile') ORDER BY updated_at").bind(family,!accessEnabled||includePrivate?1:0).all();
     const records=(rows.results||[]).map(r=>{
       const raw=r.data?JSON.parse(r.data):null;
-      return {...r,deleted:!!r.deleted,data:accessEnabled&&r.kind==='profile'?projectFamilyProfile(raw,unlocked):raw};
+      return {...r,deleted:!!r.deleted,data:accessEnabled&&r.kind==='profile'?projectFamilyProfile(raw,includePrivate):raw};
     });
     const revision=accessEnabled?await digest(JSON.stringify(records.find(row=>row.kind==='profile')?.data||{})):null;
     return json(accessEnabled?{records,access:grant,revision}:{records});
@@ -1492,16 +1554,18 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
     if(accessEnabled&&kind==='profile'){
       const existing=await db.prepare("SELECT data FROM records WHERE household_id=? AND kind='profile' AND id='main' AND deleted=0").bind(family).first();
       if(!existing)return error('Family profile is unavailable.',404);
-      const original=JSON.parse(existing.data), projected=projectFamilyProfile(original,unlocked);
+      const writePrivate=unlocked&&b.scope!=='shared';
+      const original=JSON.parse(existing.data), projected=projectFamilyProfile(original,writePrivate);
       if(b.revision!==await digest(JSON.stringify(projected)))return error('Your family updated these plans. Refresh before trying again.',409);
       let merged;
-      try{merged=mergeFamilyProfile(original,b.data,{unlocked,adult,preserveMissing:b.preserveMissing===true})}catch(e){return error(e.message,403)}
+      try{merged=mergeFamilyProfile(original,b.data,{unlocked:writePrivate,adult:adult&&writePrivate,preserveMissing:b.preserveMissing===true})}catch(e){return error(e.message,403)}
+      if(writePrivate&&!await validNewMemoryPhotos(env,family,original,merged))return error('This private memory photo is unavailable.',422);
       const payload=JSON.stringify(merged);
       if(payload.length>740000)return error('The updated family profile is too large.');
       const changed=await db.prepare("UPDATE records SET data=?,updated_at=? WHERE household_id=? AND kind='profile' AND id='main' AND data=?").bind(payload,Date.now(),family,existing.data).run();
       if(!changed.meta.changes)return error('Your family updated these plans. Refresh before trying again.',409);
-      if(adult&&unlocked&&typeof merged.familyName==='string'&&merged.familyName.trim())await db.prepare('UPDATE households SET name=? WHERE id=?').bind(merged.familyName.trim().slice(0,70),family).run();
-      return json({ok:true,revision:await digest(JSON.stringify(projectFamilyProfile(merged,unlocked)))});
+      if(adult&&writePrivate&&typeof merged.familyName==='string'&&merged.familyName.trim())await db.prepare('UPDATE households SET name=? WHERE id=?').bind(merged.familyName.trim().slice(0,70),family).run();
+      return json({ok:true,revision:await digest(JSON.stringify(projectFamilyProfile(merged,writePrivate)))});
     }
     const payload=b.deleted?null:JSON.stringify(b.data);
     if(accessEnabled&&Object.hasOwn(b,'recoveryUpdatedAt')&&kind!=='profile'){

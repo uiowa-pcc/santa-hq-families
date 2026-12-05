@@ -3,7 +3,7 @@ const art={"post": "./kid-art/post.webp", "adventure": "./kid-art/adventure.webp
 Object.assign(art,{train:'./kid-art/toy-train.webp',bear:'./thumbnail-art/plush.webp'});
 const app=document.querySelector('#app'),child={value:''};
 const playByChild=new Map();
-let travelers=[],letters=[],toyDelivery='',letterText='',activeScope='',requestVersion=0,preferenceQueue=Promise.resolve(),switchingTraveler=false;
+let travelers=[],letters=[],todayTraditions=[],toyDelivery='',letterText='',activeScope='',requestVersion=0,preferenceQueue=Promise.resolve(),switchingTraveler=false;
 const escapeText=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const currentChild=()=>travelers.find(x=>x.id===child.value);
 async function kidApi(path,body,headers={}){
@@ -27,7 +27,7 @@ async function loadTraveler(id='',switching=false){
  const grown=document.querySelector('#grown');
  grown.textContent=data.familyExit?'Family Home':'Grown-ups';
  grown.dataset.familyExit=String(data.familyExit===true);
- travelers=data.children;child.value=data.selected;letters=data.letters;toyDelivery=data.toyDelivery||'';activeScope=data.scope;
+ travelers=data.children;child.value=data.selected;letters=data.letters;todayTraditions=Array.isArray(data.traditions)?data.traditions.slice(0,3):[];toyDelivery=data.toyDelivery||'';activeScope=data.scope;
  if(switching||!playByChild.has(child.value)){playByChild.set(child.value,{color:0,bow:false,star:false,feed:false,brush:false,story:-1,...data.preferences});sound=data.preferences.sound===true;}
  document.querySelector('#sound').setAttribute('aria-pressed',String(sound));drawTravelers();
 }
@@ -115,7 +115,10 @@ function play(action){
  app.querySelector(`[data-play="${action}"]`)?.focus({preventScroll:true});
 }
 function render(){
- if(route==='village'){app.innerHTML=window.kidTracker.village();return}
+ if(route==='village'){
+  app.innerHTML=window.kidTracker.village()+(todayTraditions.length?'<section class="kid-today-traditions"><h2>Today’s Christmas Magic</h2><ul>'+todayTraditions.map(title=>'<li>'+escapeText(title)+'</li>').join('')+'</ul></section>':'');
+  return;
+ }
  if(route==='tracker'){window.kidTracker.render();return}
  if(route==='offline'){app.innerHTML=screen('North Pole Village','<p>You’re offline. You can still follow the illustrated Santa HQ journey.</p>'+btn('Open Santa Tracker','tracker','primary'));return}
  if(route==='post'){

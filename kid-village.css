@@ -198,3 +198,8 @@
 }
 .world .village .spot--post .signal{top:auto;bottom:22%;right:25%;width:27px;height:27px;min-height:0;padding:0;display:grid;place-items:center;font-size:15px;border:1px solid #ffe5ad;background:#fff9df;box-shadow:0 0 13px 4px #ffc66b}
 .world .post-mailbox{display:grid;place-items:center;width:28px;height:28px;right:24%;bottom:21%;padding:0;background:#fff9df;color:#af1034;box-shadow:0 0 13px 4px #ffc66b}
+
+.kid-today-traditions{max-width:min(540px,calc(100% - 24px));margin:12px auto;padding:12px 16px;background:#fff8ef;border:1px solid #e7cbd4;color:#184636;border-radius:16px;font-size:1rem}
+.kid-today-traditions h2{font-size:1.2rem;margin:0}
+.kid-today-traditions ul{margin:.4rem 0 0;padding-left:1.2rem}
+.kid-today-traditions li{overflow-wrap:anywhere}

@@ -69,20 +69,22 @@ function updateStatus(){
 function enqueue(kind,key,data,deleted=false){
   if(!ui.connected||ui.applying||!ui.family)return;
   const k=kind+':'+key+(access&&!access.unlocked&&kind==='profile'?':shared':'');
-  ui.queue[k]={private:!!access?.unlocked,kind,id:key,data:deleted?null:structuredClone(data),deleted,baseline:access&&kind==='profile'?profileOnServer:undefined,revision:access&&kind==='profile'?revision:undefined,nonce:crypto.randomUUID()};
+  const profileEdit=access&&kind==='profile', pending=ui.queue[k];
+  ui.queue[k]={private:!!access?.unlocked,kind,id:key,data:deleted?null:structuredClone(data),deleted,
+    baseline:profileEdit?(pending?.baseline??profileOnServer):undefined,revision:profileEdit?(pending?.revision??revision):undefined,nonce:crypto.randomUUID()};
   saveQueue();updateStatus();schedule();
 }
 function rebaseProfile(base,draft,remote){
  const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
- const keyed=new Map([['traditions','id'],['todos','id'],['eve','id'],['shoppingItems','id'],['items','key'],['nearEvents','key']]);
+ const keyed=new Map([['traditions','id'],['todos','id'],['eve','id'],['shoppingItems','id'],['items','key'],['nearEvents','key'],['series','key'],['seriesBooks','key'],['seriesCatalog','key'],['seriesMemories','key'],['seriesRefs','entryId'],['ingredientRefs','entryId'],['entries','id']]);
  const record=value=>value&&typeof value==='object'&&!Array.isArray(value);
  function rebase(was,wanted,now,field){
   if(same(was,wanted))return now;
   if(same(was,now)||same(wanted,now))return wanted;
   const itemKey=keyed.get(field);
-  if(itemKey&&Array.isArray(was)&&Array.isArray(wanted)&&Array.isArray(now)){
+  if(itemKey&&(was===undefined||Array.isArray(was))&&Array.isArray(wanted)&&Array.isArray(now)){
    const toMap=rows=>new Map(rows.map(row=>[String(row?.[itemKey]),row]));
-   const earlier=toMap(was), patch=toMap(wanted), latest=toMap(now);
+   const earlier=toMap(was||[]), patch=toMap(wanted), latest=toMap(now);
    if([earlier,patch,latest].some(map=>map.has('undefined')))throw Error('Review the conflicting saved edit before continuing.');
    for(const key of new Set([...earlier.keys(),...patch.keys()])){
     const merged=rebase(earlier.get(key),patch.get(key),latest.get(key));
@@ -90,10 +92,10 @@ function rebaseProfile(base,draft,remote){
    }
    return [...latest.values()];
   }
-  if([was,wanted,now].every(record)){
+  if((record(was)||was===undefined&&['holidayPlans','editorial'].includes(field))&&record(wanted)&&record(now)){
    const merged={...now};
    for(const key of Object.keys(wanted)){
-    const value=rebase(was[key],wanted[key],now[key],key);
+    const value=rebase(was?.[key],wanted[key],now[key],key);
     if(value===undefined)delete merged[key];else Object.defineProperty(merged,key,{value,enumerable:true,configurable:true,writable:true});
    }
    return merged;
@@ -110,27 +112,32 @@ async function flush(){
     if(access)pending.sort(([,a],[,b])=>Number(!!a.private)-Number(!!b.private));
     for(const [k,op] of pending){
       if(access&&(!access.unlocked&&(op.private||op.kind!=='profile')||!revision&&op.kind==='profile'))continue;
-      const write=(data,expected)=>api('/api/private/write',{kind:op.kind,id:op.id,data,deleted:op.deleted,...(op.preserveMissing?{recoveryUpdatedAt:op.recoveryUpdatedAt}:{}),...(access&&op.kind==='profile'?{revision:expected,preserveMissing:op.preserveMissing===true}:{})});
+      const scopedProfile=access&&op.kind==='profile', sharedScope=scopedProfile&&!op.private;
+      const statePath='/api/private/state'+(sharedScope?'?view=shared':'');
+      const write=(data,expected)=>api('/api/private/write',{kind:op.kind,id:op.id,data,deleted:op.deleted,...(op.preserveMissing?{recoveryUpdatedAt:op.recoveryUpdatedAt}:{}),
+        ...(scopedProfile?{revision:expected,preserveMissing:op.preserveMissing===true,...(sharedScope?{scope:'shared'}:{})}:{})});
       let result;
       try{result=await write(op.data,op.revision??revision)}catch(err){
-        if(!access||op.kind!=='profile'||err.status!==409||!op.baseline)throw err;
-        const remote=await api('/api/private/state');
-        if(remote.access.unlocked!==op.private)throw err;
+        if(!scopedProfile||err.status!==409||!op.baseline)throw err;
+        const remote=await api(statePath);
+        if(op.private&&!remote.access.unlocked)throw err;
         const current=remote.records.find(row=>row.kind==='profile')?.data;
         if(!current)throw err;
         result=await write(rebaseProfile(op.baseline,op.data,current),remote.revision);
       }
-      if(access&&op.kind==='profile'){
-        const next=ui.queue[k];
-        if(next&&next.nonce!==op.nonce&&next.revision===op.revision)next.revision=result.revision;
-        revision=result.revision;
-        const current=await api('/api/private/state');
-        if(current.revision===revision){
-          profileOnServer=current.records.find(row=>row.kind==='profile')?.data||{};
-          if(next&&next.nonce!==op.nonce)next.baseline=profileOnServer;
+      if(ui.queue[k]?.nonce===op.nonce)delete ui.queue[k];
+      if(scopedProfile){
+        const current=await api(statePath);
+        if(!op.private||current.access.unlocked){
+          const server=current.records.find(row=>row.kind==='profile')?.data||{};
+          if(access?.unlocked===op.private){revision=current.revision;profileOnServer=server;}
+          const next=ui.queue[k];
+          if(next&&next.nonce!==op.nonce){
+            next.data=rebaseProfile(op.data,next.data,server);
+            next.baseline=server;next.revision=current.revision;
+          }
         }
       }
-      if(ui.queue[k]?.nonce===op.nonce)delete ui.queue[k];
       if(op.preserveMissing){
         const remaining=JSON.parse(localStorage.getItem(qKey())||'{}');
         if(remaining[k]?.nonce===op.nonce){delete remaining[k];localStorage.setItem(qKey(),JSON.stringify(remaining));}
@@ -163,7 +170,15 @@ async function applyRemote(rows){
     if(!access)rawSaveSettings();ui.signature=signature;
     const active=document.activeElement;
     const typing=active&&active.matches('input,select,textarea,[contenteditable]')&&active.closest('#content,#overlay,#kidPortal');
-    if(!typing&&ui.started&&!appState.kidActive)render();
+    const plannerDialog=document.getElementById('family-planner-host')?.shadowRoot?.querySelector('dialog[open]');
+    if(plannerDialog&&!plannerDialog.dataset.refreshAfterClose){
+      plannerDialog.dataset.refreshAfterClose='true';
+      plannerDialog.addEventListener('close',()=>{
+        delete plannerDialog.dataset.refreshAfterClose;
+        if(plannerDialog.isConnected&&ui.started&&!appState.kidActive)render();
+      },{once:true});
+    }
+    if(!plannerDialog&&!typing&&ui.started&&!appState.kidActive)render();
   }finally{ui.applying=false;updateStatus()}
 }
 async function refresh(){

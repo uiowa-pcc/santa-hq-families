@@ -3615,13 +3615,13 @@ function holidayEvePage(){
 }
 function holidaySupplySource(item,plan){
  const task=(plan[item.taskKind]||[]).find(t=>t.id===item.taskId);
- return task?.name||(item.source==='activity'?'Christmas activity supplies':'Holiday planning');
+ return task?.name||({activity:'Christmas activity supplies',tradition:'Kindness countdown supplies',storybook:'Private storybook purchase'}[item.source]||'Holiday planning');
 }
 function holidaySupplyRow(item,plan){
- const id=escapeHTML(item.id),name=escapeHTML(item.name);
+ const id=escapeHTML(item.id),name=escapeHTML(item.name),quantity=window.SantaTraditionTools?.displayShopping(item);
  return `<li class="pp-shop-row ${item.done?'is-bought':''}"><label class="pp-check-target"><input type="checkbox" ${item.done?'checked':''} data-action="holiday-shop-toggle" data-id="${id}" aria-label="${item.done?'Return to shopping list':'Mark purchased'}: ${name}"></label>
  ${itemThumbnail(item,{className:"pp-thumb",context:holidaySupplySource(item,plan),fallback:"bag"})}
- <div class="pp-product"><strong>${name}</strong><small>${escapeHTML(holidaySupplySource(item,plan))}</small></div>
+ <div class="pp-product"><strong>${name}</strong><small>${escapeHTML(holidaySupplySource(item,plan))}${quantity?' · '+escapeHTML(quantity):''}</small></div>
  <details class="task-options"><summary aria-label="Options for ${name}">···</summary><div class="task-options-menu"><button type="button" data-action="holiday-shop-edit" data-id="${id}">Edit item</button><button type="button" class="danger" data-action="holiday-shop-delete" data-id="${id}">Remove item</button></div></details></li>`;
 }
 
@@ -3715,8 +3715,8 @@ function holidayShoppingPage(){
  const supplies=recipient==='all'?plan.shoppingItems.filter(i=>!!i.done===isPurchased):[];
  const outstanding=recipientGifts.filter(g=>g.status==='To buy').length+(recipient==='all'?plan.shoppingItems.filter(i=>!i.done).length:0);
  const purchased=recipientGifts.filter(bought).length+(recipient==='all'?plan.shoppingItems.filter(i=>i.done).length:0);
- const activitySupplies=supplies.filter(i=>i.source==='activity');
- const prepSupplies=supplies.filter(i=>i.source!=='activity');
+ const activitySupplies=supplies.filter(i=>['activity','tradition'].includes(i.source));
+ const prepSupplies=supplies.filter(i=>!['activity','tradition'].includes(i.source));
  const priced=gifts.filter(g=>g.price!==null&&g.price!==undefined&&g.price!=='');
  return `<div class="pp-page pp-shopping"><header class="pp-title"><h1>Shopping List</h1><button class="pp-text" type="button" data-action="holiday-add-shop">Add item</button></header>
  <form id="shoppingQuickAdd" class="inline-quick-add"><label><span>Add to family shopping</span><input name="name" maxlength="100" autocomplete="off" required></label><button type="submit" class="primary">Add</button></form>
@@ -3983,15 +3983,26 @@ function mountFamilyChristmasPlans(host){
  const familyId=window.SANTA_FAMILY_ID;
  if(!familyId||!document.body.classList.contains('family-authenticated'))return;
  const ages=configuredChildren().map(child=>Number(child.age||child.guideAge)).filter(age=>age>=1&&age<=17);
- const baseline=new Map(),target=villagePlannerTarget;villagePlannerTarget=null;
+ const baseline=new Map(),seriesBaseline={},shoppingBaseline=new Map(),target=villagePlannerTarget;villagePlannerTarget=null;
  window.mountChristmasPlanner(host,{
   id:makeId,
   supplyKey:normalizeHolidaySupply,
   accessEnabled:()=>!!window.Surprises?.enabled(),
   surprisesUnlocked:()=>!window.Surprises?.enabled()||window.Surprises.unlocked(),
   unlockSurprises:()=>window.Surprises?.request(),
+  giftAlreadyPlanned:name=>(!window.Surprises?.enabled()||window.Surprises.unlocked())&&appState.gifts.some(gift=>(bought(gift)||gift.status==='To buy')&&normalizeHolidaySupply(gift.name)===normalizeHolidaySupply(name)),
   visibilityField:(value)=>window.Surprises?.enabled()?window.santaVisibility(value,!window.Surprises.unlocked()):'',
   clearNotice:clearSectionToast,
+  async uploadMemoryPhoto(key,jpeg){
+   let blob;
+   try{blob=await (await fetch(jpeg)).blob();}catch{throw new Error('That picture couldn’t be opened. Try a JPEG or PNG.');}
+   let response;
+   try{response=await fetch('/api/private/memory-photo',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'image/jpeg','X-Memory-Key':key},body:blob});}
+   catch{throw new Error('Reconnect to upload the photo, or clear it to save the note.');}
+   const result=await response.json().catch(()=>({}));
+   if(!response.ok||!result.photoId)throw new Error(result.error||'The photo couldn’t be uploaded. Try again or clear it to save the note.');
+   return result.photoId;
+  },
   canStorePhoto(photo,previous){
    const privateProfile=Object.fromEntries(['familyName','child1','child2','budget1','budget2','children','grownupPin','traditions','holidayPlans'].map(key=>[key,settings[key]]));
    return JSON.stringify(privateProfile).length-(previous?.length||0)+photo.length<700000;
@@ -4005,13 +4016,15 @@ function mountFamilyChristmasPlans(host){
    const traditions=(Array.isArray(settings.traditions)?settings.traditions:[]).filter(t=>t&&t.id!=null);
    const items=[...(Array.isArray(saved.items)?saved.items:[]),...traditions.map(t=>({key:'legacy-'+t.id,bucket:true,date:t.date||'',done:!!t.done,must:Number(t.priority)===0,note:t.plannerMemory||'',photo:t.plannerPhoto||'',visibility:t.visibility,carry:!!t.plannerCarry,prep:!!t.plannerPrep}))];
    for(const item of items)baseline.set(item.key,structuredClone(item));
+   for(const row of plan.shoppingItems)shoppingBaseline.set(row.id,structuredClone(row));
+   for(const key of ['series','seriesBooks','seriesCatalog','seriesMemories'])seriesBaseline[key]=new Map((saved[key]||[]).map(row=>[row.key,structuredClone(row)]));
    return {
-    items,
+    items,series:saved.series||[],seriesBooks:saved.seriesBooks||[],seriesCatalog:saved.seriesCatalog||[],seriesMemories:saved.seriesMemories||[],
     nearZip:typeof saved.nearZip==='string'?saved.nearZip:'',
     custom:[...(Array.isArray(saved.nearEvents)?saved.nearEvents:[]),...traditions.map(t=>({key:'legacy-'+t.id,name:t.name,steps:t.notes||'A family tradition.',art:'crafts',category:'Family traditions',age:0,duration:20,prep:t.plannerPrep?5:0,cost:0,place:'Indoor',supplies:[]}))],
     inspiration:Array.isArray(saved.inspiration)?saved.inspiration:[],
     pantry:Array.isArray(saved.pantry)?saved.pantry:[],
-    shopping:plan.shoppingItems.map(item=>({...item}))
+    shopping:structuredClone(plan.shoppingItems)
    };
   },
   save(state){
@@ -4035,14 +4048,58 @@ function mountFamilyChristmasPlans(host){
    }
    const priorIds=new Set(originals.filter(t=>t&&t.id!=null).map(t=>String(t.id)));
    settings.traditions=originals.map(t=>t?.id!=null?current.get(String(t.id))||t:t).concat([...current].filter(([id])=>!priorIds.has(id)).map(([,item])=>item));
-   const keys=new Set(plan.shoppingItems.map(item=>(window.Surprises?.enabled()?item.visibility+'|':'')+normalizeHolidaySupply(item.name)));
-   const additions=state.shopping.filter(item=>['activity','elf'].includes(item.source)&&!keys.has((window.Surprises?.enabled()?item.visibility+'|':'')+normalizeHolidaySupply(item.name)));
+   const scoped=!!window.Surprises?.enabled();
+   const shopping=new Map(plan.shoppingItems.map(item=>[item.id,item]));
+   const changedFields=(previous,draft)=>Object.fromEntries(Object.entries(draft).filter(([field,value])=>JSON.stringify(value)!==JSON.stringify(previous?.[field])));
+   for(const row of state.shopping){
+    const before=shoppingBaseline.get(row.id),fields=changedFields(before,row);
+    if(!Object.keys(fields).length)continue;
+    const latest=shopping.get(row.id);
+    if(before&&!latest)continue;
+    const match=latest||[...shopping.values()].find(item=>(!scoped||item.visibility===row.visibility)&&
+     (item.ingredientKey&&row.ingredientKey?item.ingredientKey===row.ingredientKey:normalizeHolidaySupply(item.name)===normalizeHolidaySupply(row.name)));
+    if(!match){
+     if(['activity','elf','tradition','storybook'].includes(row.source))shopping.set(row.id,row);
+    }else if(row.seriesRefs?.length||row.ingredientRefs?.length){
+     const patch={...match};
+     for(const key of ['seriesRefs','ingredientRefs']){
+      if(!fields[key])continue;
+      const refs=new Map((match[key]||[]).map(ref=>[ref.entryId,ref]));
+      const original=new Map((before?.[key]||[]).map(ref=>[ref.entryId,ref]));
+      for(const ref of fields[key])if(JSON.stringify(original.get(ref.entryId))!==JSON.stringify(ref))refs.set(ref.entryId,ref);
+      patch[key]=[...refs.values()];
+     }
+     if(row.ingredientKey){patch.ingredientKey||=row.ingredientKey;patch.ingredientUnit||=row.ingredientUnit;}
+     shopping.set(match.id,patch);
+    }
+    shoppingBaseline.set(row.id,structuredClone(row));
+   }
    const catalogItems=new Map((plan.editorial?.items||[]).map(item=>[item.key,item]));
    for(const item of changed){
     if(!item.key.startsWith('legacy-'))catalogItems.set(item.key,item);
     baseline.set(item.key,structuredClone(item));
    }
-   settings.holidayPlans={...plan,editorial:{...plan.editorial,items:[...catalogItems.values()],nearZip:state.nearZip||'',nearEvents:state.custom.filter(card=>card.local),inspiration:state.inspiration,pantry:state.pantry},shoppingItems:[...plan.shoppingItems,...additions]};
+   const collections={};
+   for(const key of ['series','seriesBooks','seriesCatalog','seriesMemories']){
+    const current=new Map((plan.editorial?.[key]||[]).map(row=>[row.key,row]));
+    for(const row of state[key]){
+     const before=seriesBaseline[key].get(row.key),latest=current.get(row.key);
+     const fields=changedFields(before,row);
+     if(!Object.keys(fields).length||before&&!latest)continue;
+     if(key==='series'&&before&&fields.entries){
+      const earlier=new Map(before.entries.map(entry=>[entry.id,entry]));
+      const drafts=new Map(row.entries.map(entry=>[entry.id,entry]));
+      const nextEntries=new Map(latest.entries.map(entry=>[entry.id,entry]));
+      for(const [id,entry] of drafts)nextEntries.set(id,{...nextEntries.get(id),...changedFields(earlier.get(id),entry)});
+      for(const id of earlier.keys())if(!drafts.has(id))nextEntries.delete(id);
+      fields.entries=[...nextEntries.values()];
+     }
+     current.set(row.key,{...latest,...fields});
+     seriesBaseline[key].set(row.key,structuredClone(row));
+    }
+    if(current.size)collections[key]=[...current.values()];
+   }
+   settings.holidayPlans={...plan,editorial:{...plan.editorial,...collections,items:[...catalogItems.values()],nearZip:state.nearZip||'',nearEvents:state.custom.filter(card=>card.local),inspiration:state.inspiration,pantry:state.pantry},shoppingItems:[...shopping.values()]};
    saveSettingsLocal();
   }
  });
@@ -4061,7 +4118,7 @@ function openHolidaySupplyEditor(kind,taskId,itemId){
  const plan=holidayPlan(),item=(plan.shoppingItems||[]).find(i=>i.id===itemId),task=(plan[kind]||[]).find(t=>t.id===taskId);
  if(!item&&!task&&taskId){showToast('This to-do is no longer available.');return}
  const label=task?.name||(item?holidaySupplySource(item,plan):'General Christmas preparation');
- const html=`<form id="holidaySupplyForm" class="cp-modal-form"><input type="hidden" name="itemId" value="${escapeHTML(item?.id||'')}"><input type="hidden" name="taskId" value="${escapeHTML(item?.taskId||taskId||'')}"><input type="hidden" name="taskKind" value="${escapeHTML(item?.taskKind||kind||'todos')}"><p class="cp-modal-context">For: <strong>${escapeHTML(label)}</strong></p><label>What do you need to buy?<input name="name" maxlength="100" required placeholder="e.g. Gingerbread house kit" value="${escapeHTML(item?.name||'')}"></label>${thumbnailChoiceField(item,label,"bag")}<p class="cp-small-note">This creates a separate shopping item. The to-do stays on your checklist until you finish the activity.</p>${window.Surprises?.enabled()?window.santaVisibility((item?.visibility||(task&&task.visibility!=='family'?'private':'family')),!window.Surprises.unlocked()):''}</form>`;
+ const html=`<form id="holidaySupplyForm" class="cp-modal-form"><input type="hidden" name="itemId" value="${escapeHTML(item?.id||'')}"><input type="hidden" name="taskId" value="${escapeHTML(item?.taskId||taskId||'')}"><input type="hidden" name="taskKind" value="${escapeHTML(item?.taskKind||kind||'todos')}"><p class="cp-modal-context">For: <strong>${escapeHTML(label)}</strong></p><label>What do you need to buy?<input name="name" maxlength="100" required placeholder="e.g. Gingerbread house kit" value="${escapeHTML(item?.name||'')}"></label>${thumbnailChoiceField(item,label,"bag")}<p class="cp-small-note">Checking off Shopping keeps the linked plan or preparation in place.</p>${item?.source==='storybook'?'<p class="cp-small-note">Private Surprise</p>':window.Surprises?.enabled()?window.santaVisibility((item?.visibility||(task&&task.visibility!=='family'?'private':'family')),!window.Surprises.unlocked()):''}</form>`;
  modalOpen(item?'Edit shopping item':'Add shopping item',html,'<button type="button" class="secondary" data-action="close">Cancel</button><button type="submit" class="primary" form="holidaySupplyForm">'+(item?'Save changes':'Add to shopping list')+'</button>');
  document.querySelector('#holidaySupplyForm [name=name]')?.focus();
 }
@@ -4085,7 +4142,7 @@ function saveHolidaySupply(e){
  e.preventDefault();const values=Object.fromEntries(new FormData(e.target)),name=String(values.name||'').trim().slice(0,100);
  if(!name){showToast('Enter what you need to buy.');return}
  const plan=holidayPlan();let item=plan.shoppingItems.find(x=>x.id===values.itemId);
- if(window.Surprises?.enabled()){const linked=(plan[values.taskKind]||[]).find(x=>x.id===values.taskId);if(linked&&linked.visibility!=='family')values.visibility='private';}
+ if(window.Surprises?.enabled()){const linked=(values.taskKind==='series'?plan.editorial?.series||[]:plan[values.taskKind]||[]).find(x=>(x.id||x.key)===values.taskId);if(item?.source==='storybook'||linked&&linked.visibility!=='family')values.visibility='private';}
  if((!item||normalizeHolidaySupply(item.name)!==normalizeHolidaySupply(name))&&plan.shoppingItems.some(x=>x.id!==item?.id&&(!window.Surprises?.enabled()||(x.visibility||'private')===values.visibility)&&normalizeHolidaySupply(x.name)===normalizeHolidaySupply(name))){
   showToast('That supply is already on the Shopping List.');return;
  }
@@ -4238,7 +4295,7 @@ function holidayAction(action,el){const kind=el.dataset.kind,id=el.dataset.id;
 </script>
 <script src="./hybrid-home.js"></script>
 <script>boot();</script>
-<script src="./near-planner.js"></script><script src="./christmas-plans.js"></script>
+<script src="./near-planner.js"></script><script src="./tradition-tools.js"></script><script src="./tradition-catalog.js"></script><script src="./tradition-planners.js"></script><script src="./christmas-plans.js"></script>
 <link rel="stylesheet" href="./surprise-workshop.css">
 <script src="./family-sync.js"></script>
 <script type="module" src="./family-hq.js"></script>

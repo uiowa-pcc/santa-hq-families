@@ -400,8 +400,13 @@ console.log('PASS: Team Profile preserves identity and finds, resumes via PIN, a
   ...profile,grownupPin:'991233',budget1:98765,
   traditions:[{id:'kept-private',name:'SENSITIVE tradition'},{id:'shared-tradition',name:'Cocoa night',visibility:'family'}],
   holidayPlans:{secret:'SENSITIVE plan',todos:[{id:'ordinary',name:'Buy cocoa',visibility:'family'},{id:'surprise',name:'SENSITIVE task'}],
-   shoppingItems:[{id:'cocoa',name:'Cocoa',visibility:'family'},{id:'linked',name:'SENSITIVE related',visibility:'family',taskId:'surprise',taskKind:'todos'},{id:'elf',name:'SENSITIVE elf',source:'elf',visibility:'family'}],
-   editorial:{items:[{key:'elf-1',visibility:'family',note:'SENSITIVE elf plan'},{key:'legacy-kept-private',visibility:'family',note:'SENSITIVE tradition plan'},{key:'public-cocoa',visibility:'family'}],nearZip:'52240'}}
+   shoppingItems:[{id:'cocoa',name:'Cocoa',visibility:'family'},
+    {id:'kindness-paper',name:'Paper',visibility:'family',source:'tradition',taskKind:'series',taskId:'kindness'},
+    {id:'storybook-buy',name:'SENSITIVE book purchase',visibility:'family',source:'storybook',taskKind:'series',taskId:'storybook'},{id:'linked',name:'SENSITIVE related',visibility:'family',taskId:'surprise',taskKind:'todos'},{id:'elf',name:'SENSITIVE elf',source:'elf',visibility:'family'}],
+   editorial:{items:[{key:'elf-1',visibility:'family',note:'SENSITIVE elf plan'},{key:'legacy-kept-private',visibility:'family',note:'SENSITIVE tradition plan'},{key:'public-cocoa',visibility:'family'}],nearZip:'52240',
+    series:[{key:'kindness',kind:'kindness',visibility:'family',entries:[{id:'first',title:'Paper hug',date:'2026-12-05',note:'SENSITIVE internal note'}]},
+     {key:'storybook',kind:'storybook',surprise:true,visibility:'family',entries:[{id:'second',title:'SENSITIVE title'}]}],
+    seriesBooks:[{key:'library-book',title:'SENSITIVE library book',visibility:'family'}]}}
  };
  sql.prepare("UPDATE records SET data=? WHERE household_id=? AND kind='profile' AND id='main'").run(JSON.stringify(fixture),familyID);
  const storedMedia='9ab12d99-5000-4000-a000-12a50385c583';
@@ -435,7 +440,9 @@ console.log('PASS: Team Profile preserves identity and finds, resumes via PIN, a
  assert.equal(state.headers.get('Cache-Control'),'no-store');
  const locked=JSON.stringify(state.data);
  for(const secret of ['SENSITIVE','98765','991233','Alpha Secret','grownupPin','budget1'])assert(!locked.includes(secret),secret);
- assert.deepEqual(state.data.records[0].data.holidayPlans.shoppingItems.map(x=>x.id),['cocoa']);
+ assert.deepEqual(state.data.records[0].data.holidayPlans.shoppingItems.map(x=>x.id),['cocoa','kindness-paper']);
+ assert.deepEqual(state.data.records[0].data.holidayPlans.editorial.series.map(x=>x.key),['kindness']);
+ assert.equal(state.data.records[0].data.holidayPlans.editorial.series[0].entries[0].title,'Paper hug');
  assert.equal((await hit('/api/private/media/9ab12d99-5000-4000-a000-12a50385c583',undefined,{headers:{Range:'bytes=0-5'}})).status,403);
  assert.equal((await hit('/api/family/list')).status,403);
  const originalGuide=await api('/api/public/list?share='+p.data.shareId);
@@ -450,12 +457,18 @@ console.log('PASS: Team Profile preserves identity and finds, resumes via PIN, a
  edit.holidayPlans.shoppingItems[0].done=true;
  edit.holidayPlans.todos.push({id:'new-task',name:'Pick a movie',visibility:'family'});
  edit.holidayPlans.shoppingItems.push({id:'new-supply',name:'Popcorn',visibility:'family',taskId:'new-task',taskKind:'todos'});
+ edit.holidayPlans.editorial.series[0].entries[0].status='done';
+ edit.holidayPlans.editorial.series.push({key:'storybook',kind:'kindness',visibility:'family',entries:[{id:'second',title:'Overwrite attempt'}]});
+ edit.holidayPlans.editorial.seriesBooks=[{key:'library-book',title:'Overwrite attempt',visibility:'family'}];
  const editResult=await hit('/api/private/write',{kind:'profile',id:'main',data:edit,revision:state.data.revision});
  assert.equal(editResult.status,200,JSON.stringify(editResult.data));
  assert.equal((await hit('/api/private/write',{kind:'profile',id:'main',data:edit,revision:state.data.revision})).status,409);
  const dataAfter=JSON.parse(sql.prepare("SELECT data FROM records WHERE household_id=? AND kind='profile' AND id='main'").get(familyID).data);
  assert.equal(dataAfter.budget1,98765);
- assert.equal(dataAfter.holidayPlans.shoppingItems[1].name,'SENSITIVE related');
+ assert.equal(dataAfter.holidayPlans.shoppingItems.find(x=>x.id==='linked').name,'SENSITIVE related');
+ assert.equal(dataAfter.holidayPlans.editorial.series.find(x=>x.key==='kindness').entries[0].status,'done');
+ assert.equal(dataAfter.holidayPlans.editorial.series.find(x=>x.key==='storybook').entries[0].title,'SENSITIVE title');
+ assert.equal(dataAfter.holidayPlans.editorial.seriesBooks[0].title,'SENSITIVE library book');
  assert.equal(dataAfter.holidayPlans.shoppingItems.find(x=>x.id==='cocoa').done,true);
  assert.equal((await hit('/api/access/verify',{password:'bogus'})).status,403);
  assert.equal((await hit('/api/access/verify',{password:'very-secure-strong-password'})).status,200);

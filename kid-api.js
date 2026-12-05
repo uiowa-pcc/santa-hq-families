@@ -1,3 +1,4 @@
+import { projectKidsTraditions } from './family-access.js';
 const COOKIE='__Host-santa_kid';
 const TTL=12*3600;
 const decorationKeys=new Set(['bow','star','heart','flake','peppermint','bell']);
@@ -62,7 +63,7 @@ export async function handleKids(request,env,url,helpers){
    AND json_extract(data,'$.type') IN ('Toy creation awaiting approval','Toy creation delivered to Santa')
    ORDER BY updated_at DESC LIMIT 1`).bind(household,selected).first();
   const saved=await db.prepare('SELECT data FROM kid_preferences WHERE household_id=? AND child_id=?').bind(household,selected).first();
-  return json({children,selected,familyExit,toyDelivery:deliveries?.status||'',scope:(await digest('kid-activity|'+household)).slice(0,32),letters:results.map(r=>({id:r.id,date:r.updated_at,text:r.reply.slice(0,650),unread:r.opened!==r.reply})),preferences:saved?JSON.parse(saved.data):{}});
+  return json({children,selected,familyExit,traditions:projectKidsTraditions(p),toyDelivery:deliveries?.status||'',scope:(await digest('kid-activity|'+household)).slice(0,32),letters:results.map(r=>({id:r.id,date:r.updated_at,text:r.reply.slice(0,650),unread:r.opened!==r.reply})),preferences:saved?JSON.parse(saved.data):{}});
  }
  if(path==='/api/kids/preferences'&&method==='POST'){
   const body=await bodyJSON(request);
