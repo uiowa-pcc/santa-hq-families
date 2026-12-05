@@ -121,21 +121,99 @@ export async function handleFamilyAccess(request,env,path,device,state,h){
  return grant?json({ok:true,until},200,{'Set-Cookie':cookie('unlock',token,unlockAge)}):error('The PIN changed. Try again.',409);
 }
 
-const planLists=['todos','eve','shoppingItems'], editorialLists=['items','nearEvents'];
-const fixedPrivate=item=>item?.private===true||item?.kind==='gift'||item?.source==='gift'||item?.source==='elf'||item?.privateElf===true||item?.art==='elf'||/^(?:elf[-_:])/i.test(String(item?.key||item?.activityKey||''));
+const planLists=['todos','eve','shoppingItems'], editorialLists=['items','nearEvents','series','seriesBooks','seriesCatalog','seriesMemories'];
+const seriesKinds=['kindness','storybook','movie','baking','memory','advent'];
+const fixedPrivate=item=>item?.private===true||item?.kind==='gift'||item?.source==='gift'||item?.source==='elf'||item?.source==='storybook'||item?.kind==='storybook'&&item?.surprise!==false||item?.kind==='memory'||item?.privateElf===true||item?.art==='elf'||/^(?:elf[-_:])/i.test(String(item?.key||item?.activityKey||''));
 const shared=item=>item?.visibility==='family'&&!fixedPrivate(item);
 const itemId=(item,key)=>String(item?.[key]??'');
 const pick=(value,keys)=>Object.fromEntries(keys.filter(key=>Object.hasOwn(object(value),key)).map(key=>[key,value[key]]));
 const sharedFields={
  todos:['id','name','done','date','owner','phase','illustration','createdAt','visibility'],eve:['id','name','done','phase','illustration','createdAt','visibility'],
- shoppingItems:['id','name','done','source','taskId','taskKind','activityKey','illustration','createdAt','visibility'],
+ shoppingItems:['id','name','done','source','taskId','taskKind','activityKey','illustration','createdAt','visibility','ingredientKey','ingredientUnit','ingredientRefs','seriesRefs','seriesEntryId'],
  traditions:['id','name','notes','date','done','priority','plannerMemory','plannerPhoto','plannerCarry','plannerPrep','visibility'],
  items:['key','date','done','bucket','must','prep','note','photo','carry','time','endTime','attendance','travel','travelMinutes','prepMinutes','attendanceDate','attendanceTime','visibility'],
+ series:['key','kind','start','visibility','surprise','wrap','number','reveal','effort','cost','favorites','custom','entries','name','lifecycle','previousLifecycle','preferences','countdown','age','category'],seriesBooks:[],seriesCatalog:['key','kind','catalog','title','source','sourceName','year','minutes','rating','mood','age','favorite','must','yieldCount','yieldUnit','notes','steps','prep','ingredients','visibility'],seriesMemories:[],
  nearEvents:['key','name','steps','category','art','age','duration','prep','cost','place','supplies','image','local','event','visibility']
 };
 function publicHuntPointer(value){
  const item=object(value);
  return /^[a-f0-9]{32}$/.test(item.id||'')?pick(item,['id','mode','title','theme','playMode','startAt','endAt','expiresAt','archived','pending','ended']):null;
+}
+const primitive=(value,fields)=>Object.fromEntries(Object.entries(pick(value,fields)).filter(([,v])=>['string','number','boolean'].includes(typeof v)));
+const strings=rows=>array(rows).filter(value=>typeof value==='string').slice(0,31);
+const seriesShared=row=>seriesKinds.includes(row?.kind)&&shared(row);
+const seriesGeneric=row=>seriesKinds.includes(row?.kind)&&!seriesShared(row)&&row?.shareGeneric===true&&['storybook','advent'].includes(row.kind);
+const genericTitle=row=>row.kind==='storybook'?'Storybook night':'Advent surprise';
+function dateInZone(zone){
+ try{
+  const parts=new Intl.DateTimeFormat('en-CA',{year:'numeric',month:'2-digit',day:'2-digit',timeZone:zone||'UTC'}).formatToParts();
+  const part=key=>parts.find(p=>p.type===key)?.value;
+  return part('year')+'-'+part('month')+'-'+part('day');
+ }catch{return ''}
+}
+function publicEntry(entry){
+ const fields=primitive(entry,['id','date','item','title','steps','group','status','reserved','ready','wrapped','numbered',
+  'type','minutes','batches','baked','decorated','packaged','prepText','occasion','time']);
+ return {...fields,...(entry?.ref===null?{ref:null}:{}),supplies:strings(entry?.supplies)};
+}
+function sharedPlanLink(ref,series,items,parent){
+ if(typeof ref.activityKey==='string'&&items.some(item=>item.key===ref.activityKey&&item.date))return {activityKey:ref.activityKey};
+ if(ref.seriesKey!==parent&&sharedSeriesReference(series,ref))return primitive(ref,['seriesKey','entryId']);
+ return null;
+}
+function publicSeries(item,resolveLink=()=>null){
+ const entirelyPrivate=seriesGeneric(item);
+ const fields=entirelyPrivate?primitive(item,['key','kind','start','lifecycle']):primitive(item,sharedFields.series);
+ const entries=array(item.entries).slice(0,31).flatMap(entry=>{
+  if(entry.ref){
+   const ref=!entirelyPrivate&&!entry.private&&resolveLink(entry.ref,item.key);
+   return ref?[{...primitive(entry,['id','date','reserved']),title:'Linked family activity',ref}]:[];
+  }
+  if(!entirelyPrivate&&!entry.private)return [publicEntry(entry)];
+  if(!entirelyPrivate&&entry.revealGeneric!==true&&!entry.revealOn)return [];
+  const today=dateInZone(item.tz);
+  const revealed=item.kind==='advent'&&typeof entry.revealOn==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(entry.revealOn)&&today>=entry.revealOn;
+  return [{...primitive(entry,['id','date','status']),title:revealed&&typeof entry.title==='string'?entry.title:genericTitle(item),projected:true}];
+ });
+ if(entirelyPrivate)return {...fields,visibility:'family',projected:true,entries};
+ const preferences={...primitive(item.preferences,['mode','count','frequency','end']),weekdays:array(item.preferences?.weekdays).filter(n=>Number.isInteger(n)&&n>=0&&n<=6)};
+ return {...fields,preferences,favorites:strings(item.favorites),custom:array(item.custom).filter(e=>!e.private).slice(0,31).map(publicEntry),entries};
+}
+function publicCatalog(item){
+ return {...primitive(item,sharedFields.seriesCatalog),ingredients:array(item.ingredients).slice(0,30).map(row=>primitive(row,['name','amount','unit']))};
+}
+function sharedSeriesReference(series,ref){
+ return typeof ref?.entryId==='string'&&series.some(row=>row.key===ref.seriesKey&&array(row.entries).some(e=>e.id===ref.entryId&&!e.private&&!e.ref));
+}
+function publicShopping(item,series){
+ const visible=ref=>sharedSeriesReference(series,ref);
+ return {...primitive(item,sharedFields.shoppingItems),seriesRefs:array(item.seriesRefs).filter(visible).map(ref=>primitive(ref,['seriesKey','entryId'])),ingredientRefs:array(item.ingredientRefs).filter(visible).map(ref=>primitive(ref,['seriesKey','entryId','amount']))};
+}
+function mergeSharedSeries(existing,item,resolveLink){
+ const projected=publicSeries(item,resolveLink), submitted=new Set(array(item.entries).map(e=>e?.id));
+ const previous=new Map(array(existing?.entries).filter(e=>submitted.has(e.id)||e.private||e.ref||e.status||e.reserved).map(e=>[e.id,e]));
+ for(const e of projected.entries){
+  if(e.projected||e.private||typeof e.id!=='string'||!e.id)continue;
+  const original=previous.get(e.id);
+  if(original?.private||original?.ref&&!resolveLink(original.ref,item.key))continue;
+  previous.set(e.id,{...original,...e});
+ }
+ return {...existing,...projected,entries:[...previous.values()].slice(0,31),
+  custom:[...array(existing?.custom).filter(e=>e.private),...projected.custom||[]].slice(0,31)};
+}
+export function projectKidsTraditions(profile){
+ const ed=object(object(profile.holidayPlans).editorial),labels=[];
+ for(const row of array(ed.series)){
+  if(row.lifecycle&&row.lifecycle!=='active')continue;
+  const today=dateInZone(row.tz);
+  const entries=array(row.entries).filter(e=>e.date===today&&!e.status&&!e.ref);
+  if(row.kind==='kindness'&&seriesShared(row)&&row.reveal===true){
+   for(const e of entries)if(!e.private&&typeof e.title==='string'&&e.title.trim())labels.push(e.title.trim().slice(0,120));
+  }
+  if(row.kind==='storybook'&&row.shareGeneric===true&&entries.length)labels.push('Storybook night');
+  if(row.kind==='advent'&&entries.some(e=>e.revealGeneric===true||row.shareGeneric===true))labels.push('Advent surprise');
+ }
+ return [...new Set(labels)].slice(0,3);
 }
 function sharedPlanLists(profile){
  const plans=object(profile.holidayPlans), ed=object(plans.editorial);
@@ -144,16 +222,25 @@ function sharedPlanLists(profile){
  const nearEvents=array(ed.nearEvents).filter(shared);
  const blockedActivity=new Set([...array(ed.nearEvents).filter(item=>!shared(item)).map(item=>item.key),...array(profile.traditions).filter(item=>!shared(item)).map(item=>'legacy-'+item.id)]);
  const items=array(ed.items).filter(item=>shared(item)&&!blockedActivity.has(item.key));
- const visibleParents={todos:new Set(todos.map(item=>item.id)),eve:new Set(eve.map(item=>item.id)),activity:new Set([...items.map(item=>item.key),...traditions.map(item=>'legacy-'+item.id)])};
- const shoppingItems=array(plans.shoppingItems).filter(item=>shared(item)&&(!item.taskId||visibleParents[item.taskKind]?.has(item.taskId))&&(!item.activityKey||visibleParents.activity.has(item.activityKey)));
- return {todos,eve,shoppingItems,traditions,items,nearEvents};
+ const fullSeries=array(ed.series).filter(seriesShared),series=[...fullSeries,...array(ed.series).filter(seriesGeneric)];
+ const seriesCatalog=array(ed.seriesCatalog).filter(item=>shared(item)&&['movie','baking'].includes(item.kind));
+ const visibleParents={series:new Set(fullSeries.map(item=>item.key)),todos:new Set(todos.map(item=>item.id)),eve:new Set(eve.map(item=>item.id)),activity:new Set([...items.map(item=>item.key),...traditions.map(item=>'legacy-'+item.id)])};
+ const shoppingItems=array(plans.shoppingItems).filter(item=>{
+  if(!shared(item)||item.taskId&&!visibleParents[item.taskKind]?.has(item.taskId)||item.activityKey&&!visibleParents.activity.has(item.activityKey))return false;
+  if(item.seriesEntryId&&!sharedSeriesReference(fullSeries,{seriesKey:item.taskId,entryId:item.seriesEntryId}))return false;
+  const references=[...array(item.seriesRefs),...array(item.ingredientRefs)];
+  return item.source!=='tradition'||!references.length||references.some(ref=>sharedSeriesReference(fullSeries,ref));
+ });
+ return {todos,eve,shoppingItems,traditions,items,nearEvents,series,seriesBooks:[],seriesCatalog,seriesMemories:[]};
 }
 export function projectFamilyProfile(value,unlocked){
  const profile={...object(value)};
  delete profile.grownupPin;
  if(unlocked)return profile;
  const raw=object(profile.holidayPlans),ed=object(raw.editorial),lists=sharedPlanLists(profile);
- const clean=key=>lists[key].map(item=>pick(item,sharedFields[key]));
+ const sharedSeries=lists.series.filter(seriesShared);
+ const resolveLink=(ref,parent)=>sharedPlanLink(ref,sharedSeries,lists.items,parent);
+ const clean=key=>lists[key].map(item=>key==='series'?publicSeries(item,resolveLink):key==='seriesCatalog'?publicCatalog(item):key==='shoppingItems'?publicShopping(item,sharedSeries):pick(item,sharedFields[key]));
  const zip=/^\d{5}$/.test(ed.nearZip||'')?ed.nearZip:'';
  return {
   ...pick(profile,['familyName','child1','child2']),
@@ -161,8 +248,30 @@ export function projectFamilyProfile(value,unlocked){
   traditions:clean('traditions'),
   holidayPlans:{...(Object.hasOwn(raw,'eve')?{eve:clean('eve')}:{}),todos:clean('todos'),shoppingItems:clean('shoppingItems'),
    hunt:publicHuntPointer(raw.hunt),hunts:array(raw.hunts).map(publicHuntPointer).filter(Boolean),
-   editorial:{items:clean('items'),nearEvents:clean('nearEvents'),nearZip:zip}}
+   editorial:{items:clean('items'),nearEvents:clean('nearEvents'),series:clean('series'),seriesCatalog:clean('seriesCatalog'),nearZip:zip}}
  };
+}
+function coalesceTraditionShopping(previous,rows){
+ const before=new Set(array(previous).map(item=>item.id));
+ const merged=[];
+ const name=item=>typeof item.name==='string'?item.name.trim().toLowerCase().replace(/\s+/g,' '):'';
+ for(const row of array(rows)){
+  // Keep existing Shopping IDs and leave pre-existing duplicate or unrelated rows alone.
+  const attached=row.source==='tradition'||row.source==='storybook'||row.ingredientRefs?.length;
+  const match=!before.has(row.id)&&attached&&name(row)&&merged.find(item=>
+   item.visibility===row.visibility&&name(item)===name(row)&&
+   (!item.ingredientKey||!row.ingredientKey||item.ingredientKey===row.ingredientKey));
+  if(!match){merged.push(row);continue;}
+  const joined={...match};
+  for(const field of ['seriesRefs','ingredientRefs']){
+   const refs=new Map(array(match[field]).map(ref=>[ref.seriesKey+'|'+ref.entryId,ref]));
+   for(const ref of array(row[field]))refs.set(ref.seriesKey+'|'+ref.entryId,ref);
+   if(refs.size)joined[field]=[...refs.values()];
+  }
+  if(row.ingredientKey){joined.ingredientKey||=row.ingredientKey;joined.ingredientUnit||=row.ingredientUnit;}
+  merged[merged.indexOf(match)]=joined;
+ }
+ return merged;
 }
 export function mergeFamilyProfile(current,incoming,{unlocked,adult,preserveMissing=false}){
  const previous=object(current), next=object(incoming), before=object(previous.holidayPlans), proposed=object(next.holidayPlans);
@@ -180,14 +289,28 @@ export function mergeFamilyProfile(current,incoming,{unlocked,adult,preserveMiss
    const id=itemId(item,idKey); if(!id||id.length>180)continue;
    submitted.add(id);
    const existing=rows.get(id);
-   if(!unlocked&&(existing&&!visible.has(id)||!shared(item)))continue;
+   if(!unlocked&&(key==='seriesBooks'||key==='seriesMemories'||existing&&!visible.has(id)||!shared(item)))continue;
+   if(!unlocked&&key==='series'&&(!seriesShared(item)||item.projected||existing&&!seriesShared(existing)))continue;
+   if(!unlocked&&key==='seriesCatalog'&&!['movie','baking'].includes(item.kind))continue;
    if(existing&&!shared(existing)&&shared(item)&&!adult)throw new Error('Verify your grown-up account before sharing a private item.');
-   const candidate=unlocked?{...existing,...item}:{...existing,...pick(item,sharedFields[key])};
+   let candidate;
+   if(unlocked)candidate={...existing,...item};
+   else if(key==='series')candidate=mergeSharedSeries(existing,item,(ref,parent)=>sharedPlanLink(ref,allowed.series.filter(seriesShared),allowed.items,parent));
+   else if(key==='seriesCatalog')candidate={...existing,...publicCatalog(item)};
+   else if(key==='shoppingItems'){
+    const publicRow=publicShopping(item,allowed.series.filter(seriesShared));
+    candidate={...existing,...publicRow};
+    // New references can point to a series created in the same transaction.
+    for(const field of ['seriesRefs','ingredientRefs'])candidate[field]=array(item[field]).map(ref=>primitive(ref,['seriesKey','entryId','amount'])).slice(0,200);
+   }else candidate={...existing,...pick(item,sharedFields[key])};
+   if(key==='seriesBooks'||key==='seriesMemories')candidate.visibility='private';
    if(fixedPrivate(candidate))candidate.visibility='private';
    rows.set(id,candidate);
-   changes.push({key,id,shared:shared(candidate)});
+   const allowedSeries=key==='shoppingItems'&&existing?allowed.series.filter(seriesShared):null;
+   const unchangedShopping=allowedSeries&&JSON.stringify(publicShopping(existing,allowedSeries))===JSON.stringify(publicShopping(item,allowedSeries));
+   changes.push({key,id,shared:shared(candidate),unchangedShopping});
   }
-  if(unlocked&&adult&&!preserveMissing&&Array.isArray(newRows))for(const [id] of rows)if(!submitted.has(id))rows.delete(id);
+  if(unlocked&&adult&&!preserveMissing&&!key.startsWith('series')&&Array.isArray(newRows))for(const [id] of rows)if(!submitted.has(id))rows.delete(id);
   return [...rows.values()];
  }
  results.traditions=patchList('traditions',previous.traditions,next.traditions,'id');
@@ -197,8 +320,20 @@ export function mergeFamilyProfile(current,incoming,{unlocked,adult,preserveMiss
  if(unlocked)for(const field of ['inspiration','pantry'])if(Array.isArray(newEd[field]))results.holidayPlans.editorial[field]=newEd[field];
  if(unlocked&&adult)for(const field of ['hunt','hunts','year'])if(Object.hasOwn(proposed,field))results.holidayPlans[field]=proposed[field];
  if(!unlocked){
+  const series=array(results.holidayPlans.editorial.series).filter(seriesShared);
+  const checkRef=ref=>series.some(row=>row.key===ref.seriesKey&&array(row.entries).some(e=>e.id===ref.entryId&&!e.private&&!e.ref));
+  const changedShopping=new Set(changes.filter(change=>change.key==='shoppingItems').map(change=>change.id));
+  for(const item of array(results.holidayPlans.shoppingItems).filter(item=>changedShopping.has(item.id))){
+   const prior=array(before.shoppingItems).find(row=>row.id===item.id);
+   for(const field of ['seriesRefs','ingredientRefs']){
+    if(!Object.hasOwn(item,field))continue;
+    item[field]=[...array(prior?.[field]).filter(ref=>!checkRef(ref)),...array(item[field]).filter(checkRef)];
+   }
+  }
   const nowShared=sharedPlanLists(results);
-  if(changes.some(({key,id,shared:visible})=>visible&&!nowShared[key].some(row=>itemId(row,key==='items'||key==='nearEvents'?'key':'id')===id)))throw new Error('Choose a family activity or unlock surprises for this item.');
+  if(changes.some(({key,id,shared:visible,unchangedShopping})=>visible&&!unchangedShopping&&!nowShared[key].some(row=>itemId(row,editorialLists.includes(key)?'key':'id')===id)))throw new Error('Choose a family activity or unlock surprises for this item.');
  }
+ if(Object.hasOwn(proposed,'shoppingItems'))results.holidayPlans.shoppingItems=
+  coalesceTraditionShopping(before.shoppingItems,results.holidayPlans.shoppingItems);
  return results;
 }

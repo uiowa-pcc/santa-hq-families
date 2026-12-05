@@ -111,10 +111,12 @@ function villageNotes(data){
  if(eve||christmas)picks.push([eve?'Christmas Eve checklist':'Christmas Morning','eve','',eve?'eve':'morning']);
  if(publicItem(current))picks.push(['Today · '+current.name,'activity',current.key,current.date]);
  if(publicItem(prep))picks.push(['Get ready · '+prep.name,'activity',prep.key,prep.date]);
+ const tradition=window.SantaTraditions?.home(holidayPlan().editorial?.series,data.today,data.tomorrow,!scoped||window.Surprises?.unlocked());
+ if(tradition)picks.push(tradition);
  if(publicItem(task))picks.push([task.name,'task',task.id]);
  const supply=purchases.find(item=>publicItem(item)&&!item.done&&item.status===undefined);
  if(supply)picks.push(['Pick up '+supply.name,'shop',supply.id]);
- if(!current&&!prep&&!publicItem(task)&&!eve&&!christmas){
+ if(!current&&!prep&&!tradition&&!publicItem(task)&&!eve&&!christmas){
   const idea=villageSeasonalIdea(data);
   if(idea)picks.push(idea);
  }
@@ -147,10 +149,10 @@ function villageMore(){
   ['Lights & Hunts','hunts'],['Santa Mail','mail'],['Kids View','kids'],['Family profiles & sharing','family'],['Account settings','settings']
  ].map(([label,action])=>villageButton(label,action)).join('')+'</div></section>';
 }
-function villageOpenPlanner(page,key='',date='',event=''){
+function villageOpenPlanner(page,key='',date='',event='',series=''){
  if(date)christmasPlanView.date=date;
  christmasPlanView.page=page;
- villagePlannerTarget={key,event};
+ villagePlannerTarget={key,event,series,date};
  openHolidaySection('overview');
 }
 let villagePlannerTarget=null;
@@ -162,6 +164,7 @@ function villageFocus(e){
 function handleVillageAction(action,el){
  const {id,date}=el.dataset;
  if(action==='plans'){modalClose();villageOpenPlanner('plan');return}
+ if(action==='tradition'){modalClose();villageOpenPlanner('plan','',date,'',id);return}
  if(action==='activity'){modalClose();villageOpenPlanner('plan',id,date);return}
  if(action==='discover'){modalClose();villageOpenPlanner('discover','','',id);return}
  if(action==='event'){modalClose();villageOpenPlanner('discover','','',id);return}

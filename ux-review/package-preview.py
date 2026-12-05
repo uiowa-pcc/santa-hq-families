@@ -63,7 +63,9 @@ def inline_script(match):
         script = module_imports(script)
     return '<script'+attributes+'>'+script+'</script>'
 
-fixture = Path('ux-review/fixture.js').read_text()
+access = Path('family-access.js').read_text()
+access = re.sub(r'^export ', '', access, flags=re.M)
+fixture = 'window.santaReviewAccess = (() => {\n' + access + '\nreturn {projectFamilyProfile,mergeFamilyProfile,projectKidsTraditions};})();\n' + Path('ux-review/fixture.js').read_text()
 pages = {}
 for name in ['index', 'hunt', 'kids', 'hunt-print']:
     html = (public / (name+'.html')).read_text()
@@ -80,10 +82,10 @@ for name in ['index', 'hunt', 'kids', 'hunt-print']:
 def payload(obj):
     return json.dumps(obj,ensure_ascii=False).replace('<','\\u003c')
 
-shell='''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Santa HQ · Integrated usability review</title><style>
+shell='''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Santa HQ · Christmas Tradition Planners</title><style>
 *{box-sizing:border-box}body{margin:0;background:#f7f4ef;color:#183f34;font:14px/1.35 system-ui;height:100dvh;display:flex;flex-direction:column}header{z-index:1;display:flex;align-items:center;flex-wrap:wrap;gap:.35rem .55rem;padding:.35rem .6rem;background:#fff9f5;border-bottom:1px solid #d6ded7}header p{margin:0}button{font:inherit;font-weight:700;color:#183f34;background:white;border:1px solid #abc4b8;border-radius:10px;min-height:44px;padding:5px 9px}button[aria-pressed=true]{color:#8c143e;background:#fbe2ea;border-color:#ca849c}button:focus-visible{outline:3px solid #135f4a;outline-offset:2px}iframe{border:0;width:100%;min-height:0;flex:1}small{font-size:.8rem} </style></head><body>
-<header aria-label="Preview controls"><p><strong>Santa HQ review</strong><br><small>Fictional data · PIN 1234</small></p><button data-scenario="populated" aria-pressed="true">Populated family</button><button data-scenario="empty" aria-pressed="false">New family</button></header>
-<iframe id="app" title="Santa HQ interactive application preview" sandbox="allow-scripts allow-same-origin allow-forms allow-modals"></iframe>
+<header aria-label="Preview controls"><p><strong>Tradition Planners preview</strong><br><small>Fictional data · PIN 1234</small></p><button data-scenario="populated" aria-pressed="true">Populated family</button><button data-scenario="collection" aria-pressed="false">Six traditions</button><button data-scenario="late" aria-pressed="false">Late December</button><button data-scenario="empty" aria-pressed="false">New family</button></header>
+<iframe id="app" title="Santa HQ interactive application preview" sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-popups"></iframe>
 <script>
 (async()=>{
 const packed=Uint8Array.from(atob('PAYLOAD'),char=>char.charCodeAt(0));
