@@ -345,7 +345,7 @@ function card(c,i,hidden=false){
  ${canPhoto?`<button type="button" data-photo-for="${i}">${myPhoto?'Add another photo':'Add photo'}</button>`:''}${album}
  ${myPhoto&&canPhoto?`<button type="button" data-photo-share="${safe(myPhoto.id)}">${myPhoto.shared?'Unshare':'Share'}</button><button type="button" data-photo-remove="${safe(myPhoto.id)}">Remove photo</button>`:''}`;
  const canPlay=!locked&&(!state.photoMode||canCapture());
- const control=!found&&canPlay?`<button type="button" class="sticker-tap" data-play-sticker="${i}" aria-label="${label}${state.photoMode?', take photo':', collect'}">${content}${state.photoMode?cameraMarker:''}</button>${album?`<details class="sticker-details sticker-extra"><summary aria-label="${label}. Photo album">•••</summary><div class="sticker-actions">${album}</div></details>`:''}`:
+ const control=!found&&canPlay?`<button type="button" class="sticker-tap" data-play-sticker="${i}" aria-label="${label}${state.photoMode?', add photo':', collect'}">${content}${state.photoMode?cameraMarker:''}</button>${album?`<details class="sticker-details sticker-extra"><summary aria-label="${label}. Photo album">•••</summary><div class="sticker-actions">${album}</div></details>`:''}`:
   found&&actions.trim()?`<details class="sticker-details"><summary aria-label="${label}, found. Find options">${content}</summary><div class="sticker-actions">${actions}</div></details>`:
   `<span class="sticker-tap">${content}</span>`;
  return `<article class="find sticker album-sticker ${found?'found':''}" ${hidden?'hidden':''} data-spot="${i}" data-rarity="${tier}">${control}</article>`;
@@ -962,7 +962,7 @@ function openCaptureSheet(){
  if(!captureSheet.open){captureScroll=scrollY;captureOpener=document.activeElement;captureSheet.showModal()}
  drawCapture();
 }
-function openPhotoCapture(index=null,teamPhoto=false,cameraFirst=false){
+function openPhotoCapture(index=null,teamPhoto=false){
  if(!canCapture())return;
  $('huntCaptureToast').hidden=true;
  if(!captureDraft?.items.length){
@@ -970,7 +970,6 @@ function openPhotoCapture(index=null,teamPhoto=false,cameraFirst=false){
   captureStatus='';
  }
  openCaptureSheet();
- if(cameraFirst&&!window.huntPlayPreview&&!captureDraft.items.length)$('captureCamera').click();
 }
 function captureFeedback(text,pending=false){
  clearTimeout(toastTimer);
@@ -1022,9 +1021,11 @@ function drawCapture(){
  previewObject=item?URL.createObjectURL(item.blob||item.file):'';
  $('photoPreview').hidden=!hasPhoto;
  if(previewObject)$('photoPreview').src=previewObject;
- $('captureCameraButton').textContent=hasPhoto?'Retake':'Take photo';
+ $('captureCameraButton').textContent=hasPhoto?'Retake':'Camera';
  $('captureCameraButton').classList.toggle('primary',!hasPhoto);
  $('captureCameraButton').classList.toggle('white',hasPhoto);
+ $('captureLibraryButton').classList.toggle('primary',!hasPhoto);
+ $('captureLibraryButton').classList.toggle('white',hasPhoto);
  $('captureLibraryButton').textContent=hasPhoto?'Choose Different Photo':'Photo Library';
  $('captureAssignment').hidden=$('photoSave').hidden=$('captureDiscard').hidden=!hasPhoto;
  $('captureMarkWithoutPhoto').hidden=hasPhoto||!canCapture()||captureDraft.known==null||state.found.has(captureDraft.known);
@@ -1178,8 +1179,8 @@ async function changePhoto(id,operation){
   state.photoSignature='';await loadGallery();
  }catch(e){errors(e.message)}
 }
-$('huntCaptureShortcut').onclick=$('huntCaptureFloating').onclick=()=>openPhotoCapture(null,false,true);
-$('huntCaptureAgain').onclick=()=>{const resume=!!captureDraft?.items.length;openPhotoCapture();if(!resume&&captureSheet.open)$('captureCamera').click()};
+$('huntCaptureShortcut').onclick=$('huntCaptureFloating').onclick=()=>openPhotoCapture();
+$('huntCaptureAgain').onclick=()=>openPhotoCapture();
 $('huntCaptureDismiss').onclick=()=>{$('huntCaptureToast').hidden=true};
 $('captureCameraButton').onclick=()=>$('captureCamera').click();
 $('captureLibraryButton').onclick=()=>$('photoCapture').click();
@@ -1246,7 +1247,7 @@ $('captureShareAction').onclick=()=>{
  void uploadPhoto();
 };
 $('huntBoard').addEventListener('click',e=>{
- const shot=e.target.closest('[data-photo-for]');if(shot){openPhotoCapture(Number(shot.dataset.photoFor),false,true);return}
+ const shot=e.target.closest('[data-photo-for]');if(shot){openPhotoCapture(Number(shot.dataset.photoFor));return}
  const share=e.target.closest('[data-photo-share]');if(share){changePhoto(share.dataset.photoShare,'visibility');return}
  const remove=e.target.closest('[data-photo-remove]');if(remove){changePhoto(remove.dataset.photoRemove,'delete');return}
 });
@@ -1416,7 +1417,7 @@ function renderQuickHunt(){
  const justFound=quickUndo?.board===state.activeNightId&&quickUndo.celebrate?quickUndo.index:-1;
  const tile=i=>{
   const clue=state.picks[i],found=state.found.has(i),rarity=stickerRarities[clue.tier]?.[0];
-  return `<li class="quick-tile${found?' is-found':''}${i===justFound?' just-collected':''}"><button class="quick-collect" type="button" data-quick-find="${i}" aria-disabled="${locked}" aria-label="${safe(clue.name)}${found?', collected':state.photoMode?', take photo':', collect'}"><span class="quick-sticker"><img src="${safe(captureClueArt(clue))}" alt="" loading="lazy">${found?'<span class="quick-check" aria-hidden="true">✓</span>':state.photoMode&&!locked?cameraMarker:''}</span><strong>${safe(clue.name)}</strong>${rarity?'<small>'+rarity+'</small>':''}</button></li>`;
+  return `<li class="quick-tile${found?' is-found':''}${i===justFound?' just-collected':''}"><button class="quick-collect" type="button" data-quick-find="${i}" aria-disabled="${locked}" aria-label="${safe(clue.name)}${found?', collected':state.photoMode?', add photo':', collect'}"><span class="quick-sticker"><img src="${safe(captureClueArt(clue))}" alt="" loading="lazy">${found?'<span class="quick-check" aria-hidden="true">✓</span>':state.photoMode&&!locked?cameraMarker:''}</span><strong>${safe(clue.name)}</strong>${rarity?'<small>'+rarity+'</small>':''}</button></li>`;
  };
  const chapterStates=new Map([...$('quickResults').querySelectorAll('[data-quick-category]')].map(section=>[section.dataset.quickCategory,section.open]));
  const markup=byCategory?DEC_GROUPS.map(([id,title])=>{
@@ -1490,7 +1491,7 @@ $('quickStartMini').onclick=()=>{
  startPersonal($('quickTheme').value);
 };
 $('quickPhoto').onclick=()=>{
- if(quickUndo?.scope===captureScope()&&quickUndo.board===state.activeNightId)openPhotoCapture(quickUndo.index,false,true)
+ if(quickUndo?.scope===captureScope()&&quickUndo.board===state.activeNightId)openPhotoCapture(quickUndo.index)
 };
 function collectSticker(index){
  if(state.found.has(index))return;
@@ -1502,7 +1503,7 @@ function collectSticker(index){
 }
 function playSticker(index){
  if(state.hunt?.archived||state.hunt?.ended)return;
- if(state.photoMode){openPhotoCapture(index,false,true);return}
+ if(state.photoMode){openPhotoCapture(index);return}
  if(!state.found.has(index))collectSticker(index);
  else if(quickUndo?.index===index)$('quickUndo').focus({preventScroll:true});
 }

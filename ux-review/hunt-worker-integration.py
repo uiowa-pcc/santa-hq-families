@@ -168,14 +168,15 @@ if args.chromium:
         tile.locator('xpath=ancestor::details').evaluate('(category)=>category.open=true')
         expect(tile.locator('.sticker-camera')).to_be_visible()
         handheld.set_offline(True)
-        with page.expect_file_chooser():
-            tile.press('Enter')
+        tile.press('Enter')
+        with page.expect_file_chooser() as camera:
+            page.locator('#captureCameraButton').click()
+        assert camera.value.element.get_attribute('id') == 'captureCamera'
         expect(page.locator('#captureClueSummary li')).to_have_count(1)
         expect(page.locator('#quickProgress')).to_contain_text('3 found')
         page.locator('#photoCancel').click()
         assert score(route, second) == {0, 1, 3}
-        with page.expect_file_chooser():
-            tile.click()
+        tile.click()
         page.locator('#captureMarkWithoutPhoto').click()
         expect(page.locator('#quickProgress')).to_contain_text('4 found')
         assert score(route, second) == {0, 1, 3}
@@ -186,8 +187,9 @@ if args.chromium:
                 break
             sleep(.1)
         assert score(route, second) == {0, 1, 3, 5}
+        page.locator('#huntCaptureShortcut').click()
         with page.expect_file_chooser() as selection:
-            page.locator('#huntCaptureShortcut').click()
+            page.locator('#captureCameraButton').click()
         selection.value.set_files({'name':'fictional.jpg','mimeType':'image/jpeg','buffer':jpeg.getvalue()})
         expect(page.locator('#photoPreview')).to_be_visible()
         page.locator('#captureCaptionLabel summary').click()
@@ -209,8 +211,7 @@ if args.chromium:
         tile = page.locator('[data-quick-find="6"]')
         tile.locator('xpath=ancestor::details').evaluate('(category)=>category.open=true')
         clue_name = tile.locator('strong').inner_text()
-        with page.expect_file_chooser():
-            tile.click()
+        tile.click()
         with page.expect_file_chooser() as library:
             page.locator('#captureLibraryButton').click()
         assert library.value.element.get_attribute('id') == 'photoCapture'
@@ -220,13 +221,14 @@ if args.chromium:
         expect(page.locator('#photoActionStatus')).to_contain_text('Find and photo saved privately')
         expect(tile).to_have_accessible_name(clue_name + ', collected')
         assert score(route, second) == {0, 1, 3, 5, 6}
+        tile.click()
         with page.expect_file_chooser() as added:
-            tile.click()
+            page.locator('#captureCameraButton').click()
         added.value.set_files({'name':'another.jpg','mimeType':'image/jpeg','buffer':jpeg.getvalue()})
         page.locator('#captureShareAction').click()
         expect(page.locator('#photoActionStatus')).to_contain_text('Find shared!')
         assert score(route, second) == {0, 1, 3, 5, 6}
-        print('PASS: camera-first sticker, cancellation, manual fallback, library, private scoring, and another shared photo with no extra score.')
+        print('PASS: equal camera and library entry points, cancellation, manual fallback, library, private scoring, and another shared photo with no extra score.')
 
         classic = call(base, {'mode':'standalone','theme':'colors','title':'Classic Colors','photoMode':False}, cookie=cookie).json()['hunt']
         classic_page = handheld.new_page()
