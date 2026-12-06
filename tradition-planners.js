@@ -176,7 +176,7 @@ body:has(.print-tradition){box-sizing:border-box;margin:16px auto;padding:0 14px
 .print-count{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;padding:0;margin:0;list-style:none}
 .print-count li{min-height:69px;padding:9px 10px}
 .print-count li:nth-child(4n+1),.print-count li:nth-child(4n+4){background:var(--mint)}
-.print-short .print-count li{min-height:96px}.print-count li>b,.print-date>b{font-size:9pt;color:var(--accent)}
+.print-short .print-count li{box-sizing:border-box;min-height:93px}.print-count li>b,.print-date>b{font-size:9pt;color:var(--accent)}
 .print-tradition.ink{--accent:#222;--deep:#111;--mint:white;--rim:#737373}
 .ink .print-hero img{filter:grayscale(1) brightness(1.6);opacity:.42}
 .ink .print-hero .tr-ornament.filled{background:#ddd;color:#111}
