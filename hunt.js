@@ -323,6 +323,7 @@ const stickerRarities={common:['Common','●'],uncommon:['Uncommon','✦'],rare:
 const coordinatedFinds=new Set(['christmas-tree','glowing-star','candy-cane','santa-claus','snowman','reindeer','holiday-wreath','big-light-up-gift','christmas-elf','icicle-lights','colorful-roof','gingerbread-person','penguin','glowing-snowflake','santa-sleigh','pink-or-purple-lights',
  'giant-inflatable','giant-ornament','nativity-scene','light-up-mailbox','music-synced-lights','holiday-projector','chasing-light-pattern','light-tunnel-or-arch',
  'light-up-bell','light-up-snow-globe','giant-bow','christmas-stocking','mistletoe','holly-leaves','peppermint-swirl','orange-lights']);
+const cameraMarker='<span class="sticker-camera" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="3"/></svg></span>';
 function card(c,i,hidden=false){
  const slug=slugFor(c.name);
  const coordinated=coordinatedFinds.has(slug)?'./village-art/find-'+slug+'.webp':'';
@@ -332,7 +333,7 @@ function card(c,i,hidden=false){
  const fallback='./village-art/'+(chapterArtwork[decGroupFor(c)]||'arch')+'.webp';
  const art=mySrc||coordinated||example||fallback;
  const image=`<span class="sticker-art"><img class="custom-hunt-photo ${mySrc?'sticker-player-photo':coordinated?'village-sticker':'sticker-example'}" src="${safe(art)}" data-fallback="${fallback}" ${myPhoto&&!mySrc?`data-owned-photo="${safe(myPhoto.id)}"`:''} alt="" loading="lazy" decoding="async"></span>`;
- const found=state.found.has(i),locked=!!state.hunt?.archived;
+ const found=state.found.has(i),locked=!!(state.hunt?.archived||state.hunt?.ended);
  const tier=Object.hasOwn(stickerRarities,c.tier)?c.tier:'';
  const rarity=stickerRarities[tier];
  const content=`${image}<span class="content"><strong>${safe(c.name)}</strong>${c.hint?`<small>${safe(c.hint)}</small>`:''}</span>${rarity?`<span class="sticker-rarity"><span aria-hidden="true">${rarity[1]}</span> ${rarity[0]}</span>`:''}${found?'<span class="sticker-check" aria-hidden="true">✓</span>':''}`;
@@ -340,10 +341,12 @@ function card(c,i,hidden=false){
  const canPhoto=state.photoMode&&!locked&&!state.hunt?.ended;
  const label=`${safe(c.name)}${rarity?', '+rarity[0]:''}`;
  const album=state.token&&state.hunt?.playMode!=='solo'?`<button type="button" data-clue-album="${i}">View album</button>`:'';
- const actions=`${(!found||canUndo)&&!locked?`<button type="button" data-find-toggle="${i}">${found?'Undo find':'Mark found'}</button>`:''}
- ${canPhoto?`<button type="button" data-photo-for="${i}">${myPhoto?'Add another photo':found?'Add photo':'Mark found with photo'}</button>`:''}${album}
+ const actions=`${canUndo&&!locked?`<button type="button" data-find-toggle="${i}">Undo find</button>`:''}
+ ${canPhoto?`<button type="button" data-photo-for="${i}">${myPhoto?'Add another photo':'Add photo'}</button>`:''}${album}
  ${myPhoto&&canPhoto?`<button type="button" data-photo-share="${safe(myPhoto.id)}">${myPhoto.shared?'Unshare':'Share'}</button><button type="button" data-photo-remove="${safe(myPhoto.id)}">Remove photo</button>`:''}`;
- const control=actions?`<details class="sticker-details"><summary aria-label="${label}${found?', found':''}. Find options">${content}</summary><div class="sticker-actions">${actions}</div></details>`:
+ const canPlay=!locked&&(!state.photoMode||canCapture());
+ const control=!found&&canPlay?`<button type="button" class="sticker-tap" data-play-sticker="${i}" aria-label="${label}${state.photoMode?', take photo':', collect'}">${content}${state.photoMode?cameraMarker:''}</button>${album?`<details class="sticker-details sticker-extra"><summary aria-label="${label}. Photo album">•••</summary><div class="sticker-actions">${album}</div></details>`:''}`:
+  found&&actions.trim()?`<details class="sticker-details"><summary aria-label="${label}, found. Find options">${content}</summary><div class="sticker-actions">${actions}</div></details>`:
   `<span class="sticker-tap">${content}</span>`;
  return `<article class="find sticker album-sticker ${found?'found':''}" ${hidden?'hidden':''} data-spot="${i}" data-rarity="${tier}">${control}</article>`;
 }
@@ -952,7 +955,7 @@ function hideCapture(){
  if(captureSheet.open)captureSheet.close();
  if(previewObject)URL.revokeObjectURL(previewObject);
  previewObject='';$('photoPreview').removeAttribute('src');
- (captureOpener?.isConnected?captureOpener:document.querySelector(`[data-spot="${captureDraft?.items[0]?.indices[0]}"] summary`))?.focus({preventScroll:true});
+ (captureOpener?.isConnected?captureOpener:document.querySelector(`[data-spot="${captureDraft?.items[0]?.indices[0]??captureDraft?.known}"] :is(summary, button)`))?.focus({preventScroll:true});
  window.scrollTo({top:captureScroll,behavior:'instant'});
 }
 function openCaptureSheet(){
@@ -1024,6 +1027,7 @@ function drawCapture(){
  $('captureCameraButton').classList.toggle('white',hasPhoto);
  $('captureLibraryButton').textContent=hasPhoto?'Choose Different Photo':'Photo Library';
  $('captureAssignment').hidden=$('photoSave').hidden=$('captureDiscard').hidden=!hasPhoto;
+ $('captureMarkWithoutPhoto').hidden=hasPhoto||!canCapture()||captureDraft.known==null||state.found.has(captureDraft.known);
  $('captureQueue').hidden=captureDraft.items.length<2;
  $('captureQueue').textContent=captureDraft.items.length+' photos left · Save this photo to continue';
  $('capturePickClue').hidden=captureDraft.teamPhoto;
@@ -1216,6 +1220,12 @@ function pauseCapture(){
 }
 captureSheet.addEventListener('cancel',e=>{e.preventDefault();pauseCapture()});
 $('photoCancel').onclick=pauseCapture;
+$('captureMarkWithoutPhoto').onclick=()=>{
+ const index=captureDraft?.known;
+ if(index==null||captureDraft.items.length||state.photoBusy||!canCapture()||state.found.has(index))return;
+ pauseCapture();
+ collectSticker(index);
+};
 $('captureDiscard').onclick=()=>{
  if(state.photoBusy||!confirm(captureDraft.items[0]?.attempted?'Discard this draft? If the upload reached the hunt, its photo may already be saved.':'Discard the pending photos on this device?'))return;
  hideCapture();captureDraft=null;captureStatus='';$('huntCaptureToast').hidden=true;void rememberCapture();
@@ -1236,7 +1246,7 @@ $('captureShareAction').onclick=()=>{
  void uploadPhoto();
 };
 $('huntBoard').addEventListener('click',e=>{
- const shot=e.target.closest('[data-photo-for]');if(shot){openPhotoCapture(Number(shot.dataset.photoFor));return}
+ const shot=e.target.closest('[data-photo-for]');if(shot){openPhotoCapture(Number(shot.dataset.photoFor),false,true);return}
  const share=e.target.closest('[data-photo-share]');if(share){changePhoto(share.dataset.photoShare,'visibility');return}
  const remove=e.target.closest('[data-photo-remove]');if(remove){changePhoto(remove.dataset.photoRemove,'delete');return}
 });
@@ -1280,6 +1290,13 @@ function toggleFind(i,manual=false){
  void sendProgress();
 }
 $('huntBoard').addEventListener('click',e=>{
+ const sticker=e.target.closest('[data-play-sticker]');
+ if(sticker){
+  const index=Number(sticker.dataset.playSticker);
+  playSticker(index);
+  if(e.detail===0&&!state.photoMode)$('huntBoard').querySelector(`[data-spot="${index}"] :is(summary,button)`)?.focus({preventScroll:true});
+  return;
+ }
  const b=e.target.closest('[data-find-toggle]');
  if(!b)return;
  const index=Number(b.dataset.findToggle);
@@ -1346,6 +1363,11 @@ function renderQuickHunt(){
  document.body.classList.toggle('hunt-quick',playing);
  $('quickHunt').hidden=!playing;
  $('quickAlbumBack').hidden=!(enabled&&megaView==='play'&&quickAlbumOpen);
+ if(quickUndo&&(quickUndo.scope!==captureScope()||quickUndo.board!==state.activeNightId||!state.found.has(quickUndo.index)||megaView!=='play')){
+  clearTimeout(quickUndoTimer);
+  quickUndo=null;
+  $('quickActions').hidden=true;
+ }
  $('quickPhoto').hidden=!canCapture();
  renderPrivateMoments();
  $('quickMini').hidden=!isDecemberMega(state.hunt?.seed)||!!(activeNight()||personalBoard())||!!state.hunt?.ended||!!state.hunt?.archived;
@@ -1360,6 +1382,7 @@ function renderQuickHunt(){
  const goal=!activeNight()&&!personalBoard()&&isDecemberMega(state.hunt.seed)?100:available.length;
  $('quickProgress').innerHTML=count+' found <small>Goal: '+goal+'</small>';
  const query=$('quickSearch').value.trim();
+ const byCategory=quickMode==='all'&&!query;
  const eligible=i=>state.picks[i]&&quickMatches(state.picks[i],query);
  let shown=ids.filter(eligible);
  if(query){
@@ -1368,35 +1391,45 @@ function renderQuickHunt(){
  }else if(quickMode!=='all'){
   const key=JSON.stringify([state.playerId,state.activeNightId,personalBoard()?.theme||'',available]);
   if(quickSuggestions.key!==key)quickSuggestions={key,slots:[],offset:0};
-  if(!quickSuggestions.slots.length){
-   const familiar=['Snowman','Santa Claus','Candy cane','Christmas tree'];
-   const uncollected=shown.filter(i=>!state.found.has(i));
-   const preferred=familiar.map(name=>uncollected.find(i=>state.picks[i].name===name)).filter(i=>i!==undefined);
-   const other=uncollected.filter(i=>!preferred.includes(i));
-   const rotation=other.length?new Date().getDate()%other.length:0;
-   const pool=preferred.concat(other.slice(rotation),other.slice(0,rotation));
-   const offset=pool.length?quickSuggestions.offset%pool.length:0;
-   quickSuggestions.slots=pool.slice(offset).concat(pool.slice(0,offset)).slice(0,6);
-  }
-  shown=quickSuggestions.slots;
+  const familiar=['Snowman','Santa Claus','Candy cane','Christmas tree'];
+  const uncollected=shown.filter(i=>!state.found.has(i));
+  const preferred=familiar.map(name=>uncollected.find(i=>state.picks[i].name===name)).filter(i=>i!==undefined);
+  const other=uncollected.filter(i=>!preferred.includes(i));
+  const rotation=other.length?new Date().getDate()%other.length:0;
+  const pool=preferred.concat(other.slice(rotation),other.slice(0,rotation));
+  const offset=pool.length?quickSuggestions.offset%pool.length:0;
+  const ordered=pool.slice(offset).concat(pool.slice(0,offset));
+  const slots=quickSuggestions.slots;
+  const replacements=ordered.filter(i=>!slots.includes(i));
+  quickSuggestions.slots=Array.from({length:6},(_,slot)=>
+   uncollected.includes(slots[slot])?slots[slot]:replacements.shift()
+  );
+  shown=quickSuggestions.slots.filter(i=>i!==undefined);
  }
  $('quickNext').hidden=!!query||quickMode==='all'||!ids.some(i=>!state.found.has(i)&&!shown.includes(i));
 
- $('quickHeading').textContent=query?shown.length+' matching clues':quickMode==='all'?'All clues · '+shown.length:'Look for these';
- $('quickAll').setAttribute('aria-pressed',String(quickMode==='all'));
+ $('quickHeading').textContent=query?shown.length+' matching clues':byCategory?'All clues by category · '+shown.length:'Look for These Next!';
+ $('quickAll').textContent=byCategory?'Back to Suggestions':'View All by Category';
  $('quickEmpty').hidden=!!shown.length;
  $('quickEmpty').textContent=query?'No matching clues. Try a shorter name.':'Every clue here is collected!';
- const locked=!!state.hunt.archived||!!state.hunt.ended;
+ const locked=!!state.hunt.archived||!!state.hunt.ended||(state.photoMode&&!canCapture());
  const justFound=quickUndo?.board===state.activeNightId&&quickUndo.celebrate?quickUndo.index:-1;
- const markup=shown.map(i=>{
+ const tile=i=>{
   const clue=state.picks[i],found=state.found.has(i),rarity=stickerRarities[clue.tier]?.[0];
-  return `<li class="quick-tile${found?' is-found':''}${i===justFound?' just-collected':''}"><button class="quick-collect" type="button" data-quick-find="${i}" aria-disabled="${locked}" aria-label="${safe(clue.name)}${found?', collected':', collect'}"><span class="quick-sticker"><img src="${safe(captureClueArt(clue))}" alt="" loading="lazy">${found?'<span class="quick-check" aria-hidden="true">✓</span>':''}</span><strong>${safe(clue.name)}</strong>${rarity?'<small>'+rarity+'</small>':''}</button></li>`;
- }).join('');
+  return `<li class="quick-tile${found?' is-found':''}${i===justFound?' just-collected':''}"><button class="quick-collect" type="button" data-quick-find="${i}" aria-disabled="${locked}" aria-label="${safe(clue.name)}${found?', collected':state.photoMode?', take photo':', collect'}"><span class="quick-sticker"><img src="${safe(captureClueArt(clue))}" alt="" loading="lazy">${found?'<span class="quick-check" aria-hidden="true">✓</span>':state.photoMode&&!locked?cameraMarker:''}</span><strong>${safe(clue.name)}</strong>${rarity?'<small>'+rarity+'</small>':''}</button></li>`;
+ };
+ const chapterStates=new Map([...$('quickResults').querySelectorAll('[data-quick-category]')].map(section=>[section.dataset.quickCategory,section.open]));
+ const markup=byCategory?DEC_GROUPS.map(([id,title])=>{
+  const group=shown.filter(i=>decGroupFor(state.picks[i])===id);
+  if(!group.length)return '';
+  return `<li class="quick-category"><details data-quick-category="${id}"${chapterStates.get(id)?' open':''}><summary>${safe(title)} <small>${group.length}</small></summary><ul class="quick-results">${group.map(tile).join('')}</ul></details></li>`;
+ }).join(''):query?shown.map(tile).join(''):quickSuggestions.slots.slice(0,Math.max(shown.length,quickSuggestions.slots.findLastIndex(i=>i!==undefined)+1)).map(i=>i===undefined?'<li aria-hidden="true"></li>':tile(i)).join('');
  if($('quickResults').dataset.markup!==markup){
+  const focusedSlot=focusedRow==null?-1:[...$('quickResults').querySelectorAll('[data-quick-find]')].indexOf(focus);
   $('quickResults').innerHTML=markup;
   $('quickResults').dataset.markup=markup;
   if(focusedRow!==null&&focusedRow!==undefined){
-   ($('quickResults').querySelector(`[data-quick-find="${focusedRow}"]`)||$('quickResults').querySelector('button')||$('quickSearch')).focus({preventScroll:true});
+   ($('quickResults').querySelector(`[data-quick-find="${focusedRow}"]`)||$('quickResults').querySelectorAll('button')[focusedSlot]||$('quickSearch')).focus({preventScroll:true});
   }
  }
 }
@@ -1440,7 +1473,7 @@ $('quickNext').onclick=()=>{
  renderQuickHunt();
  if($('quickNext').hidden)$('quickResults').querySelector('button')?.focus({preventScroll:true});
 };
-$('quickAll').onclick=()=>{quickMode=quickMode==='all'?'suggestions':'all';$('quickSearch').value='';renderQuickHunt()};
+$('quickAll').onclick=()=>{quickMode=quickMode==='all'&&!$('quickSearch').value.trim()?'suggestions':'all';$('quickSearch').value='';renderQuickHunt()};
 $('quickAlbum').onclick=()=>{quickAlbumOpen=true;setMegaView('play');openAlbumPage('index')};
 $('quickAlbumBack').onclick=()=>{quickAlbumOpen=false;renderQuickHunt();$('quickAlbum').focus({preventScroll:true})};
 $('quickMini').onclick=()=>{
@@ -1459,19 +1492,25 @@ $('quickStartMini').onclick=()=>{
 $('quickPhoto').onclick=()=>{
  if(quickUndo?.scope===captureScope()&&quickUndo.board===state.activeNightId)openPhotoCapture(quickUndo.index,false,true)
 };
+function collectSticker(index){
+ if(state.found.has(index))return;
+ toggleFind(index,state.photoMode);
+ if(!state.found.has(index))return;
+ showQuickStatus(index);
+ $('huntBoard').querySelector(`[data-spot="${index}"]`)?.classList.add('sticker-just-found');
+ renderQuickHunt();
+}
+function playSticker(index){
+ if(state.hunt?.archived||state.hunt?.ended)return;
+ if(state.photoMode){openPhotoCapture(index,false,true);return}
+ if(!state.found.has(index))collectSticker(index);
+ else if(quickUndo?.index===index)$('quickUndo').focus({preventScroll:true});
+}
 $('quickResults').onclick=event=>{
  const button=event.target.closest('[data-quick-find]');
  if(!button||button.getAttribute('aria-disabled')==='true')return;
- const index=Number(button.dataset.quickFind),alreadyFound=state.found.has(index);
- if(!alreadyFound)toggleFind(index,state.photoMode);
- if(state.found.has(index)){showQuickStatus(index,!alreadyFound);renderQuickHunt()}
+ playSticker(Number(button.dataset.quickFind));
 };
-$('quickResults').addEventListener('contextmenu',event=>{
- const button=event.target.closest('[data-quick-find]');
- if(!button||!canCapture())return;
- event.preventDefault();
- openPhotoCapture(Number(button.dataset.quickFind));
-});
 $('quickUndo').onclick=()=>{
  const undo=quickUndo;
  if(undo?.scope===captureScope()&&undo.board===state.activeNightId&&state.found.has(undo.index)){

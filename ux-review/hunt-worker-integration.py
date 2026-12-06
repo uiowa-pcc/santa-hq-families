@@ -165,9 +165,18 @@ if args.chromium:
         expect(page.locator('#quickProgress')).to_contain_text('3 found')
         page.locator('#quickAll').click()
         tile = page.locator('[data-quick-find="5"]')
+        tile.locator('xpath=ancestor::details').evaluate('(category)=>category.open=true')
+        expect(tile.locator('.sticker-camera')).to_be_visible()
         handheld.set_offline(True)
-        tile.focus()
-        tile.press('Enter')
+        with page.expect_file_chooser():
+            tile.press('Enter')
+        expect(page.locator('#captureClueSummary li')).to_have_count(1)
+        expect(page.locator('#quickProgress')).to_contain_text('3 found')
+        page.locator('#photoCancel').click()
+        assert score(route, second) == {0, 1, 3}
+        with page.expect_file_chooser():
+            tile.click()
+        page.locator('#captureMarkWithoutPhoto').click()
         expect(page.locator('#quickProgress')).to_contain_text('4 found')
         assert score(route, second) == {0, 1, 3}
         handheld.set_offline(False)
@@ -195,6 +204,55 @@ if args.chromium:
         assert all(row.get('caption') != 'Restored draft' for row in photos(route, other))
         assert score(route, second) == {0, 1, 3, 5}
         print('PASS: real mobile browser sign-in, keyboard collection while offline, reconnection sync, private photo draft across reload, and a second device token.')
+
+        page.locator("#quickAll").click()
+        tile = page.locator('[data-quick-find="6"]')
+        tile.locator('xpath=ancestor::details').evaluate('(category)=>category.open=true')
+        clue_name = tile.locator('strong').inner_text()
+        with page.expect_file_chooser():
+            tile.click()
+        with page.expect_file_chooser() as library:
+            page.locator('#captureLibraryButton').click()
+        assert library.value.element.get_attribute('id') == 'photoCapture'
+        library.value.set_files({'name':'clue.jpg','mimeType':'image/jpeg','buffer':jpeg.getvalue()})
+        expect(page.locator('#captureClueSummary li')).to_have_text(clue_name)
+        page.locator('#photoSave').click()
+        expect(page.locator('#photoActionStatus')).to_contain_text('Find and photo saved privately')
+        expect(tile).to_have_accessible_name(clue_name + ', collected')
+        assert score(route, second) == {0, 1, 3, 5, 6}
+        with page.expect_file_chooser() as added:
+            tile.click()
+        added.value.set_files({'name':'another.jpg','mimeType':'image/jpeg','buffer':jpeg.getvalue()})
+        page.locator('#captureShareAction').click()
+        expect(page.locator('#photoActionStatus')).to_contain_text('Find shared!')
+        assert score(route, second) == {0, 1, 3, 5, 6}
+        print('PASS: camera-first sticker, cancellation, manual fallback, library, private scoring, and another shared photo with no extra score.')
+
+        classic = call(base, {'mode':'standalone','theme':'colors','title':'Classic Colors','photoMode':False}, cookie=cookie).json()['hunt']
+        classic_page = handheld.new_page()
+        classic_page.goto(origin + '/hunt.html#room=' + classic['id'])
+        classic_page.locator('#playerName').fill('Classic Lights')
+        classic_page.locator('#playerPin').fill('7582')
+        classic_page.locator('#startBtn').click()
+        suggested = classic_page.locator('[data-quick-find]')
+        expect(suggested.first).to_be_visible()
+        expect(suggested.first.locator('.sticker-camera')).to_have_count(0)
+        initial_slots = suggested.evaluate_all('(tiles)=>tiles.map(tile=>tile.dataset.quickFind)')
+        suggested.first.click()
+        expect(classic_page.locator('#quickProgress')).to_contain_text('1 found')
+        stable_slots = suggested.evaluate_all('(tiles)=>[...tiles[0].closest("ul").children].map(slot=>slot.querySelector("button")?.dataset.quickFind)')
+        assert stable_slots[1:] == initial_slots[1:], (stable_slots, initial_slots)
+        expect(classic_page.locator('[data-quick-find="'+initial_slots[0]+'"]')).to_have_count(0)
+        classic_page.locator('#quickUndo').click()
+        expect(classic_page.locator('#quickProgress')).to_contain_text('0 found')
+        classic_page.locator('#quickAlbum').click()
+        album_tile = classic_page.locator('[data-play-sticker]').first
+        album_name = album_tile.locator('strong').inner_text()
+        album_tile.click()
+        expect(classic_page.locator('#quickStatus')).to_contain_text(album_name + ' collected')
+        classic_page.locator('#quickUndo').click()
+        expect(classic_page.get_by_role('button',name=album_name + ', collect')).to_be_visible()
+        print('PASS: standalone Classic collection, stable uncollected suggestions, collector’s album and Undo.')
 
         def moment_post(token, caption):
             return call(route+'/moments/create', {'caption':caption,'uploadId':uuid.uuid4().hex}, token,

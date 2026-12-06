@@ -6,7 +6,7 @@
  const store=session[scope]??={found:[],photos:[],moments:[],reactions:[],comments:[],adventure:null,teams:{}};
  const smaller=room==='e'.repeat(32);
  const clues=['Red lights','Green lights','Blue lights','White lights','Pink lights','Rainbow lights'].map(name=>({name,category:'Colors'}));
- const hunt={id:room,title:matches,mode:smaller?'standalone':'mega',seed:smaller?'demo-standalone':'mega-v4-preview',theme:smaller?'colors':'',clueCount:smaller?clues.length:125,clues:smaller?clues:[],photoMode:true};
+ const hunt={id:room,title:matches,mode:smaller?'standalone':'mega',seed:smaller?'demo-standalone':'mega-v4-preview',theme:smaller?'colors':'',clueCount:smaller?clues.length:125,clues:smaller?clues:[],photoMode:!smaller};
  const ownId='review-team';
  const timestamp=review.createdAt;
  const seedPost={id:'friend-first',player_id:'neighbor-team',created_at:timestamp,caption:'The Snowflakes found this on their cocoa drive!'};

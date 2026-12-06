@@ -1,10 +1,11 @@
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
+import os
 import re
 import sys
 from time import perf_counter
 with sync_playwright() as pw:
- b=pw.chromium.launch(executable_path=str(Path('../review/chromium-dist/chromium').resolve()),args=['--no-sandbox'])
+ b=pw.chromium.launch(executable_path=os.environ.get('HUNT_CHROMIUM') or str(Path('../review/chromium-dist/chromium').resolve()),args=['--no-sandbox'])
  page=b.new_page(viewport={'width':390,'height':844},has_touch=True,is_mobile=True)
  page.set_default_timeout(7000)
  screenshots=Path(sys.argv[2]) if len(sys.argv)>2 else None
@@ -27,25 +28,40 @@ with sync_playwright() as pw:
  expect(f.locator('#quickResults li')).to_have_count(6)
  first_slots=f.locator('[data-quick-find]').evaluate_all('(tiles)=>tiles.map(t=>t.dataset.quickFind)')
  assert f.locator('#quickSearch').evaluate('(input) => input.getBoundingClientRect().bottom < innerHeight')
+ category = f.locator('.quick-suggestions').get_by_role('button',name='View All by Category')
+ expect(category).to_be_visible()
+ assert category.evaluate('(button) => button.getBoundingClientRect().bottom < innerHeight')
+ category.click()
+ expect(f.locator('#quickResults [data-quick-find]')).to_have_count(125)
+ f.locator('#quickResults summary').first.click()
+ expect(f.locator('#quickResults [data-quick-find]:visible').first).to_be_visible()
+ f.get_by_role('button',name='Back to Suggestions').click()
+ assert f.locator('[data-quick-find]').evaluate_all('(tiles)=>tiles.map(t=>t.dataset.quickFind)')==first_slots
  screen('Santa-HQ-Hunt')
  start=perf_counter()
- f.get_by_role('button',name='Snowman, collect',exact=True).click()
+ f.get_by_role('button',name='Snowman, take photo',exact=True).click()
+ expect(f.locator('#captureClueSummary')).to_contain_text('Snowman')
+ expect(f.locator('#quickProgress')).to_contain_text('0 found')
+ f.locator('#photoCancel').click()
+ expect(f.locator('#quickProgress')).to_contain_text('0 found')
+ f.get_by_role('button',name='Snowman, take photo',exact=True).click()
+ f.locator('#captureMarkWithoutPhoto').click()
  expect(f.locator('#quickProgress')).to_contain_text('1 found')
- assert f.locator('[data-quick-find]').evaluate_all('(tiles)=>tiles.map(t=>t.dataset.quickFind)')==first_slots
- print(f'Proposed snowman: {perf_counter()-start:.2f}s to confirmed collection (1 tap)',flush=True)
+ assert f.locator('[data-quick-find]').evaluate_all('(tiles)=>tiles.map(t=>t.dataset.quickFind)')[1:]==first_slots[1:]
  f.locator('#quickUndo').click()
  expect(f.locator('#quickProgress')).to_contain_text('0 found')
  f.locator('#quickSearch').fill('baby yod')
- expect(f.get_by_role('button',name=re.compile('Grogu.*collect'))).to_be_visible()
+ expect(f.get_by_role('button',name=re.compile('Grogu.*take photo'))).to_be_visible()
  f.locator('#quickAll').click()
- expect(f.locator('#quickResults li')).to_have_count(125)
+ expect(f.locator('#quickResults [data-quick-find]')).to_have_count(125)
  f.locator('#quickAll').click()
- f.get_by_role('button',name='Snowman, collect',exact=True).click()
- f.locator('#quickPhoto').click()
+ f.locator('#quickSearch').fill('snowman')
+ f.get_by_role('button',name='Snowman, take photo',exact=True).click()
  f.get_by_role('button',name='Use demo photo').click()
  expect(f.locator('#captureClueSummary')).to_contain_text('Snowman')
  f.locator('#photoSave').click()
  expect(f.locator('#quickProgress')).to_contain_text('1 found')
+ print(f'Photo Hunt: preselected clue, cancellation, manual fallback/Undo, and private photo scoring ({perf_counter()-start:.2f}s for browser sequence)',flush=True)
  f.locator('#huntCaptureShortcut').click()
  expect(f.locator('#photoComposer')).to_be_visible()
  f.get_by_role('button',name='Use demo photo').click()
@@ -108,8 +124,9 @@ with sync_playwright() as pw:
  f.locator('#startBtn').click()
  expect(f.locator('#quickHunt')).to_be_visible()
  f.locator('#quickAll').click()
- expect(f.locator('#quickResults li')).to_have_count(6)
- f.locator('[data-quick-find]').first.click()
+ expect(f.locator('#quickResults [data-quick-find]')).to_have_count(6)
+ f.locator('[data-quick-category] summary').first.click()
+ f.locator('[data-quick-find]:visible').first.click()
  expect(f.locator('#quickProgress')).to_contain_text('1 found')
  f.locator('.hunt-back').click()
  f.get_by_role('button',name='Open Snowdrop Christmas Lights').click()
