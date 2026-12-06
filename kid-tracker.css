@@ -351,3 +351,14 @@ body.map-expanded-open{overflow:hidden}
  content:''; position:absolute; top:-2.5px; left:-2.5px; width:5px; height:5px;
  border-radius:50%; background:#ffecb7; box-shadow:0 0 0 1px #34464c;
 }
+
+.norad-invitation{margin:.3rem clamp(.7rem,3vw,1.2rem) .6rem;padding:.45rem .65rem;display:flex;align-items:center;gap:.6rem;border:1px solid #e9cc8d70;border-radius:14px;background:#28584e;color:#fff5db}
+.norad-invitation[hidden]{display:none}
+.norad-invitation img{width:50px;height:50px;object-fit:contain;flex:none}
+.norad-invitation strong,.norad-invitation small{display:block}
+.norad-invitation small{font-size:.75rem}
+.norad-invitation[data-phase=open]{background:radial-gradient(ellipse at left,#568475,#204c42);box-shadow:0 0 15px #f5d68e44}
+.norad-link{display:inline-flex;align-items:center;gap:.25rem;min-height:44px;color:#241e15;background:#ffebbd;text-decoration:none;border-radius:12px;padding:.25rem .7rem;margin-top:.15rem}
+@media(prefers-reduced-motion:no-preference){.norad-invitation[data-phase=open] img{animation:norad-glow 2.8s ease-in-out infinite alternate}@keyframes norad-glow{to{filter:drop-shadow(0 0 7px #ffecb8)}}}
+
+#storyMode{letter-spacing:.005em;line-height:1.15;margin-bottom:.2rem}

@@ -120,7 +120,7 @@ document.querySelector('#grown').onclick=async event=>{
  try{await preferenceQueue;await kidApi('exit',{});location.replace('./');}
  catch(e){button.disabled=false;message(e.message||'Reconnect to return to family Home.');}
 };
-function go(next){if(saving||switchingTraveler)return;if(!child.value&&next==='village')next=kidConnectionUnavailable||!navigator.onLine?'offline':'grown';if(route==='tracker')window.kidTracker.leave();resetPlaysetInput();const initial=!route;if(speechSupported)speechSynthesis.cancel();if(!['post','write','draw','talk','media','review'].includes(next))clearDraft();route=next;document.querySelector('.world').dataset.scene=next;document.querySelector('#kidPortal').hidden=true;app.hidden=false;render();window.scrollTo(0,0);if(!initial)app.querySelector('h1:not([hidden])')?.focus({preventScroll:true});if(sound&&next==='village')speak('Welcome to North Pole Village. Tap a building to visit it.');if(sound&&next==='post')speak('Welcome to North Pole Post. Choose how to make a message.');if(sound&&roomInstructions[next])speak(roomInstructions[next])}
+function go(next){if(saving||switchingTraveler)return;if(!child.value&&next==='village')next=kidConnectionUnavailable||!navigator.onLine?'offline':'grown';if(route==='tracker')window.kidTracker.leave();resetPlaysetInput();const initial=!route;if(speechSupported)speechSynthesis.cancel();if(!['post','write','draw','talk','media','review','kindness-post'].includes(next))clearDraft();route=next;document.querySelector('.world').dataset.scene=next;document.querySelector('#kidPortal').hidden=true;app.hidden=false;render();window.scrollTo(0,0);if(!initial)app.querySelector('h1:not([hidden])')?.focus({preventScroll:true});if(sound&&next==='village')speak('Welcome to North Pole Village. Tap a building to visit it.');if(sound&&next==='post')speak('Welcome to North Pole Post. Choose how to make a message.');if(sound&&roomInstructions[next])speak(roomInstructions[next])}
 const btn=(label,page,cls='quiet')=>`<button type="button" class="${cls}" data-go="${page}">${label}</button>`;
 const screen=(title,body,back='village')=>`<section class="screen"><div class="subbar">${btn(back==='post'?'‹ Post Office':'‹ Village',back)}</div><h1 tabindex="-1">${title}</h1>${body}<p class="status" role="status" id="status"></p></section>`;
 const prompts={welcome:'Tap a building to visit it. Look for the red mailbox to send a letter.'};
@@ -160,16 +160,25 @@ function render(){
  if(route==='write'){app.innerHTML=screen('Write to Santa',`<img class="studio-prop" src="${art.envelope}" alt=""><div class="desk"><label for="note">What would you like to say?</label><textarea id="note" maxlength="450" placeholder="Dear Santa…"></textarea><div class="actions"><button type="button" class="primary" data-review>Review message</button></div></div>`,'post');document.querySelector('#note').value=draft.text||'';return}
  if(route==='draw'){app.innerHTML=screen('Draw for Santa',`<img class="studio-prop" src="${art.pen}" alt=""><div class="desk"><canvas width="540" height="300" aria-label="Drawing area"></canvas><div class="actions"><button type="button" class="quiet" id="clear">Start drawing over</button><button type="button" class="primary" data-review>Review drawing</button></div></div>`,'post');bindCanvas();return}
  if(route==='talk'){app.innerHTML=screen('Talk to Santa',`<img class="studio-prop" src="${art.mic}" alt=""><div class="desk recorder-desk"><p>Tap to start, then tap Stop when you’re ready.</p><div class="actions"><button type="button" class="primary" id="record">Start recording</button></div><div id="record-review"></div></div>`,'post');document.querySelector('#record').onclick=record;recordReview();return}
+ if(route==='kindness-post'){
+  app.innerHTML=screen('Tell Santa!',`<div class="desk photo-post">${img('envelope')}<label for="kindness-note">Your message</label><textarea id="kindness-note" maxlength="450" rows="3" placeholder="Dear Santa…"></textarea><button type="button" id="send" class="primary">Send to Santa</button><button type="button" id="attach-kindness" class="quiet">Add a photo</button></div>`,'post');
+  const note=app.querySelector('#kindness-note');
+  note.value=draft.text;
+  note.oninput=()=>{draft.text=note.value};
+  app.querySelector('#send').onclick=()=>{if(draft.text.trim())send();else message('Write a short message first.')};
+  app.querySelector('#attach-kindness').onclick=()=>{draft.kind='media';go('media')};
+  return;
+ }
  if(route==='media'){
   const preview=!!draft.file&&!draft.choosing;
   app.innerHTML=screen(preview?'Send to Santa':'Send a Photo',preview?
    '<div class="desk photo-post"><div id="photo-post-preview"></div><label for="photo-note">Message (optional)</label><textarea id="photo-note" maxlength="450" rows="2" placeholder="Dear Santa…"></textarea><button type="button" class="primary" id="send">Send to Santa</button><button type="button" class="quiet" id="change-photo">Change photo</button></div>':
    '<div class="methods photo-sources"><button type="button" data-photo-source="photo-camera"><span aria-hidden="true">📷</span>Take a Photo</button><button type="button" data-photo-source="photo-library"><span aria-hidden="true">🖼️</span>Choose a Photo</button></div><input type="file" id="photo-camera" accept="image/*" capture="environment" hidden><input type="file" id="photo-library" accept="image/*" hidden>','post');
-  if(!preview&&draft.file){
+  if(!preview&&(draft.file||draft.kindnessReport)){
    const back=app.querySelector('.subbar button');
    back.removeAttribute('data-go');
-   back.textContent='‹ Back to photo';
-   back.onclick=()=>{draft.choosing=false;go('media')};
+   back.textContent=draft.file?'‹ Back to photo':'‹ Back to message';
+   back.onclick=()=>{draft.choosing=false;if(!draft.file){draft.kind='write';go('kindness-post');return}go('media')};
   }
   if(preview){
    insertMedia(app.querySelector('#photo-post-preview'),draft.file);
@@ -272,11 +281,12 @@ async function storeMessage(entry){
     if(!photo)throw Error();
    }catch{throw Error('This photo could not open. Try choosing a different photo.')}
   }
-  return kidApi('media-message',photo,{'X-Santa-Child':entry.child,'X-Santa-Photo-Id':entry.sendId,'X-Santa-Photo-Message':encodeURIComponent((entry.text||'').toWellFormed())});
+  return kidApi('media-message',photo,{'X-Santa-Child':entry.child,'X-Santa-Photo-Id':entry.sendId,'X-Santa-Photo-Message':encodeURIComponent((entry.text||'').toWellFormed()),...(entry.kindnessReport?{'X-Santa-Kindness-Report':entry.kindnessReport}:{})});
  }
  const data={child:entry.child,format:entry.kind==='write'?'text':entry.kind==='draw'?'drawing':'audio'};
  if(data.format==='text')data.text=entry.text;
- else data.media=data.format==='drawing'?entry.drawing:await toDataURL(entry.file);
+ if(entry.kindnessReport)data.kindnessReport=entry.kindnessReport;
+ if(data.format!=='text')data.media=data.format==='drawing'?entry.drawing:await toDataURL(entry.file);
  return kidApi('message',data);
 }
 async function grownSignIn(event){
@@ -289,10 +299,10 @@ async function grownSignIn(event){
 }
 async function send(){
  if(saving)return;const button=document.querySelector('#send');button.disabled=true;saving=true;message('Saving your message…');
- const photo=draft.kind==='media';
- const controls=photo?[...app.querySelectorAll('.photo-post button,.photo-post textarea')]:[button];
+ const photo=draft.kind==='media',kindness=draft.kindnessReport;
+ const controls=photo||kindness?[...app.querySelectorAll('.photo-post button,.photo-post textarea')]:[button];
  controls.forEach(control=>{control.disabled=true});
- try{await storeMessage({...draft,child:child.value,savedAt:new Date().toISOString()});saving=false;chime();go(photo?'photo-sent':'delivery')}
+ try{await storeMessage({...draft,child:child.value,savedAt:new Date().toISOString()});saving=false;if(kindness)try{sessionStorage.setItem('santa-kindness-sent:'+kindness,'1')}catch{}chime();go(photo||kindness?'photo-sent':'delivery')}
  catch(error){saving=false;controls.forEach(control=>{control.disabled=false});message(photo&&error.message.startsWith('This photo could not open')?error.message:'Your message did not save. Try again.')}
 }
 const appState={kidActive:true,get kidSelected(){return child.value},set kidSelected(value){void loadTraveler(value,true).catch(error=>message(error.message))},get kidScope(){return activeScope}};
@@ -304,7 +314,22 @@ function showKidSent(){}
 function resetKidDraft(){clearDraft()}
 window.kidVillageAdventure={back:switching=>{go('village');if(switching)document.querySelector('#child-switch').open=true},sound:()=>sound};
 (async()=>{
- try{await loadTraveler();if(travelers.length)go('village');else go('grown')}
+ try{
+  await loadTraveler();
+  if(!travelers.length){go('grown');return}
+  go('village');
+  const request=sessionStorage.getItem('santa-kindness-post');
+  if(!request)return;
+  sessionStorage.removeItem('santa-kindness-post');
+  try{
+   const {seriesKey,entryId}=JSON.parse(request);
+   const report=await kidApi('kindness-post?'+new URLSearchParams({series:seriesKey,entry:entryId}));
+   const kindnessReport=seriesKey+'|'+entryId;
+   if(report.reported){sessionStorage.setItem('santa-kindness-sent:'+kindnessReport,'1');go('photo-sent');return}
+   draft={kind:'write',kindnessReport,text:'Dear Santa, I wanted to share a kind thing we did: '+report.title+'.'};
+   go('kindness-post');
+  }catch{go('post');message('This kind act could not open.')}
+ }
  catch(error){if(!navigator.onLine||error instanceof TypeError){kidConnectionUnavailable=true;go('offline');return}go('grown');message('A grown-up must sign in to open Kids View.')}
 })();
 setInterval(async()=>{
