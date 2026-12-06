@@ -55,7 +55,7 @@ def make_page(current):
             script=script.replace('function sendHuntPhoto(url,form,report){', 'function sendHuntPhoto(url,form,report){ return fetch(url,{method:"POST",body:form,headers:photoAuth()}).then(res=>res.json());')
         return '<script'+m[1]+'>'+script.replace('</script','<\\/script')+'</script>'
     html = re.sub(r'<script([^>]*)\bsrc="\./([^"?]+)(?:\?[^"]*)?"[^>]*>\s*</script>',inline,html)
-    html = re.sub(r'\b(src|srcset)="\./([^"?]+)"',lambda m:m[1]+'="'+('@@'+m[2]+'@@' if m[2] in assets else './'+m[2])+'"',html)
+    html = re.sub(r'\b(src|srcset|href)="\./([^"?]+)"',lambda m:m[1]+'="'+('@@'+m[2]+'@@' if m[2] in assets else './'+m[2])+'"',html)
     return html.replace('<head>','<head>'+security+fonts+'<script>'+fixture+'</script>',1)
 
 def kids_page():
@@ -71,10 +71,16 @@ def kids_page():
             script = script.replace("if(travelers.length)go('village');", "if(travelers.length)go(window.frameElement.reviewRoom);")
         return '<script'+match[1]+'>'+script.replace('</script','<\\/script')+'</script>'
     html = re.sub(r'<script([^>]*)\bsrc="\./([^"?]+)(?:\?[^"]*)?"[^>]*>\s*</script>',inline,html)
-    html = re.sub(r'(src|srcset)="\./([^"?]+)"',lambda match:match[1]+'="@@'+match[2]+'@@"' if match[2] in assets else match[0],html)
+    html = re.sub(r'(src|srcset|href)="\./([^"?]+)"',lambda match:match[1]+'="@@'+match[2]+'@@"' if match[2] in assets else match[0],html)
     kid_fixture = """<script>
-    window.fetch=async path=>{
-      const payload=String(path).includes('/view')?{familyExit:false,children:[{id:'poppy',name:'Poppy',icon:'star'}],selected:'poppy',letters:[],scope:'demo',preferences:{}}:{ok:true};
+    const savedCare={};
+    window.fetch=async (path,options)=>{
+      const selected=new URL(String(path),'https://preview.invalid').searchParams.get('child')||'poppy';
+      if(String(path).includes('/preferences')){
+        const body=JSON.parse(options.body);
+        savedCare[body.child]={...savedCare[body.child],...body};
+      }
+      const payload=String(path).includes('/view')?{familyExit:false,children:[{id:'poppy',name:'Poppy',icon:'star'},{id:'jamie',name:'Jamie',icon:'heart'}],selected,letters:[],scope:'demo',preferences:savedCare[selected]||{}}:{ok:true};
       return Response.json(payload);
     };
     </script>"""

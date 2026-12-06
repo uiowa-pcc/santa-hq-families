@@ -29,7 +29,34 @@ async function loadTraveler(id='',switching=false){
  grown.dataset.familyExit=String(data.familyExit===true);
  travelers=data.children;child.value=data.selected;letters=data.letters;todayTraditions=Array.isArray(data.traditions)?data.traditions.slice(0,3):[];toyDelivery=data.toyDelivery||'';activeScope=data.scope;
  if(switching||!playByChild.has(child.value)){playByChild.set(child.value,{color:0,bow:false,star:false,feed:false,brush:false,story:-1,...data.preferences});sound=data.preferences.sound===true;}
+ const pending=pendingCare(careStorage()),state=playState();
+ for(const [key] of careAreas)if(pending[key]===true||data.preferences[key]===true)state[key]=true;
+ flushReindeerCare(child.value);
  document.querySelector('#sound').setAttribute('aria-pressed',String(sound));drawTravelers();
+}
+const reindeerQueue=new Map();
+const careStorage=(id=child.value)=>'santa-kid-care:'+activeScope+':'+id;
+function pendingCare(key){
+ try{return {...JSON.parse(localStorage.getItem(key)||'{}'),...reindeerQueue.get(key)}}catch{return reindeerQueue.get(key)||{}}
+}
+function saveReindeerCare(){
+ if(!child.value||!activeScope)return;
+ const key=careStorage(),state=playState();
+ const care=Object.fromEntries(careAreas.filter(([area])=>state[area]).map(([area])=>[area,true]));
+ reindeerQueue.set(key,care);
+ try{localStorage.setItem(key,JSON.stringify(care))}catch{}
+ flushReindeerCare(child.value);
+}
+function flushReindeerCare(id){
+ if(!id||!activeScope||!navigator.onLine)return;
+ const scope=activeScope,key=careStorage(id),care=pendingCare(key);
+ if(!Object.keys(care).length)return;
+ preferenceQueue=preferenceQueue.catch(()=>{}).then(async()=>{
+  await kidApi('preferences',{child:id,scope,careOnly:true,...care});
+  if(JSON.stringify(pendingCare(key))===JSON.stringify(care)){
+   reindeerQueue.delete(key);try{localStorage.removeItem(key)}catch{}
+  }
+ }).catch(()=>{});
 }
 function savePreferences(){
  const payload=structuredClone({...playState(),child:child.value,sound});
@@ -45,6 +72,7 @@ document.querySelector('#child-switch').addEventListener('click',async event=>{
  try{
   await preferenceQueue;
   await loadTraveler(button.dataset.traveler,true);
+  window.kidTracker.resetPractice();
   clearDraft();
   picker.open=false;
   switchingTraveler=false;
@@ -228,6 +256,7 @@ setInterval(async()=>{
  try{await loadTraveler(selected);if(child.value===selected&&(priorDelivery!==toyDelivery||old!==letters.map(l=>l.id+':'+l.unread+':'+l.date).join('|'))&&['village','post'].includes(route))render()}catch{}
 },15000);
 window.addEventListener('online',async()=>{
+ travelers.forEach(traveler=>flushReindeerCare(traveler.id));
  if(!kidConnectionUnavailable)return;
  try{
   await loadTraveler();

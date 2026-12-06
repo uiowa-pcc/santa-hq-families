@@ -202,3 +202,33 @@ body.map-expanded-open{overflow:hidden}
 .deer-eye { display:none; position:absolute; left:60%; top:31%; width:13%; height:6%; border:solid #492711; border-width:3px 0 0; border-radius:50%; rotate:-17deg; }
 .deer-stage:is([data-reaction=pet],[data-reaction=brush],.brushing) .deer-eye { display:block; animation:stable-blink .7s ease-in-out both; }
 @keyframes stable-blink { 0%,100% { opacity:0; } 38%,65% { opacity:1; transform:scaleY(.55); } }
+
+.practice-entrance { display:flex; justify-content:center; align-items:center; flex-wrap:wrap; gap:8px; margin-top:12px; }
+.practice-entrance .cream { min-height:48px; }
+.practice-disclaimer { margin:.5rem 0 0; font-size:.83rem; color:#fff0ca; }
+.tracker-care-note { font-size:.82rem; font-weight:750; color:#fff0bc; }
+.practice-window .map-world>svg { height:clamp(175px,55vw,275px); }
+.practice-motion .sleigh,.practice-motion.following { transition:none; }
+.practice-paused .sleigh img,.practice-paused .route-sparkle { animation-play-state:paused; }
+.map-world .sleigh[hidden],.flight-ribbon[hidden] { display:none; }
+.practice-flight-info { width:min(100%,760px); margin:8px auto 0; padding:9px 12px; background:#173e42; border:1px solid #fff5c963; border-radius:14px; }
+.practice-flight-info h2 { margin:0 0 5px; font-size:1.1rem; }
+.practice-flight-stops { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.practice-flight-stops small,.practice-flight-stops strong { display:block; }
+.practice-flight-stops small { color:#fde9b2; }
+.practice-flight-info progress,.reindeer-care progress { display:block; width:100%; accent-color:#80ceb1; height:12px; margin:6px 0; }
+.practice-flight-info .route-controls { justify-content:flex-start; margin:0; }
+#practiceHome { margin:4px 0; color:#ffe6ae; font-weight:750; }
+.reindeer-care { margin:0 auto; max-width:450px; padding:8px; border:1px solid #aed0bb; border-radius:15px; background:#fffdf4; }
+.reindeer-care-title { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.reindeer-care ul { list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:3px; }
+.reindeer-care li { display:grid; justify-items:center; align-content:center; min-width:0; border-radius:9px; padding:3px 0; font-size:clamp(.59rem,2.15vw,.75rem); }
+.reindeer-care li img { width:25px; height:23px; object-fit:contain; }
+.reindeer-care .care-done { background:#ddf3e4; color:#204a3b; }
+.reindeer-care .care-check { font-size:.88rem; }
+.deer-stage.ready-to-fly .deer-actor { animation:stable-hop .55s ease-out 2; }
+.deer-stage.ready-to-fly .deer-reaction { color:#a24b13; }
+@media(prefers-reduced-motion:reduce) {
+ .deer-stage.ready-to-fly .deer-actor { animation:none!important; }
+}
+.practice-running.expanded .map-toolbar::before { content:"Practice simulation"; }

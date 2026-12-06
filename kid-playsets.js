@@ -87,8 +87,16 @@ function stableFriend(){
  return day%2?{name:'Juniper',hint:'Juniper loves a gentle brush.',pet:'Juniper closes their eyes and leans into your hand.'}
  :{name:'Pip',hint:'Pip is curious about every little sound.',pet:'Pip pricks up their ears and bobs their head.'};
 }
-function careProgress(state){
- return [state.feed?'✓ Fed':'',state.brush?'✓ Brushed':'',state.water?'✓ Had water':''].filter(Boolean).join(' · ');
+const careAreas=[
+ ['pet','Love','heart'],['feed','Energy','carrot'],['water','Hydration','water'],
+ ['brush','Grooming','brush'],['happy','Happiness','bell']
+];
+function careCount(state){return careAreas.filter(([key])=>state[key]).length}
+function readinessMarkup(state){
+ const count=careCount(state);
+ return `<div class="reindeer-care"><div class="reindeer-care-title"><strong>${count===5?'Ready to Fly!':'Christmas Readiness'}</strong><span>${count} / 5</span></div>
+ <progress value="${count}" max="5" aria-label="Christmas Readiness"></progress>
+ <ul aria-label="Reindeer care">${careAreas.map(([key,label,icon])=>`<li class="${state[key]?'care-done':''}" aria-label="${label}, ${state[key]?'complete':'to do'}">${playIcon(icon)}<span>${label}</span><span class="care-check" aria-hidden="true">${state[key]?'✓':'○'}</span></li>`).join('')}</ul></div>`;
 }
 function stables(state){
  return `<p class="play-hint stable-prompt"><strong>${stableFriend().name}</strong> · ${roomInstructions.stables}</p>
@@ -103,7 +111,7 @@ function stables(state){
   </div>
   <div class="prop-shelf stable-shelf" aria-label="Reindeer supplies">${toolShelf(stableTools)}</div>
  </div>
- <div class="stable-caption"><p class="stable-feedback" role="status"></p><p class="care-progress">${careProgress(state)}</p></div>`;
+ <div class="stable-caption"><p class="stable-feedback" role="status"></p><div class="care-progress">${readinessMarkup(state)}</div></div>`;
 }
 function snapshotToy(state){return {type:state.type||'horse',color:state.color,pieces:pieces(state).map(piece=>({...piece}))}}
 function checkpoint(state){
@@ -122,7 +130,7 @@ function finishToy(text,focus=''){
 }
 let careTimer,petCount=0;
 function careFor(key){
- const state=playState(),name=stableFriend().name;
+ const state=playState(),name=stableFriend().name,previous=careCount(state);
  const action=key==='pet'&&++petCount%3===0?'play':key;
  const feedback={
   brush:`${name} relaxes as you brush their coat.`,carrot:`Crunch, crunch! ${name} loves the carrot.`,
@@ -134,15 +142,20 @@ function careFor(key){
  if(key==='water')state.water=true;
  if(key==='bow'||key==='bell')state.accessory=key;
  if(key==='pet')state.pet=true;
- savePreferences();syncPlaySelection();chime();
+ if(action==='play'||key==='bell')state.happy=true;
+ const count=careCount(state),ready=previous<5&&count===5;
+ if(count!==previous)saveReindeerCare();
+ if(key==='bow'||key==='bell')savePreferences();
+ syncPlaySelection();chime();
  const stage=app.querySelector('.deer-stage'),reaction=stage.querySelector('.deer-reaction');
  stage.removeAttribute('data-reaction');void stage.offsetWidth;stage.dataset.reaction=action;
+ stage.classList.toggle('ready-to-fly',ready);
  stage.querySelector('.deer-accessory').innerHTML=state.accessory?playIcon(state.accessory):'';
- reaction.innerHTML=key==='carrot'?playIcon('carrot'):key==='water'?'<span>💧</span>':key==='brush'?'<span>✧ ✦</span>':key==='bell'?'<span>♪ ♫</span>':'<span>♡ ✦</span>';
- app.querySelector('.stable-feedback').textContent=feedback[action];
- app.querySelector('.care-progress').textContent=careProgress(state);
+ reaction.innerHTML=ready?'<span>✧ ★ ✧</span>':key==='carrot'?playIcon('carrot'):key==='water'?'<span>💧</span>':key==='brush'?'<span>✧ ✦</span>':key==='bell'?'<span>♪ ♫</span>':'<span>♡ ✦</span>';
+ app.querySelector('.stable-feedback').textContent=feedback[action]+(ready?' Ready to Fly!':'');
+ if(count!==previous)app.querySelector('.care-progress').innerHTML=readinessMarkup(state);
  clearTimeout(careTimer);
- careTimer=setTimeout(()=>{stage.removeAttribute('data-reaction');reaction.replaceChildren()},1500);
+ careTimer=setTimeout(()=>{stage.removeAttribute('data-reaction');stage.classList.remove('ready-to-fly');reaction.replaceChildren()},1500);
 }
 function placeOnSurface(key,piece,x=.54,y=.46){
  if(route==='stables'){careFor(key||'pet');return}
