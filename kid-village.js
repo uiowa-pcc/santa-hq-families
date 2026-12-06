@@ -152,7 +152,7 @@ function render(){
  if(route==='post'){
   app.innerHTML=screen('North Pole Post',`<div class="post-office-scene"><img class="post-building" src="${art.post}" alt="">
  ${letters.some(l=>l.unread)?'<span class="post-mailbox" aria-label="New letter waiting">✉</span>':''}
- </div>${toyDelivery?`<p class="care-progress">${toyDelivery==='Toy creation delivered to Santa'?'Your grown-up sent your toy to Santa.':'Your toy is waiting for a grown-up.'}</p>`:''}<div class="methods">${[['talk','Talk','mic'],['draw','Draw','pen'],['write','Write','envelope'],['media','Photo or video','camera']].map(([id,label,icon])=>`<button type="button" data-compose="${id}">${img(icon)}${label}</button>`).join('')}</div><div class="fg-kid-letters">${letters.map(l=>`<button class="${l.unread?'primary':'quiet'}" type="button" data-letter="${escapeText(l.id)}">${l.unread?'✉ New letter':'Read letter again'} · ${new Date(l.date).toLocaleDateString(undefined,{month:'short',day:'numeric'})}</button>`).join('')}</div>`);return
+ </div>${toyDelivery?`<p class="care-progress">${toyDelivery==='Toy creation delivered to Santa'?'Your grown-up sent your toy to Santa.':'Your toy is waiting for a grown-up.'}</p>`:''}<div class="methods">${[['talk','Talk','mic'],['draw','Draw','pen'],['write','Write','envelope'],['media','Send a Photo','camera']].map(([id,label,icon])=>`<button type="button" data-compose="${id}">${img(icon)}${label}</button>`).join('')}</div><div class="fg-kid-letters">${letters.map(l=>`<button class="${l.unread?'primary':'quiet'}" type="button" data-letter="${escapeText(l.id)}">${l.unread?'✉ New letter':'Read letter again'} · ${new Date(l.date).toLocaleDateString(undefined,{month:'short',day:'numeric'})}</button>`).join('')}</div>`);return
  }
  if(route==='letter'){
   app.innerHTML=screen('Letter from Santa',`<div class="letter-reveal"><img class="letter-envelope" src="${art.sealed}" alt=""><article class="letter letter-opening"><p class="copy">${escapeText(letterText)}</p></article><img class="letter-santa" src="${art.santa}" alt=""></div><div class="actions">${speechSupported?'<button type="button" class="primary" data-speak="letter">Read aloud</button>':''}${btn('Back to post office','post')}</div>`,'post');return
@@ -160,7 +160,43 @@ function render(){
  if(route==='write'){app.innerHTML=screen('Write to Santa',`<img class="studio-prop" src="${art.envelope}" alt=""><div class="desk"><label for="note">What would you like to say?</label><textarea id="note" maxlength="450" placeholder="Dear Santa…"></textarea><div class="actions"><button type="button" class="primary" data-review>Review message</button></div></div>`,'post');document.querySelector('#note').value=draft.text||'';return}
  if(route==='draw'){app.innerHTML=screen('Draw for Santa',`<img class="studio-prop" src="${art.pen}" alt=""><div class="desk"><canvas width="540" height="300" aria-label="Drawing area"></canvas><div class="actions"><button type="button" class="quiet" id="clear">Start drawing over</button><button type="button" class="primary" data-review>Review drawing</button></div></div>`,'post');bindCanvas();return}
  if(route==='talk'){app.innerHTML=screen('Talk to Santa',`<img class="studio-prop" src="${art.mic}" alt=""><div class="desk recorder-desk"><p>Tap to start, then tap Stop when you’re ready.</p><div class="actions"><button type="button" class="primary" id="record">Start recording</button></div><div id="record-review"></div></div>`,'post');document.querySelector('#record').onclick=record;recordReview();return}
- if(route==='media'){app.innerHTML=screen('Photo or video',`<img class="studio-prop" src="${art.camera}" alt=""><div class="desk"><label>Choose a photo or video with a grown-up <input id="file" type="file" accept="image/*,video/*"></label><div class="actions"><button type="button" class="primary" data-review>Review picture or video</button></div></div>`,'post');return}
+ if(route==='media'){
+  const preview=!!draft.file&&!draft.choosing;
+  app.innerHTML=screen(preview?'Send to Santa':'Send a Photo',preview?
+   '<div class="desk photo-post"><div id="photo-post-preview"></div><label for="photo-note">Message (optional)</label><textarea id="photo-note" maxlength="450" rows="2" placeholder="Dear Santa…"></textarea><button type="button" class="primary" id="send">Send to Santa</button><button type="button" class="quiet" id="change-photo">Change photo</button></div>':
+   '<div class="methods photo-sources"><button type="button" data-photo-source="photo-camera"><span aria-hidden="true">📷</span>Take a Photo</button><button type="button" data-photo-source="photo-library"><span aria-hidden="true">🖼️</span>Choose a Photo</button></div><input type="file" id="photo-camera" accept="image/*" capture="environment" hidden><input type="file" id="photo-library" accept="image/*" hidden>','post');
+  if(!preview&&draft.file){
+   const back=app.querySelector('.subbar button');
+   back.removeAttribute('data-go');
+   back.textContent='‹ Back to photo';
+   back.onclick=()=>{draft.choosing=false;go('media')};
+  }
+  if(preview){
+   insertMedia(app.querySelector('#photo-post-preview'),draft.file);
+   const note=app.querySelector('#photo-note');
+   note.value=draft.text||'';
+   note.oninput=()=>{draft.text=note.value};
+   app.querySelector('#send').onclick=send;
+   app.querySelector('#change-photo').onclick=()=>{draft.choosing=true;go('media')};
+  }else{
+   for(const button of app.querySelectorAll('[data-photo-source]')){
+    const input=app.querySelector('#'+button.dataset.photoSource);
+    button.onclick=()=>{input.value='';input.click()};
+    input.onchange=()=>{
+     const file=input.files[0];
+     if(!file)return;
+     if(!file.type.startsWith('image/')||!file.size||file.size>15*1024*1024){
+      message('Choose a photo under 15 MB.');return;
+     }
+     draft.file=file;draft.choosing=false;draft.sendId=crypto.randomUUID();go('media');
+    };
+   }
+  }
+  return;
+ }
+ if(route==='photo-sent'){
+  app.innerHTML=screen('Sent to the North Pole!',`<div class="delivery">${img('mailbox').replace('<img','<img class="heroart"')}<img class="envelope" src="${art.sealed}" alt=""></div>`,'post');return;
+ }
  if(route==='toy-review'){renderToyReview();return}
  if(route==='review'){
   app.innerHTML=screen('Take a look',`<div class="review-stage"><img src="${art.sealed}" alt=""><div class="desk"><h2>Your message</h2><div id="draft-preview"></div><div class="actions">${btn('Make a change',draft.kind)}<button type="button" class="primary" id="send">Send to Santa</button></div></div></div>`,'post');
@@ -180,7 +216,7 @@ app.addEventListener('click',e=>{
  const letter=e.target.closest('[data-letter]');if(letter){openLetter(letter.dataset.letter);return}
  const toy=e.target.closest('[data-play]');if(toy){play(toy.dataset.play);return}
  const nav=e.target.closest('[data-go]'),mode=e.target.closest('[data-compose]'),voice=e.target.closest('[data-speak]');
- if(nav){if(nav.dataset.go==='post')clearDraft();go(nav.dataset.go);return}
+ if(nav){if(saving)return;if(nav.dataset.go==='post')clearDraft();go(nav.dataset.go);return}
  if(mode){clearDraft();draft={kind:mode.dataset.compose};go(draft.kind);return}
  if(voice){const key=voice.dataset.speak;speak(key==='letter'?letterText:prompts[key]);return}
  if(e.target.closest('[data-review]'))review();
@@ -211,7 +247,6 @@ async function record(){
 function review(){
  if(route==='write'){draft.text=document.querySelector('#note').value.trim();if(!draft.text){message('Write something first.');return}}
  if(route==='draw'){if(!draft.dirty){message('Make a mark first.');return}draft.drawing=app.querySelector('canvas').toDataURL()}
- if(route==='media'){const file=document.querySelector('#file').files[0]||draft.file;if(!file||!(/^(image|video)\//.test(file.type))||file.size>15*1024*1024){message('Choose a photo or video under 15 MB.');return}draft.file=file}
  if(route==='talk'&&!draft.file){message('Record a message first.');return}
  go('review');
 }
@@ -219,7 +254,26 @@ function toDataURL(blob){
  return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(reader.error);reader.readAsDataURL(blob)});
 }
 async function storeMessage(entry){
- if(entry.kind==='media')return kidApi('media-message',entry.file,{'X-Santa-Child':entry.child});
+ if(entry.kind==='media'){
+  let photo=entry.file;
+  if(!['image/jpeg','image/png','image/webp'].includes(photo.type)){
+   // Safari can display some library formats that the mail API cannot store.
+   const image=app.querySelector('#photo-post-preview img');
+   try{
+    await image.decode();
+    const ratio=Math.min(1,2048/Math.max(image.naturalWidth,image.naturalHeight));
+    const canvas=document.createElement('canvas');
+    canvas.width=Math.max(1,Math.round(image.naturalWidth*ratio));
+    canvas.height=Math.max(1,Math.round(image.naturalHeight*ratio));
+    const context=canvas.getContext('2d');
+    context.fillStyle='white';context.fillRect(0,0,canvas.width,canvas.height);
+    context.drawImage(image,0,0,canvas.width,canvas.height);
+    photo=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.9));
+    if(!photo)throw Error();
+   }catch{throw Error('This photo could not open. Try choosing a different photo.')}
+  }
+  return kidApi('media-message',photo,{'X-Santa-Child':entry.child,'X-Santa-Photo-Id':entry.sendId,'X-Santa-Photo-Message':encodeURIComponent((entry.text||'').toWellFormed())});
+ }
  const data={child:entry.child,format:entry.kind==='write'?'text':entry.kind==='draw'?'drawing':'audio'};
  if(data.format==='text')data.text=entry.text;
  else data.media=data.format==='drawing'?entry.drawing:await toDataURL(entry.file);
@@ -235,8 +289,11 @@ async function grownSignIn(event){
 }
 async function send(){
  if(saving)return;const button=document.querySelector('#send');button.disabled=true;saving=true;message('Saving your message…');
- try{await storeMessage({...draft,child:child.value,savedAt:new Date().toISOString()});saving=false;chime();go('delivery')}
- catch{saving=false;button.disabled=false;message('Your message did not save. Try again.')}
+ const photo=draft.kind==='media';
+ const controls=photo?[...app.querySelectorAll('.photo-post button,.photo-post textarea')]:[button];
+ controls.forEach(control=>{control.disabled=true});
+ try{await storeMessage({...draft,child:child.value,savedAt:new Date().toISOString()});saving=false;chime();go(photo?'photo-sent':'delivery')}
+ catch(error){saving=false;controls.forEach(control=>{control.disabled=false});message(photo&&error.message.startsWith('This photo could not open')?error.message:'Your message did not save. Try again.')}
 }
 const appState={kidActive:true,get kidSelected(){return child.value},set kidSelected(value){void loadTraveler(value,true).catch(error=>message(error.message))},get kidScope(){return activeScope}};
 function configuredChildren(){return travelers}
@@ -268,6 +325,6 @@ window.addEventListener('online',async()=>{
   if(route==='offline')go('grown');
  }
 });
-window.addEventListener('pagehide',()=>clearDraft());
+window.addEventListener('pagehide',event=>{if(!event.persisted&&route!=='media')clearDraft()});
 bindPlaysets();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
