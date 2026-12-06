@@ -200,6 +200,38 @@ for(const flag of ['pet','feed','water','brush','happy'])assert.equal(olderSave[
 assert.equal(olderSave.sound,true);
 const siblingPrefs=await (await kidsRequest('/api/kids/view?child=2',childCookie)).json();
 assert.deepEqual(siblingPrefs.preferences,{});
+// A retried photo uses the same delivery even after a response is lost.
+const postPhotoFiles=new Map();
+const postPhotoEnv={...env,MEDIA:{
+ put:async(key,value,options)=>postPhotoFiles.set(key,{value,options}),
+ delete:async key=>postPhotoFiles.delete(key),
+ get:async key=>{const object=postPhotoFiles.get(key);return object&&{body:object.value,size:object.value.byteLength,httpMetadata:object.options.httpMetadata}}
+}};
+const photoSubmission=crypto.randomUUID(),photoNote='Dear Santa, look! 🎄';
+const postPhoto=(cookie=childCookie,submission=photoSubmission,note=photoNote)=>worker.fetch(new Request(BASE+'/api/kids/media-message',{
+ method:'POST',
+ headers:{Cookie:cookie,Origin:BASE,'Content-Type':'image/png','X-Santa-Child':'1',
+  ...(submission?{'X-Santa-Photo-Id':submission,'X-Santa-Photo-Message':encodeURIComponent(note)}:{})},
+ body:new Uint8Array([137,80,78,71,13,10,26,10])
+}),postPhotoEnv);
+const [photoFirst,photoSecond]=await Promise.all([postPhoto(),postPhoto()]);
+assert.deepEqual([photoFirst.status,photoSecond.status].sort(),[200,201]);
+const postedPhoto=await photoFirst.json();
+assert.equal((await photoSecond.json()).id,postedPhoto.id);
+assert.equal((await (await postPhoto()).json()).id,postedPhoto.id);
+assert.equal(postPhotoFiles.size,1);
+const photoRecord=JSON.parse(sql.prepare("SELECT data FROM records WHERE kind='mail' AND id=?").get(postedPhoto.id).data);
+assert.equal(photoRecord.text,photoNote);
+assert.equal(photoRecord.format,'photo');
+assert.equal((await postPhoto(originalCookie)).status,401);
+assert.equal((await worker.fetch(new Request(BASE+'/api/private/media/'+photoRecord.mediaId,{headers:{Cookie:childCookie}}),postPhotoEnv)).status,401);
+const photoOutsider=await api('/api/auth/login',{email:'a@example.org',password:'very-secure-strong-password'});
+assert.equal(photoOutsider.status,200);
+assert.equal((await worker.fetch(new Request(BASE+'/api/private/media/'+photoRecord.mediaId,{headers:{Cookie:'__Host-santa_session='+photoOutsider.token}}),postPhotoEnv)).status,404);
+const legacyPhoto=await postPhoto(childCookie,null);
+assert.equal(legacyPhoto.status,201);
+assert.equal(JSON.parse(sql.prepare("SELECT data FROM records WHERE kind='mail' AND id=?").get((await legacyPhoto.json()).id).data).text,'');
+console.log('PASS: private photo delivery preserves the caption and deduplicates concurrent sends and retries while accepting legacy uploads.');
 const sent=await kidsRequest('/api/kids/message',childCookie,{child:'1',format:'text',text:'Hello, Santa!',reply:'This is not parent-approved.'});
 assert.equal(sent.status,201);
 const childMessage=await sent.json();
