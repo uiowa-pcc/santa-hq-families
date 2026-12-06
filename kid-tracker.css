@@ -76,24 +76,14 @@ body.map-expanded-open{overflow:hidden}
 @keyframes toy-cuddle{50%{transform:scale(.9) rotate(-5deg)}}
 .toy-play-cue{position:absolute;left:69%;top:41%;z-index:2;pointer-events:none}
 .toy-play-cue img{width:50px;filter:drop-shadow(0 0 9px #ffd784);animation:peek-out .5s ease}
-.stable-name{position:absolute;top:10px;left:10px;z-index:2;color:#fffaf0;text-shadow:0 1px 6px #512d24}
-.stable-name strong,.stable-name small{display:block}.stable-name strong{font-size:1.4rem}.stable-name small{max-width:180px;font-weight:750}
-.deer-stage[data-reaction=carrot]>img{animation:deer-crunch .44s ease 3}
-.deer-stage[data-reaction=water]>img{animation:deer-sip .65s ease 2}
-.deer-stage[data-reaction=pet]>img{animation:deer-nuzzle .8s ease 2}
 .deer-stage[data-reaction=bell] .deer-accessory img{animation:tip-object .36s alternate 5}
-.deer-reaction img{width:46px;height:46px;object-fit:contain;animation:carrot-bite 1.2s ease-out forwards}
-@keyframes deer-crunch{50%{transform:translateY(2px) rotate(3deg) scaleY(.95)}}
-@keyframes deer-sip{50%{transform:translateY(12px) rotate(7deg) scale(.96)}}
-@keyframes deer-nuzzle{50%{transform:translateX(8px) rotate(-7deg)}}
-@keyframes carrot-bite{70%{translate:-18px 18px;opacity:1}100%{translate:-25px 28px;opacity:.25}}
+.deer-reaction img{width:46px;height:46px;object-fit:contain}
 @media(prefers-reduced-motion:reduce){
  .map-world,.map-world .sleigh{transition:none!important}
  .map-world .sleigh img,.route-sparkle,#arrivalBurst.bursting i,.scene-hotspot img,.toy-model,.deer-stage img,.gift-surprise,.cocoa-steam{animation:none!important}
  #arrivalBurst.bursting i{opacity:.65}.cocoa-steam{translate:0 -10px}
 }
 .map-star.featured-stop span{border-color:#fff1ab;box-shadow:0 0 0 2px #f4d08366,0 0 11px #ffdb84}
-.stable-name{background:#31594cd6;border-radius:13px;padding:4px 9px;text-shadow:none}
 .map-immersive.expanded{
  background-color:#162b47;
  background-image:radial-gradient(circle at 16% 18%,#ffe0a9aa 0 1px,transparent 1.8px),radial-gradient(circle at 73% 83%,#fff3bc80 0 1px,transparent 1.7px),radial-gradient(ellipse at 30% 43%,#2f6370 0%,#1d3a54 46%,#132338 85%);
@@ -159,3 +149,205 @@ body.map-expanded-open{overflow:hidden}
 .toy-shelf>p{grid-column:1/-1;font-size:.88rem}
 .saved-toy-actions{display:flex;gap:5px;flex-wrap:wrap;margin-top:6px}
 .saved-toy-actions .quiet{min-height:44px;font-size:.85rem;padding:5px 10px}
+
+/* Keep care text outside the character and use the full illustrated portrait. */
+.play-scene.stables-room.hands-on { min-height:0; padding-top:15px; align-content:start; }
+.stable-prompt { color:#31594c; }
+.stable-caption { text-align:center; min-height:3.25rem; padding:5px; }
+.stable-feedback { margin:0; color:#71334b; font-weight:750; }
+.stable-caption .care-progress { position:static; background:none; padding:0; margin:3px 0 0; }
+.stables-room .deer-stage { width:min(75%,210px); height:auto; aspect-ratio:254/360; overflow:visible; }
+.deer-actor { position:absolute; inset:0; transform-origin:56% 68%; pointer-events:none; }
+.deer-actor>img { display:block; width:100%; height:100%; object-fit:contain; }
+.deer-ear,.deer-tail { display:none; position:absolute; inset:0; background:url(./kid-art/deer.webp) center/100% 100% no-repeat; }
+.deer-ear { clip-path:polygon(16% 30%,28% 28%,45% 30%,47% 35%,39% 40%,25% 42%,16% 38%); transform-origin:43% 32%; }
+.deer-tail { clip-path:polygon(0 49%,6% 45%,10% 47%,13% 50%,21% 53%,21% 61%,8% 64%,0 59%); transform-origin:17% 58%; }
+.deer-cheek { position:absolute; top:36%; left:58%; width:13%; aspect-ratio:1; border-radius:50%; background:radial-gradient(#f97570aa,transparent 70%); opacity:0; }
+.deer-stage[data-reaction] .deer-cheek { opacity:1; }
+.deer-stage[data-reaction=pet] .deer-actor { animation:stable-nuzzle .68s ease-in-out 2; }
+.deer-stage[data-reaction=pet] .deer-ear { display:block; animation:stable-ear .36s ease-in-out 3; }
+.deer-stage[data-reaction=brush] .deer-actor,.deer-stage.brushing .deer-actor { animation:stable-relax .8s ease-in-out 2; }
+.deer-stage[data-reaction=brush] .deer-tail,.deer-stage.brushing .deer-tail { display:block; animation:stable-tail .32s ease-in-out 4 alternate; }
+.deer-stage[data-reaction=carrot] .deer-actor { animation:stable-chew 1.35s ease-in-out; }
+.deer-stage[data-reaction=water] .deer-actor { animation:stable-sip .65s ease-in-out 2; }
+.deer-stage[data-reaction=play] .deer-actor,.deer-stage[data-reaction=bell] .deer-actor { animation:stable-hop .65s ease-out 2; }
+.stables-room .deer-accessory { left:63%; top:52%; }
+.stables-room .deer-reaction { left:83%; top:17%; right:auto; font-size:1.9rem; }
+.stables-room .deer-stage[data-reaction=carrot] .deer-reaction { top:25%; left:87%; animation:stable-feed 1.3s ease-in-out both; }
+.stables-room .deer-reaction img { animation:none; }
+@keyframes stable-nuzzle { 48% { transform:translateX(4px) rotate(-5deg); } }
+@keyframes stable-ear { 50% { transform:rotate(-12deg); } }
+@keyframes stable-relax { 50% { transform:translateY(3px) scaleY(.975); } }
+@keyframes stable-tail { to { transform:rotate(12deg); } }
+@keyframes stable-chew {
+  24%,47%,69% { transform:translate(6px,5px) rotate(6deg) scaleY(.97); }
+  35%,58%,80% { transform:translate(5px,2px) rotate(4deg); }
+}
+@keyframes stable-feed { 38%,70% { transform:translate(-24%,27%) rotate(-20deg); opacity:1; } 90%,100% { transform:translate(-31%,29%) scale(.45); opacity:0; } }
+@keyframes stable-sip { 55% { transform:translate(5px,7px) rotate(5deg); } }
+@keyframes stable-hop { 42% { transform:translateY(-10px) rotate(-4deg); } 70% { transform:rotate(2deg); } }
+.paint-pot { display:grid; place-items:center; min-width:44px; min-height:44px; background:var(--paint); }
+.paint-pot span { visibility:hidden; background:#214739; color:#fff; border-radius:50%; width:1.2em; height:1.2em; line-height:1.2; }
+.paint-pot[aria-pressed=true] span { visibility:visible; }
+@media(max-width:380px) {
+ .stables-room .deer-stage { width:min(66%,164px); }
+ .stables-room .prop-shelf { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); padding-inline:4px; gap:3px; }
+ .stables-room .play-prop { min-width:44px; }
+ .stables-room .play-prop span { font-size:.67rem; line-height:1.12; }
+}
+@media(prefers-reduced-motion:reduce) {
+ .stables-room .deer-stage * { animation:none!important; }
+ .stables-room .deer-ear,.stables-room .deer-tail { display:none!important; }
+}
+.deer-eye { display:none; position:absolute; left:60%; top:31%; width:13%; height:6%; border:solid #492711; border-width:3px 0 0; border-radius:50%; rotate:-17deg; }
+.deer-stage:is([data-reaction=pet],[data-reaction=brush],.brushing) .deer-eye { display:block; animation:stable-blink .7s ease-in-out both; }
+@keyframes stable-blink { 0%,100% { opacity:0; } 38%,65% { opacity:1; transform:scaleY(.55); } }
+
+.practice-entrance { display:flex; justify-content:center; align-items:center; flex-wrap:wrap; gap:8px; margin-top:12px; }
+.practice-entrance .cream { min-height:48px; }
+.practice-disclaimer { margin:.5rem 0 0; font-size:.83rem; color:#fff0ca; }
+.tracker-care-note { font-size:.82rem; font-weight:750; color:#fff0bc; }
+.practice-window .map-world>svg { height:clamp(175px,55vw,275px); }
+.practice-motion .sleigh,.practice-motion.following { transition:none; }
+.practice-paused .sleigh img,.practice-paused .route-sparkle { animation-play-state:paused; }
+.map-world .sleigh[hidden],.flight-ribbon[hidden] { display:none; }
+.practice-flight-info { width:min(100%,760px); margin:8px auto 0; padding:9px 12px; background:#173e42; border:1px solid #fff5c963; border-radius:14px; }
+.practice-flight-info h2 { margin:0 0 5px; font-size:1.1rem; }
+.practice-flight-stops { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.practice-flight-stops small,.practice-flight-stops strong { display:block; }
+.practice-flight-stops small { color:#fde9b2; }
+.practice-flight-info progress,.reindeer-care progress { display:block; width:100%; accent-color:#80ceb1; height:12px; margin:6px 0; }
+.practice-flight-info .route-controls { justify-content:flex-start; margin:0; }
+#practiceHome { margin:4px 0; color:#ffe6ae; font-weight:750; }
+.reindeer-care { margin:0 auto; max-width:450px; padding:8px; border:1px solid #aed0bb; border-radius:15px; background:#fffdf4; }
+.reindeer-care-title { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.reindeer-care ul { list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:3px; }
+.reindeer-care li { display:grid; justify-items:center; align-content:center; min-width:0; border-radius:9px; padding:3px 0; font-size:clamp(.59rem,2.15vw,.75rem); }
+.reindeer-care li img { width:25px; height:23px; object-fit:contain; }
+.reindeer-care .care-done { background:#ddf3e4; color:#204a3b; }
+.reindeer-care .care-check { font-size:.88rem; }
+.deer-stage.ready-to-fly .deer-actor { animation:stable-hop .55s ease-out 2; }
+.deer-stage.ready-to-fly .deer-reaction { color:#a24b13; }
+@media(prefers-reduced-motion:reduce) {
+ .deer-stage.ready-to-fly .deer-actor { animation:none!important; }
+}
+.practice-running.expanded .map-toolbar::before { content:"Practice simulation"; }
+
+.flight-story { --story-navy:#101c38; max-width:780px; margin:0 auto 14px; padding:8px clamp(8px,2.8vw,18px); scroll-margin-top:8px; }
+.flight-story-top { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:0 3px 7px; }
+.flight-story-top h1 { margin:0; color:#f9e4b7; font-size:.83rem; line-height:1.25; }
+.story-location { display:block; font-size:clamp(.83rem,3.7vw,1.14rem); line-height:1.3; }
+#nextJourney { color:#f0decb; }
+.flight-story-tools,.city-activities { display:flex; align-items:center; gap:5px; }
+.flight-icon { display:grid; place-items:center; min-height:44px; min-width:44px; padding:0; font-size:1.16rem; flex:none; }
+.story-stage { position:relative; isolation:isolate; overflow:hidden; height:clamp(198px,56vw,435px); border-radius:19px; background:var(--story-navy); box-shadow:0 5px 19px #07142970; border:1px solid #f3d89890; }
+.santa-flight,.story-city { position:absolute; inset:0; overflow:hidden; }
+.flight-sky,.flight-scenery,.flight-clouds,.city-art { position:absolute; inset:0; pointer-events:none; }
+.flight-sky { background:radial-gradient(ellipse at 24% 23%,#f9edc6 0 3%,#f9edc61c 3.4% 12%,transparent 16%),radial-gradient(circle at 18% 17%,#ffebc6 0 1px,transparent 2px) 0 0/39px 47px,radial-gradient(circle at 40% 55%,#d2e8ff 0 1px,transparent 2px) 0 0/67px 35px,linear-gradient(150deg,#121936,#294963 68%,#744759); }
+.santa-flight[data-region=ocean] .flight-sky { background-color:#183950; filter:hue-rotate(-18deg); }
+.santa-flight[data-region=gold] .flight-sky { filter:hue-rotate(36deg); }
+.santa-flight[data-region=east] .flight-sky { filter:hue-rotate(13deg) saturate(1.35); }
+.flight-scenery img,.city-art img { display:block; width:100%; height:100%; object-fit:cover; }
+.flight-scenery { opacity:.69; mask-image:linear-gradient(transparent 2%,#000 58%); }
+.flight-scenery img { animation:story-scenery 8s ease-out both; }
+.flight-clouds { bottom:-15%; background:radial-gradient(ellipse at 20% 77%,#b7d4f54f 1%,transparent 25%),radial-gradient(ellipse at 68% 66%,#f5abc34d 1%,transparent 25%); animation:story-clouds 9s linear infinite; }
+.flight-crew { position:absolute; z-index:1; top:calc(44% + var(--descent,0%)); left:50%; translate:-50% -50%; width:95%; height:82%; object-fit:contain; filter:drop-shadow(0 7px 16px #0c163666); animation:story-glide 3.1s ease-in-out infinite; }
+@keyframes story-glide { 0%,100% { transform:translate(-1.4%,2%) rotate(-1.5deg); } 48% { transform:translate(1.4%,-4%) rotate(1.1deg); } }
+@keyframes story-scenery { from { opacity:.1; transform:scale(1.08) translateX(2%); } 22% { opacity:1; } to { opacity:1; transform:scale(1.08) translateX(-2%); } }
+@keyframes story-clouds { from { transform:translateX(12%) scale(1.35); } to { transform:translateX(-16%) scale(1.35); } }
+.story-stage-actions { position:absolute; z-index:2; inset:auto 8px 8px; display:flex; gap:6px; justify-content:flex-end; }
+.story-stage-actions .cream,.city-caption .cream,.city-activities .tool { min-height:44px; }
+.flight-arrival { position:absolute; z-index:2; top:7px; left:8px; margin:0; max-width:85%; padding:4px 8px; border-radius:20px; background:#162846e8; color:#ffedc2; font-weight:800; font-size:.79rem; }
+.story-paused .flight-crew,.story-paused .flight-scenery img,.story-paused .flight-clouds { animation-play-state:paused; }
+.city-art { background:radial-gradient(ellipse at 50% 70%,#486c7f,#202944 75%); }
+.city-caption { position:absolute; inset:auto 0 0; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:5px; padding:9px; background:#182946ef; color:#fff0d0; }
+.city-caption h3 { margin:0; font-size:clamp(1.12rem,5vw,1.8rem); }
+.city-activities { position:absolute; top:7px; right:7px; }
+.city-activities .tool { background:#172c49ee; color:#fff6db; padding-inline:8px; }
+.story-map { margin-top:6px; padding:0 3px; }
+.story-map .map-toolbar { justify-content:space-between; align-items:center; margin:0 0 3px; font-weight:750; font-size:.83rem; }
+.story-map .map-window { min-height:0; }
+.story-map:not(.expanded) .map-world>svg { display:block; height:clamp(110px,32vw,210px); min-height:0; }
+.story-map .map-world .sleigh { width:33px; filter:drop-shadow(0 0 6px #ffb56f); }
+.story-map .map-star { touch-action:manipulation; }
+.story-map .map-star:focus-visible { z-index:6; outline:2px solid #fff6bf; }
+.story-map progress { display:block; width:100%; height:9px; margin:5px 0 0; accent-color:#86d6b8; }
+.story-map.expanded progress { width:min(100%,1120px); margin-inline:auto; }
+.story-extras { display:flex; justify-content:center; padding:4px; }
+.flight-story [hidden] { display:none!important; }
+@media(prefers-reduced-motion:reduce) {
+ .flight-story *, .flight-story *::after { animation:none!important; transition:none!important; }
+}
+.map-city-picker { display:none; }
+.story-map.expanded .map-city-picker { display:flex; align-items:center; justify-content:center; gap:8px; margin:0 auto 5px; }
+.map-city-picker select { min-height:44px; max-width:58vw; font:inherit; }
+.story-home .flight-crew { animation:none; transform:rotate(-1deg); }
+.story-active :is(.practice-entrance,.practice-disclaimer,.phase-strip,.interior-theater) { display:none; }
+.story-extras { align-items:center; flex-wrap:wrap; gap:6px; }
+.story-extras .tool { min-height:44px; }
+/* Compact map reserves full-sized targets for its three illustrated cities. */
+.story-map:not(.expanded) .map-star:is(:not(.featured-stop),[data-tracker-pin="0"]) { display:none; }
+.story-map:not(.expanded) .map-star { width:44px; height:44px; }
+
+/* Motion layers use the approved crew sprite at its original scale. */
+.flight-crew img { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; }
+.flight-crew .crew-santa { clip-path:inset(0 54% 0 0); }
+.flight-crew .crew-reindeer { clip-path:inset(0 0 0 45.5%); transform-origin:47% 55%; animation:reindeer-stride .86s ease-in-out infinite alternate; }
+@keyframes reindeer-stride { to { transform:translateY(-.9%) rotate(-.65deg); } }
+.flight-sky { animation:travel-stars 14s linear infinite; }
+@keyframes travel-stars { to { background-position:0 0,-39px 0,-67px 0,0 0; } }
+.flight-clouds {
+ background:radial-gradient(ellipse 110px 34px at 35% 80%,#b7d4f54f 12%,transparent 100%),
+            radial-gradient(ellipse 124px 38px at 74% 75%,#f5abc34d 12%,transparent 100%);
+ background-size:340px 100%; animation:travel-clouds 7s linear infinite;
+}
+@keyframes travel-clouds { to { background-position:-340px 0,-340px 0; } }
+.flight-trail,.landing-stars { position:absolute; inset:auto auto 30% 3%; pointer-events:none; color:#ffecc1; font-size:1.22rem; text-shadow:0 0 8px #ffe59a; }
+.flight-trail { opacity:0; animation:flight-dust 7s ease-out infinite; }
+@keyframes flight-dust {
+ 0%,56%,100% { opacity:0; transform:translateX(0) scale(.7); }
+ 62% { opacity:.92; }
+ 78% { opacity:0; transform:translateX(-18px) scale(1.1); }
+}
+.landing-stars { display:none; inset:14% 0 auto; text-align:center; letter-spacing:.45em; }
+.story-home .landing-stars { display:block; }
+.story-home .flight-trail { display:none; }
+.story-paused :is(.flight-sky,.flight-trail,.crew-reindeer) { animation-play-state:paused; }
+.story-home .crew-reindeer { animation:none; }
+#exploreNearby {
+ box-shadow:0 0 12px #ffe8a980,0 0 0 1px #fff0c180;
+ animation:discovery-glow 2.6s ease-in-out infinite alternate;
+}
+#exploreNearby::before { content:'✦'; margin-inline-end:5px; color:#9b5928; }
+@keyframes discovery-glow { to { box-shadow:0 0 19px #ffe8a9af,0 0 0 1px #fff2ce; } }
+.route-stop-dot { position:absolute; width:3px; height:3px; background:#fff0c1; border-radius:50%; transform:translate(-50%,-50%); opacity:.55; pointer-events:none; }
+.city-landmark {
+ position:absolute; left:var(--landmark-x); top:var(--landmark-y); translate:-50% -50%;
+ display:grid; place-items:center; z-index:1; width:44px; height:44px; padding:0;
+ border:1px solid #fff2bd; border-radius:50%; background:#172c49e8;
+ color:#fff5cf; box-shadow:0 0 12px #ffc67b88; font-size:1.4rem; touch-action:manipulation;
+}
+.city-landmark:focus-visible { outline:3px solid #fff1bf; outline-offset:3px; }
+.city-lit .city-landmark { background:#fff2d0; color:#572f38; }
+.city-lit .city-art::after {
+ content:''; position:absolute; left:var(--landmark-x); top:var(--landmark-y); width:68%; height:75%;
+ translate:-50% -50%; pointer-events:none;
+}
+.city-lit[data-landmark=pole] .city-art::after { background:radial-gradient(ellipse,#ffdc85a8,transparent 61%); }
+.city-lit[data-landmark=sydney] .city-art::after { background:conic-gradient(from 260deg at 50% 73%,transparent 0 38deg,#b7f7ff99 39deg 61deg,transparent 62deg 97deg,#afe7ff99 98deg 113deg,transparent 114deg); mask-image:radial-gradient(#000,transparent 69%); }
+.city-lit[data-landmark=tokyo] .city-art::after { background:radial-gradient(circle,#fff0c6 0 2px,transparent 3px) 0 0/25px 23px,radial-gradient(circle,#ffd0f1 0 1px,transparent 3px) 3px 5px/41px 35px; mask-image:radial-gradient(#000,transparent 70%); }
+.city-lit[data-landmark=london] .city-art::after { background:repeating-radial-gradient(circle,transparent 0 15px,#ffe5a989 16px 17px,transparent 19px 25px); mask-image:radial-gradient(#000,transparent 72%); }
+@media(prefers-reduced-motion:reduce) {
+ .flight-crew .crew-santa { clip-path:none; }
+ .flight-crew .crew-reindeer,.flight-trail { display:none; }
+ .flight-story #exploreNearby { animation:none!important; }
+}
+
+/* Anchor to the route itself. At the pole the artwork hangs below its map point. */
+.story-map .map-world .sleigh { width:0; height:0; aspect-ratio:auto; transform:none; transition:none; }
+.story-map .map-world .sleigh img { position:absolute; width:33px; height:33px; left:-16.5px; top:-21px; max-width:none; }
+.story-map .map-world .sleigh.polar-marker img { top:2px; }
+.story-map .map-world .sleigh::after {
+ content:''; position:absolute; top:-2.5px; left:-2.5px; width:5px; height:5px;
+ border-radius:50%; background:#ffecb7; box-shadow:0 0 0 1px #34464c;
+}

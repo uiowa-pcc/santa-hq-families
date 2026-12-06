@@ -1,4 +1,4 @@
-const playsetColors=[['Mint','#80ceb1',0],['Cherry','#e34770',187],['Icy blue','#6dc0eb',42]];
+const playsetColors=[['Mint','#80ceb1'],['Cherry','#e34770'],['Icy blue','#6dc0eb']];
 const ornaments={bow:'Bow',star:'Star',heart:'Heart',flake:'Snowflake',peppermint:'Peppermint',bell:'Bell'};
 const stableTools={brush:'Brush',carrot:'Carrot',water:'Water bucket',bow:'Bow',bell:'Bell'};
 const extraArt={
@@ -10,20 +10,64 @@ const playIcon=key=>extraArt[key]?'<img alt="" src="data:image/svg+xml,'+encodeU
 const toolShelf=(items)=>Object.entries(items).map(([key,label])=>`<button type="button" class="play-prop" data-tool="${key}" aria-pressed="false">${playIcon(key)}<span>${label}</span></button>`).join('');
 const toyUndo=new Map();
 let selectedTool='',selectedPiece=-1,pointerPlay=null,toyRequest=null,savedToySelection=-1;
-function resetPlaysetInput(){cancelPlayDrag();selectedTool='';selectedPiece=-1;toyRequest=null;savedToySelection=-1}
+function resetPlaysetInput(){cancelPlayDrag();clearTimeout(careTimer);petCount=0;selectedTool='';selectedPiece=-1;toyRequest=null;savedToySelection=-1}
 function pieces(state){return state.pieces??=[...(state.bow?[{key:'bow',x:62,y:31}]:[]),...(state.star?[{key:'star',x:44,y:52}]:[])];}
 const toyTypes={horse:'Rocking horse',train:'Toy train',bear:'Teddy bear'};
+const paintedToys=new Map();
+function paintedToy(type,color){
+ const key=type+':'+color;
+ if(!paintedToys.has(key)){
+  const paint=(async()=>{
+   const model=new Image();model.src=art[type];await model.decode();
+   const canvas=document.createElement('canvas');
+   canvas.width=model.naturalWidth;canvas.height=model.naturalHeight;
+   const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.drawImage(model,0,0);
+   const pixels=ctx.getImageData(0,0,canvas.width,canvas.height);
+   const rgb=playsetColors[color][1].slice(1).match(/../g).map(channel=>parseInt(channel,16));
+   const warm=type==='bear',train=type==='train';
+   const limit=value=>Math.max(0,Math.min(1,value));
+   for(let offset=0;offset<pixels.data.length;offset+=4){
+    const [r,g,b,a]=pixels.data.subarray(offset,offset+4);
+    if(!a)continue;
+    // Paint the horse's mint coat, the train's red panels, and Teddy's tan fur.
+    // Leave the original trim, stockings, hardware, ribbon and facial features in place.
+    const coverage=warm?limit((r-g-8)/13)*limit((g-b-9)/22)*limit((g-85)/50):
+     train?limit((r-g-33)/44)*limit((r-b-35)/44)*limit((108-g)/35):
+     limit((g-r-8)/18)*limit((g-b-4)/11);
+    if(!coverage)continue;
+    const base=warm?173:train?133:165;
+    const shade=(Math.max(r,g,b)*.72+Math.min(r,g,b)*.28-base)*.72;
+    rgb.forEach((channel,i)=>{
+     const painted=Math.max(0,Math.min(255,channel+shade));
+     pixels.data[offset+i]=pixels.data[offset+i]*(1-coverage)+painted*coverage;
+    });
+   }
+   ctx.putImageData(pixels,0,0);
+   return canvas.toDataURL('image/png');
+  })().catch(()=>art[type]);
+  paintedToys.set(key,paint);
+ }
+ return paintedToys.get(key);
+}
+function paintToyModels(){
+ for(const model of app.querySelectorAll('[data-painted-toy]')){
+  const color=Number(model.dataset.color),type=model.dataset.paintedToy;
+  void paintedToy(type,color).then(src=>{
+   if(model.isConnected&&Number(model.dataset.color)===color)model.firstElementChild.src=src;
+  });
+ }
+}
 function toyArt(toy,interactive=false){
  const spots=pieces(toy).map(({key,x,y},i)=>{
   const style=`style="--x:${x}%;--y:${y}%"`;
   return interactive?`<button type="button" class="placed-deco" data-piece="${i}" aria-label="Move or select ${ornaments[key]}" aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown" aria-pressed="false" ${style}>${playIcon(key)}</button>`:`<span class="placed-deco" ${style}>${playIcon(key)}</span>`;
  }).join('');
- return `<div class="toy-model play-target" style="--toy-hue:${playsetColors[toy.color]?.[2]||0}deg">${img(toy.type||'horse',toyTypes[toy.type||'horse'])}${interactive?'<button type="button" class="surface-hit" data-surface aria-label="Place on rocking horse"></button>':''}${spots}</div>`;
+ return `<div class="toy-model play-target" data-painted-toy="${toy.type||'horse'}" data-color="${playsetColors[toy.color]?toy.color:0}">${img(toy.type||'horse',toyTypes[toy.type||'horse'])}${interactive?'<button type="button" class="surface-hit" data-surface aria-label="Decorate this toy"></button>':''}${spots}</div>`;
 }
 function workshop(state){
  const shelf=state.toys||[];
  return `<div class="toy-types" role="group" aria-label="Toy to build">${Object.entries(toyTypes).map(([id,label])=>`<button class="play-prop" data-toy="type-${id}" aria-pressed="${(state.type||'horse')===id}">${img(id)}<span>${label}</span></button>`).join('')}</div><p class="play-hint">${roomInstructions.workshop}</p><div class="play-scene workshop-room hands-on">
- <div class="paint-row" aria-label="Toy colors">${playsetColors.map(([name,color],i)=>`<button type="button" class="paint-pot" style="--paint:${color}" data-toy="color-${i}" aria-label="${name}" aria-pressed="${state.color===i}"></button>`).join('')}</div>
+ <div class="paint-row" aria-label="Toy colors">${playsetColors.map(([name,color],i)=>`<button type="button" class="paint-pot" style="--paint:${color}" data-toy="color-${i}" aria-label="${name}" aria-pressed="${state.color===i}"><span aria-hidden="true">✓</span></button>`).join('')}</div>
  ${toyArt(state,true)}<button class="primary toy-play-near" type="button" data-play-toy>${{train:"Run the train",horse:"Rock the horse",bear:"Play with teddy"}[state.type||"horse"]}</button><span class="toy-play-cue" aria-hidden="true"></span><div class="prop-shelf" aria-label="Toy decorations">${toolShelf(ornaments)}</div></div>
  <div class="play-actions">${[['undo','↶ Undo'],['remove','Remove selected'],['reset','Start over'],['save','Save toy']].map(([action,label])=>`<button class="${action==='save'?'primary':'quiet'}" type="button" data-toy="${action}" ${action==='undo'&&!toyUndo.get(child.value)?.length||action==='remove'?'disabled':''}>${label}</button>`).join('')}</div>
  ${savedToyShelf(shelf,state.collectionOpen)}`;
@@ -43,11 +87,31 @@ function stableFriend(){
  return day%2?{name:'Juniper',hint:'Juniper loves a gentle brush.',pet:'Juniper closes their eyes and leans into your hand.'}
  :{name:'Pip',hint:'Pip is curious about every little sound.',pet:'Pip pricks up their ears and bobs their head.'};
 }
+const careAreas=[
+ ['pet','Love','heart'],['feed','Energy','carrot'],['water','Hydration','water'],
+ ['brush','Grooming','brush'],['happy','Happiness','bell']
+];
+function careCount(state){return careAreas.filter(([key])=>state[key]).length}
+function readinessMarkup(state){
+ const count=careCount(state);
+ return `<div class="reindeer-care"><div class="reindeer-care-title"><strong>${count===5?'Ready to Fly!':'Christmas Readiness'}</strong><span>${count} / 5</span></div>
+ <progress value="${count}" max="5" aria-label="Christmas Readiness"></progress>
+ <ul aria-label="Reindeer care">${careAreas.map(([key,label,icon])=>`<li class="${state[key]?'care-done':''}" aria-label="${label}, ${state[key]?'complete':'to do'}">${playIcon(icon)}<span>${label}</span><span class="care-check" aria-hidden="true">${state[key]?'✓':'○'}</span></li>`).join('')}</ul></div>`;
+}
 function stables(state){
- return `<p class="play-hint">${roomInstructions.stables}</p><div class="play-scene stables-room hands-on">
- <p class="stable-name"><strong>${stableFriend().name}</strong><small>${stableFriend().hint}</small></p><div class="deer-stage play-target">${img('deer','Reindeer')}<button type="button" class="surface-hit" data-surface aria-label="Pet or care for the reindeer"></button>${state.accessory?`<span class="deer-accessory">${playIcon(state.accessory)}</span>`:''}<span class="deer-reaction" aria-hidden="true"></span></div>
- <div class="prop-shelf stable-shelf" aria-label="Reindeer supplies">${toolShelf(stableTools)}</div>
- <p class="care-progress">${[state.feed?'✓ Fed':'',state.brush?'✓ Brushed':'',state.water?'✓ Had water':''].filter(Boolean).join(' · ')}</p></div>`;
+ return `<p class="play-hint stable-prompt"><strong>${stableFriend().name}</strong> · ${roomInstructions.stables}</p>
+ <div class="play-scene stables-room hands-on">
+  <div class="deer-stage play-target">
+   <div class="deer-actor">${img('deer','Reindeer')}
+    <span class="deer-ear" aria-hidden="true"></span><span class="deer-tail" aria-hidden="true"></span><span class="deer-cheek" aria-hidden="true"></span><span class="deer-eye" aria-hidden="true"></span>
+    <span class="deer-accessory" aria-hidden="true">${state.accessory?playIcon(state.accessory):''}</span>
+   </div>
+   <button type="button" class="surface-hit" data-surface aria-label="Pet or care for ${stableFriend().name}"></button>
+   <span class="deer-reaction" aria-hidden="true"></span>
+  </div>
+  <div class="prop-shelf stable-shelf" aria-label="Reindeer supplies">${toolShelf(stableTools)}</div>
+ </div>
+ <div class="stable-caption"><p class="stable-feedback" role="status"></p><div class="care-progress">${readinessMarkup(state)}</div></div>`;
 }
 function snapshotToy(state){return {type:state.type||'horse',color:state.color,pieces:pieces(state).map(piece=>({...piece}))}}
 function checkpoint(state){
@@ -64,20 +128,34 @@ function finishToy(text,focus=''){
  savePreferences();render();syncPlaySelection();if(focus)app.querySelector(focus)?.focus({preventScroll:true});
  if(text){message(text);chime()}
 }
+let careTimer,petCount=0;
 function careFor(key){
- const state=playState();
- const feedback={brush:'The reindeer’s coat is brushed!',carrot:'Crunch! The reindeer ate the carrot.',water:'The reindeer had a drink.',bow:'A festive bow!',bell:'A jingly new bell!',pet:stableFriend().pet};
+ const state=playState(),name=stableFriend().name,previous=careCount(state);
+ const action=key==='pet'&&++petCount%3===0?'play':key;
+ const feedback={
+  brush:`${name} relaxes as you brush their coat.`,carrot:`Crunch, crunch! ${name} loves the carrot.`,
+  water:`Sip, sip. ${name} had a drink.`,bow:`A festive bow for ${name}!`,
+  bell:`Jingle, jingle! ${name} bounces with the bell.`,pet:stableFriend().pet,play:`${name} hops up to play!`
+ };
  if(key==='brush')state.brush=true;
  if(key==='carrot')state.feed=true;
  if(key==='water')state.water=true;
  if(key==='bow'||key==='bell')state.accessory=key;
- state.pet=key==='pet'||state.pet;
- const active=app.querySelector(':focus')?.closest('[data-surface]')?'[data-surface]':'';
- finishToy(feedback[key],active);
- const stage=app.querySelector('.deer-stage');
- stage.dataset.reaction=key;
- const reaction=stage.querySelector('.deer-reaction');
- reaction.innerHTML=key==='carrot'?playIcon('carrot'):key==='water'?'<span>💧</span>':key==='brush'?'<span>✧ ✦</span>':key==='bell'?'<span>♪ ♫</span>':'<span>♡ ✦</span>';
+ if(key==='pet')state.pet=true;
+ if(action==='play'||key==='bell')state.happy=true;
+ const count=careCount(state),ready=previous<5&&count===5;
+ if(count!==previous)saveReindeerCare();
+ if(key==='bow'||key==='bell')savePreferences();
+ syncPlaySelection();chime();
+ const stage=app.querySelector('.deer-stage'),reaction=stage.querySelector('.deer-reaction');
+ stage.removeAttribute('data-reaction');void stage.offsetWidth;stage.dataset.reaction=action;
+ stage.classList.toggle('ready-to-fly',ready);
+ stage.querySelector('.deer-accessory').innerHTML=state.accessory?playIcon(state.accessory):'';
+ reaction.innerHTML=ready?'<span>✧ ★ ✧</span>':key==='carrot'?playIcon('carrot'):key==='water'?'<span>💧</span>':key==='brush'?'<span>✧ ✦</span>':key==='bell'?'<span>♪ ♫</span>':'<span>♡ ✦</span>';
+ app.querySelector('.stable-feedback').textContent=feedback[action]+(ready?' Ready to Fly!':'');
+ if(count!==previous)app.querySelector('.care-progress').innerHTML=readinessMarkup(state);
+ clearTimeout(careTimer);
+ careTimer=setTimeout(()=>{stage.removeAttribute('data-reaction');stage.classList.remove('ready-to-fly');reaction.replaceChildren()},1500);
 }
 function placeOnSurface(key,piece,x=.54,y=.46){
  if(route==='stables'){careFor(key||'pet');return}
@@ -97,6 +175,15 @@ function placeOnSurface(key,piece,x=.54,y=.46){
 function pressToy(action){
  const state=playState(),[verb,n]=action.split('-'),index=Number(n);
  const collection=state.toys??=[];
+ if(verb==='color'){
+  if(!playsetColors[index]||state.color===index)return;
+  checkpoint(state);state.color=index;savePreferences();
+  app.querySelectorAll('.paint-pot').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.toy===action)));
+  app.querySelector('.workshop-room .toy-model').dataset.color=index;
+  app.querySelector('[data-toy=undo]').disabled=false;
+  paintToyModels();message(playsetColors[index][0]+' selected.');
+  return;
+ }
  if(verb==='select'){
   if(!collection[index])return;
   savedToySelection=savedToySelection===index?-1:index;
@@ -114,7 +201,6 @@ function pressToy(action){
  else {
   if(verb==='remove'&&selectedPiece<0)return;
   checkpoint(state);
-  if(verb==='color')state.color=index;
   if(verb==='type'&&Object.hasOwn(toyTypes,n)){state.type=n;state.pieces=[];state.color=0}
   if(verb==='remove')pieces(state).splice(selectedPiece,1);
   if(verb==='reset')Object.assign(state,{color:0,pieces:[]});
@@ -126,7 +212,7 @@ function pressToy(action){
 }
 function renderToyReview(){
  if(!toyRequest){app.innerHTML=screen('Send a toy',btn('Back to workshop','workshop'));return}
- app.innerHTML=screen('Send a toy',`${toyArt(toyRequest)}<p>A grown-up can look at your toy before it goes to Santa.</p><div class="actions">${btn('Back to workshop','workshop')}<button class="primary" data-request-toy type="button">Ask a grown-up</button></div>`);
+ app.innerHTML=screen('Send a toy',`${toyArt(toyRequest)}<p>A grown-up can look at your toy before it goes to Santa.</p><div class="actions">${btn('Back to workshop','workshop')}<button class="primary" data-request-toy type="button">Ask a grown-up</button></div>`);paintToyModels();
 }
 async function requestToy(button){
  if(saving||!toyRequest)return;
@@ -135,10 +221,9 @@ async function requestToy(button){
   const toy=toyRequest,canvas=document.createElement('canvas');canvas.width=360;canvas.height=360;
   const ctx=canvas.getContext('2d');ctx.fillStyle='#edf9ff';ctx.fillRect(0,0,360,360);
   const draw=async markup=>{const node=new Image();node.src=markup.match(/src="([^"]+)"/)[1];await node.decode();return node};
-  const model=await draw(img(toy.type||'horse')),scale=Math.min(360/model.width,360/model.height);
-  ctx.filter=`hue-rotate(${playsetColors[toy.color][2]}deg)`;
+  const model=new Image();model.src=await paintedToy(toy.type||'horse',playsetColors[toy.color]?toy.color:0);await model.decode();
+  const scale=Math.min(360/model.width,360/model.height);
   ctx.drawImage(model,(360-model.width*scale)/2,(360-model.height*scale)/2,model.width*scale,model.height*scale);
-  ctx.filter='none';
   for(const {key,x,y} of toy.pieces){const piece=await draw(playIcon(key));ctx.drawImage(piece,x*3.6-25,y*3.6-25,50,50)}
   await kidApi('message',{child:child.value,format:'drawing',media:canvas.toDataURL('image/jpeg',.86),toyRequest:true});
   toyDelivery='Toy creation awaiting approval';chime();app.innerHTML=screen('Your grown-up can take a look',`${img('sealed')}<p>Your toy is waiting for approval in Santa Mail.</p>${btn('Back to workshop','workshop','primary')}${btn('Visit the Post Office','post')}`);

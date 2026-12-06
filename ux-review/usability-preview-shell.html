@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Santa HQ · Usability Preview</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#edf5ef;color:#20493b;font:15px/1.4 system-ui;display:flex;flex-direction:column;height:100dvh}
+header{padding:8px 12px;background:#fff8f6;border-bottom:1px solid #ccdcd1}nav,aside{display:flex;gap:5px;flex-wrap:wrap}
+p{margin:0 0 5px;font-size:.82rem}aside{margin-top:5px}aside[hidden],iframe[hidden]{display:none}
+button{background:white;color:#20493b;border:1px solid #a4bfb0;border-radius:9px;min-height:44px;padding:5px 8px;font:700 .82rem system-ui}
+button[aria-pressed=true]{background:#f7dfe7;color:#812348}iframe{border:0;width:100%;min-height:0;flex:1}
+</style></head><body>
+<header><p>Santa HQ preview · Fictional family and hunts</p><nav aria-label="Preview rooms">
+<button data-room="workshop" aria-pressed="true">Toy Workshop</button><button data-room="stables" aria-pressed="false">Reindeer Stables</button><button data-room="tracker" aria-pressed="false">Santa Tracker</button><button data-room="hunt" aria-pressed="false">Lights &amp; Hunts</button>
+</nav><aside hidden><button id="incoming">Simulate incoming activity</button><button id="offline" aria-pressed="false">Simulate offline</button></aside></header>
+<iframe id="kids-review" title="Santa HQ Kids View" sandbox="allow-scripts allow-same-origin allow-modals"></iframe>
+<iframe id="hunt-review" title="Santa HQ fictional hunt" sandbox="allow-scripts allow-same-origin allow-forms allow-modals" hidden></iframe>
+<script>
+(async()=>{
+ const bytes=Uint8Array.from(atob('PACKED_PREVIEW'),c=>c.charCodeAt(0));
+ const {assets,proposed,kids}=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).json();
+ const inline=html=>html.replace(/@@([a-z0-9_./-]+)@@/gi,(token,path)=>assets[path]||token);
+ const children=document.querySelector('#kids-review'),hunt=document.querySelector('#hunt-review');
+ const room='f'.repeat(32);
+ const review={variant:'proposed',room,hunts:{[room]:'Snowdrop Christmas Lights'},assets,session:{},createdAt:Date.now(),readAsset:fetch.bind(window)};
+ review.open=page=>{
+  if(page==='library'){hunt.srcdoc='<p>Fictional Snowdrop Christmas Lights</p><button onclick="window.frameElement.santaReview.open()">Continue Hunt</button>';return}
+  hunt.srcdoc=inline(proposed.replaceAll('parent.santaReview','window.frameElement.santaReview'));
+ };
+ hunt.santaReview=review;
+ children.reviewRoom='workshop';
+ children.srcdoc=inline(kids);
+ document.querySelector('nav').onclick=event=>{
+  const button=event.target.closest('[data-room]');if(!button)return;
+  const view=button.dataset.room,playing=view==='hunt';
+  document.querySelectorAll('[data-room]').forEach(node=>node.setAttribute('aria-pressed',String(node===button)));
+  children.hidden=playing;hunt.hidden=!playing;document.querySelector('aside').hidden=!playing;
+  if(playing){if(!hunt.srcdoc)review.open();}
+  else{children.reviewRoom=view;children.contentWindow.go?.(view);}
+ };
+ document.querySelector('#incoming').onclick=()=>review.advance?.();
+ document.querySelector('#offline').onclick=event=>{
+  review.offline=!review.offline;
+  event.target.setAttribute('aria-pressed',String(review.offline));
+  hunt.contentWindow.dispatchEvent(new Event(review.offline?'offline':'online'));
+ };
+})().catch(error=>{document.querySelector('header p').textContent=error.message});
+</script></body></html>

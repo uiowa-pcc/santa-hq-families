@@ -3,6 +3,7 @@ const COOKIE='__Host-santa_kid';
 const TTL=12*3600;
 const decorationKeys=new Set(['bow','star','heart','flake','peppermint','bell']);
 const toyType=value=>['train','bear'].includes(value)?value:'horse';
+const careFlags=['pet','feed','water','brush','happy'];
 const toyColor=value=>[0,1,2].includes(value)?value:0;
 function decorations(value){
  return (Array.isArray(value)?value:[]).slice(0,40).filter(p=>p&&decorationKeys.has(p.key)&&Number.isFinite(p.x)&&Number.isFinite(p.y)).map(({key,x,y})=>({key,x:Math.max(14,Math.min(86,x)),y:Math.max(14,Math.min(84,y))}));
@@ -68,12 +69,21 @@ export async function handleKids(request,env,url,helpers){
  if(path==='/api/kids/preferences'&&method==='POST'){
   const body=await bodyJSON(request);
   if(!hasChild(body.child))return error('Choose a traveler.',400);
+  // Progress only advances, including when a second device or older client saves.
+  const previousCare=careFlags.map(key=>`'$.${key}', json(CASE WHEN json_extract(kid_preferences.data,'$.${key}') OR json_extract(excluded.data,'$.${key}') THEN 'true' ELSE 'false' END)`).join(',');
+  if(body.careOnly===true){
+   if(body.scope!==(await digest('kid-activity|'+household)).slice(0,32))return error('Open Kids View again to save care.',403);
+   const care=Object.fromEntries(careFlags.map(key=>[key,body[key]===true]));
+   await db.prepare(`INSERT INTO kid_preferences(household_id,child_id,data) VALUES(?,?,?)
+    ON CONFLICT(household_id,child_id) DO UPDATE SET data=json_set(kid_preferences.data,${previousCare})`).bind(household,body.child,JSON.stringify(care)).run();
+   return json({ok:true});
+  }
   const data={type:toyType(body.type),color:toyColor(body.color),bow:body.bow===true,star:body.star===true,feed:body.feed===true,brush:body.brush===true,sound:body.sound===true,story:[0,1,2].includes(body.story)?body.story:-1};
   if(Array.isArray(body.pieces))data.pieces=decorations(body.pieces);
   data.toys=(Array.isArray(body.toys)?body.toys:[]).slice(0,20).filter(t=>t&&typeof t==='object').map(t=>({type:toyType(t.type),color:toyColor(t.color),pieces:decorations(t.pieces)}));
-  data.sleigh=body.sleigh===true;data.water=body.water===true;data.pet=body.pet===true;
+  data.sleigh=body.sleigh===true;data.water=body.water===true;data.pet=body.pet===true;data.happy=body.happy===true;
   data.accessory=['bow','bell'].includes(body.accessory)?body.accessory:'';
-  await db.prepare('INSERT INTO kid_preferences(household_id,child_id,data) VALUES(?,?,?) ON CONFLICT(household_id,child_id) DO UPDATE SET data=excluded.data').bind(household,body.child,JSON.stringify(data)).run();
+  await db.prepare(`INSERT INTO kid_preferences(household_id,child_id,data) VALUES(?,?,?) ON CONFLICT(household_id,child_id) DO UPDATE SET data=json_set(excluded.data,${previousCare})`).bind(household,body.child,JSON.stringify(data)).run();
   return json({ok:true});
  }
  if(path==='/api/kids/open-letter'&&method==='POST'){

@@ -7,8 +7,8 @@
 import { access, copyFile, mkdir, writeFile, readdir } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
-if (process.env.WORKERS_CI_BRANCH === 'lights-hunt-play-preview') {
-  throw new Error('Lights & Hunts review branch is intentionally excluded from Worker deployment.');
+if (['lights-hunt-play-preview', 'santa-hq-usability-fixes'].includes(process.env.WORKERS_CI_BRANCH)) {
+  throw new Error('Review branches are intentionally excluded from Worker deployment.');
 }
 
 const websiteFiles = [

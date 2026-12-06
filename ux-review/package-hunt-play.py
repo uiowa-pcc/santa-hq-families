@@ -55,10 +55,44 @@ def make_page(current):
             script=script.replace('function sendHuntPhoto(url,form,report){', 'function sendHuntPhoto(url,form,report){ return fetch(url,{method:"POST",body:form,headers:photoAuth()}).then(res=>res.json());')
         return '<script'+m[1]+'>'+script.replace('</script','<\\/script')+'</script>'
     html = re.sub(r'<script([^>]*)\bsrc="\./([^"?]+)(?:\?[^"]*)?"[^>]*>\s*</script>',inline,html)
-    html = re.sub(r'\b(src|srcset)="\./([^"?]+)"',lambda m:m[1]+'="'+('@@'+m[2]+'@@' if m[2] in assets else './'+m[2])+'"',html)
+    html = re.sub(r'\b(src|srcset|href)="\./([^"?]+)"',lambda m:m[1]+'="'+('@@'+m[2]+'@@' if m[2] in assets else './'+m[2])+'"',html)
     return html.replace('<head>','<head>'+security+fonts+'<script>'+fixture+'</script>',1)
 
-data = json.dumps({'assets':assets,'proposed':make_page(False),'current':make_page(True)},ensure_ascii=False)
+def kids_page():
+    html = content('kids.html')
+    html = re.sub(r'<link\b[^>]*rel="manifest"[^>]*>', '', html)
+    html = re.sub(r'(<link\b[^>]*href=")\./([^"?]+\.css)(?:\?[^"]*)?(")',
+                  lambda match: match[1]+'@@'+match[2]+'@@'+match[3], html)
+    def inline(match):
+        script = content(match[2])
+        script = re.sub(r'\./((?:kid-art|thumbnail-art|peppermint-art|village-art)/[a-z0-9_.-]+)',
+                        lambda asset:'@@'+asset[1]+'@@' if asset[1] in assets else asset[0], script)
+        if match[2] == 'kid-village.js':
+            script = script.replace("if(travelers.length)go('village');", "if(travelers.length)go(window.frameElement.reviewRoom);")
+        return '<script'+match[1]+'>'+script.replace('</script','<\\/script')+'</script>'
+    html = re.sub(r'<script([^>]*)\bsrc="\./([^"?]+)(?:\?[^"]*)?"[^>]*>\s*</script>',inline,html)
+    html = re.sub(r'(src|srcset|href)="\./([^"?]+)"',lambda match:match[1]+'="@@'+match[2]+'@@"' if match[2] in assets else match[0],html)
+    kid_fixture = """<script>
+    const savedCare={};
+    window.fetch=async (path,options)=>{
+      const selected=new URL(String(path),'https://preview.invalid').searchParams.get('child')||'poppy';
+      if(String(path).includes('/preferences')){
+        const body=JSON.parse(options.body);
+        savedCare[body.child]={...savedCare[body.child],...body};
+      }
+      const payload=String(path).includes('/view')?{familyExit:false,children:[{id:'poppy',name:'Poppy',icon:'star'},{id:'jamie',name:'Jamie',icon:'heart'}],selected,letters:[],scope:'demo',preferences:savedCare[selected]||{}}:{ok:true};
+      return Response.json(payload);
+    };
+    </script>"""
+    return html.replace('<head>','<head>'+security+fonts+kid_fixture,1)
+
+focused = '--usability' in sys.argv
+pages = {'assets':assets,'proposed':make_page(False)}
+if focused:
+    pages['kids'] = kids_page()
+else:
+    pages['current'] = make_page(True)
+data = json.dumps(pages,ensure_ascii=False)
 encoded=base64.b64encode(gzip.compress(data.encode(),mtime=0)).decode()
-shell=Path('ux-review/hunt-play-preview-shell.html').read_text()
+shell=Path('ux-review/'+('usability-preview-shell.html' if focused else 'hunt-play-preview-shell.html')).read_text()
 Path(sys.argv[1]).write_text(shell.replace('PACKED_PREVIEW',encoded))

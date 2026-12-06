@@ -278,24 +278,60 @@ function renderHuntNav(){
  if(!state.hunt||state.hunt.mode!=='mega'){el.hidden=true;return}
  el.hidden=false;
  const label=(found,total)=>`${Math.min(new Set(found).size,total)}/${total} found`;
- if(!state.nights.length){el.hidden=true;el.replaceChildren();return}
+ if(!state.nights.length){el.hidden=true;patchHuntMarkup(el,'');return}
  const options=[{id:'',title:'Mega Hunt',sub:`${state.megaFound.size} found`},...state.nights.map(n=>({id:n.id,title:n.title,sub:label(state.nightFound[n.id]||[],n.clues.length)}))];
- el.innerHTML=`<details${el.querySelector('details')?.open?' open':''}><summary>Host’s themed challenges</summary><div class="hunt-hq-tabs">${options.map(n=>`<button type="button" data-night-id="${safe(n.id)}" aria-pressed="${!personalBoard()&&n.id===state.activeNightId}"><strong>${safe(n.title)}</strong><small>${safe(n.sub)}</small></button>`).join('')}</div><p class="hunt-hq-note">Matching finds count toward Mega once. Older bonus clues stay in their themed challenge.</p></details>`;
+ patchHuntMarkup(el,`<details${el.querySelector('details')?.open?' open':''}><summary>Host’s themed challenges</summary><div class="hunt-hq-tabs">${options.map(n=>`<button type="button" data-night-id="${safe(n.id)}" aria-pressed="${!personalBoard()&&n.id===state.activeNightId}"><strong>${safe(n.title)}</strong><small>${safe(n.sub)}</small></button>`).join('')}</div><p class="hunt-hq-note">Matching finds count toward Mega once. Older bonus clues stay in their themed challenge.</p></details>`);
 }
-function switchNight(id,updateURL=true){
+const renderedHuntMarkup=new WeakMap();
+function patchHuntMarkup(host,markup){
+ if(renderedHuntMarkup.get(host)===markup)return;
+ const fragment=document.createElement('template');
+ fragment.innerHTML=markup.trim().replace(/>\s+</g,'><');
+ function update(parent,next){
+  for(let i=0;i<next.childNodes.length;i++){
+   const incoming=next.childNodes[i],current=parent.childNodes[i];
+   if(!current){parent.append(incoming.cloneNode(true));continue}
+   if(current.nodeName!==incoming.nodeName){current.replaceWith(incoming.cloneNode(true));continue}
+   if(current.nodeType!==Node.ELEMENT_NODE){
+    if(current.nodeValue!==incoming.nodeValue)current.nodeValue=incoming.nodeValue;
+    continue;
+   }
+   for(const name of current.getAttributeNames()){
+    if(name!=='open'&&!incoming.hasAttribute(name))current.removeAttribute(name);
+   }
+   for(const {name,value} of incoming.attributes){
+    if(name!=='open'&&current.getAttribute(name)!==value)current.setAttribute(name,value);
+   }
+   update(current,incoming);
+  }
+  while(parent.childNodes.length>next.childNodes.length)parent.lastChild.remove();
+ }
+ update(host,fragment.content);
+ renderedHuntMarkup.set(host,markup);
+}
+
+function selectNight(id){
  if(id&&!state.nights.some(n=>n.id===id))return;
- if(captureDraft?.items.length&&id!==state.activeNightId){openCaptureSheet();$('photoUploadStatus').textContent='Save or discard this draft before switching hunts.';return}
  state.activeNightId=id;if(id)state.personalActive=false;
  const night=activeNight();
  if(night){
   state.picks=night.clues.map((c,i)=>Number.isInteger(c.megaIndex)?{...state.megaPicks[c.megaIndex],megaIndex:c.megaIndex,tier:'night'}:{...c,photo:null,icon:'✨',tier:'night',type:'lights'});
   state.found=new Set(state.nightFound[night.id]||[]);
  }else{state.picks=state.megaPicks;state.found=new Set(state.megaFound)}
+ }
+function switchNight(id,updateURL=true){
+ if(captureDraft?.items.length&&id!==state.activeNightId){openCaptureSheet();$('photoUploadStatus').textContent='Save or discard this draft before switching hunts.';return}
+ selectNight(id);
  if(updateURL&&room)history.replaceState(null,'',location.pathname+location.search+'#room='+room+(id?'&night='+id:''));
  renderBoard();renderLeaders();
 }
 function applyRoomData(data){
  if(!data||!state.hunt)return;
+ const boardKey=()=>JSON.stringify([state.hunt&&Object.fromEntries(Object.entries(state.hunt).filter(([key])=>key!=='serverNow')),state.nights,
+  state.playerId,state.teamProfile,state.access,state.personalAdventure,state.personalActive,state.awards,
+  [...state.found].sort(),[...state.directFound].sort(),[...state.megaFound].sort(),state.nightFound,state.completionYears]);
+ const scoresKey=()=>JSON.stringify([state.leaders,state.nightLeaders,state.hunt?.ended,state.activeNightId,state.playerId]);
+ const before=boardKey(),previousScores=scoresKey();
  state.hunt=data.hunt||state.hunt;syncHuntClock();state.awards=data.awards||[];state.leaders=data.leaders||[];state.nights=Array.isArray(data.nights)?data.nights:[];state.nightLeaders=data.nightLeaders||{};
  if(state.token&&!data.myProgress){const listed=state.leaders.some(entry=>entry.id===state.playerId);clearPlayer();errors(listed?'Resume your hunt using your team name and PIN.':'This entry is no longer in the competition.');}
  if(data.myProgress){
@@ -307,10 +343,11 @@ function applyRoomData(data){
    state.megaFound=new Set(data.myProgress.found||[]);
    state.directFound=new Set(data.myProgress.direct||[]);
    for(const [id,found] of Object.entries(data.myProgress.nights||{}))state.nightFound[id]=found;
-   store();
  }
  if(state.activeNightId&&!state.nights.some(n=>n.id===state.activeNightId))state.activeNightId='';
- switchNight(state.activeNightId,false);
+ selectNight(state.activeNightId);
+ if(before!==boardKey()){store();renderBoard()}
+ if(previousScores!==scoresKey())renderLeaders();
 }
 async function fetchRoom(){
  const response=await fetch('/api/hunts/'+room,{headers:state.token?{'Authorization':'Bearer '+state.token}:{},cache:'no-store'});
@@ -415,7 +452,7 @@ function renderDecemberGroups(){
  const matches=({c,i})=>(!decSearch||[c.name,c.category,groups.find(g=>g.key===decGroupFor(c))?.title].some(v=>String(v||'').toLowerCase().includes(decSearch)))&&(!state.decRarity||c.tier===state.decRarity)&&(!state.decRemaining||!state.found.has(i));
  const onIndex=albumPage==='index'&&!filtered;
  const chapterProgress=selected?selected.entries.filter(({i})=>state.found.has(i)).length+' / '+selected.entries.length+' found':'';
- board.innerHTML=`<div class="album-page-header">
+ patchHuntMarkup(board,`<div class="album-page-header">
   ${onIndex?`<div><p class="album-kicker">Collector’s album</p><h2 id="albumIndexTitle" tabindex="-1">Browse chapters</h2></div><button type="button" class="album-link" data-album-page="all">View all by category →</button>`:
   `<div class="album-chapter-heading"><button type="button" class="album-return" data-album-page="index">← All chapters</button><div class="album-chapter-title"><h2 id="albumPageTitle" tabindex="-1">${safe(selected?.title||(decSearch?'Search results':'All finds by category'))}</h2>${selected?'<span class="album-chapter-progress">'+chapterProgress+'</span>':''}</div></div>`}
  </div>
@@ -437,7 +474,7 @@ function renderDecemberGroups(){
    <div class="album-canvas">${group.entries.map(item=>card(item.c,item.i,!matches(item))).join('')}</div>
   </section>`;
  }).join('')}
- ${!onIndex&&!entries.some(x=>(!selected||decGroupFor(x.c)===selected.key)&&matches(x))?`<p class="album-empty">${filtered?'No lights match these filters.':'No lights in this collection.'}</p>`:''}`;
+ ${!onIndex&&!entries.some(x=>(!selected||decGroupFor(x.c)===selected.key)&&matches(x))?`<p class="album-empty">${filtered?'No lights match these filters.':'No lights in this collection.'}</p>`:''}`);
 }
 $('huntBoard').addEventListener('click',e=>{
  const b=e.target.closest('[data-album-page]');
@@ -626,10 +663,11 @@ function renderBoard(){
  const openSticker=board.querySelector('.sticker-details[open]');
  const openLabel=openSticker?.querySelector('summary')?.getAttribute('aria-label');
  const focusWasInside=openSticker?.contains(document.activeElement);
+ const focusedSticker=board.contains(document.activeElement)?document.activeElement.closest('[data-spot]')?.dataset.spot:null;
  updateCountdown();
  if(waiting()){
   document.body.classList.remove('hunt-bottom-nav');
-  setMegaView('play');$('boardTitle').textContent=state.hunt.title||'Mega Lights Hunt';$('boardSubtitle').textContent='The Christmas countdown is on!';$('joinPanel').hidden=!!state.playerId;$('gamePanel').hidden=true;$('nightNav').hidden=true;$('megaMenu').hidden=true;$('backToMega').hidden=true;$('huntBoard').innerHTML='';$('huntFinale').hidden=true;$('huntEndedNote').hidden=true;$('leaderPanel').hidden=true;$('startBtn').hidden=false;$('teamAccess').hidden=true;return;
+  setMegaView('play');$('boardTitle').textContent=state.hunt.title||'Mega Lights Hunt';$('boardSubtitle').textContent='The Christmas countdown is on!';$('joinPanel').hidden=!!state.playerId;$('gamePanel').hidden=true;$('nightNav').hidden=true;$('megaMenu').hidden=true;$('backToMega').hidden=true;patchHuntMarkup($('huntBoard'),'');$('huntFinale').hidden=true;$('huntEndedNote').hidden=true;$('leaderPanel').hidden=true;$('startBtn').hidden=false;$('teamAccess').hidden=true;return;
  }
  const personal=personalBoard(),indices=personalIndices(),count=indices.length,done=indices.filter(index=>state.found.has(index)).length;
  const december=!personal&&!activeNight()&&isDecemberMega(state.hunt?.seed),goal=december?100:count;
@@ -672,7 +710,7 @@ function renderBoard(){
  $('progressPct').textContent=percentage+'%';
  $('progressBar').style.width=percentage+'%';
  $('challengeSummary').textContent=`Challenge progress · ${done} of ${count} found`;
- $('challengeClues').innerHTML=indices.map(index=>{const clue=state.picks[index];return `<li><span>${safe(clue.name)}</span><strong>${state.found.has(index)?'Found':'Still to find'}</strong></li>`}).join('');
+ patchHuntMarkup($('challengeClues'),indices.map(index=>{const clue=state.picks[index];return `<li><span>${safe(clue.name)}</span><strong>${state.found.has(index)?'Found':'Still to find'}</strong></li>`}).join(''));
  renderHuntNav();updateMegaMenu();
  for(const image of board.querySelectorAll('[data-owned-photo]'))ownedPhotoObserver.observe(image);
  $('huntBoard').classList.toggle('challenge',count===16);
@@ -682,15 +720,15 @@ function renderBoard(){
  milestones.hidden=!december;
  if(december){const levels=[[25,'Junior Light Explorer'],[50,'Christmas Light Detective'],[75,'North Pole Scout'],[90,'Master Light Hunter'],[100,'Christmas Lights Legend']];const next=levels.find(x=>x[0]>done);milestones.innerHTML=`<summary>${next?`${next[0]-done} until ${next[1]}`:done===125?'Every clue discovered!':'Legend achieved!'}</summary><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:8px">${levels.map(([n,label])=>`<div style="padding:9px;border:1px solid ${done>=n?'#39744c':'#ddd3c2'};border-radius:12px;background:${done>=n?'#e7f1df':'#faf7ef'}"><strong>${done>=n?'✓ ':'✦ '}${n}</strong><div style="font-size:.75rem">${label}</div></div>`).join('')}</div>`;}
  $('huntBoard').classList.toggle('december-board',december);
- if(personal)$('huntBoard').innerHTML=`<div class="album-canvas">${indices.map(index=>card(state.picks[index],index)).join('')}</div>`;
+ if(personal)patchHuntMarkup(board,`<div class="album-canvas">${indices.map(index=>card(state.picks[index],index)).join('')}</div>`);
  else if(december)renderDecemberGroups();
  else if(!personal&&count===30){
-  $('huntBoard').innerHTML=MEGA_TIERS.map(([tier,title,description])=>{
+  patchHuntMarkup(board,MEGA_TIERS.map(([tier,title,description])=>{
    const entries=state.picks.map((c,i)=>({c,i})).filter(x=>x.c.tier===tier);
    const spotted=entries.filter(x=>state.found.has(x.i)).length;
    return `<section class="mega-group tier-${tier}" aria-label="${title}"><header class="mega-head"><div><span class="mega-tier">${title}</span><small>${description}</small></div><strong>${spotted}/${entries.length}</strong></header><div class="mega-grid">${entries.map(x=>card(x.c,x.i)).join('')}</div></section>`;
-  }).join('');
- }else $('huntBoard').innerHTML=`<div class="album-canvas">${state.picks.map((clue,index)=>card(clue,index)).join('')}</div>`;
+  }).join(''));
+ }else patchHuntMarkup(board,`<div class="album-canvas">${state.picks.map((clue,index)=>card(clue,index)).join('')}</div>`);
  // All 125 cards remain in the DOM for the matching printable, even when collapsed or filtered.
  let filters=$('decemberFilters');
  if(!filters){
@@ -723,14 +761,18 @@ function renderBoard(){
   const summary=[...board.querySelectorAll('.sticker-details summary')].find(el=>el.getAttribute('aria-label')===openLabel&&!el.closest('[hidden],.dec-filtered-out'));
   if(summary){
    summary.parentElement.open=true;
-   if(focusWasInside)summary.focus({preventScroll:true});
+   if(focusWasInside&&!openSticker.contains(document.activeElement))summary.focus({preventScroll:true});
   }
  }
- // Images are visual examples only; the tappable whole-card behavior stays intact.
- $('huntBoard').querySelectorAll('.custom-hunt-photo').forEach(img=>img.addEventListener('error',()=>{img.className='sticker-fallback';img.src=img.dataset.fallback},{once:true}));
+ if(focusedSticker!=null&&!board.contains(document.activeElement))
+  board.querySelector(`[data-spot="${focusedSticker}"]:not([hidden]) :is(summary,button)`)?.focus({preventScroll:true});
  $('winBanner').textContent=december?(done===125?'All 125 finds! You discovered every clue!':'Christmas Lights Legend! You reached 100 finds. Keep hunting for bonus discoveries.'):activeNight()?'All themed-night finds complete! Great spotting!':count===30?'All 30 clues found! You are a Mega Lights Hunt champion!':'Every clue found! Well done!';
  $('winBanner').hidden=done<goal;
 }
+$('huntBoard').addEventListener('error',event=>{
+ const image=event.target;
+ if(image.matches?.('.custom-hunt-photo')&&image.dataset.fallback){image.className='sticker-fallback';image.src=image.dataset.fallback}
+},true);
 function standingsName(player){
  const label=teamIcon(player.avatar)+safe(player.nickname);
  return state.token?`<button type="button" class="team-profile-link" data-team-roster="${safe(player.id)}">${label}</button>`:label;
@@ -763,19 +805,20 @@ function renderLeaders(){
  const megaStandings=$('megaNightStandings');
  if(megaStandings){
   megaStandings.hidden=!activeNight();
-  if(activeNight())$('megaNightList').innerHTML=(state.leaders||[]).slice(0,4).map((p,i)=>`<div><span>${i+1}. ${standingsName(p)}</span><strong>${p.score}/${isDecemberMega(state.hunt.seed)?125:30}</strong></div>`).join('')||'<small>Start spotting to see the overall competition.</small>';
+  if(activeNight())patchHuntMarkup($('megaNightList'),(state.leaders||[]).slice(0,4).map((p,i)=>`<div><span>${i+1}. ${standingsName(p)}</span><strong>${p.score}/${isDecemberMega(state.hunt.seed)?125:30}</strong></div>`).join('')||'<small>Start spotting to see the overall competition.</small>');
  }
  const leaders=activeNight()?(state.nightLeaders[state.activeNightId]||[]):state.leaders,maximum=state.picks.length;
- if(!leaders.length){$('leaderText').textContent=state.legacy?'This older hunt keeps scores on each device. Start a new hunt for a live leaderboard.':'Nobody has joined yet. Share this link and invite your teams!';$('leaderboard').innerHTML='';return;}
+ if(!leaders.length){$('leaderText').textContent=state.legacy?'This older hunt keeps scores on each device. Start a new hunt for a live leaderboard.':'Nobody has joined yet. Share this link and invite your teams!';patchHuntMarkup($('leaderboard'),'');return;}
  const goal=!activeNight()&&isDecemberMega(state.hunt?.seed)?100:maximum;
  if(state.hunt?.ended)$('liveStatus').textContent='Final scores';
  const high=leaders[0].score,winners=leaders.filter(p=>p.score===high),leaderNames=winners.map(p=>p.nickname);
  $('leaderText').textContent=state.hunt?.ended?`Final standings · ${leaderNames.join(' & ')} · ${high} finds`:high>=goal&&goal===100?`🏆 ${leaderNames.join(' & ')} reached Legend status · ${high} finds!`:high>=goal?`🏆 ${leaderNames.join(' & ')} finished!`:winners.length===1?`🏆 ${leaderNames[0]} is leading with ${high} finds!`:`🏆 It's a tie at ${high} finds: ${leaderNames.join(' & ')}`;
- $('leaderboard').innerHTML=`<ol class="album-score-list">${leaders.map((p,i)=>`<li class="album-score ${p.id===state.playerId?'is-you':''}"><span class="album-place">${i+1}</span><div><strong>${standingsName(p)}${p.id===state.playerId?' (you)':''}</strong><progress max="${maximum}" value="${Math.min(p.score,maximum)}" aria-label="${p.score} of ${maximum} finds"></progress></div><span class="album-score-value">${p.score}<small>finds</small></span></li>`).join('')}</ol>`;
+ patchHuntMarkup($('leaderboard'),`<ol class="album-score-list">${leaders.map((p,i)=>`<li class="album-score ${p.id===state.playerId?'is-you':''}"><span class="album-place">${i+1}</span><div><strong>${standingsName(p)}${p.id===state.playerId?' (you)':''}</strong><progress max="${maximum}" value="${Math.min(p.score,maximum)}" aria-label="${p.score} of ${maximum} finds"></progress></div><span class="album-score-value">${p.score}<small>finds</small></span></li>`).join('')}</ol>`);
 }
 async function api(path,body){const response=await fetch(path,{method:body?'POST':'GET',credentials:'same-origin',headers:body?{'Content-Type':'application/json'}:{},...(body?{body:JSON.stringify(body)}:{})});let data={};try{data=await response.json()}catch{}if(!response.ok)throw Object.assign(Error(data.error||'Could not connect to the hunt'),{status:response.status});return data}
 function clearPlayer(){
  $('photoViewer').hidden=true;$('photoViewerImg').removeAttribute('src');
+ latestRoom=null;galleryDirty=false;
  clearQuickStatus();quickAlbumOpen=false;quickMode='suggestions';$('quickSearch').value='';
  if(captureDraft){hideCapture();captureDraft=null;}
  restoredCaptureScope='';
@@ -793,15 +836,58 @@ async function syncAdventure(setAdventure){
  if(waiting()||!room||!state.token||!state.access?.pinSet)return;
  state.adventureSaving=(state.adventureSaving||0)+1;try{await api('/api/hunts/'+room+'/adventure',{playerToken:state.token,setAdventure,adventure:state.personalAdventure,completions:state.completionYears})}catch(e){errors('Adventure settings could not sync: '+e.message)}finally{state.adventureSaving--}
 }
+let progressRevision=0, interactionTimer, latestRoom=null, galleryDirty=false;
+const heldPointers=new Set();
+function flushHuntSync(){
+ if(heldPointers.size||captureSheet.open||state.photoBusy)return;
+ if(latestRoom){
+  const {result,token,revision}=latestRoom;
+  latestRoom=null;
+  if(token===state.token&&revision===progressRevision&&!state.saving&&!state.pendingOps?.length)applyRoomData(result);
+ }
+ if(galleryDirty){
+  const ownedChanged=galleryDirty==='owned';
+  galleryDirty=false;
+  if(ownedChanged)renderBoard();
+  window.huntMoments?.photosChanged();
+ }
+ window.huntMoments?.refresh();
+}
+function scheduleHuntSync(){clearTimeout(interactionTimer);interactionTimer=setTimeout(()=>{interactionTimer=null;flushHuntSync()},140)}
+document.addEventListener('pointerdown',event=>{
+ if(event.target.closest('#huntBoard,#quickHunt,#photoFeedPanel,#leaderPanel'))heldPointers.add(event.pointerId);
+},true);
+for(const type of ['pointerup','pointercancel'])document.addEventListener(type,event=>{
+ if(heldPointers.delete(event.pointerId))scheduleHuntSync();
+},true);
+window.addEventListener('blur',()=>{heldPointers.clear();scheduleHuntSync()});
 function queueProgress(add,remove,nightId=state.activeNightId||''){
  if(waiting()||!room||!state.token)return;
+ progressRevision++;
  (state.pendingOps??=[]).push({nightId,add,remove});store();
+}
+function setHuntConnection(online){
+ state.offline=!online;
+ const live=online?(state.hunt?.ended?'Final scores':'● Live'):'Offline';
+ if($('liveStatus').textContent!==live)$('liveStatus').textContent=live;
+ const note=document.querySelector('.hunt-sync-note');
+ const status=online?'':'Offline · finds will sync when connected';
+ if(note.textContent!==status)note.textContent=status;
 }
 async function refresh(){
  if(!room||document.hidden||state.saving||state.refreshing||state.photoBusy)return;
  if(state.pendingOps?.length){await sendProgress();return;}
- state.refreshing=true;const token=state.token;
- try{const result=await fetchRoom();if(token!==state.token||state.saving||state.pendingOps?.length)return;applyRoomData(result);$('liveStatus').textContent=state.hunt?.ended?'Final scores':'● Live';state.offline=false;if(state.error==='Scores could not update. Check your connection.')errors('');if(state.photoMode&&state.playerId&&!window.huntMoments?.active())await loadGallery();window.huntMoments?.refresh()}catch(e){state.offline=true;$('liveStatus').textContent='Offline';errors('Scores could not update. Check your connection.')}finally{state.refreshing=false}
+ state.refreshing=true;const token=state.token,revision=progressRevision;
+ try{
+  const result=await fetchRoom();
+  if(token!==state.token||revision!==progressRevision||state.saving||state.pendingOps?.length)return;
+  latestRoom={result,token,revision};
+  if(!heldPointers.size&&!interactionTimer)flushHuntSync();
+  setHuntConnection(true);
+  if(state.photoMode&&state.playerId&&!window.huntMoments?.active())await loadGallery();
+ }catch{
+  setHuntConnection(false);
+ }finally{state.refreshing=false}
 }
 async function sendProgress(){
  if(!room||!state.token||state.saving||!state.pendingOps?.length)return;
@@ -813,7 +899,10 @@ async function sendProgress(){
   if(e.status===401){
    try{const current=await fetchRoom();if(!current.myProgress){applyRoomData(current);return;}}catch{}
   }
-  ok=false;errors(e.message+' Your pending finds will retry when connected.');if(state.hunt?.archived||/has ended|archived|unavailable/.test(e.message)){state.pendingOps=[];store();ok=true}}
+  ok=false;
+  if(!e.status||e.status>=500)setHuntConnection(false);
+  else errors(e.message+' Your pending finds will retry when connected.');
+  if(state.hunt?.archived||/has ended|archived|unavailable/.test(e.message)){state.pendingOps=[];store();ok=true}}
  finally{state.saving=false}
  if(ok)await refresh();
 }
@@ -872,7 +961,9 @@ function loadGallery(){
    const data=await response.json();if(!response.ok)throw Error(data.error||'Photo feed unavailable');
    if(token!==state.token)return;
    const photos=Array.isArray(data.photos)?data.photos:[];
-   const signature=photos.map(p=>p.id+':'+p.shared+':'+photoTeamName(p)).join('|');
+   const signature=JSON.stringify(photos);
+   const owned=items=>JSON.stringify(items.filter(photo=>photo.playerId===state.playerId));
+   const ownedChanged=owned(state.photos)!==owned(photos);
    state.photos=photos;
    if(signature===state.photoSignature)return;
    const retained=new Set(photos.map(photo=>photo.captureId||photo.id));
@@ -880,7 +971,8 @@ function loadGallery(){
    const shared=new Set(photos.filter(photo=>photo.shared).map(photo=>photo.id));
    for(const image of $('clueAlbumPhotos').querySelectorAll('[data-album-photo]'))if(!shared.has(image.dataset.albumPhoto))image.closest('figure').remove();
    state.photoSignature=signature;
-   renderBoard();window.huntMoments?.photosChanged();
+   galleryDirty=ownedChanged?'owned':galleryDirty||'shared';
+   if(!heldPointers.size&&!interactionTimer)flushHuntSync();
   }catch(e){if(token===state.token)errors(e.message)}
  })().finally(()=>{if(galleryRequest?.promise===promise)galleryRequest=null});
  galleryRequest={token,promise};
@@ -952,6 +1044,7 @@ async function restoreCapture(){
  }catch{}
 }
 function hideCapture(){
+ scheduleHuntSync();
  if(captureSheet.open)captureSheet.close();
  if(previewObject)URL.revokeObjectURL(previewObject);
  previewObject='';$('photoPreview').removeAttribute('src');
@@ -1124,6 +1217,7 @@ async function uploadPhoto(){
   }
   const saved=await sendHuntPhoto(endpoint,payload,percent=>$('photoUploadStatus').textContent=percent===100?'Saving your photo…':'Uploading · '+percent+'%');
   if(item.indices.length){
+   progressRevision++;
    const additions=item.indices.filter(index=>!state.found.has(index));
    if(additions.length&&!saved?.progressSaved)queueProgress(additions,[]);
    item.indices.forEach(index=>state.found.add(index));
@@ -1160,6 +1254,7 @@ async function uploadPhoto(){
   $('photoUploadStatus').textContent=captureStatus;
  }finally{
   state.photoBusy=false;
+  scheduleHuntSync();
   for(const id of ['photoCancel','captureDiscard','captureCameraButton','captureLibraryButton','capturePickClue','photoShare','captureSearch'])$(id).disabled=false;
   $('captureClueResults').inert=false;$('otherHuntChoices').inert=false;
   if(captureDraft){
@@ -1314,6 +1409,7 @@ $('resetBtn').addEventListener('click',()=>{if(waiting()||state.hunt?.archived||
 $('printBtn').addEventListener('click',()=>window.print());
 $('shareBtn').addEventListener('click',async()=>{const url=room?location.origin+location.pathname+'#room='+room:location.href;try{if(navigator.share){await navigator.share({title:'Santa HQ Christmas lights hunt',url,text:'Join our Christmas lights hunt!'});return}await navigator.clipboard.writeText(url);$('shareBtn').textContent='Link copied!';setTimeout(()=>$('shareBtn').textContent='Share hunt',2200)}catch(e){if(e.name!=='AbortError')prompt('Copy the hunt link:',url)}});
 window.addEventListener('online',()=>{if(room){sendProgress();refresh()}});
+window.addEventListener('offline',()=>{if(room)setHuntConnection(false)});
 let quickMode='suggestions', quickAlbumOpen=false, quickUndo=null, quickUndoTimer, quickJoinMode='join';
 let quickSuggestions={key:'',slots:[],offset:0};
 const quickAliases={
@@ -1381,7 +1477,7 @@ function renderQuickHunt(){
  const ids=(quickMode==='all'||$('quickSearch').value.trim())&&personalBoard()?state.picks.map((_,i)=>i):available;
  const count=available.filter(i=>state.found.has(i)).length;
  const goal=!activeNight()&&!personalBoard()&&isDecemberMega(state.hunt.seed)?100:available.length;
- $('quickProgress').innerHTML=count+' found <small>Goal: '+goal+'</small>';
+ patchHuntMarkup($('quickProgress'),count+' found <small>Goal: '+goal+'</small>');
  const query=$('quickSearch').value.trim();
  const byCategory=quickMode==='all'&&!query;
  const eligible=i=>state.picks[i]&&quickMatches(state.picks[i],query);
@@ -1419,17 +1515,15 @@ function renderQuickHunt(){
   const clue=state.picks[i],found=state.found.has(i),rarity=stickerRarities[clue.tier]?.[0];
   return `<li class="quick-tile${found?' is-found':''}${i===justFound?' just-collected':''}"><button class="quick-collect" type="button" data-quick-find="${i}" aria-disabled="${locked}" aria-label="${safe(clue.name)}${found?', collected':state.photoMode?', add photo':', collect'}"><span class="quick-sticker"><img src="${safe(captureClueArt(clue))}" alt="" loading="lazy">${found?'<span class="quick-check" aria-hidden="true">✓</span>':state.photoMode&&!locked?cameraMarker:''}</span><strong>${safe(clue.name)}</strong>${rarity?'<small>'+rarity+'</small>':''}</button></li>`;
  };
- const chapterStates=new Map([...$('quickResults').querySelectorAll('[data-quick-category]')].map(section=>[section.dataset.quickCategory,section.open]));
  const markup=byCategory?DEC_GROUPS.map(([id,title])=>{
   const group=shown.filter(i=>decGroupFor(state.picks[i])===id);
   if(!group.length)return '';
-  return `<li class="quick-category"><details data-quick-category="${id}"${chapterStates.get(id)?' open':''}><summary>${safe(title)} <small>${group.length}</small></summary><ul class="quick-results">${group.map(tile).join('')}</ul></details></li>`;
+  return `<li class="quick-category"><details data-quick-category="${id}"><summary>${safe(title)} <small>${group.length}</small></summary><ul class="quick-results">${group.map(tile).join('')}</ul></details></li>`;
  }).join(''):query?shown.map(tile).join(''):quickSuggestions.slots.slice(0,Math.max(shown.length,quickSuggestions.slots.findLastIndex(i=>i!==undefined)+1)).map(i=>i===undefined?'<li aria-hidden="true"></li>':tile(i)).join('');
- if($('quickResults').dataset.markup!==markup){
+ if(renderedHuntMarkup.get($('quickResults'))!==markup){
   const focusedSlot=focusedRow==null?-1:[...$('quickResults').querySelectorAll('[data-quick-find]')].indexOf(focus);
-  $('quickResults').innerHTML=markup;
-  $('quickResults').dataset.markup=markup;
-  if(focusedRow!==null&&focusedRow!==undefined){
+  patchHuntMarkup($('quickResults'),markup);
+  if(focusedRow!=null&&(!focus.isConnected||focus.dataset.quickFind!==focusedRow)){
    ($('quickResults').querySelector(`[data-quick-find="${focusedRow}"]`)||$('quickResults').querySelectorAll('button')[focusedSlot]||$('quickSearch')).focus({preventScroll:true});
   }
  }
