@@ -8,8 +8,18 @@
  const clues=['Red lights','Green lights','Blue lights','White lights','Pink lights','Rainbow lights'].map(name=>({name,category:'Colors'}));
  const hunt={id:room,title:matches,mode:smaller?'standalone':'mega',seed:smaller?'demo-standalone':'mega-v4-preview',theme:smaller?'colors':'',clueCount:smaller?clues.length:125,clues:smaller?clues:[],photoMode:!smaller};
  const ownId='review-team';
- const timestamp=review.createdAt;
+ let timestamp=review.createdAt,neighborScore=12;
  const seedPost={id:'friend-first',player_id:'neighbor-team',created_at:timestamp,caption:'The Snowflakes found this on their cocoa drive!'};
+ review.advance=()=>{
+  const team=Object.values(store.teams)[0];
+  if(!team)return;
+  const next=Array.from({length:hunt.clueCount},(_,i)=>i).find(i=>!team.found.includes(i));
+  if(next!==undefined)team.found.push(next);
+  neighborScore++;timestamp=Date.now();
+  store.photos.push({id:'incoming-'+neighborScore,captureId:'incoming-'+neighborScore,playerId:'neighbor-team',
+   nickname:'The Snowflakes',shared:true,teamPhoto:true,caption:'Another cocoa-drive memory!',createdAt:timestamp,
+   encoded:assets['planner-art/lights.webp']});
+ };
  const respond=(data,status=200)=>Response.json(data,{status});
  window.huntPlayPreview=version==='proposed';
  const originalFetch=window.fetch;
@@ -17,11 +27,12 @@
   const url=new URL(String(input),'https://demo.invalid/');
   const [,,group,id,...parts]=url.pathname.split('/');
   if(group!=='hunts'||id!==room)return assets[url.pathname.slice(1)]?review.readAsset(assets[url.pathname.slice(1)]):respond({});
+  if(review.offline)throw new TypeError('Preview is offline.');
   const route=parts.join('/');
   const body=typeof opts.body==='string'?JSON.parse(opts.body):opts.body;
   const token=opts.headers?.Authorization||body?.playerToken;
   const player=token&&Object.values(store.teams).find(team=>'Bearer '+team.token===token||team.token===token);
-  if(!route)return respond({hunt,leaders:[{id:'neighbor-team',nickname:'The Snowflakes',score:12,avatar:'snowman'},...Object.values(store.teams).map(team=>({id:team.id,nickname:team.name,score:team.found.length}))].sort((a,b)=>b.score-a.score),nights:[],...(player?{myProgress:{found:player.found,direct:player.found,nights:{}},access:{pinSet:true,adventure:player.adventure},momentsActivity:timestamp}:{})});
+  if(!route)return respond({hunt,leaders:[{id:'neighbor-team',nickname:'The Snowflakes',score:neighborScore,avatar:'snowman'},...Object.values(store.teams).map(team=>({id:team.id,nickname:team.name,score:team.found.length}))].sort((a,b)=>b.score-a.score),nights:[],...(player?{myProgress:{found:player.found,direct:player.found,nights:{}},access:{pinSet:true,adventure:player.adventure},momentsActivity:timestamp}:{})});
   if(route==='join'||route==='resume'){
    const key=body.nickname.toLowerCase();
    let team=store.teams[key];

@@ -281,3 +281,65 @@ if args.chromium:
         page.locator('#momentsNewActivity').click()
         expect(page.get_by_text('Deferred incoming post',exact=True)).to_be_visible()
         print('PASS: own Friends post appears immediately, the visible post stays anchored, and other teams remain behind See new activity.')
+
+        page.locator('[data-mega-view=play]').click()
+        search = page.locator('#quickSearch')
+        search.fill('baby yoda')
+        search.press('End')
+        expect(page.locator('[data-quick-find]:visible').first).to_be_visible()
+        page.evaluate("""() => {
+          window.searchNode = document.querySelector('#quickSearch');
+          window.searchTile = document.querySelector('[data-quick-find]');
+        }""")
+        poll = lambda response: response.url == origin+route and response.request.method == 'GET'
+        for _ in range(2):
+            with page.expect_response(poll, timeout=11000):
+                search.press('End')
+            assert page.evaluate("""() => document.activeElement === searchNode &&
+                searchNode.value === 'baby yoda' && searchNode.selectionStart === 9 &&
+                searchTile === document.querySelector('[data-quick-find]')""")
+            search.press('Backspace')
+            search.press('a')
+        search.fill('')
+        if page.locator('#quickAll').inner_text() == 'View All by Category':
+            page.locator('#quickAll').click()
+        tile = page.locator('[data-quick-find="7"]')
+        tile.locator('xpath=ancestor::details').evaluate('(chapter)=>chapter.open=true')
+        tile.scroll_into_view_if_needed()
+        page.evaluate("""() => {
+          window.heldTile=document.querySelector('[data-quick-find="7"]');
+          window.heldScroll=scrollY;
+        }""")
+        box=tile.bounding_box()
+        page.mouse.move(box['x']+box['width']/2,box['y']+box['height']/2)
+        page.mouse.down()
+        call(route+'/progress',{'playerToken':second,'add':[7],'remove':[]})
+        with page.expect_response(poll,timeout=11000):
+            pass
+        assert page.evaluate("""() => heldTile.isConnected && heldTile.closest('details').open &&
+           !heldTile.closest('li').classList.contains('is-found') && Math.abs(scrollY-heldScroll)<3""")
+        page.evaluate("""() => document.dispatchEvent(new PointerEvent('pointercancel',{pointerId:1,bubbles:true}))""")
+        page.mouse.move(1,1)
+        page.mouse.up()
+        expect(tile).to_have_accessible_name(tile.locator('strong').inner_text()+', collected')
+        assert page.evaluate("heldTile === document.querySelector('[data-quick-find=\"7\"]')")
+        tile.click()
+        with page.expect_file_chooser() as incoming_library:
+            page.locator('#captureLibraryButton').click()
+        incoming_library.value.set_files({'name':'poll.jpg','mimeType':'image/jpeg','buffer':jpeg.getvalue()})
+        page.locator('#captureCaptionLabel summary').click()
+        field=page.locator('#captureCaption')
+        field.fill('Keep this draft')
+        incoming=moment_post(other,'Arrived while drafting')
+        with page.expect_response(poll,timeout=11000):
+            field.press('End')
+        expect(field).to_have_value('Keep this draft')
+        expect(field).to_be_focused()
+        expect(page.locator('#photoPreview')).to_be_visible()
+        page.locator('#photoCancel').click()
+        page.locator('[data-mega-view=scores]').click()
+        expect(page.locator('#leaderPanel')).to_be_visible()
+        page.locator('[data-mega-view=play]').click()
+        page.locator('#quickAlbum').click()
+        expect(page.locator('#albumIndexTitle')).to_be_visible()
+        print('PASS: four real eight-second polls preserve search, keyboard focus, a held sticker, open category, scroll and an unsaved photo caption. Second device finds appear on release.')

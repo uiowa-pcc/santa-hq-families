@@ -184,6 +184,20 @@ const updatedPrefs=await (await kidsRequest('/api/kids/view?child=1',childCookie
 assert.equal(updatedPrefs.preferences.type,'train');
 assert.equal(updatedPrefs.preferences.sleigh,true);
 assert.deepEqual(updatedPrefs.preferences.toys,[{...oldToy,type:'horse'},{type:'bear',color:2,pieces:[keepsakeStar]}]);
+const careWrite=(fields,scope=updatedPrefs.scope)=>kidsRequest('/api/kids/preferences',childCookie,{child:'1',scope,careOnly:true,...fields});
+assert.equal((await careWrite({feed:true},'another-household')).status,403);
+assert.equal((await careWrite({pet:true,brush:true})).status,200);
+assert.equal((await careWrite({feed:true,water:true,happy:true})).status,200);
+const readyPrefs=(await (await kidsRequest('/api/kids/view?child=1',childCookie)).json()).preferences;
+assert.deepEqual(readyPrefs.toys,updatedPrefs.preferences.toys);
+assert.equal(readyPrefs.type,'train');
+for(const flag of ['pet','feed','water','brush','happy'])assert.equal(readyPrefs[flag],true);
+assert.equal((await kidsRequest('/api/kids/preferences',childCookie,{
+ child:'1',type:'train',sound:true,toys:readyPrefs.toys,sleigh:true,pieces:[keepsakeStar]
+})).status,200);
+const olderSave=(await (await kidsRequest('/api/kids/view?child=1',childCookie)).json()).preferences;
+for(const flag of ['pet','feed','water','brush','happy'])assert.equal(olderSave[flag],true);
+assert.equal(olderSave.sound,true);
 const siblingPrefs=await (await kidsRequest('/api/kids/view?child=2',childCookie)).json();
 assert.deepEqual(siblingPrefs.preferences,{});
 const sent=await kidsRequest('/api/kids/message',childCookie,{child:'1',format:'text',text:'Hello, Santa!',reply:'This is not parent-approved.'});
