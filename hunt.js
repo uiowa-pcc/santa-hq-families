@@ -1409,7 +1409,7 @@ function renderQuickHunt(){
  $('quickNext').hidden=!!query||quickMode==='all'||!ids.some(i=>!state.found.has(i)&&!shown.includes(i));
 
  $('quickHeading').textContent=query?shown.length+' matching clues':byCategory?'All clues by category · '+shown.length:'Look for These Next!';
- $('quickAll').setAttribute('aria-pressed',String(quickMode==='all'));
+ $('quickAll').textContent=byCategory?'Back to Suggestions':'View All by Category';
  $('quickEmpty').hidden=!!shown.length;
  $('quickEmpty').textContent=query?'No matching clues. Try a shorter name.':'Every clue here is collected!';
  const locked=!!state.hunt.archived||!!state.hunt.ended||(state.photoMode&&!canCapture());
@@ -1473,7 +1473,7 @@ $('quickNext').onclick=()=>{
  renderQuickHunt();
  if($('quickNext').hidden)$('quickResults').querySelector('button')?.focus({preventScroll:true});
 };
-$('quickAll').onclick=()=>{quickMode=quickMode==='all'?'suggestions':'all';$('quickSearch').value='';renderQuickHunt()};
+$('quickAll').onclick=()=>{quickMode=quickMode==='all'&&!$('quickSearch').value.trim()?'suggestions':'all';$('quickSearch').value='';renderQuickHunt()};
 $('quickAlbum').onclick=()=>{quickAlbumOpen=true;setMegaView('play');openAlbumPage('index')};
 $('quickAlbumBack').onclick=()=>{quickAlbumOpen=false;renderQuickHunt();$('quickAlbum').focus({preventScroll:true})};
 $('quickMini').onclick=()=>{
