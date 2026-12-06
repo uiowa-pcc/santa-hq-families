@@ -84,3 +84,13 @@ body.hunt-quick[data-mega-view="play"] #huntRecentActivity { margin: 8px auto; }
 .moments .moments-social button { min-width:44px;min-height:44px; }
 
 @media(min-width:701px) { #quickActions { bottom:16px; } }
+
+.sticker-camera { position:absolute; inset-block-start:5px; inset-inline-end:5px; display:grid; place-items:center; width:24px; height:24px; border-radius:50%; color:#315c4e; background:#f8fffb; box-shadow:0 1px 4px #16392c20; }
+.sticker-camera svg { width:14px; height:14px; }
+.album-sticker { position:relative; }
+.sticker-extra { position:absolute; inset-block-start:2px; inset-inline-start:2px; z-index:2; }
+.sticker-extra summary { width:44px; min-height:44px; padding:0; justify-content:center; font-size:.75rem; color:#315c4e; }
+.quick-category { grid-column:1 / -1; }
+.quick-category summary { min-height:44px; align-content:center; padding:7px 10px; border:1px solid #c3dacf; border-radius:11px; font-weight:750; cursor:pointer; }
+.quick-category summary small { margin-inline-start:5px; font-weight:600; }
+.quick-category .quick-results { margin-top:6px; }
