@@ -7,6 +7,7 @@ const art = {"post": "./kid-art/post.webp", "clock": "./kid-art/clock.webp", "wo
 let expandedMap=false,lastArrival=null,arrivalTimeout;
 let cityIndex=null,replay=null, lastState = '', peekOpen = false, modalReturn = null;
 let frame=0,lastDraw=0;
+const discovered=new Set();
 const PRACTICE_DURATION=75000;
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
 const image = (name, cls = '', alt = '') => '<img class="' + cls + '" src="' + art[name] + '" alt="' + alt + '">';
@@ -46,6 +47,13 @@ const stops = [
  ['Honolulu',-158,21,.95,'One more island stop before the reindeer head home.'],
  ['North Pole',0,87,1,'The sleigh lands. The reindeer tuck in, and Santa says thank you.']
 ];
+const scenes={
+ 0:{art:'pole',activity:'Light the workshop door',glyph:'✦',x:52,y:63},
+ 3:{art:'sydney',activity:'Light the Opera House sails',glyph:'✧',x:52,y:45},
+ 4:{art:'tokyo',activity:'Send a star up Tokyo Tower',glyph:'★',x:50,y:39},
+ 12:{art:'london',activity:'Ring the Westminster bells',glyph:'♬',x:74,y:34}
+};
+const featuredStops=Object.keys(scenes).map(Number);
 function flightWindow(now) {
  const date=new Date(now);
  const year=date.getUTCFullYear()-Number(date.getUTCMonth()===0&&date.getUTCDate()<=5);
@@ -66,19 +74,21 @@ function map() {
  const pins=stops.map((s,i)=>{
   if(i===stops.length-1)return '';
   const [x,y]=xy(s);
+  if(!scenes[i])return '<span class="route-stop-dot" aria-hidden="true" style="left:'+x/760*100+'%;top:'+y/330*100+'%"></span>';
   return '<button type="button" class="map-star'+([0,3,4,12].includes(i)?' featured-stop':'')+'" style="left:'+Math.max(3,Math.min(97,x/760*100))+'%;top:'+Math.max(6,Math.min(94,y/330*100))+'%" aria-label="'+s[0]+'" aria-pressed="false" data-tracker-pin="'+i+'"><span aria-hidden="true">✦</span></button>';
  }).join('');
  return '<div class="map-immersive story-map" id="mapImmersive"><div class="map-toolbar"><span>World map</span>'+iconButton('flightExpand','expand-map','Expand map','expand')+'</div>'+
- '<label class="map-city-picker">Explore a stop <select id="mapCity"><option value="">Choose a stop</option>'+stops.slice(0,-1).map((stop,i)=>'<option value="'+i+'">'+stop[0]+'</option>').join('')+'</select></label><div class="map-window" role="group" aria-label="World map. Tap a star to explore."><div class="map-world" id="mapWorld"><svg viewBox="0 0 760 330" preserveAspectRatio="none" aria-hidden="true"><defs><radialGradient id="water"><stop stop-color="#336c70"/><stop offset="1" stop-color="#163846"/></radialGradient></defs><rect width="760" height="330" fill="url(#water)"/><image href="./kid-art/tracker-world.svg" width="760" height="330"/>'+stars+'<path d="'+trail(1)+'" class="route-base"/><path id="routeDone" class="route-done"/></svg>'+pins+
+ '<label class="map-city-picker">Explore a stop <select id="mapCity"><option value="">Choose a stop</option>'+featuredStops.map(i=>'<option value="'+i+'">'+stops[i][0]+'</option>').join('')+'</select></label><div class="map-window" role="group" aria-label="World map. Tap a star to explore."><div class="map-world" id="mapWorld"><svg viewBox="0 0 760 330" preserveAspectRatio="none" aria-hidden="true"><defs><radialGradient id="water"><stop stop-color="#336c70"/><stop offset="1" stop-color="#163846"/></radialGradient></defs><rect width="760" height="330" fill="url(#water)"/><image href="./kid-art/tracker-world.svg" width="760" height="330"/>'+stars+'<path d="'+trail(1)+'" class="route-base"/><path id="routeDone" class="route-done"/></svg>'+pins+
  '<span class="sleigh" id="sleigh">'+image('sleigh')+'</span><span class="sleigh practice-wrap" id="practiceWrap" aria-hidden="true" hidden>'+image('sleigh')+'</span></div></div>'+
  '<progress id="practiceProgress" aria-label="Journey progress" max="100" value="0"></progress></div>';
 }
 function journey(){
  return '<section class="flight-story" id="flightStory" aria-labelledby="storyMode"><div class="flight-story-top"><div><h2 id="storyMode" tabindex="-1">Practice Flight</h2><span class="story-location"><strong id="practiceCurrent"></strong><span id="nextJourney"> → <span id="practiceNext"></span></span></span></div><div class="flight-story-tools">'+
  iconButton('pauseReplay','pause','Pause','pause')+iconButton('storySound','story-sound','Turn sound on','mute')+'</div></div>'+
- '<div class="story-stage"><div id="santaFlight" class="santa-flight" data-region="pole"><div class="flight-sky" aria-hidden="true"></div><div class="flight-scenery" aria-hidden="true" id="flightScenery"></div><div class="flight-clouds" aria-hidden="true"></div>'+image('flight','flight-crew','Santa and two reindeer flying together')+
+ '<div class="story-stage"><div id="santaFlight" class="santa-flight" data-region="pole"><div class="flight-sky" aria-hidden="true"></div><div class="flight-scenery" aria-hidden="true" id="flightScenery"></div><div class="flight-clouds" aria-hidden="true"></div>'+
+ '<div class="flight-trail" aria-hidden="true">✦ · ✧ ·</div><div class="flight-crew">'+image('flight','crew-santa','Santa and two reindeer flying together')+image('flight','crew-reindeer')+'</div><div class="landing-stars" aria-hidden="true">✧ ✦ ✧</div>'+
  '<div class="story-stage-actions"><button type="button" id="exploreNearby" class="cream" data-tracker="nearby-city" hidden></button><button type="button" id="replayJourney" class="cream" data-tracker="replay" hidden>Replay Flight</button></div><p id="flightArrival" class="flight-arrival" role="status" hidden></p></div>'+
- '<div id="cityScene" class="story-city" hidden><div id="cityArt" class="city-art"></div><div class="city-caption"><h3 id="cityName" tabindex="-1"></h3>'+button('Back to Santa','back-to-santa','cream')+'</div><div class="city-activities"><button type="button" class="tool" data-tracker="light-city" aria-pressed="false">✦ Light up the sky</button><button type="button" class="tool" data-tracker="city-voice">♫ Hear the story</button></div></div></div>'+
+ '<div id="cityScene" class="story-city" hidden><div id="cityArt" class="city-art"></div><div class="city-caption"><h3 id="cityName" tabindex="-1"></h3>'+button('Back to Santa','back-to-santa','cream')+'</div><button type="button" class="city-landmark" data-tracker="light-city" aria-pressed="false"><span aria-hidden="true"></span></button><div class="city-activities"><button type="button" class="tool" data-tracker="city-voice">♫ Hear the story</button></div></div></div>'+
  map()+'<div class="story-extras">'+reindeerLinks()+'<button type="button" class="tool" id="practiceFromLive" data-tracker="replay" hidden>Start Practice Flight</button><button class="tool" id="leavePractice" type="button" data-tracker="leave-practice" hidden>Return to Christmas Eve</button></div></section>';
 }
 
@@ -118,6 +128,7 @@ function updateFlight(c=clock()) {
  const paused=!!replay&&replay.pausedAt!==null;
  story.classList.toggle('story-paused',paused);
  story.classList.toggle('story-home',progress===1);
+ advanceLanding(progress,story);
  $('pauseReplay').hidden=!replay||progress===1;
  $('practiceFromLive').hidden=!!replay||lastState!=='flight';
  $('replayJourney').hidden=!replay||progress!==1;
@@ -134,6 +145,7 @@ function updateFlight(c=clock()) {
  $('nextJourney').hidden=i===stops.length-1;
  const path=trail(progress);
  if($('routeDone').getAttribute('d')!==path)$('routeDone').setAttribute('d',path);
+ updateExplore(i,progress);
  if(lastArrival!==null&&i>lastArrival)showArrival(i);
  if(i!==lastArrival||!story.dataset.scenery){
   story.dataset.scenery=String(i);
@@ -159,8 +171,14 @@ function flyFrame(now){
  else if(!reducedMotion.matches){
   const {x,y}=legAt(progress);
   positionSleigh(((x%760)+760)%760/760*100,y/330*100);
+  advanceLanding(progress,$('flightStory'));
  }
  if(replay.pausedAt===null)frame=requestAnimationFrame(flyFrame);
+}
+function advanceLanding(progress,story){
+ const descent=Math.max(0,(progress-.95)/.05);
+ const shift=(Math.min(1,descent)*11).toFixed(2)+'%';
+ if(story.style.getPropertyValue('--descent')!==shift)story.style.setProperty('--descent',shift);
 }
 function resumeFrames(){
  if(!frame&&replay?.pausedAt===null&&!document.hidden&&route==='tracker')frame=requestAnimationFrame(flyFrame);
@@ -177,6 +195,7 @@ function revealPractice(focus=false){
 }
 function startReplay(){
  replay={start:performance.now(),pausedAt:null};
+ discovered.clear();
  closeCity(false);lastArrival=null;lastDraw=0;
  $('flightArrival').hidden=true;clearTimeout(arrivalTimeout);
  revealPractice(true);announce('Practice flight. Santa is taking off from the North Pole!',true);
@@ -185,34 +204,48 @@ function startReplay(){
 function stageButton(label,action,icon,position) {
  return '<button type="button" class="scene-hotspot '+position+'" aria-label="'+label+'" title="'+label+'" data-tracker="'+action+'">'+(icon?image(icon):'')+'<span class="scene-hint" aria-hidden="true">'+label+'</span></button>';
 }
-const sceneStops={0:'pole',3:'sydney',4:'tokyo',12:'london',19:'pole'};
-function landmark(index,descriptive=false){
- const key=sceneStops[index];
- return key&&art[key]?'<img src="'+art[key]+'" alt="'+(descriptive?'Illustrated nighttime view of '+stops[index][0]:'')+'">':image('star');
-}
-
 function updateScenery(index){
  const region=index===stops.length-1||index===0?'pole':index<3||index>=18?'ocean':index<7?'east':index<11?'gold':index<14?'europe':'snow';
  const flight=$('santaFlight'),scenery=$('flightScenery');
  flight.dataset.region=region;
- const key=sceneStops[index]||(region==='east'?'tokyo':region==='europe'?'london':'');
+ const key=index===stops.length-1?'pole':scenes[index]?.art||'';
  if(scenery.dataset.asset!==key){scenery.dataset.asset=key;scenery.innerHTML=key?image(key):''}
- const next=Object.keys(sceneStops).map(Number).find(n=>n>=index&&n<stops.length-1);
- const previous=Object.keys(sceneStops).map(Number).filter(n=>n<=index).at(-1);
- const nearby=index===stops.length-1?null:next!==undefined&&next-index<=2?next:previous;
+}
+function updateExplore(index,progress){
  const invite=$('exploreNearby');
- invite.hidden=nearby==null;
- if(nearby!=null&&invite.dataset.stop!==String(nearby)&&document.activeElement!==invite){
-  invite.dataset.stop=nearby;invite.textContent='Explore '+stops[nearby][0];
+ const near=[index,index+1].filter(stop=>scenes[stop]&&Math.abs(stops[stop][3]-progress)<=.048);
+ const target=near.sort((a,b)=>Math.abs(stops[a][3]-progress)-Math.abs(stops[b][3]-progress))[0];
+ if(target===undefined){
+  if(document.activeElement===invite)$('storyMode').focus({preventScroll:true});
+  invite.hidden=true;
+  delete invite.dataset.stop;
+  return;
+ }
+ if(invite.dataset.stop!==String(target)){
+  invite.dataset.stop=target;
+  invite.textContent='Explore '+stops[target][0];
+ }
+ invite.hidden=false;
+ if(!discovered.has(target)&&cityIndex===null&&!expandedMap){
+  discovered.add(target);
+  if(target!==0)chime();
  }
 }
 function openCity(index){
- if(!stops[index])return;
+ const scene=scenes[index];
+ if(!scene)return;
  cityIndex=index;
- $('santaFlight').hidden=true;$('cityScene').hidden=false;
- $('cityScene').classList.remove('city-lit');
- $('cityScene').querySelector('[data-tracker="light-city"]').setAttribute('aria-pressed','false');
- $('cityArt').innerHTML=sceneStops[index]?landmark(index,true):image('lantern','city-lantern');
+ const city=$('cityScene'),target=city.querySelector('[data-tracker="light-city"]');
+ $('santaFlight').hidden=true;city.hidden=false;
+ city.dataset.landmark=scene.art;
+ city.classList.remove('city-lit');
+ city.style.setProperty('--landmark-x',scene.x+'%');
+ city.style.setProperty('--landmark-y',scene.y+'%');
+ target.setAttribute('aria-label',scene.activity);
+ target.title=scene.activity;
+ target.firstElementChild.textContent=scene.glyph;
+ target.setAttribute('aria-pressed','false');
+ $('cityArt').innerHTML=image(scene.art,'','Illustrated nighttime view of '+stops[index][0]);
  put('cityName',stops[index][0]);
  for(const pin of app.querySelectorAll('[data-tracker-pin]'))pin.setAttribute('aria-pressed',String(Number(pin.dataset.trackerPin)===index));
  $('cityName').focus({preventScroll:true});
@@ -249,7 +282,7 @@ function showArrival(index){
  const home=index===stops.length-1;
  note.textContent=home?'✦ Welcome home, Santa!':'✦ Hello, '+stops[index][0]+'!';
  note.hidden=false;
- if(sound){chime();if(cityIndex===null)speak(note.textContent.slice(2))}
+ if(sound&&cityIndex===null){if(home||!scenes[index])chime();speak(note.textContent.slice(2))}
  if(!home)arrivalTimeout=setTimeout(()=>{note.hidden=true},2800);
 }
 document.addEventListener('keydown',event=>{
@@ -415,7 +448,7 @@ window.kidTracker={
   if(cityIndex!==null)openCity(cityIndex);
   updateFlight();resumeFrames();
  },
- resetPractice(){replay=null;cityIndex=null;lastArrival=null},
+ resetPractice(){replay=null;cityIndex=null;lastArrival=null;discovered.clear()},
  leave(){
   setMapExpanded(false);clearTimeout(arrivalTimeout);cancelAnimationFrame(frame);frame=0;
   peekOpen=false;

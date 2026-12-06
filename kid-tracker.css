@@ -251,7 +251,7 @@ body.map-expanded-open{overflow:hidden}
 .flight-scenery { opacity:.69; mask-image:linear-gradient(transparent 2%,#000 58%); }
 .flight-scenery img { animation:story-scenery 8s ease-out both; }
 .flight-clouds { bottom:-15%; background:radial-gradient(ellipse at 20% 77%,#b7d4f54f 1%,transparent 25%),radial-gradient(ellipse at 68% 66%,#f5abc34d 1%,transparent 25%); animation:story-clouds 9s linear infinite; }
-.flight-crew { position:absolute; z-index:1; top:44%; left:50%; translate:-50% -50%; width:95%; height:82%; object-fit:contain; filter:drop-shadow(0 7px 16px #0c163666); animation:story-glide 3.1s ease-in-out infinite; }
+.flight-crew { position:absolute; z-index:1; top:calc(44% + var(--descent,0%)); left:50%; translate:-50% -50%; width:95%; height:82%; object-fit:contain; filter:drop-shadow(0 7px 16px #0c163666); animation:story-glide 3.1s ease-in-out infinite; }
 @keyframes story-glide { 0%,100% { transform:translate(-1.4%,2%) rotate(-1.5deg); } 48% { transform:translate(1.4%,-4%) rotate(1.1deg); } }
 @keyframes story-scenery { from { opacity:.1; transform:scale(1.08) translateX(2%); } 22% { opacity:1; } to { opacity:1; transform:scale(1.08) translateX(-2%); } }
 @keyframes story-clouds { from { transform:translateX(12%) scale(1.35); } to { transform:translateX(-16%) scale(1.35); } }
@@ -260,12 +260,10 @@ body.map-expanded-open{overflow:hidden}
 .flight-arrival { position:absolute; z-index:2; top:7px; left:8px; margin:0; max-width:85%; padding:4px 8px; border-radius:20px; background:#162846e8; color:#ffedc2; font-weight:800; font-size:.79rem; }
 .story-paused .flight-crew,.story-paused .flight-scenery img,.story-paused .flight-clouds { animation-play-state:paused; }
 .city-art { background:radial-gradient(ellipse at 50% 70%,#486c7f,#202944 75%); }
-.city-art .city-lantern { width:auto; height:58%; margin:6px auto; filter:drop-shadow(0 0 28px #efc981); }
 .city-caption { position:absolute; inset:auto 0 0; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:5px; padding:9px; background:#182946ef; color:#fff0d0; }
 .city-caption h3 { margin:0; font-size:clamp(1.12rem,5vw,1.8rem); }
-.city-activities { position:absolute; top:7px; left:7px; right:7px; justify-content:space-between; }
+.city-activities { position:absolute; top:7px; right:7px; }
 .city-activities .tool { background:#172c49ee; color:#fff6db; padding-inline:8px; }
-.city-lit .city-art::after { content:''; position:absolute; inset:0; background:radial-gradient(circle,#ffefaf 0 2px,transparent 3px) 0 0/33px 35px,radial-gradient(circle,#ff9ddd 0 1px,transparent 2px) 1px 2px/48px 48px; box-shadow:inset 0 0 30px #ffe1a450; }
 .story-map { margin-top:6px; padding:0 3px; }
 .story-map .map-toolbar { justify-content:space-between; align-items:center; margin:0 0 3px; font-weight:750; font-size:.83rem; }
 .story-map .map-window { min-height:0; }
@@ -283,10 +281,64 @@ body.map-expanded-open{overflow:hidden}
 .map-city-picker { display:none; }
 .story-map.expanded .map-city-picker { display:flex; align-items:center; justify-content:center; gap:8px; margin:0 auto 5px; }
 .map-city-picker select { min-height:44px; max-width:58vw; font:inherit; }
-.story-home .flight-crew { top:55%; transform:rotate(-3deg); }
+.story-home .flight-crew { animation:none; transform:rotate(-1deg); }
 .story-active :is(.practice-entrance,.practice-disclaimer,.phase-strip,.interior-theater) { display:none; }
 .story-extras { align-items:center; flex-wrap:wrap; gap:6px; }
 .story-extras .tool { min-height:44px; }
 /* Compact map reserves full-sized targets for its three illustrated cities. */
 .story-map:not(.expanded) .map-star:is(:not(.featured-stop),[data-tracker-pin="0"]) { display:none; }
 .story-map:not(.expanded) .map-star { width:44px; height:44px; }
+
+/* Motion layers use the approved crew sprite at its original scale. */
+.flight-crew img { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; }
+.flight-crew .crew-santa { clip-path:inset(0 54% 0 0); }
+.flight-crew .crew-reindeer { clip-path:inset(0 0 0 45.5%); transform-origin:47% 55%; animation:reindeer-stride .86s ease-in-out infinite alternate; }
+@keyframes reindeer-stride { to { transform:translateY(-.9%) rotate(-.65deg); } }
+.flight-sky { animation:travel-stars 14s linear infinite; }
+@keyframes travel-stars { to { background-position:0 0,-39px 0,-67px 0,0 0; } }
+.flight-clouds {
+ background:radial-gradient(ellipse 110px 34px at 35% 80%,#b7d4f54f 12%,transparent 100%),
+            radial-gradient(ellipse 124px 38px at 74% 75%,#f5abc34d 12%,transparent 100%);
+ background-size:340px 100%; animation:travel-clouds 7s linear infinite;
+}
+@keyframes travel-clouds { to { background-position:-340px 0,-340px 0; } }
+.flight-trail,.landing-stars { position:absolute; inset:auto auto 30% 3%; pointer-events:none; color:#ffecc1; font-size:1.22rem; text-shadow:0 0 8px #ffe59a; }
+.flight-trail { opacity:0; animation:flight-dust 7s ease-out infinite; }
+@keyframes flight-dust {
+ 0%,56%,100% { opacity:0; transform:translateX(0) scale(.7); }
+ 62% { opacity:.92; }
+ 78% { opacity:0; transform:translateX(-18px) scale(1.1); }
+}
+.landing-stars { display:none; inset:14% 0 auto; text-align:center; letter-spacing:.45em; }
+.story-home .landing-stars { display:block; }
+.story-home .flight-trail { display:none; }
+.story-paused :is(.flight-sky,.flight-trail,.crew-reindeer) { animation-play-state:paused; }
+.story-home .crew-reindeer { animation:none; }
+#exploreNearby {
+ box-shadow:0 0 12px #ffe8a980,0 0 0 1px #fff0c180;
+ animation:discovery-glow 2.6s ease-in-out infinite alternate;
+}
+#exploreNearby::before { content:'✦'; margin-inline-end:5px; color:#9b5928; }
+@keyframes discovery-glow { to { box-shadow:0 0 19px #ffe8a9af,0 0 0 1px #fff2ce; } }
+.route-stop-dot { position:absolute; width:3px; height:3px; background:#fff0c1; border-radius:50%; transform:translate(-50%,-50%); opacity:.55; pointer-events:none; }
+.city-landmark {
+ position:absolute; left:var(--landmark-x); top:var(--landmark-y); translate:-50% -50%;
+ display:grid; place-items:center; z-index:1; width:44px; height:44px; padding:0;
+ border:1px solid #fff2bd; border-radius:50%; background:#172c49e8;
+ color:#fff5cf; box-shadow:0 0 12px #ffc67b88; font-size:1.4rem; touch-action:manipulation;
+}
+.city-landmark:focus-visible { outline:3px solid #fff1bf; outline-offset:3px; }
+.city-lit .city-landmark { background:#fff2d0; color:#572f38; }
+.city-lit .city-art::after {
+ content:''; position:absolute; left:var(--landmark-x); top:var(--landmark-y); width:68%; height:75%;
+ translate:-50% -50%; pointer-events:none;
+}
+.city-lit[data-landmark=pole] .city-art::after { background:radial-gradient(ellipse,#ffdc85a8,transparent 61%); }
+.city-lit[data-landmark=sydney] .city-art::after { background:conic-gradient(from 260deg at 50% 73%,transparent 0 38deg,#b7f7ff99 39deg 61deg,transparent 62deg 97deg,#afe7ff99 98deg 113deg,transparent 114deg); mask-image:radial-gradient(#000,transparent 69%); }
+.city-lit[data-landmark=tokyo] .city-art::after { background:radial-gradient(circle,#fff0c6 0 2px,transparent 3px) 0 0/25px 23px,radial-gradient(circle,#ffd0f1 0 1px,transparent 3px) 3px 5px/41px 35px; mask-image:radial-gradient(#000,transparent 70%); }
+.city-lit[data-landmark=london] .city-art::after { background:repeating-radial-gradient(circle,transparent 0 15px,#ffe5a989 16px 17px,transparent 19px 25px); mask-image:radial-gradient(#000,transparent 72%); }
+@media(prefers-reduced-motion:reduce) {
+ .flight-crew .crew-santa { clip-path:none; }
+ .flight-crew .crew-reindeer,.flight-trail { display:none; }
+ .flight-story #exploreNearby { animation:none!important; }
+}
