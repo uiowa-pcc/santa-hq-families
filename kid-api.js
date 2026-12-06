@@ -98,14 +98,23 @@ export async function handleKids(request,env,url,helpers){
   const binary=path.endsWith('/media-message');
   const body=binary?{child:request.headers.get('X-Santa-Child')}:await bodyJSON(request);
   if(!hasChild(body.child))return error('Choose a traveler.',400);
+  const submission=binary?request.headers.get('X-Santa-Photo-Id'):null;
+  let messageId=id(),note='';
+  if(submission!==null){
+   if(!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(submission)||!request.headers.get('Content-Type')?.startsWith('image/'))return error('Choose a photo again.',400);
+   try{note=decodeURIComponent(request.headers.get('X-Santa-Photo-Message')||'').trim().slice(0,450)}
+   catch{return error('This message could not be read.',400)}
+   messageId='photo-'+await digest(JSON.stringify([household,body.child,submission]));
+   const existing=await db.prepare("SELECT id FROM records WHERE household_id=? AND kind='mail' AND id=?").bind(household,messageId).first();
+   if(existing)return json({ok:true,id:messageId},200);
+  }
   if(!await guardLimit(db,'kids-message',household,60,86400000))return error('The mailbox is full today. Try again tomorrow.',429);
-  const messageId=id();
   const message={id:messageId,kid:body.child,type:'Say hello',text:'',format:'text',media:'',mediaId:'',mediaMime:'',createdAt:new Date(now).toISOString(),read:false,reply:''};
   if(binary){
    const uploaded=await uploadMailMedia(request,env,childSession);
    if(!uploaded.ok)return uploaded;
    const m=await uploaded.json();
-   Object.assign(message,{format:m.format,mediaId:m.mediaId,mediaMime:m.mime});
+   Object.assign(message,{format:m.format,mediaId:m.mediaId,mediaMime:m.mime,text:note});
   }else{
    if(!formats.has(body.format))return error('Choose a message type.',400);
    message.format=body.format;
@@ -120,7 +129,11 @@ export async function handleKids(request,env,url,helpers){
    }
   }
   try{
-   await db.prepare("INSERT INTO records(household_id,kind,id,data,deleted,updated_at) VALUES(?,'mail',?,?,0,?)").bind(household,messageId,JSON.stringify(message),now).run();
+   const result=await db.prepare("INSERT INTO records(household_id,kind,id,data,deleted,updated_at) VALUES(?,'mail',?,?,0,?)"+(submission?' ON CONFLICT(household_id,kind,id) DO NOTHING':'')).bind(household,messageId,JSON.stringify(message),now).run();
+   if(submission&&result.meta.changes===0){
+    await env.MEDIA.delete(`${household}/mail/${message.mediaId}`).catch(()=>{});
+    return json({ok:true,id:messageId},200);
+   }
   }catch(error){
    if(message.mediaId)await env.MEDIA.delete(`${household}/mail/${message.mediaId}`).catch(()=>{});
    throw error;

@@ -196,3 +196,11 @@
 .kid-today-traditions h2{font-size:1.2rem;margin:0}
 .kid-today-traditions ul{margin:.4rem 0 0;padding-left:1.2rem}
 .kid-today-traditions li{overflow-wrap:anywhere}
+
+.photo-sources { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.photo-sources button { min-height:104px; }
+.photo-sources button span { display:block; font-size:2rem; }
+.photo-post { display:grid; gap:.55rem; }
+.photo-post .preview-image { width:100%; height:min(42dvh,420px); object-fit:contain; }
+.photo-post .quiet { justify-self:center; }
+.screen:has(.photo-post) #status { scroll-margin:5rem; }
