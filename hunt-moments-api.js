@@ -16,6 +16,7 @@ export async function handleMoments(request,env,context){
   const rows=await all("SELECT name FROM sqlite_master WHERE type='table' AND name IN ('hunt_team_photos','hunt_captures')");
   return rows.map(row=>row.name);
  };
+ const legacySocialReady=async()=>!!await one("SELECT 1 FROM sqlite_master WHERE type='table' AND name='hunt_legacy_photo_comments'");
  const sharedLegacyWhere=table=>table==='hunt_captures'?' AND shared=1 AND team_photo=1 AND removed=0':'';
  const sharedLegacy=async key=>{
   const photoId=key.match(/^legacy:([a-f0-9-]{36})$/)?.[1];
@@ -32,14 +33,17 @@ export async function handleMoments(request,env,context){
   return object?new Response(object.body,{headers:photoHeaders}):error('Photo unavailable.',404);
  }
  if(request.method==='GET'&&!action){
-  const [moments,media,finds,comments,reactions]=await Promise.all([
+  const legacy=await legacySocialReady();
+  const [moments,media,finds,comments,reactions,legacyComments,legacyReactions]=await Promise.all([
    all('SELECT * FROM hunt_moments WHERE hunt_id=? ORDER BY created_at DESC LIMIT 150',huntId),
    all('SELECT m.id,m.moment_id FROM hunt_moment_media m JOIN (SELECT id FROM hunt_moments WHERE hunt_id=? ORDER BY created_at DESC LIMIT 150) p ON p.id=m.moment_id ORDER BY m.position',huntId),
    all('SELECT player_id,source,clue,found_at FROM hunt_moment_finds WHERE hunt_id=? ORDER BY found_at DESC',huntId),
    all('SELECT id,post_key,player_id,text,created_at FROM hunt_moment_comments WHERE hunt_id=? ORDER BY created_at DESC LIMIT 750',huntId),
-   all('SELECT post_key,player_id,reaction FROM hunt_moment_reactions WHERE hunt_id=?',huntId)
+   all('SELECT post_key,player_id,reaction FROM hunt_moment_reactions WHERE hunt_id=?',huntId),
+   legacy?all('SELECT id,post_key,player_id,text,created_at FROM hunt_legacy_photo_comments WHERE hunt_id=? ORDER BY created_at DESC LIMIT 750',huntId):[],
+   legacy?all('SELECT post_key,player_id,reaction FROM hunt_legacy_photo_reactions WHERE hunt_id=?',huntId):[]
   ]);
-  const legacyKeys=new Set([...comments,...reactions].filter(row=>row.post_key.startsWith('legacy:')).map(row=>row.post_key));
+  const legacyKeys=new Set([...legacyComments,...legacyReactions].map(row=>row.post_key));
   const visibleLegacy=new Set();
   if(legacyKeys.size){
    for(const table of await legacyTables()){
@@ -47,8 +51,10 @@ export async function handleMoments(request,env,context){
     for(const {id:photoId} of rows)if(legacyKeys.has('legacy:'+photoId))visibleLegacy.add('legacy:'+photoId);
    }
   }
-  const visible=row=>!row.post_key.startsWith('legacy:')||visibleLegacy.has(row.post_key);
-  return json({moments,media,finds:finds.map(row=>({...row,post_key:recapKey(row.player_id,row.found_at)})),comments:comments.filter(visible),reactions:reactions.filter(visible),moderator,closed,timezone:'America/Chicago'});
+  const visible=row=>visibleLegacy.has(row.post_key);
+  return json({moments,media,finds:finds.map(row=>({...row,post_key:recapKey(row.player_id,row.found_at)})),
+   comments:comments.concat(legacyComments.filter(visible)).sort((a,b)=>b.created_at-a.created_at).slice(0,750),
+   reactions:reactions.concat(legacyReactions.filter(visible)),moderator,closed,timezone:'America/Chicago'});
  }
  if(request.method!=='POST')return error('Not found.',404);
  const limited=async()=>!await guardLimit(db,'hunt-moments',huntId+':'+player.id,90,3600000);
@@ -118,9 +124,15 @@ export async function handleMoments(request,env,context){
  }
  const body=await bodyJSON(request);
  if(action==='delete-comment'){
-  const comment=await one('SELECT player_id FROM hunt_moment_comments WHERE hunt_id=? AND id=?',huntId,text(body.id,36));
+  const commentId=text(body.id,36);
+  let comment=await one('SELECT player_id FROM hunt_moment_comments WHERE hunt_id=? AND id=?',huntId,commentId);
+  let commentTable='hunt_moment_comments';
+  if(!comment&&await legacySocialReady()){
+   commentTable='hunt_legacy_photo_comments';
+   comment=await one('SELECT player_id FROM hunt_legacy_photo_comments WHERE hunt_id=? AND id=?',huntId,commentId);
+  }
   if(!comment||(!moderator&&comment.player_id!==player.id))return error('Comment unavailable.',404);
-  await write('DELETE FROM hunt_moment_comments WHERE hunt_id=? AND id=?',huntId,body.id);
+  await write('DELETE FROM '+commentTable+' WHERE hunt_id=? AND id=?',huntId,commentId);
   return json({ok:true});
  }
  const post=text(body.post,100);
@@ -146,20 +158,27 @@ export async function handleMoments(request,env,context){
   return json({ok:true});
  }
  if(closed)return error('This hunt is archived.',409);
- if(!moment&&!await sharedLegacy(post)){
+ const legacyPost=!moment&&post.startsWith('legacy:');
+ if(legacyPost){
+  if(!await sharedLegacy(post))return error('Post unavailable.',404);
+  if(!await legacySocialReady())return error('Photo activity is not available yet.',503);
+ }
+ if(!moment&&!legacyPost){
   const recap=post.match(/^night:([a-f0-9-]{36}):(\d{4}-\d\d-\d\d)$/);
   if(!recap||!await one('SELECT id FROM hunt_players WHERE hunt_id=? AND id=?',huntId,recap[1]))return error('Post unavailable.',404);
   // Validate the day within the hunt’s actual history, including legacy photo-only recaps.
   if(recap[2]<dayFor(hunt.created_at)||recap[2]>dayFor(now))return error('Post unavailable.',404);
  }
+ const commentTable=legacyPost?'hunt_legacy_photo_comments':'hunt_moment_comments';
+ const reactionTable=legacyPost?'hunt_legacy_photo_reactions':'hunt_moment_reactions';
  if(action==='comment'){
   const comment=text(body.text,240);
   if(!comment)return error('Enter a comment.');
-  await write('INSERT INTO hunt_moment_comments VALUES(?,?,?,?,?,?)',id(),huntId,post,player.id,comment,now);
+  await write('INSERT INTO '+commentTable+' VALUES(?,?,?,?,?,?)',id(),huntId,post,player.id,comment,now);
  }else if(action==='react'){
   if(!['heart','sparkle'].includes(body.reaction)||typeof body.active!=='boolean')return error('Choose a reaction.');
-  if(body.active)await write('INSERT OR IGNORE INTO hunt_moment_reactions VALUES(?,?,?,?)',huntId,post,player.id,body.reaction);
-  else await write('DELETE FROM hunt_moment_reactions WHERE hunt_id=? AND post_key=? AND player_id=? AND reaction=?',huntId,post,player.id,body.reaction);
+  if(body.active)await write('INSERT OR IGNORE INTO '+reactionTable+' VALUES(?,?,?,?)',huntId,post,player.id,body.reaction);
+  else await write('DELETE FROM '+reactionTable+' WHERE hunt_id=? AND post_key=? AND player_id=? AND reaction=?',huntId,post,player.id,body.reaction);
  }else return error('Not found.',404);
  return json({ok:true});
 }

@@ -369,9 +369,30 @@ console.log('PASS: Team Profile preserves identity and finds, resumes via PIN, a
  assert.equal((await send(captureFile,team.playerToken)).status,200);
  assert.equal((await send(captureFile,other.playerToken)).status,404);
  const captureRows=sql.prepare('SELECT * FROM hunt_captures ORDER BY rowid').all();
- for(let i=0;i<2;i++)sql.exec(readFileSync(path.join(root,'0011_hunt_capture_captions.sql'),'utf8'));
+ for(const migration of ['0011_hunt_capture_captions.sql','0012_hunt_legacy_photo_social.sql']){
+  for(let i=0;i<2;i++)sql.exec(readFileSync(path.join(root,migration),'utf8'));
+ }
  assert.deepEqual(sql.prepare('SELECT * FROM hunt_captures ORDER BY rowid').all(),captureRows);
  assert.deepEqual(await (await send('/photos/upload',team.playerToken,capture)).json(),receipt);
+ const legacyCapture=new FormData();
+ legacyCapture.append('uploadId','8'.repeat(32));
+ legacyCapture.append('teamPhoto','1');
+ legacyCapture.append('photo',new Blob([new Uint8Array([255,216,255,217])],{type:'image/jpeg'}),'team.jpg');
+ const sharedCapture=await (await send('/photos/upload',team.playerToken,legacyCapture)).json();
+ const legacyPost='legacy:'+sharedCapture.photoId;
+ assert.equal((await send('/moments/comment',other.playerToken,{post:legacyPost,text:'Legacy photo cheer'})).status,200);
+ assert.equal((await send('/moments/react',other.playerToken,{post:legacyPost,reaction:'heart',active:true})).status,200);
+ const feedBeforeHide=await (await send('/moments',other.playerToken)).json();
+ assert(feedBeforeHide.comments.some(row=>row.post_key===legacyPost));
+ assert(feedBeforeHide.reactions.some(row=>row.post_key===legacyPost));
+ assert.equal((await send('/photos/visibility/'+sharedCapture.photoId,team.playerToken,{shared:false})).status,200);
+ const feedAfterHide=await (await send('/moments',other.playerToken)).json();
+ assert(!feedAfterHide.comments.some(row=>row.post_key===legacyPost));
+ assert(!feedAfterHide.reactions.some(row=>row.post_key===legacyPost));
+ assert.equal(sql.prepare('SELECT count(*) AS total FROM hunt_moment_comments WHERE post_key=?').get(legacyPost).total,0);
+ assert.equal(sql.prepare('SELECT count(*) AS total FROM hunt_moment_reactions WHERE post_key=?').get(legacyPost).total,0);
+ assert.equal(sql.prepare('SELECT count(*) AS total FROM hunt_legacy_photo_comments WHERE post_key=?').get(legacyPost).total,1);
+ console.log('PASS: shared legacy activity, unshare protection, and rollback-safe social storage.');
  console.log('PASS: non-destructive capture migration, retry receipts, shared media across clue links, and private photo access.');
 
  const selectedObject=sql.prepare('SELECT object_key FROM hunt_team_photos WHERE player_id=?').get(team.playerId).object_key;
