@@ -299,11 +299,13 @@ function mount({state,bridge,root,modal,open,change,today,add,short,long,safe,ar
  const sel=(text,name,rows,value)=>'<label>'+text+'<select name="'+name+'">'+opts(rows,value)+'</select></label>';
  const check=(name,text,value)=>'<label class="check"><input type="checkbox" name="'+name+'" '+(value?'checked':'')+'> '+text+'</label>';
  const heading=(row,e)=>'<p class="tr-date">'+safe(long(e.date))+(e.status==='done'?' · Completed':e.status==='skipped'?' · Skipped':'')+'</p>';
- const back=(row,e)=>label('‹ '+groupName(row),'view',row.key,e?.id);
+ const back=(row,e)=>isSetupDraft(row)?label('‹ Review schedule','draftReview',row.key):label('‹ '+groupName(row),'view',row.key,e?.id);
  const seasons=()=>[...new Set(series().filter(r=>r.kind==='memory').flatMap(r=>[r.start.slice(0,4),...state.seriesMemories.filter(m=>m.seriesKey===r.key).map(m=>m.date.slice(0,4))]))].sort().reverse();
  const replacementFilters=new Map();
  const filterOptions=[['','All activities'],['home','At Home'],['out','Going Out'],['quick','Quick & Easy'],['supplies','No Supplies Needed']];
  let draft=null,recommendationFilters={},activityMemory=null,pendingPhoto=null,printPreview=null;
+ const isSetupDraft=row=>!!row&&draft?.plan===row&&!draft.replace;
+ const setupDraftFor=key=>draft?.plan.key===key&&isSetupDraft(draft.plan)?draft.plan:null;
  function closePrintPreview(){printPreview?.close();printPreview=null}
  window.addEventListener('santa-surprises-locked',closePrintPreview);
  window.addEventListener('pagehide',closePrintPreview);
@@ -480,13 +482,13 @@ function mount({state,bridge,root,modal,open,change,today,add,short,long,safe,ar
   const pool=alternativePool(row,e,filter), upcoming=byDate(row.entries).filter(slot=>slot.date>e.date&&slot.title&&canChange(row,slot));
   open('Choose something different today','<p class="tr-date">'+safe(long(e.date))+'</p>'+
    '<div class="tr-actions">'+label('Surprise me','randomDay',row.key,e.id,'data-choice="'+safe(filter)+'"')+label('Write your own','custom',row.key,e.id)+
-   label('More activity choices','swap',row.key,e.id)+'</div>'+
+   (isSetupDraft(row)?'':label('More activity choices','swap',row.key,e.id))+'</div>'+
    (row.kind==='kindness'?'<div class="tr-filter-strip" aria-label="Filter activities">'+[['','All'],['home','At Home'],['out','Going Out'],['quick','Quick & Easy'],['supplies','No Supplies Needed']].map(([key,name])=>label(name,'dayFilter',row.key,e.id,'data-choice="'+key+'" aria-pressed="'+(filter===key)+'"')).join('')+'</div>':'')+
    (upcoming.length?'<details><summary>Swap with an upcoming activity</summary><ul class="tr-list">'+upcoming.map(slot=>'<li>'+label(short(slot.date)+' · '+display(row,slot),'exchange',row.key,e.id,'data-target="'+safe(slot.id)+'"')+'</li>').join('')+'</ul></details>':'')+
    '<ul class="tr-list tr-replacements">'+pool.slice(0,18).map(({item})=>'<li>'+label(item.title,'dayChoice',row.key,e.id,'data-choice="'+safe(item.key||item.id)+'" data-target="'+safe(filter)+'"')+
     (item.steps||item.notes?'<p>'+safe(item.steps||item.notes)+'</p>':'')+
     '<small>'+safe([item.location,item.minutes?item.minutes+' min':'',Array.isArray(item.supplies)?item.supplies.join(', ')||'No supplies':''].filter(Boolean).join(' · '))+'</small></li>').join('')+'</ul>'+
-   (!pool.length?'<p>No matches for these choices. Try another filter or write your own.</p>':'')+label('‹ Back','entry',row.key,e.id));
+   (!pool.length?'<p>No matches for these choices. Try another filter or write your own.</p>':'')+(isSetupDraft(row)?back(row):label('‹ Back','entry',row.key,e.id)));
  }
  function activityEditor(row,selected=[]){
   const filter=replacementFilters.get(row.key)||'';
@@ -517,7 +519,8 @@ function mount({state,bridge,root,modal,open,change,today,add,short,long,safe,ar
 
  }
  function replaceActivity(row,e,{item,type}){
-  renewShopping(row,e,()=>{assign(e,item,type);if(type==='storybook'&&row.kind==='advent'){e.private=true;e.revealGeneric=true;}});
+  const update=()=>{assign(e,item,type);if(type==='storybook'&&row.kind==='advent'){e.private=true;e.revealGeneric=true;}};
+  if(isSetupDraft(row))update();else renewShopping(row,e,update);
  }
  function exchangeDates(row,e,other){
   const date=e.date;e.date=other.date;other.date=date;
@@ -532,10 +535,13 @@ function mount({state,bridge,root,modal,open,change,today,add,short,long,safe,ar
   const range=dates.length===1?short(dates[0]):dates.length?short(dates[0])+' to '+short(dates.at(-1)):'';
   open(replace?'Review schedule changes':baking?'Review your baking plan':'Review your countdown','<p><strong>'+safe(title(plan))+'</strong></p><p>'+nightSummary(plan)+(range?' · '+safe(range):'')+'</p>'+
    label(replace?'Save schedule':baking?'Add baking plan to Calendar':'Add countdown to Calendar','schedule',plan.key,'','class="primary tr-main"')+
-   label('Change setup',replace?'edit':'customize',replace||plan.kind)+
+   '<div class="tr-actions">'+
+   (isSetupDraft(plan)&&editable(plan)?label('Customize activities','editActivities',plan.key):'')+
+   label('Change setup',replace?'edit':'customize',replace||plan.kind)+'</div>'+
+   (isSetupDraft(plan)?'<p class="muted">Customize your activities before adding the schedule to Calendar.</p>':'')+
    '<ol class="tr-list">'+byDate(plan.entries).map(e=>{
     const media=mediaFor(plan,e);
-    return '<li'+(media?' class="tr-book"':'')+'>'+media+'<span>'+safe(short(e.date)+' · '+docTitle(plan,e))+
+    return '<li'+(media?' class="tr-book"':'')+'>'+media+'<span>'+safe(short(e.date)+' · '+display(plan,e))+
      (isBook(plan)&&e.title?'<small>'+safe(bookReadiness(plan,e))+'</small>':'')+'</span></li>';
    }).join('')+'</ol>');
  }
@@ -891,9 +897,13 @@ function mount({state,bridge,root,modal,open,change,today,add,short,long,safe,ar
    (row.kind==='advent'?'<label>Preparation reminder<input name="prepText" maxlength="120" value="'+safe(e.prepText)+'"></label>'+
     check('private','Private surprise',e.private)+check('generic','Show a generic entry before reveal',e.revealGeneric)+
     '<label>Reveal the title on this date (optional)<input name="revealOn" type="date" value="'+safe(e.revealOn)+'"></label>':'')+
-   '<button class="primary">'+(row.kind==='kindness'?'Use kind act':'Save activity')+'</button></form>');
+   '<button class="primary">'+(row.kind==='kindness'?'Use kind act':'Save activity')+'</button></form>'+(isSetupDraft(row)?back(row):''));
  }
  const store=message=>change(message);
+ function finishActivityChange(row,e,message){
+  if(isSetupDraft(row)){review(row);notify(message);return}
+  detail(row,e);store(message);
+ }
  function completionMessage(row,e){
   const planned=row.entries.filter(slot=>!slot.spontaneous);
   if(!e.spontaneous&&planned.length&&planned.every(slot=>entryStatus(slot)==='done'))return 'Tradition completed!';
@@ -1084,7 +1094,11 @@ function mount({state,bridge,root,modal,open,change,today,add,short,long,safe,ar
   const button=event.target.closest('[data-tradition-action]');
   if(!button)return;
   const {traditionAction:action,series:key,entry:id,choice,target,kind,date}=button.dataset;
-  const row=get(key), e=row?.entries.find(entry=>entry.id===id), type=kind||row?.kind||key;
+  const setupActions=['draftReview','editActivities','different','dayFilter','exchange','randomDay','dayChoice','custom','move'];
+  const row=get(key)||(setupActions.includes(action)?setupDraftFor(key):null);
+  const e=row?.entries.find(entry=>entry.id===id), type=kind||row?.kind||key;
+  if(isSetupDraft(row)&&!editable(row))return requireUnlock();
+  if(action==='draftReview'&&isSetupDraft(row))return review(row);
   if(action==='unlock')return requireUnlock();
   if(['daily','dailyBack'].includes(action)&&validDate(date))return daily(date,id);
   if(action==='activityMemory')return memoryFromActivity(key);
@@ -1092,7 +1106,7 @@ function mount({state,bridge,root,modal,open,change,today,add,short,long,safe,ar
   if(action==='quickStart')return quickStart(key);
   if(action==='customize')return setup(key,null,false,true);
   if(action==='schedule'&&draft?.plan.key===key){
-   if(protectedRow(draft.plan)&&!unlocked())return requireUnlock();
+   if(!editable(draft.plan))return requireUnlock();
    const {plan,replace}=draft;draft=null;
    if(replace){
     const index=state.series.findIndex(s=>s.key===replace);
@@ -1187,12 +1201,12 @@ function mount({state,bridge,root,modal,open,change,today,add,short,long,safe,ar
    if(action==='exchange'){
     const other=row.entries.find(slot=>slot.id===target&&slot.date>e.date&&canChange(row,slot));
     if(!other)return;
-    exchangeDates(row,e,other);detail(row,other);store('Activities swapped');return;
+    exchangeDates(row,e,other);return finishActivityChange(row,other,'Activities swapped');
    }
    const pool=alternativePool(row,e,action==='dayChoice'?target:choice);
    const selected=action==='dayChoice'?pool.find(({item})=>(item.key||item.id)===choice):pool[Math.floor(Math.random()*pool.length)];
    if(!selected)return notify('No matching alternatives. Try another filter or write your own.');
-   replaceActivity(row,e,selected);detail(row,e);store('Activity updated');return;
+   replaceActivity(row,e,selected);return finishActivityChange(row,e,'Activity updated');
   }
 
   if(!running(row))return;
@@ -1256,7 +1270,9 @@ function mount({state,bridge,root,modal,open,change,today,add,short,long,safe,ar
   const data=new FormData(form),value=name=>clean(data.get(name)),action=form.dataset.traditionForm;
   const {series:key,entry:id,kind,choice,date,mode}=form.dataset;
   const fromActivity=action==='memory'&&activityMemory?.row.key===key&&activityMemory.e.id===id?activityMemory:null;
-  const row=get(key)||fromActivity?.row,e=row?.entries.find(entry=>entry.id===id)||fromActivity?.e;
+  const row=get(key)||fromActivity?.row||(['activitySelection','move','custom'].includes(action)?setupDraftFor(key):null);
+  const e=row?.entries.find(entry=>entry.id===id)||fromActivity?.e;
+  if(isSetupDraft(row)&&!editable(row))return requireUnlock();
   if(action==='setup'){
    const source=get(choice);
    if(!names[key]||(['storybook','memory'].includes(key)&&!unlocked())||source&&!editable(source))return requireUnlock();
@@ -1304,7 +1320,10 @@ function mount({state,bridge,root,modal,open,change,today,add,short,long,safe,ar
     const pool=alternativePool(row,e,filter);
     if(pool.length){replaceActivity(row,e,pool[Math.floor(Math.random()*pool.length)]);changed++;}
    }
-   activityEditor(row,ids);if(changed)store(changed+' of '+slots.length+' activities replaced');else notify('No replacements match the selected filter.');return;
+   activityEditor(row,ids);
+   if(!changed)return notify('No replacements match the selected filter.');
+   const message=changed+' of '+slots.length+' activities replaced';
+   return isSetupDraft(row)?notify(message):store(message);
   }
   if(action==='extraAct'&&row.kind==='kindness'&&editable(row)&&running(row)){
    if(!value('title')||row.entries.length>=31)return notify('This tradition has room for up to 31 activities.');
@@ -1352,6 +1371,7 @@ function mount({state,bridge,root,modal,open,change,today,add,short,long,safe,ar
   }
   if(!editable(row)||!running(row))return;
   if(action==='move'){
+   if(isSetupDraft(row)&&!canChange(row,e))return;
    const nextDate=value('date'),other=row.kind==='baking'?null:row.entries.find(n=>n.date===nextDate&&n.id!==e.id);
    if(!validDate(nextDate))return;
    if(e.reserved||other?.reserved||other&&locked(row,other)){notify('Unreserve the date before moving these entries.');return}
@@ -1359,7 +1379,7 @@ function mount({state,bridge,root,modal,open,change,today,add,short,long,safe,ar
    if(other)other.date=e.date;
    e.date=nextDate;
    if(isBook(row)&&row.number)byDate(row.entries).forEach((entry,i)=>{if(entry.id!==before[i])entry.numbered=false;});
-   detail(row,e);store('Date updated');return;
+   return finishActivityChange(row,e,'Date updated');
   }
   if(action==='custom'){
    if(!canChange(row,e)){notify('This activity can’t be replaced.');return}
@@ -1370,7 +1390,7 @@ function mount({state,bridge,root,modal,open,change,today,add,short,long,safe,ar
    if(row.kind==='advent'&&(data.has('private')||value('revealOn')||data.has('generic'))&&!unlocked())return requireUnlock();
    replaceActivity(row,e,{item,type:row.kind});
    if(row.kind==='advent')Object.assign(e,{private:data.has('private')||!!value('revealOn'),revealGeneric:data.has('generic'),revealOn:validDate(value('revealOn'))?value('revealOn'):'',prepText:value('prepText')});
-   detail(row,e);store('Activity saved');return;
+   return finishActivityChange(row,e,'Activity saved');
   }
   if(action==='snacks'){
    e.supplies=value('supplies').split(',').map(clean).filter(Boolean).slice(0,12);
