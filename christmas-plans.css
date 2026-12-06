@@ -133,3 +133,13 @@ dialog a{color:#922344}
 .tr-memory-caption time{font-size:.82rem;font-weight:650;color:#365a50}
 .tr-memory-caption h3{margin:4px 0}
 .tr-memory-caption p{margin:6px 0 0}
+
+.tr-participate{display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap}
+.tr-participate button{text-align:left;min-height:44px}
+.tr-is-today{background:#fff1f4;border-radius:.65rem;padding-inline:.5rem!important}
+.tr-complete{display:inline-flex;min-height:44px;align-items:center;gap:.4rem;padding:.25rem .55rem;background:#eef9f2;border-radius:.5rem;cursor:pointer}
+.tr-complete input{width:1.15rem;height:1.15rem;accent-color:#1d6c52}
+.tr-kindness{display:grid;gap:.3rem;justify-items:start;padding:.6rem;color:#1d6c52}
+.tr-kindness progress{width:min(18rem,100%);accent-color:#1d6c52}
+@media(prefers-reduced-motion:no-preference){.tr-kindness span{animation:kindness-tree .26s ease-out}@keyframes kindness-tree{from{transform:scale(.94)}to{transform:none}}}
+.tr-daily-picture{display:block;width:66px;height:66px;object-fit:contain;margin:.2rem 0}

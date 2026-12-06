@@ -175,7 +175,14 @@ function mount({state,bridge,root,modal,open,change,today,add,short,long,safe,ar
   readingTitle(nightsFor(row)):row.name||names[row.kind];
  const groupName=row=>row.kind==='baking'?'Baking Plan':'Countdown';
  const completionLabel=row=>isBook(row)?'Mark read':row.kind==='movie'?'Mark watched':'Complete';
- const canComplete=(row,e)=>running(row)&&!e.status&&!e.ref&&!locked(row,e)&&e.title&&row.kind!=='memory';
+ const canComplete=(row,e)=>running(row)&&!e.status&&!e.ref&&!locked(row,e)&&e.title;
+ const canChange=(row,e)=>editable(row)&&running(row)&&!e.status&&!e.reserved&&!e.ref&&!locked(row,e)&&
+  !state.seriesMemories.some(m=>m.seriesKey===row.key&&m.entryId===e.id)&&
+  !state.series.some(plan=>plan.entries.some(slot=>slot.ref?.seriesKey===row.key&&slot.ref?.entryId===e.id));
+ const dateState=(row,e)=>({done:'Completed',skipped:'Skipped'}[entryStatus(e)]||(e.date===today?'Today':e.date<today?'Missed':'Upcoming'));
+ const participation=(row,e,context='scheduleStatus')=>canComplete(row,e)||running(row)&&!e.ref&&!locked(row,e)&&e.status==='done'?
+  '<label class="tr-complete"><input type="checkbox" data-tradition-status="'+context+'" data-series="'+safe(row.key)+'" data-entry="'+safe(e.id)+'" '+(e.status==='done'?'checked':'')+'><span>'+safe(e.status==='done'?'Completed':completionLabel(row))+'</span><span class="sr-only"> '+safe(display(row,e))+'</span></label>':'';
+
  const display=(row,e)=>e.projected?e.title:docTitle(row,e);
  const resolveActivity=key=>activities().find(item=>item.key===key)||state.custom.find(item=>item.key===key);
  function entryStatus(e){
@@ -295,13 +302,13 @@ function mount({state,bridge,root,modal,open,change,today,add,short,long,safe,ar
   });
  }
  function assign(e,item,type){
-  Object.assign(e,{item:item?.key||item?.id||'',title:item?.title||'',steps:item?.steps||'',supplies:item?.supplies||[],type,
+  Object.assign(e,{item:item?.key||item?.id||'',title:item?.title||'',steps:item?.steps||'',prepText:'',supplies:item?.supplies||[],type,
    minutes:item?.minutes||0,batches:1,ready:false,wrapped:false,numbered:false,baked:false,decorated:false,packaged:false});
   e.ref=null;
  }
  function blank(id,date){return {id,date,status:''}}
  function fresh(e,id,date){
-  const {status,ready,wrapped,numbered,baked,decorated,packaged,ref,revealOn,...plan}=e||{};
+  const {status,ready,wrapped,numbered,baked,decorated,packaged,ref,revealOn,spontaneous,...plan}=e||{};
   return {...plan,...blank(id,date),...(revealOn?{revealOn:date}:{}),...(ref?{title:'',item:'',type:''}:{})};
  }
  function next(row){
@@ -310,7 +317,7 @@ function mount({state,bridge,root,modal,open,change,today,add,short,long,safe,ar
  }
  function manage(row){
   const actions=
-   (editable(row)?label('Edit schedule','edit',row.key)+
+   (editable(row)?label('Customize activities','editActivities',row.key)+label('Edit schedule','edit',row.key)+
     (running(row)||row.lifecycle==='paused'?label(row.lifecycle==='paused'?'Resume':'Pause',row.lifecycle==='paused'?'resume':'pause',row.key):'')+
     label(row.lifecycle==='archived'?'Return to Bucket List':'Archive',row.lifecycle==='archived'?'unarchive':'archive',row.key)+
     (running(row)||row.lifecycle==='paused'?label('End tradition','end',row.key):''):'')+
@@ -318,7 +325,8 @@ function mount({state,bridge,root,modal,open,change,today,add,short,long,safe,ar
   open('Manage tradition', '<div class="tr-actions">'+actions+'</div>'+back(row));
  }
  function view(row){
-  const n=next(row);
+  const n=byDate(row.entries).find(e=>e.date===today&&e.title)||next(row);
+  const goal=row.entries.filter(e=>!e.spontaneous).length;
   const count=row.entries.filter(e=>entryStatus(e)==='done').length, gaps=row.entries.filter(e=>!e.title&&!e.status&&!e.ref).length;
   const stateLabel=row.lifecycle&&row.lifecycle!=='active'?'<small>'+safe({paused:'Paused',ended:'Ended',archived:'Archived'}[row.lifecycle]||'')+'</small>':'';
   const tools=row.projected?'':(isBook(row)&&unlocked()?label('Prepare books','preparation',row.key):'')+
@@ -328,14 +336,76 @@ function mount({state,bridge,root,modal,open,change,today,add,short,long,safe,ar
    (row.kind==='memory'?label('Annual keepsake','keepsake',row.key):'')+
    label('Manage tradition','manage',row.key);
   open(title(row),'<div class="tr-summary">'+art(artwork[row.kind])+'<div><b>'+
-   (row.projected?'Family tradition':count+' of '+row.entries.length+' complete')+'</b><small>'+(['storybook','movie','baking'].includes(row.kind)&&!row.projected?nightSummary(row)+' · ':'')+safe(short(row.start))+' start'+(gaps&&!row.projected?' · '+gaps+' open '+(isBook(row)?'reading nights':row.kind==='movie'?'movie nights':'dates'):'')+'</small>'+stateLabel+'</div></div>'+
+   (row.projected?'Family tradition':count+' of '+goal+' complete')+'</b><small>'+(['storybook','movie','baking'].includes(row.kind)&&!row.projected?nightSummary(row)+' · ':'')+safe(short(row.start))+' start'+(gaps&&!row.projected?' · '+gaps+' open '+(isBook(row)?'reading nights':row.kind==='movie'?'movie nights':'dates'):'')+'</small>'+stateLabel+'</div></div>'+
+   (row.kind==='kindness'&&!row.projected?'<div class="tr-kindness" aria-label="'+count+' kind acts toward '+goal+'"><span aria-hidden="true">🎄 '+ '✦ '.repeat(Math.min(count,12))+'</span><progress value="'+count+'" max="'+Math.max(1,goal)+'"></progress>'+label('Record an extra kind act','extraAct',row.key)+'</div>':'')+
    (n&&running(row)?label((n.date===today?'Today: ':'Next: ')+display(row,n),'entry',row.key,n.id,'class="primary tr-main"'):'')+
-   (tools?'<div class="tr-actions">'+tools+'</div>':'')+
+   '<div class="tr-actions">'+label('Print Calendar','printOptions',row.key)+tools+'</div>'+
    '<ol class="tr-list">'+byDate(row.entries).map(e=>{
-    const media=mediaFor(row,e), status=entryStatus(e);
-    return '<li'+(media?' class="tr-book"':'')+'>'+media+label(short(e.date)+' · '+display(row,e)+(status==='done'?' ✓':status==='skipped'?' · Skipped':e.reserved?' · Reserved':''),'entry',row.key,e.id)+'</li>';
+    const media=mediaFor(row,e);
+    return '<li class="tr-participate '+(e.date===today?'tr-is-today':'')+'"><div class="'+(media?'tr-book':'')+'">'+media+
+     label(short(e.date)+' · '+display(row,e),'entry',row.key,e.id)+'<small>'+safe(locked(row,e)?'Surprise':dateState(row,e))+(e.reserved?' · Reserved':'')+'</small></div>'+
+     participation(row,e)+'</li>';
    }).join('')+'</ol>'+
    (!row.projected?label('Start another tradition','start',row.kind):''));
+ }
+ function alternativePool(row,e,filter=''){
+  const type=row.kind==='advent'?(e.type==='advent'?'activity':e.type||'activity'):row.kind;
+  const items=type==='kindness'?kindnessPool(row):type==='memory'?prompts.map((title,i)=>({id:'prompt-'+i,title})):
+   type==='activity'?activities().filter(a=>a.art!=='elf'&&a.visibility!=='private').map(a=>({...a,id:a.key,title:a.name,minutes:a.duration})):
+   [...libraryRows(type),...catalog(type).filter(item=>!libraryRows(type).some(saved=>saved.catalog===item.id))];
+  const used=new Set(row.entries.map(slot=>slot.item).filter(Boolean));
+  return items.filter(item=>item.title!==e.title&&!used.has(item.key||item.id)&&
+   (!filter||filter==='quick'&&item.minutes>0&&item.minutes<=10||
+    filter==='supplies'&&Array.isArray(item.supplies)&&!item.supplies.length||
+    filter==='out'&&['Community','Kindness out and about'].includes(item.group)||
+    filter==='home'&&(['Helping at home','Creativity'].includes(item.group)||['storybook','movie','baking','memory'].includes(type))))
+   .map(item=>({item,type}));
+ }
+ function different(row,e,filter=''){
+  const pool=alternativePool(row,e,filter), upcoming=byDate(row.entries).filter(slot=>slot.date>e.date&&slot.title&&canChange(row,slot));
+  open('Choose something different today','<p class="tr-date">'+safe(long(e.date))+'</p>'+
+   '<div class="tr-actions">'+label('Surprise me','randomDay',row.key,e.id,'data-choice="'+safe(filter)+'"')+label('Write your own','custom',row.key,e.id)+
+   label('More activity choices','swap',row.key,e.id)+'</div>'+
+   (row.kind==='kindness'?'<div class="tr-actions">'+[['','All'],['home','At Home'],['out','Going Out'],['quick','Quick & Easy'],['supplies','No Supplies Needed']].map(([key,name])=>label(name,'dayFilter',row.key,e.id,'data-choice="'+key+'" aria-pressed="'+(filter===key)+'"')).join('')+'</div>':'')+
+   (upcoming.length?'<details><summary>Swap with an upcoming activity</summary><ul class="tr-list">'+upcoming.map(slot=>'<li>'+label(short(slot.date)+' · '+display(row,slot),'exchange',row.key,e.id,'data-target="'+safe(slot.id)+'"')+'</li>').join('')+'</ul></details>':'')+
+   '<ul class="tr-list">'+pool.slice(0,18).map(({item})=>'<li>'+label(item.title,'dayChoice',row.key,e.id,'data-choice="'+safe(item.key||item.id)+'" data-target="'+safe(filter)+'"')+'</li>').join('')+'</ul>'+
+   (!pool.length?'<p>No matches for these choices. Try another filter or write your own.</p>':'')+label('‹ Back','entry',row.key,e.id));
+ }
+ function activityEditor(row,selected=[]){
+  open('Customize activities','<form class="form" data-tradition-form="activitySelection" data-series="'+safe(row.key)+'">'+
+   '<ol class="tr-list">'+byDate(row.entries).map(e=>'<li><label class="check"><input type="checkbox" name="selection" value="'+safe(e.id)+'" '+
+   (!canChange(row,e)?'disabled ':selected.includes(e.id)?'checked ':'')+'>'+safe(short(e.date)+' · '+display(row,e))+'</label></li>').join('')+'</ol>'+
+   '<div class="tr-actions"><button name="operation" value="random">Random replacements</button><button name="operation" value="choices">Edit selected activities</button></div></form>'+back(row));
+ }
+ function selectedActivityChoices(row,ids){
+  open('Edit selected activities','<ul class="tr-list">'+ids.map(id=>row.entries.find(e=>e.id===id)).filter(Boolean).map(e=>'<li><b>'+safe(short(e.date)+' · '+display(row,e))+'</b><div class="tr-actions">'+
+   label('Suggested alternatives or swap dates','different',row.key,e.id)+label('Edit activity','custom',row.key,e.id)+label('Move to another date','move',row.key,e.id)+'</div></li>').join('')+'</ul>'+label('‹ Customize activities','editActivities',row.key));
+ }
+ function renewShopping(row,e,update){
+  const matches=ref=>ref.seriesKey===row.key&&ref.entryId===e.id;
+  const sources=state.shopping.filter(i=>i.seriesRefs?.some(matches)||i.ingredientRefs?.some(matches));
+  const supplies=sources.some(i=>i.seriesRefs?.some(matches)&&i.source!=='storybook');
+  const book=sources.some(i=>i.seriesRefs?.some(matches)&&i.source==='storybook');
+  const ingredients=sources.some(i=>i.ingredientRefs?.some(matches));
+  update();
+  for(const item of sources){
+   if(item.seriesRefs)item.seriesRefs=item.seriesRefs.filter(ref=>!matches(ref));
+   if(item.ingredientRefs)item.ingredientRefs=item.ingredientRefs.filter(ref=>!matches(ref));
+  }
+  if(supplies)queueSupplies(row,e,'supplies',new Set(supplyList(row,e,'supplies')));
+  if(book)queueSupplies(row,e,'purchase',new Set(supplyList(row,e,'purchase')));
+  if(ingredients)queueIngredients(row,e,e.date,new Set(ingredientsFor(row,e,e.date).map(i=>i.key)));
+
+ }
+ function replaceActivity(row,e,{item,type}){
+  renewShopping(row,e,()=>{assign(e,item,type);if(type==='storybook'&&row.kind==='advent'){e.private=true;e.revealGeneric=true;}});
+ }
+ function exchangeDates(row,e,other){
+  const date=e.date;e.date=other.date;other.date=date;
+  for(const slot of [e,other]){
+   if(slot.revealOn===date||slot.revealOn===e.date)slot.revealOn=slot.date;
+   if(row.number)slot.numbered=false;
+  }
  }
  function review(plan,replace=''){
   draft={plan,replace};
@@ -360,32 +430,37 @@ function mount({state,bridge,root,modal,open,change,today,add,short,long,safe,ar
   if(locked(row,e)){
    open(display(row,e),heading(row,e)+'<p>There’s a little Christmas magic planned.</p>'+label('Open Surprises','unlock',row.key)+back(row));return;
   }
-  if(row.kind==='memory')return memoryEditor(row,e);
+
   const item=find(e.type||row.kind,e.item);
   const bakery=row.kind==='baking'||e.type==='baking';
   const viewing=row.kind==='movie'||e.type==='movie';
   const full=editable(row);
   const activitiesToday=(state.items||[]).filter(it=>it.date===e.date&&!it.done).length+dated(e.date).filter(other=>other.e!==e&&!other.e.status).length;
-  const controls=full&&running(row)?label(e.title?'Swap':'Choose','swap',row.key,e.id)+label('Reschedule','move',row.key,e.id)+
+  const controls=full&&running(row)?label('Reschedule','move',row.key,e.id)+
    (e.status==='done'?'':label(e.status==='skipped'?'Restore day':'Skip',e.status==='skipped'?'restore':'skip',row.key,e.id))+
    (e.title?label(e.reserved?'Unreserve date':'Reserve date','reserve',row.key,e.id):'')+
-   (e.item&&row.kind==='kindness'?label(row.favorites.includes(e.item)?'Remove favorite':'Keep as a favorite','favorite',row.key,e.id):'')+
+   (e.item&&['kindness','storybook','movie'].includes(row.kind)?label(row.favorites.includes(e.item)?'Remove favorite':'Keep as a favorite','favorite',row.key,e.id):'')+
    (e.supplies?.length?label('Add supplies to Shopping','supplies',row.key,e.id):'')+
    (isBook(row)&&item?.acquisition==='buy'&&unlocked()?label('Add book to Shopping','purchase',row.key,e.id):'')+
    (e.prepText?label(e.ready?'✓ Prepared':'Mark prepared','readyEntry',row.key,e.id):'')+
    (row.kind==='advent'?label('Customize this day','custom',row.key,e.id):''):'';
-  open(display(row,e),heading(row,e)+
+  open(display(row,e),heading(row,e)+art(artwork[row.kind]).replace('<img','<img class="tr-daily-picture"')+
+   ('speechSynthesis' in window?label('Read aloud','readActivity',row.key,e.id):'')+
    (activitiesToday?'<p class="tr-conflict">'+activitiesToday+(activitiesToday===1?' other activity is':' other activities are')+' planned for this date.</p>':'')+
    (item?.author?'<p>By '+safe(item.author)+(item.minutes?' · about '+item.minutes+' min':'')+'</p>':'')+
    (viewing&&item?'<p>'+safe([item.year,item.minutes?item.minutes+' min':'',item.rating&&item.rating!=='NR'?'Rating '+item.rating:'Rating not listed'].filter(Boolean).join(' · '))+'</p><p>'+safe(item.age?'Age guide '+item.age+'+. ':'')+safe(item.notes)+'</p>':'')+
    (e.steps||item?.steps?'<p>'+safe(e.steps||item.steps)+'</p>':'')+(e.prepText||item?.prep?'<p><b>Prepare:</b> '+safe(e.prepText||item.prep)+'</p>':'')+
    (bakery&&item?.sourceName?'<small>'+safe(item.sourceName)+'</small>':'')+(item?.source&&safeLink(item.source)?'<p><a href="'+safe(safeLink(item.source))+'" target="_blank" rel="noopener noreferrer">'+(bakery?'Open recipe source':'Source information')+'</a></p>':'')+
-   (running(row)&&e.title?label(e.status==='done'?'Undo completion':isBook(row)?'Mark read':viewing?'Mark watched':'Mark complete',e.status==='done'?'restore':'done',row.key,e.id,'class="primary tr-main"'):'')+
+   participation(row,e,'detailStatus')+
+   (canChange(row,e)?label('Choose something different today','different',row.key,e.id,'class="tr-main"'):'')+
+   (row.kind==='memory'&&unlocked()?label('Save a memory','memory',row.key,e.id):'')+
+   (row.kind==='kindness'&&e.status==='done'?
+     (window.SantaFamilies?.kindnessReported(row.key,e.id)?'<p>Sent to Santa ✓</p>':label('Tell Santa!','tellSanta',row.key,e.id)):'')+
    (viewing&&full?'<form class="form tr-form" data-tradition-form="snacks" data-series="'+safe(row.key)+'" data-entry="'+safe(e.id)+'"><label>Snacks or supplies<input name="supplies" maxlength="150" value="'+safe(e.supplies?.join(', '))+'" placeholder="Popcorn, cocoa"></label><button>Save snacks</button></form>':'')+
    (bakery&&item?bakingDetails(row,e,item):'')+
-   '<div class="tr-actions">'+controls+
+   (controls?'<details class="tr-customize"><summary>Grown-up options</summary><div class="tr-actions">'+controls+'</div></details>':'')+'<div class="tr-actions">'+
    (isBook(row)&&unlocked()?label('Prepare books','preparation',row.key):'')+
-   (e.status==='done'&&unlocked()?label('Save a memory','memory',row.key,e.id):'')+'</div>'+back(row));
+   (e.status==='done'&&unlocked()&&row.kind!=='memory'?label('Save a memory','memory',row.key,e.id):'')+'</div>'+back(row));
  }
  function safeLink(value){
   try{const url=new URL(value);return url.protocol==='https:'&&!url.username&&!url.password?url.href:''}catch{return ''}
@@ -493,12 +568,44 @@ function mount({state,bridge,root,modal,open,change,today,add,short,long,safe,ar
       (b?.acquisition==='buy'?label('Add to Shopping','purchase',row.key,e.id):'')+'</div>':'')+'</li>';
    }).join('')+'</ol>');
  }
+ function printOptions(row){
+  open('Print Calendar','<form class="form" data-tradition-form="printCalendar" data-series="'+safe(row.key)+'">'+
+   sel('Format','layout',[['december','December calendar'],['countdown','Numbered countdown']],'december')+
+   check('ink','Ink-friendly',false)+check('completed','Include completion marks',true)+
+   (unlocked()&&!row.projected&&(protectedRow(row)||row.entries.some(e=>e.private))?check('reveal','Include protected activity titles in this printout',false):'')+
+   '<button class="primary">Open printable calendar</button></form>'+back(row));
+ }
+ function printCalendar(row,options){
+  const reveal=unlocked()&&!row.projected&&options.has('reveal');
+  const hidden=protectedRow(row)||row.projected;
+  const color=!options.has('ink'),marks=options.has('completed');
+  const calendar=options.get('layout')==='december';
+  const entries=byDate(row.entries);
+  const lines=e=>{
+   const protectedEntry=hidden||e.private||e.projected;
+   const caption=protectedEntry&&!reveal?(row.kind==='memory'?'Christmas memory':generic(row)):display(row,e);
+   return '<span class="print-check" aria-label="'+(marks&&entryStatus(e)==='done'?'Completed':'Check off')+'">'+(marks&&entryStatus(e)==='done'?'✓':'')+'</span><span>'+safe(caption)+'</span>';
+  };
+  const year=row.start.slice(0,4);
+  const tree=row.kind==='kindness'?'<p class="print-goal">🎄 Kindness tree · Color a star for each kind act.<br>'+ '☆ '.repeat(entries.filter(e=>!e.spontaneous).length)+'</p>':'';
+  const december=Array.from({length:31},(_,i)=>{
+   const date=year+'-12-'+String(i+1).padStart(2,'0');
+   return '<div class="print-date"><b>'+String(i+1)+'</b>'+entries.filter(e=>e.date===date).map(e=>'<p>'+lines(e)+'</p>').join('')+'</div>';
+  }).join('');
+  const list=(rows)=>'<ol class="print-count">'+rows.map((e,i)=>'<li><b>Day '+(i+1)+' · '+safe(short(e.date))+'</b><p>'+lines(e)+'</p></li>').join('')+'</ol>';
+  const weekday=new Date(Date.UTC(+year,11,1)).getUTCDay();
+  const grid='<h2>December '+safe(year)+'</h2><div class="print-grid">'+['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(d=>'<b>'+d+'</b>').join('')+'<div style="grid-column:span '+weekday+'" '+(weekday?'':'hidden')+'></div>'+december+'</div>';
+  const outside=entries.filter(e=>!e.date.startsWith(year+'-12-'));
+  const decoration=color?'>✦ ❄ ✦':'>☆ ❄ ☆';
+  printable(hidden&&!reveal?names[row.kind]:title(row),'<div class="print-tradition '+(color?'':'ink')+'"><p class="print-garland" aria-hidden="true"'+decoration+'</p>'+tree+
+   (calendar?grid+(outside.length?'<h2>More activity dates</h2>'+list(outside):''):list(entries))+'</div>');
+ }
  function printable(heading,contents){
   closePrintPreview();
   const popup=window.open('','_blank');
   if(!popup){notify('Allow pop-ups to open the printable sheet.');return}
   printPreview=popup;
-  popup.document.write('<!doctype html><html lang="en"><meta charset="utf-8"><title>'+safe(heading)+'</title><style>body{font:16px system-ui;color:#153b31;margin:32px}h1,h2{font-family:Georgia,serif}h1{border-bottom:3px solid #ad2146;padding-bottom:12px}.numbers{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;padding:0;list-style:none}.numbers li{border:2px dashed #a52948;text-align:center;padding:15px;font-size:24px}article,li{break-inside:avoid;padding:8px}figure{margin:12px 0}img{max-width:40%;border-radius:12px}p{white-space:pre-wrap}article{border:1px solid #efd9d0;border-left:4px solid #a52948;border-radius:9px;margin:14px 0;background:#fffaf3}article h3{font-family:Georgia,serif;color:#87334b;margin:4px 0}article figure img{max-width:65%;max-height:260px;object-fit:contain}@media print{button{display:none}article{print-color-adjust:exact}}</style><h1>'+safe(heading)+'</h1>'+contents);
+  popup.document.write('<!doctype html><html lang="en"><meta charset="utf-8"><title>'+safe(heading)+'</title><style>body{font:16px system-ui;color:#153b31;margin:32px}h1,h2{font-family:Georgia,serif}h1{border-bottom:3px solid #ad2146;padding-bottom:12px}.numbers{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;padding:0;list-style:none}.numbers li{border:2px dashed #a52948;text-align:center;padding:15px;font-size:24px}article,li{break-inside:avoid;padding:8px}figure{margin:12px 0}img{max-width:40%;border-radius:12px}p{white-space:pre-wrap}article{border:1px solid #efd9d0;border-left:4px solid #a52948;border-radius:9px;margin:14px 0;background:#fffaf3}article h3{font-family:Georgia,serif;color:#87334b;margin:4px 0}article figure img{max-width:65%;max-height:260px;object-fit:contain}.print-garland,.print-goal{text-align:center;color:#ad2146;font-size:20px}.print-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}.print-date,.print-count li{border:1px solid #68a798;border-radius:8px;padding:5px;min-height:72px;overflow-wrap:anywhere;background:#f5fff9;break-inside:avoid}.print-tradition p{margin:5px 0;line-height:1.25}.print-date p{font-size:10pt}.print-check{display:inline-grid;place-items:center;width:16px;height:16px;border:1.4px solid currentColor;border-radius:50%;margin-right:4px;vertical-align:middle}.print-count{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;padding:0;list-style:none}.ink,.ink .print-garland,.ink .print-goal{color:#222}.ink .print-date,.ink .print-count li{background:#fff;border-color:#555}@media print{body{margin:8mm}button{display:none}article,.print-tradition{print-color-adjust:exact}}</style><h1>'+safe(heading)+'</h1>'+contents);
   const button=popup.document.createElement('button');
   button.textContent='Print';button.onclick=()=>popup.print();
   popup.document.body.prepend(button);popup.document.close();popup.opener=null;
@@ -647,24 +754,23 @@ function mount({state,bridge,root,modal,open,change,today,add,short,long,safe,ar
  }
  function custom(row,e){
   if(!editable(row))return requireUnlock();
-  open(row.kind==='kindness'?'Write a kind act':'Customize this Advent day','<form class="form tr-form" data-tradition-form="custom" data-series="'+safe(row.key)+'" data-entry="'+safe(e.id)+'">'+
-   '<label>'+(row.kind==='kindness'?'Kind act':'Activity')+'<input name="title" required maxlength="120" value="'+safe(row.kind==='advent'?e.title:'')+'"></label><label>What will you do?<textarea name="steps" maxlength="400">'+safe(row.kind==='advent'?e.steps:'')+'</textarea></label>'+
-   '<label>Optional supplies, separated by commas<input name="supplies" maxlength="150" value="'+safe(row.kind==='advent'?e.supplies?.join(', '):'')+'"></label>'+
+  open(row.kind==='kindness'?'Write a kind act':'Customize this activity','<form class="form tr-form" data-tradition-form="custom" data-series="'+safe(row.key)+'" data-entry="'+safe(e.id)+'">'+
+   '<label>'+(row.kind==='kindness'?'Kind act':'Activity')+'<input name="title" required maxlength="120" value="'+safe(e.title)+'"></label><label>What will you do?<textarea name="steps" maxlength="400">'+safe(e.steps)+'</textarea></label>'+
+   '<label>Optional supplies, separated by commas<input name="supplies" maxlength="150" value="'+safe(e.supplies?.join(', '))+'"></label>'+
    (row.kind==='advent'?'<label>Preparation reminder<input name="prepText" maxlength="120" value="'+safe(e.prepText)+'"></label>'+
     check('private','Private surprise',e.private)+check('generic','Show a generic entry before reveal',e.revealGeneric)+
     '<label>Reveal the title on this date (optional)<input name="revealOn" type="date" value="'+safe(e.revealOn)+'"></label>':'')+
-   '<button class="primary">'+(row.kind==='kindness'?'Use kind act':'Save Advent activity')+'</button></form>');
+   '<button class="primary">'+(row.kind==='kindness'?'Use kind act':'Save activity')+'</button></form>');
  }
  const store=message=>change(message);
  function switchItem(row,e,item,type){
   if(!item||!editable(row)||locked(row,e)||!running(row))return;
-  if(e.status||e.reserved){notify('Restore or unreserve this entry before swapping.');return}
+  if(!canChange(row,e)){notify('This activity can’t be replaced.');return}
   const other=row.entries.find(n=>n.id!==e.id&&n.item===(item.key||item.id)&&!n.ref);
   if(other&&['storybook','movie'].includes(row.kind)){
-   if(other.reserved||other.status||locked(row,other)){notify('That title is on a reserved or completed date.');return}
-   for(const key of ['item','title','steps','supplies','type','minutes','ready','wrapped'])[e[key],other[key]]=[other[key],e[key]];
-   e.numbered=other.numbered=false;
-  }else assign(e,type==='activity'?{...item,title:item.title||item.name,minutes:item.duration}:item,type);
+   if(!canChange(row,other)){notify('That title is on a reserved or completed date.');return}
+   exchangeDates(row,e,other);e=other;
+  }else replaceActivity(row,e,{item:type==='activity'?{...item,title:item.title||item.name,minutes:item.duration}:item,type});
   if(type==='storybook'&&row.kind==='advent'){e.private=true;e.revealGeneric=true;}
   detail(row,e);store(row.kind==='baking'?'Baking plan updated':'Countdown updated');
  }
@@ -718,7 +824,7 @@ function mount({state,bridge,root,modal,open,change,today,add,short,long,safe,ar
    surprise,shareGeneric:['storybook','advent'].includes(kind)&&data.has('shareGeneric'),wrap:kind==='storybook'&&data.has('wrap'),number:kind==='storybook'&&data.has('wrap')&&data.has('number'),
    reveal:data.has('reveal'),effort:+value('effort')||10,cost:+value('cost'),age:+value('age'),category:value('category'),preferences,
    tz:source?.tz||Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC',lifecycle:editing?(source.lifecycle||'active'):'active',
-   favorites:data.has('reuse')?[...(prev?.favorites||[])]:[],custom:data.has('reuse')?structuredClone(prev?.custom||[]):[],
+   favorites:(editing||source||data.has('reuse'))?[...(prev?.favorites||[])]:[],custom:(editing||source||data.has('reuse'))?structuredClone(prev?.custom||[]):[],
    entries:dates.map(date=>blank(bridge.id(),date))
   };
   if(kind==='kindness'){
@@ -765,7 +871,7 @@ function mount({state,bridge,root,modal,open,change,today,add,short,long,safe,ar
    }
   }
   if(source&&!editing&&!data.has('fromScratch')){
-   const template=byDate(source.entries).filter(e=>e.title||e.ref);
+   const template=byDate(source.entries).filter(e=>!e.spontaneous).filter(e=>e.title||e.ref);
    const reserved=new Map(template.filter(e=>e.reserved).map(e=>[inYear(e.date,+from.slice(0,4)+Number(e.date.slice(0,4))-Number(source.start.slice(0,4))),e]));
    const used=new Set();
    const mapped=plan.entries.map(e=>{
@@ -805,7 +911,7 @@ function mount({state,bridge,root,modal,open,change,today,add,short,long,safe,ar
   open("Today’s Traditions",'<p class="tr-date">'+safe(long(date))+'</p><ul class="tr-daily">'+entries.map(({row,e})=>{
    const status=locked(row,e)?'Surprise':e.status==='done'?'Completed':e.status==='skipped'?'Skipped':'Today';
    return '<li>'+art(artwork[row.kind])+label(kindLabel[row.kind]+' · '+display(row,e),'dailyEntry',row.key,e.id,'class="tr-daily-title" data-date="'+date+'"')+
-    (canComplete(row,e)?label(completionLabel(row),'dailyDone',row.key,e.id,'data-date="'+date+'" aria-label="'+safe(completionLabel(row)+' '+display(row,e))+'"'):'<small class="tr-daily-status">'+(status==='Completed'?'<span aria-hidden="true">✓</span> ':'')+safe(status)+'</small>')+'</li>';
+    (canComplete(row,e)?label(completionLabel(row),'dailyDone',row.key,e.id,'data-date="'+date+'" aria-label="'+safe(completionLabel(row)+' '+display(row,e))+'"'):'<small class="tr-daily-status">'+(status==='Completed'?'<span aria-hidden="true">✓</span> ':'')+safe(status)+'</small>')+(status==='Completed'?label('Undo','dailyUndo',row.key,e.id,'data-date="'+date+'"'):'')+'</li>';
   }).join('')+'</ul>'+(entries.length?'':'<p>No traditions scheduled for this day.</p>'));
   if(focusId)[...modal.querySelectorAll('[data-tradition-action="dailyEntry"]')].find(button=>button.dataset.entry===focusId)?.focus();
  }
@@ -821,6 +927,14 @@ function mount({state,bridge,root,modal,open,change,today,add,short,long,safe,ar
    form.querySelector('[data-end]').hidden=input.value!=='end';
   }
   if(form&&input.name==='frequency')form.querySelector('[data-weekdays]').hidden=input.value!=='custom';
+  if(input.dataset.traditionStatus){
+   const row=get(input.dataset.series),e=row?.entries.find(slot=>slot.id===input.dataset.entry);
+   if(!e||locked(row,e)||!running(row)||e.ref||input.checked&&!canComplete(row,e)||!input.checked&&e.status!=='done')return;
+   e.status=input.checked?'done':'';
+   if(input.dataset.traditionStatus==='detailStatus')detail(row,e);else view(row);
+   modal.querySelector('[data-tradition-status][data-entry="'+CSS.escape(e.id)+'"]')?.focus();
+   store(input.checked?'Tradition completed':'Completion undone');return;
+  }
   if(input.hasAttribute('data-tradition-group')){
    const row=get(input.dataset.series),e=row?.entries.find(e=>e.id===input.dataset.entry);
    if(e)suggestions(row,e,'kindness',input.value);
@@ -866,6 +980,12 @@ function mount({state,bridge,root,modal,open,change,today,add,short,long,safe,ar
   if(!row)return;
   if(action==='view')return view(row);
   if(action==='manage')return manage(row);
+  if(action==='editActivities'&&editable(row))return activityEditor(row);
+  if(action==='printOptions')return printOptions(row);
+  if(action==='extraAct'&&row.kind==='kindness'&&editable(row)&&running(row)){
+   open('Record an extra kind act','<form class="form" data-tradition-form="extraAct" data-series="'+safe(row.key)+'"><label>What did you do?<input name="title" maxlength="120" required></label><button class="primary">Save kind act</button></form>'+back(row));return;
+  }
+
   if(action==='edit')return setup(row.kind,row,true);
   if(action==='reuse')return setup(row.kind,row);
   if(action==='duplicate'&&editable(row)){
@@ -910,7 +1030,29 @@ function mount({state,bridge,root,modal,open,change,today,add,short,long,safe,ar
   }
   if(locked(row,e))return requireUnlock();
   if(action==='memory')return memoryEditor(row,e);
+  if(action==='readActivity'&&'speechSynthesis' in window){
+   window.speechSynthesis.cancel();
+   window.speechSynthesis.speak(new SpeechSynthesisUtterance([display(row,e),e.steps].filter(Boolean).join('. ')));return;
+  }
+  if(action==='tellSanta'&&row.kind==='kindness'&&!protectedRow(row)&&!e.private&&e.status==='done'){
+   return window.SantaFamilies?.switchToKids({kindness:{seriesKey:row.key,entryId:e.id}});
+  }
+  if(['different','dayFilter','exchange','randomDay','dayChoice'].includes(action)){
+   if(!canChange(row,e))return;
+   if(action==='different'||action==='dayFilter')return different(row,e,choice||'');
+   if(action==='exchange'){
+    const other=row.entries.find(slot=>slot.id===target&&slot.date>e.date&&canChange(row,slot));
+    if(!other)return;
+    exchangeDates(row,e,other);detail(row,other);store('Activities swapped');return;
+   }
+   const pool=alternativePool(row,e,action==='dayChoice'?target:choice);
+   const selected=action==='dayChoice'?pool.find(({item})=>(item.key||item.id)===choice):pool[Math.floor(Math.random()*pool.length)];
+   if(!selected)return notify('No matching alternatives. Try another filter or write your own.');
+   replaceActivity(row,e,selected);detail(row,e);store('Activity updated');return;
+  }
+
   if(!running(row))return;
+  if(action==='dailyUndo'&&validDate(date)&&date===e.date&&!e.ref&&e.status==='done'){e.status='';daily(date,id);store('Completion undone');return;}
   if(action==='dailyDone'&&validDate(date)&&date===e.date&&canComplete(row,e)){
    e.status='done';daily(date,id);store('Tradition completed');return;
   }
@@ -927,7 +1069,7 @@ function mount({state,bridge,root,modal,open,change,today,add,short,long,safe,ar
    if(selection==='storybook'&&!unlocked())return requireUnlock();
    return suggestions(row,e,selection,'',action==='shorter');
   }
-  if(action==='custom')return custom(row,e);
+  if(action==='custom'&&canChange(row,e))return custom(row,e);
   if(action==='choose'||action==='chooseCatalog'){
    const item=type==='kindness'?kindnessPool({...row,category:'',effort:15,age:row.age||bridge.age}).find(a=>a.id===choice):
     type==='activity'?activities().find(a=>a.key===choice):find(type,choice);
@@ -1008,6 +1150,23 @@ function mount({state,bridge,root,modal,open,change,today,add,short,long,safe,ar
   }
   if(action==='recommend')return recommend(kind,key,id,{theme:value('theme'),age:value('age'),length:value('length'),query:value('query')});
   if(!row)return;
+  if(action==='activitySelection'&&editable(row)){
+   const ids=data.getAll('selection'),slots=byDate(row.entries).filter(e=>ids.includes(e.id)&&canChange(row,e));
+   if(!slots.length)return notify('Select the activities you want to change.');
+   if(event.submitter?.value!=='random')return selectedActivityChoices(row,slots.map(e=>e.id));
+   let changed=0;
+   for(const e of slots){
+    const pool=alternativePool(row,e);
+    if(pool.length){replaceActivity(row,e,pool[Math.floor(Math.random()*pool.length)]);changed++;}
+   }
+   activityEditor(row,ids);store(changed+' of '+slots.length+' activities replaced');return;
+  }
+  if(action==='extraAct'&&row.kind==='kindness'&&editable(row)&&running(row)){
+   if(!value('title')||row.entries.length>=31)return notify('This tradition has room for up to 31 activities.');
+   const extra={...blank(bridge.id(),today),title:value('title'),type:'kindness',status:'done',spontaneous:true};
+   row.entries.push(extra);detail(row,extra);store('Kind act recorded');return;
+  }
+  if(action==='printCalendar')return printCalendar(row,data);
   if(action==='keepsake'&&/^\d{4}$/.test(value('year')))return keepsake(row,value('year'),value('filter'));
   if(action==='bakeDay'&&validDate(value('date')))return bakingDay(row,value('date'));
   if(action==='ingredients'&&editable(row)){
@@ -1058,13 +1217,13 @@ function mount({state,bridge,root,modal,open,change,today,add,short,long,safe,ar
    detail(row,e);store('Date updated');return;
   }
   if(action==='custom'){
-   if(e.status||e.reserved){notify('Restore or unreserve the entry before replacing it.');return}
+   if(!canChange(row,e)){notify('This activity can’t be replaced.');return}
    if(!value('title'))return;
    const supplies=value('supplies').split(',').map(clean).filter(Boolean).slice(0,12);
    const item={id:bridge.id(),title:value('title'),steps:value('steps'),group:'Creativity',supplies};
    if(row.kind==='kindness')row.custom.push(item);
    if(row.kind==='advent'&&(data.has('private')||value('revealOn')||data.has('generic'))&&!unlocked())return requireUnlock();
-   assign(e,item,row.kind);
+   replaceActivity(row,e,{item,type:row.kind});
    if(row.kind==='advent')Object.assign(e,{private:data.has('private')||!!value('revealOn'),revealGeneric:data.has('generic'),revealOn:validDate(value('revealOn'))?value('revealOn'):'',prepText:value('prepText')});
    detail(row,e);store('Activity saved');return;
   }

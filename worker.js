@@ -1535,8 +1535,13 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
       const raw=r.data?JSON.parse(r.data):null;
       return {...r,deleted:!!r.deleted,data:accessEnabled&&r.kind==='profile'?projectFamilyProfile(raw,includePrivate):raw};
     });
-    const revision=accessEnabled?await digest(JSON.stringify(records.find(row=>row.kind==='profile')?.data||{})):null;
-    return json(accessEnabled?{records,access:grant,revision}:{records});
+    const visibleProfile=records.find(row=>row.kind==='profile')?.data||{};
+    const revision=accessEnabled?await digest(JSON.stringify(visibleProfile)):null;
+    const reportable=new Set((visibleProfile.holidayPlans?.editorial?.series||[]).filter(r=>r.kind==='kindness'&&!r.projected&&r.visibility!=='private')
+      .flatMap(r=>(r.entries||[]).filter(e=>!e.private&&!e.projected&&!e.ref).map(e=>r.key+'|'+e.id)));
+    const kindnessReports=reportable.size?(await db.prepare(`SELECT json_extract(data,'$.kindnessReport') AS report FROM records
+      WHERE household_id=? AND kind='mail' AND id LIKE 'kindness-%' AND deleted=0`).bind(family).all()).results.map(row=>row.report).filter(id=>reportable.has(id)):[];
+    return json(accessEnabled?{records,access:grant,revision,kindnessReports}:{records,kindnessReports});
   }
   if(path==='/api/private/gift-metadata'&&method==='POST'){
     const {id:giftId,expected,title,image}=await bodyJSON(request);

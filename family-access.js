@@ -153,7 +153,7 @@ function dateInZone(zone){
 }
 function publicEntry(entry){
  const fields=primitive(entry,['id','date','item','title','steps','group','status','reserved','ready','wrapped','numbered',
-  'type','minutes','batches','baked','decorated','packaged','prepText','occasion','time']);
+  'type','minutes','batches','baked','decorated','packaged','prepText','occasion','time','spontaneous']);
  return {...fields,...(entry?.ref===null?{ref:null}:{}),supplies:strings(entry?.supplies)};
 }
 function sharedPlanLink(ref,series,items,parent){
@@ -333,7 +333,11 @@ export function mergeFamilyProfile(current,incoming,{unlocked,adult,preserveMiss
   const nowShared=sharedPlanLists(results);
   if(changes.some(({key,id,shared:visible,unchangedShopping})=>visible&&!unchangedShopping&&!nowShared[key].some(row=>itemId(row,editorialLists.includes(key)?'key':'id')===id)))throw new Error('Choose a family activity or unlock surprises for this item.');
  }
- if(Object.hasOwn(proposed,'shoppingItems'))results.holidayPlans.shoppingItems=
-  coalesceTraditionShopping(before.shoppingItems,results.holidayPlans.shoppingItems);
+ if(Object.hasOwn(proposed,'shoppingItems')){
+  const previousShopping=new Map(array(before.shoppingItems).map(item=>[item.id,item]));
+  const hasRefs=item=>item?.seriesRefs?.length||item?.ingredientRefs?.length;
+  results.holidayPlans.shoppingItems=coalesceTraditionShopping(before.shoppingItems,results.holidayPlans.shoppingItems.filter(item=>
+   item.done||!['tradition','storybook'].includes(item.source)||!hasRefs(previousShopping.get(item.id))||hasRefs(item)));
+ }
  return results;
 }

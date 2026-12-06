@@ -183,6 +183,7 @@ with sync_playwright() as runtime:
     hit(a,'Close')
     template(a,'December Memory Maker','A December to Remember',close=False)
     dlg(a).locator('[data-tradition-action="entry"]').first.click()
+    hit(a,'Save a memory')
     dlg(a).get_by_label('What would you like to remember?').fill('We read by the tree with cocoa and warm blankets.')
     dlg(a).get_by_label('Private photo (optional)').set_input_files({
         'name':'cocoa-memory.jpg','mimeType':'image/jpeg','buffer':jpeg})
@@ -207,11 +208,12 @@ with sync_playwright() as runtime:
     hit(a,'Close')
     template(a,'Build Your Own Advent','24 Days of Christmas Magic',close=False)
     dlg(a).locator('[data-tradition-action="entry"]').first.click()
-    hit(a,'Swap')
+    hit(a,'Choose something different today')
+    hit(a,'More activity choices')
     hit(a,'Link a planned tradition')
     dlg(a).locator('[data-tradition-action="reference"]').first.click()
     dlg(a).get_by_role('button',name='Linked family activity',exact=False).first.click()
-    hit(a,'Mark complete')
+    dlg(a).locator('[data-tradition-status]').check()
     hit(a,'Close')
     sync(a)
     source=next(row for row in rows(a) if row['kind']=='advent')
@@ -281,7 +283,7 @@ with sync_playwright() as runtime:
     a.evaluate("navigator.serviceWorker.ready")
     assert a.evaluate('''async ()=> {
       const names=await caches.keys();
-      return names.some(n=>n.includes('tradition-release-wording'))&&
+      return names.some(n=>n.includes('v162-family-traditions'))&&
         (await Promise.all(names.map(async name=>(await (await caches.open(name)).keys())
         .every(r=>!new URL(r.url).pathname.startsWith('/api/'))))).every(Boolean);
     }''')

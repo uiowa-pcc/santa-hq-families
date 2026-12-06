@@ -317,7 +317,7 @@ async function syncFamilyAccess(force=false){
  const state=await api('/api/private/state');
  if(epoch!==privacyEpoch)return;
  if(access.unlocked&&!state.access.unlocked)dropProtected();
- access=state.access;revision=state.revision;
+ access=state.access;revision=state.revision;kindnessReports=new Set(state.kindnessReports||[]);
  profileOnServer=state.records.find(record=>record.kind==='profile')?.data||{};
  // Pending private edits stay in memory and cannot overlay locked responses.
  if(!access.unlocked){
@@ -615,7 +615,7 @@ window.addEventListener('storage',event=>{
   lockParentDisplay();if(db)db.close();location.replace('./kids.html');
  }
 });
-async function switchToKids(){
+async function switchToKids(options={}){
  if(enteringKids)return;
  if(!ui.connected){showToast('A grown-up must sign in first.');return}
  if(!childIds().length){
@@ -629,6 +629,7 @@ async function switchToKids(){
   if(access){dropProtected();lockPending=true;sessionStorage.setItem('santa-lock-pending','1');notifyOtherTabs();}
   await api('/api/kids/enter',{});
   if(access){lockPending=false;sessionStorage.removeItem('santa-lock-pending');}
+  if(options.kindness)sessionStorage.setItem('santa-kindness-post',JSON.stringify(options.kindness));
   if(access){notifyOtherTabs();location.replace('./kids.html');return}
   const oldId=ui.family.id;
   ui.connected=false;ui.started=false;window.SANTA_FAMILY_ID='';appState.online=false;appState.cloud=null;
@@ -642,7 +643,12 @@ async function switchToKids(){
   location.replace('./kids.html');
  }catch(error){enteringKids=false;if(access)void syncFamilyAccess(true);showToast(error.message)}
 }
-window.SantaFamilies={api,switchToKids,isConnected:()=>ui.connected,family:()=>ui.family,refresh,queueCount:countQueue};
+let kindnessReports=new Set();
+function kindnessReported(seriesKey,entryId){
+ const key=seriesKey+'|'+entryId;
+ return kindnessReports.has(key)||appState.messages.some(m=>m.kindnessReport===key)||sessionStorage.getItem('santa-kindness-sent:'+key)==='1';
+}
+window.SantaFamilies={api,switchToKids,kindnessReported,isConnected:()=>ui.connected,family:()=>ui.family,refresh,queueCount:countQueue};
 window.Surprises={enabled:()=>!!access,unlocked:()=>!!access?.unlocked,adult:()=>!!access?.adult,request:showWorkshop};
 window.SantaCloudSync={isConnected:()=>ui.connected,refresh};
 (async()=>{for(let i=0;i<80;i++){if(db&&document.querySelector('#desktopNav .nav-btn'))break;await new Promise(r=>setTimeout(r,80))}await check()})();
