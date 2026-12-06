@@ -96,7 +96,7 @@ function go(next){if(saving||switchingTraveler)return;if(!child.value&&next==='v
 const btn=(label,page,cls='quiet')=>`<button type="button" class="${cls}" data-go="${page}">${label}</button>`;
 const screen=(title,body,back='village')=>`<section class="screen"><div class="subbar">${btn(back==='post'?'‹ Post Office':'‹ Village',back)}</div><h1 tabindex="-1">${title}</h1>${body}<p class="status" role="status" id="status"></p></section>`;
 const prompts={welcome:'Tap a building to visit it. Look for the red mailbox to send a letter.'};
-const roomInstructions={workshop:'Pick a color. Drag a decoration, or tap it and then tap your toy.',stables:'Drag or tap a tool, then touch the reindeer.'};
+const roomInstructions={workshop:'Pick a color. Drag a decoration, or tap it and then tap your toy.',stables:'Pet, or choose a tool.'};
 function pictureAction(action,label,icon,pressed){
  return `<button type="button" class="picture-action" data-play="${action}" ${typeof pressed==='boolean'?`aria-pressed="${pressed}"`:''}>${img(icon)}<span>${label}</span></button>`;
 }
@@ -141,7 +141,7 @@ function render(){
   else insertMedia(document.querySelector('#draft-preview'),draft.file);document.querySelector('#send').onclick=send;return
  }
  if(route==='delivery'){app.innerHTML=screen('Off to Santa!',`<div class="delivery">${img('mailbox').replace('<img','<img class="heroart"')}<img class="envelope" src="${art.sealed}" alt=""></div><h2>Your message was saved.</h2>${btn('Back to village','village','primary')}`);return}
- if(['workshop','stables','house'].includes(route)){app.innerHTML=activity();return}
+ if(['workshop','stables','house'].includes(route)){app.innerHTML=activity();if(route==='workshop')paintToyModels();return}
  if(['adventure','magic-window'].includes(route)&&window.launchExistingAdventure){app.hidden=true;window.launchExistingAdventure(route==='magic-window'?'santa':'workshop');return}
  if(route==='adventure'){app.innerHTML=screen('North Pole Adventures',`${img('adventure').replace('<img','<img class="heroart"')}<div class="desk"><p>This doorway previews the village entrance. The existing North Pole Adventures game lives in Santa HQ.</p>${btn('Return to village','village','primary')}</div>`);return}
  if(route==='grown'){app.innerHTML=screen('Grown-up sign-in','<form class="desk" id="grown-form"><label>Email <input type="email" name="email" required autocomplete="username"></label><label>Password <input type="password" name="password" required autocomplete="current-password"></label><div class="actions"><button type="submit" class="primary">Return to Santa HQ</button></div></form>');document.querySelector('#grown-form').onsubmit=grownSignIn;return}

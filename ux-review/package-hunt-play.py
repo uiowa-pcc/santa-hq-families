@@ -58,7 +58,35 @@ def make_page(current):
     html = re.sub(r'\b(src|srcset)="\./([^"?]+)"',lambda m:m[1]+'="'+('@@'+m[2]+'@@' if m[2] in assets else './'+m[2])+'"',html)
     return html.replace('<head>','<head>'+security+fonts+'<script>'+fixture+'</script>',1)
 
-data = json.dumps({'assets':assets,'proposed':make_page(False),'current':make_page(True)},ensure_ascii=False)
+def kids_page():
+    html = content('kids.html')
+    html = re.sub(r'<link\b[^>]*rel="manifest"[^>]*>', '', html)
+    html = re.sub(r'(<link\b[^>]*href=")\./([^"?]+\.css)(?:\?[^"]*)?(")',
+                  lambda match: match[1]+'@@'+match[2]+'@@'+match[3], html)
+    def inline(match):
+        script = content(match[2])
+        script = re.sub(r'\./((?:kid-art|thumbnail-art|peppermint-art)/[a-z0-9_.-]+)',
+                        lambda asset:'@@'+asset[1]+'@@' if asset[1] in assets else asset[0], script)
+        if match[2] == 'kid-village.js':
+            script = script.replace("if(travelers.length)go('village');", "if(travelers.length)go(window.frameElement.reviewRoom);")
+        return '<script'+match[1]+'>'+script.replace('</script','<\\/script')+'</script>'
+    html = re.sub(r'<script([^>]*)\bsrc="\./([^"?]+)(?:\?[^"]*)?"[^>]*>\s*</script>',inline,html)
+    html = re.sub(r'(src|srcset)="\./([^"?]+)"',lambda match:match[1]+'="@@'+match[2]+'@@"' if match[2] in assets else match[0],html)
+    kid_fixture = """<script>
+    window.fetch=async path=>{
+      const payload=String(path).includes('/view')?{familyExit:false,children:[{id:'poppy',name:'Poppy',icon:'star'}],selected:'poppy',letters:[],scope:'demo',preferences:{}}:{ok:true};
+      return Response.json(payload);
+    };
+    </script>"""
+    return html.replace('<head>','<head>'+security+fonts+kid_fixture,1)
+
+focused = '--usability' in sys.argv
+pages = {'assets':assets,'proposed':make_page(False)}
+if focused:
+    pages['kids'] = kids_page()
+else:
+    pages['current'] = make_page(True)
+data = json.dumps(pages,ensure_ascii=False)
 encoded=base64.b64encode(gzip.compress(data.encode(),mtime=0)).decode()
-shell=Path('ux-review/hunt-play-preview-shell.html').read_text()
+shell=Path('ux-review/'+('usability-preview-shell.html' if focused else 'hunt-play-preview-shell.html')).read_text()
 Path(sys.argv[1]).write_text(shell.replace('PACKED_PREVIEW',encoded))

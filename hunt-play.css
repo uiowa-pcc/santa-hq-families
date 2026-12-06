@@ -100,3 +100,4 @@ body.hunt-quick[data-mega-view="play"] #huntRecentActivity { margin: 8px auto; }
 .quick-category .quick-results { margin-top:6px; }
 
 #photoComposer:not(.has-photo) :is(#captureCameraButton, #captureLibraryButton) { flex:1 1 0; min-height:48px; }
+.hunt-sync-note { display:block; font-size:.75rem; color:#805127; }

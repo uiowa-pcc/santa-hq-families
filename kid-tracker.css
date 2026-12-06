@@ -76,24 +76,14 @@ body.map-expanded-open{overflow:hidden}
 @keyframes toy-cuddle{50%{transform:scale(.9) rotate(-5deg)}}
 .toy-play-cue{position:absolute;left:69%;top:41%;z-index:2;pointer-events:none}
 .toy-play-cue img{width:50px;filter:drop-shadow(0 0 9px #ffd784);animation:peek-out .5s ease}
-.stable-name{position:absolute;top:10px;left:10px;z-index:2;color:#fffaf0;text-shadow:0 1px 6px #512d24}
-.stable-name strong,.stable-name small{display:block}.stable-name strong{font-size:1.4rem}.stable-name small{max-width:180px;font-weight:750}
-.deer-stage[data-reaction=carrot]>img{animation:deer-crunch .44s ease 3}
-.deer-stage[data-reaction=water]>img{animation:deer-sip .65s ease 2}
-.deer-stage[data-reaction=pet]>img{animation:deer-nuzzle .8s ease 2}
 .deer-stage[data-reaction=bell] .deer-accessory img{animation:tip-object .36s alternate 5}
-.deer-reaction img{width:46px;height:46px;object-fit:contain;animation:carrot-bite 1.2s ease-out forwards}
-@keyframes deer-crunch{50%{transform:translateY(2px) rotate(3deg) scaleY(.95)}}
-@keyframes deer-sip{50%{transform:translateY(12px) rotate(7deg) scale(.96)}}
-@keyframes deer-nuzzle{50%{transform:translateX(8px) rotate(-7deg)}}
-@keyframes carrot-bite{70%{translate:-18px 18px;opacity:1}100%{translate:-25px 28px;opacity:.25}}
+.deer-reaction img{width:46px;height:46px;object-fit:contain}
 @media(prefers-reduced-motion:reduce){
  .map-world,.map-world .sleigh{transition:none!important}
  .map-world .sleigh img,.route-sparkle,#arrivalBurst.bursting i,.scene-hotspot img,.toy-model,.deer-stage img,.gift-surprise,.cocoa-steam{animation:none!important}
  #arrivalBurst.bursting i{opacity:.65}.cocoa-steam{translate:0 -10px}
 }
 .map-star.featured-stop span{border-color:#fff1ab;box-shadow:0 0 0 2px #f4d08366,0 0 11px #ffdb84}
-.stable-name{background:#31594cd6;border-radius:13px;padding:4px 9px;text-shadow:none}
 .map-immersive.expanded{
  background-color:#162b47;
  background-image:radial-gradient(circle at 16% 18%,#ffe0a9aa 0 1px,transparent 1.8px),radial-gradient(circle at 73% 83%,#fff3bc80 0 1px,transparent 1.7px),radial-gradient(ellipse at 30% 43%,#2f6370 0%,#1d3a54 46%,#132338 85%);
@@ -159,3 +149,56 @@ body.map-expanded-open{overflow:hidden}
 .toy-shelf>p{grid-column:1/-1;font-size:.88rem}
 .saved-toy-actions{display:flex;gap:5px;flex-wrap:wrap;margin-top:6px}
 .saved-toy-actions .quiet{min-height:44px;font-size:.85rem;padding:5px 10px}
+
+/* Keep care text outside the character and use the full illustrated portrait. */
+.play-scene.stables-room.hands-on { min-height:0; padding-top:15px; align-content:start; }
+.stable-prompt { color:#31594c; }
+.stable-caption { text-align:center; min-height:3.25rem; padding:5px; }
+.stable-feedback { margin:0; color:#71334b; font-weight:750; }
+.stable-caption .care-progress { position:static; background:none; padding:0; margin:3px 0 0; }
+.stables-room .deer-stage { width:min(75%,210px); height:auto; aspect-ratio:254/360; overflow:visible; }
+.deer-actor { position:absolute; inset:0; transform-origin:56% 68%; pointer-events:none; }
+.deer-actor>img { display:block; width:100%; height:100%; object-fit:contain; }
+.deer-ear,.deer-tail { display:none; position:absolute; inset:0; background:url(./kid-art/deer.webp) center/100% 100% no-repeat; }
+.deer-ear { clip-path:polygon(16% 30%,28% 28%,45% 30%,47% 35%,39% 40%,25% 42%,16% 38%); transform-origin:43% 32%; }
+.deer-tail { clip-path:polygon(0 49%,6% 45%,10% 47%,13% 50%,21% 53%,21% 61%,8% 64%,0 59%); transform-origin:17% 58%; }
+.deer-cheek { position:absolute; top:36%; left:58%; width:13%; aspect-ratio:1; border-radius:50%; background:radial-gradient(#f97570aa,transparent 70%); opacity:0; }
+.deer-stage[data-reaction] .deer-cheek { opacity:1; }
+.deer-stage[data-reaction=pet] .deer-actor { animation:stable-nuzzle .68s ease-in-out 2; }
+.deer-stage[data-reaction=pet] .deer-ear { display:block; animation:stable-ear .36s ease-in-out 3; }
+.deer-stage[data-reaction=brush] .deer-actor,.deer-stage.brushing .deer-actor { animation:stable-relax .8s ease-in-out 2; }
+.deer-stage[data-reaction=brush] .deer-tail,.deer-stage.brushing .deer-tail { display:block; animation:stable-tail .32s ease-in-out 4 alternate; }
+.deer-stage[data-reaction=carrot] .deer-actor { animation:stable-chew 1.35s ease-in-out; }
+.deer-stage[data-reaction=water] .deer-actor { animation:stable-sip .65s ease-in-out 2; }
+.deer-stage[data-reaction=play] .deer-actor,.deer-stage[data-reaction=bell] .deer-actor { animation:stable-hop .65s ease-out 2; }
+.stables-room .deer-accessory { left:63%; top:52%; }
+.stables-room .deer-reaction { left:83%; top:17%; right:auto; font-size:1.9rem; }
+.stables-room .deer-stage[data-reaction=carrot] .deer-reaction { top:25%; left:87%; animation:stable-feed 1.3s ease-in-out both; }
+.stables-room .deer-reaction img { animation:none; }
+@keyframes stable-nuzzle { 48% { transform:translateX(4px) rotate(-5deg); } }
+@keyframes stable-ear { 50% { transform:rotate(-12deg); } }
+@keyframes stable-relax { 50% { transform:translateY(3px) scaleY(.975); } }
+@keyframes stable-tail { to { transform:rotate(12deg); } }
+@keyframes stable-chew {
+  24%,47%,69% { transform:translate(6px,5px) rotate(6deg) scaleY(.97); }
+  35%,58%,80% { transform:translate(5px,2px) rotate(4deg); }
+}
+@keyframes stable-feed { 38%,70% { transform:translate(-24%,27%) rotate(-20deg); opacity:1; } 90%,100% { transform:translate(-31%,29%) scale(.45); opacity:0; } }
+@keyframes stable-sip { 55% { transform:translate(5px,7px) rotate(5deg); } }
+@keyframes stable-hop { 42% { transform:translateY(-10px) rotate(-4deg); } 70% { transform:rotate(2deg); } }
+.paint-pot { display:grid; place-items:center; min-width:44px; min-height:44px; background:var(--paint); }
+.paint-pot span { visibility:hidden; background:#214739; color:#fff; border-radius:50%; width:1.2em; height:1.2em; line-height:1.2; }
+.paint-pot[aria-pressed=true] span { visibility:visible; }
+@media(max-width:380px) {
+ .stables-room .deer-stage { width:min(66%,164px); }
+ .stables-room .prop-shelf { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); padding-inline:4px; gap:3px; }
+ .stables-room .play-prop { min-width:44px; }
+ .stables-room .play-prop span { font-size:.67rem; line-height:1.12; }
+}
+@media(prefers-reduced-motion:reduce) {
+ .stables-room .deer-stage * { animation:none!important; }
+ .stables-room .deer-ear,.stables-room .deer-tail { display:none!important; }
+}
+.deer-eye { display:none; position:absolute; left:60%; top:31%; width:13%; height:6%; border:solid #492711; border-width:3px 0 0; border-radius:50%; rotate:-17deg; }
+.deer-stage:is([data-reaction=pet],[data-reaction=brush],.brushing) .deer-eye { display:block; animation:stable-blink .7s ease-in-out both; }
+@keyframes stable-blink { 0%,100% { opacity:0; } 38%,65% { opacity:1; transform:scaleY(.55); } }
