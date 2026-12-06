@@ -147,29 +147,36 @@ body:has(.print-tradition){box-sizing:border-box;margin:16px auto;padding:0 14px
 .print-baking{--accent:#9e3f2c;--mint:#fff0da;--rim:#ca9b75}
 .print-memory{--accent:#704f81;--mint:#f4eef8;--rim:#bea8c8}
 .print-advent{--accent:#1b624d;--mint:#e2f4ed;--rim:#85ae9d}
-.print-hero{display:grid;grid-template-columns:minmax(0,1fr) 148px;gap:12px;align-items:center;
+.print-hero{display:grid;grid-template-columns:minmax(0,1fr) 166px;gap:12px;align-items:center;
  padding:10px 14px 6px;border:1.5px solid var(--rim);border-top:6px solid var(--accent);border-radius:15px;background:var(--mint);margin:8px 0 12px;break-inside:avoid}
+.print-kindness .print-hero{grid-template-columns:minmax(0,1fr) 218px}
+.print-kindness.monthly .print-hero{grid-template-columns:minmax(0,1fr) 198px}
+.print-brand::after{content:"";display:block;width:54px;height:5px;margin-top:3px;border-radius:10px;
+ background:repeating-linear-gradient(125deg,var(--accent) 0 5px,#fff 5px 10px)}
 .print-hero h1{font:bold clamp(21pt,4vw,31pt)/1.03 Georgia,serif;color:var(--deep);letter-spacing:-.035em;margin:2px 0 7px;padding:0;border:0;overflow-wrap:anywhere}
 .print-brand{font-weight:800;color:var(--accent);letter-spacing:.04em}
 .print-hero p{margin:5px 0 6px;white-space:normal}
 .print-hero .tr-tree{position:relative;width:100%;aspect-ratio:1}
 .print-hero .tr-tree img,.print-feature{display:block;width:100%;height:100%;max-width:none;object-fit:contain}
 .print-hero .tr-ornament{position:absolute;left:var(--x);top:var(--y);transform:translate(-50%,-50%);display:grid;place-items:center;
- width:9px;height:9px;border-radius:50%;border:1px solid #143d33;background:#fff;color:#771b3e;font:8px/1 system-ui}
+ width:13px;height:13px;border-radius:50%;border:1.25px solid #143d33;background:#fff;color:#771b3e;font:10px/1 system-ui}
 .print-hero .tr-ornament.filled{background:#ffd1df}
 .print-tradition h2{font:700 14pt Georgia,serif;color:var(--accent);margin:4px 0}
 .print-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
 .print-grid>b{color:var(--accent);font-size:9pt;text-align:center;padding-bottom:2px}
 .print-date,.print-count li{border:1px solid var(--rim);border-radius:8px;padding:5px;overflow-wrap:anywhere;break-inside:avoid}
-.print-date{min-height:104px}
+.print-date{min-height:92px}
 .print-date p,.print-count p{display:flex;align-items:flex-start;gap:5px;line-height:1.2;margin:4px 0 0;white-space:normal}
-.print-date p{font-size:10pt}
+.print-date p{font-size:9.5pt}
+.print-instruction{display:block;margin-top:3px;font-size:9.5pt;font-weight:400;color:var(--deep)}
+.print-date .print-instruction{font-size:8pt}
+.print-date strong,.print-count strong{font-weight:650}
 .print-check{display:inline-grid;place-items:center;flex:none;width:24px;height:24px;border:1.5px solid var(--accent);border-radius:50%;color:var(--accent);line-height:1}
 .print-date .print-check{width:17px;height:17px}
 .print-count{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;padding:0;margin:0;list-style:none}
 .print-count li{min-height:69px;padding:9px 10px}
 .print-count li:nth-child(4n+1),.print-count li:nth-child(4n+4){background:var(--mint)}
-.print-count li>b,.print-date>b{font-size:9pt;color:var(--accent)}
+.print-short .print-count li{min-height:96px}.print-count li>b,.print-date>b{font-size:9pt;color:var(--accent)}
 .print-tradition.ink{--accent:#222;--deep:#111;--mint:white;--rim:#737373}
 .ink .print-hero img{filter:grayscale(1) brightness(1.6);opacity:.42}
 .ink .print-hero .tr-ornament.filled{background:#ddd;color:#111}
@@ -278,7 +285,7 @@ function mount({state,bridge,root,modal,open,change,today,add,short,long,safe,ar
  function kindnessTree(count,goal){
   const positions=ornamentPositions.slice(0,Math.min(31,Math.max(goal,count)));
   return '<div class="tr-tree" aria-hidden="true"><img src="./art/tree.svg" alt="">'+positions.map(([x,y],i)=>
-   '<span class="tr-ornament'+(i<count?' filled':'')+'" style="--x:'+x+'%;--y:'+y+'%">'+(i<count?'✦':'')+'</span>').join('')+'</div>';
+   '<span class="tr-ornament'+(i<count?' filled':'')+'" style="--x:'+x+'%;--y:'+y+'%">'+(i<count?'✓':'')+'</span>').join('')+'</div>';
  }
  const resolveActivity=key=>activities().find(item=>item.key===key)||state.custom.find(item=>item.key===key);
  function entryStatus(e){
@@ -294,6 +301,8 @@ function mount({state,bridge,root,modal,open,change,today,add,short,long,safe,ar
  const heading=(row,e)=>'<p class="tr-date">'+safe(long(e.date))+(e.status==='done'?' · Completed':e.status==='skipped'?' · Skipped':'')+'</p>';
  const back=(row,e)=>label('‹ '+groupName(row),'view',row.key,e?.id);
  const seasons=()=>[...new Set(series().filter(r=>r.kind==='memory').flatMap(r=>[r.start.slice(0,4),...state.seriesMemories.filter(m=>m.seriesKey===r.key).map(m=>m.date.slice(0,4))]))].sort().reverse();
+ const replacementFilters=new Map();
+ const filterOptions=[['','All activities'],['home','At Home'],['out','Going Out'],['quick','Quick & Easy'],['supplies','No Supplies Needed']];
  let draft=null,recommendationFilters={},activityMemory=null,pendingPhoto=null,printPreview=null;
  function closePrintPreview(){printPreview?.close();printPreview=null}
  window.addEventListener('santa-surprises-locked',closePrintPreview);
@@ -438,7 +447,7 @@ function mount({state,bridge,root,modal,open,change,today,add,short,long,safe,ar
    '<progress aria-label="'+progressTitle+'" value="'+count+'" max="'+Math.max(1,goal)+'"></progress>'+
    (row.kind==='kindness'?label('Record an extra kind act','extraAct',row.key,'','class="quiet tr-extra"'):'')+'</div></section>';
   open(title(row),progress+(stateLabel||'')+
-   (n&&running(row)?label((n.date===today?'Today: ':'Next: ')+display(row,n),'entry',row.key,n.id,'class="quiet tr-today-link"'):'')+
+   (n&&running(row)?'<button type="button" class="tr-today-link" data-tradition-action="entry" data-series="'+safe(row.key)+'" data-entry="'+safe(n.id)+'"><span><small>'+(n.date===today?'Today’s activity':'Next activity')+'</small>'+safe(display(row,n))+'</span><span aria-hidden="true">›</span></button>':'')+
    '<div class="tr-schedule-tools">'+label('Print Calendar','printOptions',row.key,'','class="quiet"')+
    (tools?'<div class="tr-schedule-other-tools">'+tools+'</div>':'')+'</div>'+
    '<ol class="tr-list tr-compact-schedule">'+byDate(row.entries).map(e=>{
@@ -467,7 +476,7 @@ function mount({state,bridge,root,modal,open,change,today,add,short,long,safe,ar
     filter==='home'&&(item.location==='At home'||['storybook','movie','baking','memory'].includes(type))))
    .map(item=>({item,type}));
  }
- function different(row,e,filter=''){
+ function different(row,e,filter=replacementFilters.get(row.key)||''){
   const pool=alternativePool(row,e,filter), upcoming=byDate(row.entries).filter(slot=>slot.date>e.date&&slot.title&&canChange(row,slot));
   open('Choose something different today','<p class="tr-date">'+safe(long(e.date))+'</p>'+
    '<div class="tr-actions">'+label('Surprise me','randomDay',row.key,e.id,'data-choice="'+safe(filter)+'"')+label('Write your own','custom',row.key,e.id)+
@@ -480,8 +489,10 @@ function mount({state,bridge,root,modal,open,change,today,add,short,long,safe,ar
    (!pool.length?'<p>No matches for these choices. Try another filter or write your own.</p>':'')+label('‹ Back','entry',row.key,e.id));
  }
  function activityEditor(row,selected=[]){
+  const filter=replacementFilters.get(row.key)||'';
   open('Customize activities','<form class="form" data-tradition-form="activitySelection" data-series="'+safe(row.key)+'">'+
-   '<ol class="tr-list">'+byDate(row.entries).map(e=>'<li><label class="check"><input type="checkbox" name="selection" value="'+safe(e.id)+'" '+
+   (row.kind==='kindness'?sel('Random replacement filter','replacementFilter',filterOptions,filter):'')+
+   '<ol class="tr-list tr-edit-rows" tabindex="0" aria-label="Scheduled activities">'+byDate(row.entries).map(e=>'<li><label class="check"><input type="checkbox" name="selection" value="'+safe(e.id)+'" '+
    (!canChange(row,e)?'disabled ':selected.includes(e.id)?'checked ':'')+'>'+safe(short(e.date)+' · '+display(row,e))+'</label></li>').join('')+'</ol>'+
    '<div class="tr-edit-footer"><output aria-live="polite">'+selected.length+' selected</output><div class="tr-actions"><button name="operation" value="random">Random replacements</button><button class="primary" name="operation" value="choices">Edit selected activities</button></div></div></form>'+back(row));
  }
@@ -694,7 +705,12 @@ function mount({state,bridge,root,modal,open,change,today,add,short,long,safe,ar
   const lines=e=>{
    const protectedEntry=hidden||e.private||e.projected;
    const caption=protectedEntry&&!reveal?(row.kind==='memory'?'Christmas memory':generic(row)):display(row,e);
-   return '<span class="print-check" aria-label="'+(marks&&(!protectedEntry||reveal)&&entryStatus(e)==='done'?'Completed':'Check off')+'">'+(marks&&(!protectedEntry||reveal)&&entryStatus(e)==='done'?'✓':'')+'</span><span>'+safe(caption)+'</span>';
+   const text=protectedEntry&&!reveal?'':String(instructions(e)||'').trim();
+   const cap=calendar?75:136;
+   const sentence=text.match(/^.{1,136}?[.!?](?=\s|$)/)?.[0]||text;
+   const instruction=sentence&&fold(sentence)!==fold(caption)?sentence.length<=cap?sentence:sentence.slice(0,cap-1).replace(/\s+\S*$/,'')+'…':'';
+   return '<span class="print-check" aria-label="'+(marks&&(!protectedEntry||reveal)&&entryStatus(e)==='done'?'Completed':'Check off')+'">'+(marks&&(!protectedEntry||reveal)&&entryStatus(e)==='done'?'✓':'')+'</span><span><strong>'+safe(caption)+'</strong>'+
+    (instruction?'<small class="print-instruction">'+safe(instruction)+'</small>':'')+'</span>';
   };
   const year=row.start.slice(0,4);
   const count=marks?entries.filter(e=>entryStatus(e)==='done'&&(!hidden&&!e.private&&!e.projected||reveal)).length:0;
@@ -712,7 +728,7 @@ function mount({state,bridge,root,modal,open,change,today,add,short,long,safe,ar
    (row.kind==='kindness'?'Color an ornament for every kind thing you do.':'Check a circle after each Christmas activity.')+'</p></div>'+
    (row.kind==='kindness'?kindnessTree(count,goal):illustration(featureArt[row.kind],'print-feature'))+'</header>';
   const body=calendar?grid+(outside.length?'<h2>More activity dates</h2>'+list(outside):''):list(entries);
-  printable(heading,'<main class="print-tradition print-'+row.kind+(color?'':' ink')+(calendar?' monthly':' countdown')+'">'+header+body+'</main>',true);
+  printable(heading,'<main class="print-tradition print-'+row.kind+(color?'':' ink')+(calendar?' monthly':entries.length<=12?' countdown print-short':' countdown')+'">'+header+body+'</main>',true);
 
  }
  function printable(heading,contents,activitySheet=false){
@@ -878,6 +894,12 @@ function mount({state,bridge,root,modal,open,change,today,add,short,long,safe,ar
    '<button class="primary">'+(row.kind==='kindness'?'Use kind act':'Save activity')+'</button></form>');
  }
  const store=message=>change(message);
+ function completionMessage(row,e){
+  const planned=row.entries.filter(slot=>!slot.spontaneous);
+  if(!e.spontaneous&&planned.length&&planned.every(slot=>entryStatus(slot)==='done'))return 'Tradition completed!';
+  return row.kind==='kindness'?'Kind act completed':row.kind==='storybook'?'Story marked as read':row.kind==='movie'?'Movie marked as watched':
+   row.kind==='baking'?'Bake completed':'Activity completed';
+ }
  function switchItem(row,e,item,type){
   if(!item||!editable(row)||locked(row,e)||!running(row))return;
   if(!canChange(row,e)){notify('This activity can’t be replaced.');return}
@@ -1044,13 +1066,14 @@ function mount({state,bridge,root,modal,open,change,today,add,short,long,safe,ar
   if(form&&input.name==='frequency')form.querySelector('[data-weekdays]').hidden=input.value!=='custom';
   const selection=input.closest('[data-tradition-form="activitySelection"]');
   if(selection&&input.name==='selection')selection.querySelector('output').textContent=selection.querySelectorAll('[name=selection]:checked').length+' selected';
+  if(selection&&input.name==='replacementFilter'&&filterOptions.some(([key])=>key===input.value))replacementFilters.set(selection.dataset.series,input.value);
   if(input.dataset.traditionStatus){
    const row=get(input.dataset.series),e=row?.entries.find(slot=>slot.id===input.dataset.entry);
    if(!e||locked(row,e)||!running(row)||e.ref||input.checked&&!canComplete(row,e)||!input.checked&&e.status!=='done')return;
    e.status=input.checked?'done':'';
    if(input.dataset.traditionStatus==='detailStatus')detail(row,e);else view(row);
    modal.querySelector('[data-tradition-status][data-entry="'+CSS.escape(e.id)+'"]')?.focus();
-   store(input.checked?'Tradition completed':'Completion undone');return;
+   store(input.checked?completionMessage(row,e):'Completion undone');return;
   }
   if(input.hasAttribute('data-tradition-group')){
    const row=get(input.dataset.series),e=row?.entries.find(e=>e.id===input.dataset.entry);
@@ -1156,7 +1179,11 @@ function mount({state,bridge,root,modal,open,change,today,add,short,long,safe,ar
   }
   if(['different','dayFilter','exchange','randomDay','dayChoice'].includes(action)){
    if(!canChange(row,e))return;
-   if(action==='different'||action==='dayFilter')return different(row,e,choice||'');
+   if(action==='different')return different(row,e);
+   if(action==='dayFilter'){
+    if(filterOptions.some(([key])=>key===choice))replacementFilters.set(row.key,choice);
+    return different(row,e);
+   }
    if(action==='exchange'){
     const other=row.entries.find(slot=>slot.id===target&&slot.date>e.date&&canChange(row,slot));
     if(!other)return;
@@ -1171,14 +1198,14 @@ function mount({state,bridge,root,modal,open,change,today,add,short,long,safe,ar
   if(!running(row))return;
   if(action==='dailyUndo'&&validDate(date)&&date===e.date&&!e.ref&&e.status==='done'){e.status='';daily(date,id);store('Completion undone');return;}
   if(action==='dailyDone'&&validDate(date)&&date===e.date&&canComplete(row,e)){
-   e.status='done';daily(date,id);store('Tradition completed');return;
+   e.status='done';daily(date,id);store(completionMessage(row,e));return;
   }
   if(action==='done'||action==='quickDone'||action==='restore'||action==='skip'){
    if(action==='done'||action==='quickDone'){if(!canComplete(row,e))return;e.status='done';}
    if(action==='restore')e.status='';
    if(action==='skip'&&!e.status)e.status='skipped';
    if(action!=='quickDone')detail(row,e);
-   store(e.status==='done'?'Tradition completed':'Calendar updated');return;
+   store(e.status==='done'?completionMessage(row,e):'Calendar updated');return;
   }
   if(!editable(row))return requireUnlock();
   if(action==='swap'||action==='type'||action==='shorter'){
@@ -1271,12 +1298,13 @@ function mount({state,bridge,root,modal,open,change,today,add,short,long,safe,ar
    const ids=data.getAll('selection'),slots=byDate(row.entries).filter(e=>ids.includes(e.id)&&canChange(row,e));
    if(!slots.length)return notify('Select the activities you want to change.');
    if(event.submitter?.value!=='random')return selectedActivityChoices(row,slots.map(e=>e.id));
+   const filter=row.kind==='kindness'?replacementFilters.get(row.key)||'':'';
    let changed=0;
    for(const e of slots){
-    const pool=alternativePool(row,e);
+    const pool=alternativePool(row,e,filter);
     if(pool.length){replaceActivity(row,e,pool[Math.floor(Math.random()*pool.length)]);changed++;}
    }
-   activityEditor(row,ids);store(changed+' of '+slots.length+' activities replaced');return;
+   activityEditor(row,ids);if(changed)store(changed+' of '+slots.length+' activities replaced');else notify('No replacements match the selected filter.');return;
   }
   if(action==='extraAct'&&row.kind==='kindness'&&editable(row)&&running(row)){
    if(!value('title')||row.entries.length>=31)return notify('This tradition has room for up to 31 activities.');
