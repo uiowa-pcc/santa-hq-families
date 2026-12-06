@@ -291,7 +291,7 @@ with sync_playwright() as runtime:
     a.evaluate("navigator.serviceWorker.ready")
     assert a.evaluate('''async ()=> {
       const names=await caches.keys();
-      return names.some(n=>n.includes('v163-tradition-polish'))&&
+      return names.some(n=>n.includes('v164-tradition-final'))&&
         (await Promise.all(names.map(async name=>(await (await caches.open(name)).keys())
         .every(r=>!new URL(r.url).pathname.startsWith('/api/'))))).every(Boolean);
     }''')
