@@ -79,7 +79,7 @@ function noradInvitation(now){
  const offline=!navigator.onLine||kidConnectionUnavailable;
  return '<aside class="norad-invitation" id="tracker-norad" data-phase="'+phase+'" data-offline="'+offline+'"'+(phase==='closed'?' hidden':'')+'>'+
   image('clock')+'<div><strong>'+(phase==='locked'?'Santa’s Live Flight unlocks on Christmas Eve!':'Santa’s Live Flight')+'</strong>'+
-  (phase==='open'?'<small>Official NORAD Tracks Santa · NORAD sets its own start time.</small>'+
+  (phase==='open'?'<small>Follow Santa with NORAD. Live tracking begins when NORAD’s countdown ends.</small>'+
   (offline?'<span role="status">Connect to open NORAD. Your Santa HQ flight is still here.</span>':
    '<a class="primary norad-link" href="https://www.noradsanta.org/" target="_blank" rel="noopener noreferrer">Track Santa Live! <span aria-hidden="true">↗</span></a>'):'')+'</div></aside>';
 }

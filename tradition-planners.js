@@ -90,7 +90,95 @@ const groups={
  ['Remember the reusable bag','Put a reusable bag by the door for your next family errand.']
  ]
 };
-const acts=Object.entries(groups).flatMap(([group,rows],i)=>rows.map(([title,steps,supplies,minutes=5,age=3,cost=0],j)=>({id:'act-'+i+'-'+j,title,steps,group,supplies:supplies?.split(', ')||[],minutes,age,cost})));
+// Keep existing catalog IDs and show warmer wording for unchanged saved suggestions.
+const kindnessCopy={
+ 'act-0-0':['Make room for everyone','Put out a napkin for each person so everyone has a place at the table.'],
+ 'act-0-1':['Help someone get cozy','Ask who needs their mittens or hat, then bring them the right pair.'],
+ 'act-0-2':['Make a matching pair','Find a pair of socks for someone you love and bring it to them.'],
+ 'act-0-3':['Give your pet a drink','Help a grown-up refill your pet’s bowl with fresh water.'],
+ 'act-0-4':['Pick a story to share','Choose a book and invite someone to read it with you.'],
+ 'act-0-6':['Make a snack spot for someone','Ask who would like to sit with you. Make a clean spot and invite them over.'],
+ 'act-0-7':['Give a toy a new turn','Offer someone a turn with a toy you love. Play together if they’d like.'],
+ 'act-0-8':['Surprise someone at breakfast','Ask a grown-up how you can make breakfast feel special for someone.'],
+ 'act-1-1':['Say something kind','Take turns telling each other one kind thing you noticed this week.'],
+ 'act-1-3':['Thank your teacher','Tell or draw one thing your teacher or coach did that helped you.'],
+ 'act-1-7':['Say thank you at bedtime','Tell someone one kind thing you noticed them do today.'],
+ 'act-2-1':['Let someone go first','Invite someone else to take the first turn in a game you already play.'],
+ 'act-2-8':['Make a bookmark for a friend','Fold a scrap of paper into a bookmark for a friend.'],
+ 'act-3-0':['Share a toy you’ve outgrown','Choose a toy you’re ready to share. A grown-up can help it find a new home.'],
+ 'act-3-6':['Share a story with the library','Ask a grown-up whether your library takes book donations. If it does, choose a book together.'],
+ 'act-4-2':['Make someone smile','Draw a sign for someone with a picture or a few words to brighten their day.'],
+ 'act-4-5':['Make a kindness coupon','Draw a coupon for something you’d like to do together, like reading a story.'],
+ 'act-5-0':['Help at the library','Return a book with a grown-up so another family can read it.'],
+ 'act-5-5':['Leave a place ready for friends','At a shared craft table, tidy up the things you used so the next group can have fun.'],
+ 'act-5-8':['Look after a favorite park spot','Tell a grown-up if a place you share with neighbors needs a little care.'],
+ 'act-6-3':['Share paper for drawing','Save the blank side of a used page and offer it to someone who likes to draw.'],
+ 'act-6-4':['Make a cozy moment','Ask a grown-up to dim a light and invite someone to sit with you for a quiet moment.'],
+ 'act-6-7':['Show someone a winter wonder','Find a pinecone or bird track. Invite someone to look with you and leave it where it is.']
+};
+const actLocation={
+ 'act-1-4':'Out and about','act-1-6':'Out and about','act-3-6':'Out and about',
+ 'act-5-0':'Out and about','act-5-1':'Out and about','act-5-2':'Out and about','act-5-3':'Out and about',
+ 'act-5-4':'Out and about','act-5-5':'Out and about','act-5-7':'Out and about','act-5-8':'Out and about',
+ 'act-5-9':'Out and about','act-6-6':'Out and about'
+};
+const originalActs=Object.entries(groups).flatMap(([group,rows],i)=>rows.map(([title,steps,supplies,minutes=5,age=3,cost=0],j)=>({id:'act-'+i+'-'+j,title,steps,group,supplies:supplies?.split(', ')||[],minutes,age,cost})));
+const acts=originalActs.map(item=>{
+ const [title,steps]=kindnessCopy[item.id]||[item.title,item.steps];
+ return {...item,title,steps,location:actLocation[item.id]||'At home'};
+});
+const originalById=new Map(originalActs.map(act=>[act.id,act]));
+const kindnessById=new Map(acts.map(act=>[act.id,act]));
+const progressNames={kindness:['Kindness tree','kind acts'],storybook:['Story trail','stories read'],movie:['Movie marquee','movies watched'],
+ baking:['Christmas bakery','bakes finished'],memory:['Memory collection','memories made'],advent:['Advent stars','days complete']};
+const featureArt={kindness:'kid-art/letter',storybook:'kid-art/book-snow',movie:'peppermint-art/calendar-and-cocoa',
+ baking:'planner-art/gingerbread',memory:'peppermint-art/christmas-lantern',advent:'kid-art/bell'};
+const kindnessArt={'Helping at home':'kid-art/house',Gratitude:'kid-art/envelope',Friendship:'kid-art/book-mitten',
+ Generosity:'peppermint-art/wrapped-gifts',Creativity:'kid-art/pen',Community:'kid-art/post',Nature:'kid-art/deer'};
+const ornamentRows=[[52,29,2,8],[51,39,3,9],[51,49,4,9],[51,59,5,9],[51,70,7,8],[51,80,10,6]];
+const ornamentPositions=ornamentRows.flatMap(([cx,y,n,gap])=>Array.from({length:n},(_,i)=>[cx+(i-(n-1)/2)*gap,y]));
+
+const activityPrintCSS=`
+@page{size:letter portrait;margin:.42in}
+body:has(.print-tradition){box-sizing:border-box;margin:16px auto;padding:0 14px;max-width:8.3in}
+.print-tradition{--accent:#a42e51;--deep:#173e32;--mint:#e5f4e9;--rim:#81ad99;color:var(--deep);font:11pt/1.25 "Trebuchet MS",system-ui,sans-serif}
+.print-storybook{--accent:#544785;--mint:#eeedfc;--rim:#a79dc3}
+.print-movie{--accent:#a1394c;--mint:#ffedf0;--rim:#d09ba1}
+.print-baking{--accent:#9e3f2c;--mint:#fff0da;--rim:#ca9b75}
+.print-memory{--accent:#704f81;--mint:#f4eef8;--rim:#bea8c8}
+.print-advent{--accent:#1b624d;--mint:#e2f4ed;--rim:#85ae9d}
+.print-hero{display:grid;grid-template-columns:minmax(0,1fr) 148px;gap:12px;align-items:center;
+ padding:10px 14px 6px;border:1.5px solid var(--rim);border-top:6px solid var(--accent);border-radius:15px;background:var(--mint);margin:8px 0 12px;break-inside:avoid}
+.print-hero h1{font:bold clamp(21pt,4vw,31pt)/1.03 Georgia,serif;color:var(--deep);letter-spacing:-.035em;margin:2px 0 7px;padding:0;border:0;overflow-wrap:anywhere}
+.print-brand{font-weight:800;color:var(--accent);letter-spacing:.04em}
+.print-hero p{margin:5px 0 6px;white-space:normal}
+.print-hero .tr-tree{position:relative;width:100%;aspect-ratio:1}
+.print-hero .tr-tree img,.print-feature{display:block;width:100%;height:100%;max-width:none;object-fit:contain}
+.print-hero .tr-ornament{position:absolute;left:var(--x);top:var(--y);transform:translate(-50%,-50%);display:grid;place-items:center;
+ width:9px;height:9px;border-radius:50%;border:1px solid #143d33;background:#fff;color:#771b3e;font:8px/1 system-ui}
+.print-hero .tr-ornament.filled{background:#ffd1df}
+.print-tradition h2{font:700 14pt Georgia,serif;color:var(--accent);margin:4px 0}
+.print-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.print-grid>b{color:var(--accent);font-size:9pt;text-align:center;padding-bottom:2px}
+.print-date,.print-count li{border:1px solid var(--rim);border-radius:8px;padding:5px;overflow-wrap:anywhere;break-inside:avoid}
+.print-date{min-height:104px}
+.print-date p,.print-count p{display:flex;align-items:flex-start;gap:5px;line-height:1.2;margin:4px 0 0;white-space:normal}
+.print-date p{font-size:10pt}
+.print-check{display:inline-grid;place-items:center;flex:none;width:24px;height:24px;border:1.5px solid var(--accent);border-radius:50%;color:var(--accent);line-height:1}
+.print-date .print-check{width:17px;height:17px}
+.print-count{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;padding:0;margin:0;list-style:none}
+.print-count li{min-height:69px;padding:9px 10px}
+.print-count li:nth-child(4n+1),.print-count li:nth-child(4n+4){background:var(--mint)}
+.print-count li>b,.print-date>b{font-size:9pt;color:var(--accent)}
+.print-tradition.ink{--accent:#222;--deep:#111;--mint:white;--rim:#737373}
+.ink .print-hero img{filter:grayscale(1) brightness(1.6);opacity:.42}
+.ink .print-hero .tr-ornament.filled{background:#ddd;color:#111}
+@media print{
+ body:has(.print-tradition){margin:0;padding:0;max-width:none}
+ body>button{display:none!important}
+ .print-tradition{print-color-adjust:exact;-webkit-print-color-adjust:exact}
+}
+`;
 const classics='https://www.penguinrandomhouse.com/the-read-down/classic-christmas-books-for-kids/';
 const booksBase=[
  ['The Snowy Day','Ezra Jack Keats','Snow & winter',2,5,7,'https://www.penguinrandomhouse.com/books/323302/the-snowy-day-by-ezra-jack-keats/'],
@@ -181,9 +269,17 @@ function mount({state,bridge,root,modal,open,change,today,add,short,long,safe,ar
   !state.series.some(plan=>plan.entries.some(slot=>slot.ref?.seriesKey===row.key&&slot.ref?.entryId===e.id));
  const dateState=(row,e)=>({done:'Completed',skipped:'Skipped'}[entryStatus(e)]||(e.date===today?'Today':e.date<today?'Missed':'Upcoming'));
  const participation=(row,e,context='scheduleStatus')=>canComplete(row,e)||running(row)&&!e.ref&&!locked(row,e)&&e.status==='done'?
-  '<label class="tr-complete"><input type="checkbox" data-tradition-status="'+context+'" data-series="'+safe(row.key)+'" data-entry="'+safe(e.id)+'" '+(e.status==='done'?'checked':'')+'><span>'+safe(e.status==='done'?'Completed':completionLabel(row))+'</span><span class="sr-only"> '+safe(display(row,e))+'</span></label>':'';
+  '<label class="tr-complete"><input type="checkbox" data-tradition-status="'+context+'" data-series="'+safe(row.key)+'" data-entry="'+safe(e.id)+'" '+(e.status==='done'?'checked':'')+'><span class="tr-complete-caption">'+safe(e.status==='done'?'Completed':'We did it!')+'</span><span class="sr-only"> '+safe(display(row,e))+'</span></label>':'';
 
- const display=(row,e)=>e.projected?e.title:docTitle(row,e);
+ const display=(row,e)=>e.projected?e.title:row.kind==='kindness'&&originalById.get(e.item)?.title===e.title?
+  kindnessById.get(e.item).title:docTitle(row,e);
+ const instructions=e=>originalById.get(e.item)?.steps===e.steps?kindnessById.get(e.item)?.steps||e.steps:e.steps;
+ const illustration=(path,cls)=>'<img src="./'+path+'.webp" class="'+cls+'" alt="">';
+ function kindnessTree(count,goal){
+  const positions=ornamentPositions.slice(0,Math.min(31,Math.max(goal,count)));
+  return '<div class="tr-tree" aria-hidden="true"><img src="./art/tree.svg" alt="">'+positions.map(([x,y],i)=>
+   '<span class="tr-ornament'+(i<count?' filled':'')+'" style="--x:'+x+'%;--y:'+y+'%">'+(i<count?'✦':'')+'</span>').join('')+'</div>';
+ }
  const resolveActivity=key=>activities().find(item=>item.key===key)||state.custom.find(item=>item.key===key);
  function entryStatus(e){
   if(!e.ref)return e.status;
@@ -292,10 +388,10 @@ function mount({state,bridge,root,modal,open,change,today,add,short,long,safe,ar
  }
  function kindnessSuggestions(row){
   const pool=kindnessPool(row),used=new Set();
-  const cats=row.category?[row.category]:Object.keys(groups);
+  const cats=row.category?[row.category]:['Gratitude','Friendship','Generosity','Creativity','Community','Friendship','Nature','Gratitude','Helping at home','Generosity'];
   const seed=Number(row.start.replaceAll('-',''));
   return row.entries.map((_,i)=>{
-   const group=cats[(seed+i)%cats.length],candidates=pool.filter(a=>!used.has(a.id)&&a.group===group);
+   const group=cats[i%cats.length],candidates=pool.filter(a=>!used.has(a.id)&&a.group===group);
    const choice=candidates.find(a=>row.favorites.includes(a.id))||candidates[(seed+i)%candidates.length]||pool.find(a=>!used.has(a.id));
    if(choice)used.add(choice.id);
    return choice;
@@ -327,7 +423,7 @@ function mount({state,bridge,root,modal,open,change,today,add,short,long,safe,ar
  function view(row){
   const n=byDate(row.entries).find(e=>e.date===today&&e.title)||next(row);
   const goal=row.entries.filter(e=>!e.spontaneous).length;
-  const count=row.entries.filter(e=>entryStatus(e)==='done').length, gaps=row.entries.filter(e=>!e.title&&!e.status&&!e.ref).length;
+  const count=row.entries.filter(e=>entryStatus(e)==='done').length;
   const stateLabel=row.lifecycle&&row.lifecycle!=='active'?'<small>'+safe({paused:'Paused',ended:'Ended',archived:'Archived'}[row.lifecycle]||'')+'</small>':'';
   const tools=row.projected?'':(isBook(row)&&unlocked()?label('Prepare books','preparation',row.key):'')+
    (libraryTitle[row.kind]&&(!isBook(row)||unlocked())?label(libraryTitle[row.kind],'library',row.key):'')+
@@ -335,18 +431,28 @@ function mount({state,bridge,root,modal,open,change,today,add,short,long,safe,ar
    (row.kind==='baking'?label('Review baking day','bakeDay',row.key):'')+
    (row.kind==='memory'?label('Annual keepsake','keepsake',row.key):'')+
    label('Manage tradition','manage',row.key);
-  open(title(row),'<div class="tr-summary">'+art(artwork[row.kind])+'<div><b>'+
-   (row.projected?'Family tradition':count+' of '+goal+' complete')+'</b><small>'+(['storybook','movie','baking'].includes(row.kind)&&!row.projected?nightSummary(row)+' · ':'')+safe(short(row.start))+' start'+(gaps&&!row.projected?' · '+gaps+' open '+(isBook(row)?'reading nights':row.kind==='movie'?'movie nights':'dates'):'')+'</small>'+stateLabel+'</div></div>'+
-   (row.kind==='kindness'&&!row.projected?'<div class="tr-kindness" aria-label="'+count+' kind acts toward '+goal+'"><span aria-hidden="true">🎄 '+ '✦ '.repeat(Math.min(count,12))+'</span><progress value="'+count+'" max="'+Math.max(1,goal)+'"></progress>'+label('Record an extra kind act','extraAct',row.key)+'</div>':'')+
-   (n&&running(row)?label((n.date===today?'Today: ':'Next: ')+display(row,n),'entry',row.key,n.id,'class="primary tr-main"'):'')+
-   '<div class="tr-actions">'+label('Print Calendar','printOptions',row.key)+tools+'</div>'+
-   '<ol class="tr-list">'+byDate(row.entries).map(e=>{
-    const media=mediaFor(row,e);
-    return '<li class="tr-participate '+(e.date===today?'tr-is-today':'')+'"><div class="'+(media?'tr-book':'')+'">'+media+
-     label(short(e.date)+' · '+display(row,e),'entry',row.key,e.id)+'<small>'+safe(locked(row,e)?'Surprise':dateState(row,e))+(e.reserved?' · Reserved':'')+'</small></div>'+
-     participation(row,e)+'</li>';
+  const [progressTitle,unit]=progressNames[row.kind];
+  const progress=row.projected?'': '<section class="tr-progress-card tr-progress-'+row.kind+'">'+
+   (row.kind==='kindness'?kindnessTree(count,goal):illustration(featureArt[row.kind],'tr-progress-art'))+
+   '<div><h3>'+progressTitle+'</h3><p><strong>'+count+'</strong> of '+goal+' '+unit+'</p>'+
+   '<progress aria-label="'+progressTitle+'" value="'+count+'" max="'+Math.max(1,goal)+'"></progress>'+
+   (row.kind==='kindness'?label('Record an extra kind act','extraAct',row.key,'','class="quiet tr-extra"'):'')+'</div></section>';
+  open(title(row),progress+(stateLabel||'')+
+   (n&&running(row)?label((n.date===today?'Today: ':'Next: ')+display(row,n),'entry',row.key,n.id,'class="quiet tr-today-link"'):'')+
+   '<div class="tr-schedule-tools">'+label('Print Calendar','printOptions',row.key,'','class="quiet"')+
+   (tools?'<div class="tr-schedule-other-tools">'+tools+'</div>':'')+'</div>'+
+   '<ol class="tr-list tr-compact-schedule">'+byDate(row.entries).map(e=>{
+    const status=locked(row,e)?'Surprise':dateState(row,e);
+    const note=e.date===today?'Today':e.status==='done'?'':status==='Upcoming'?'':status;
+    const control=participation(row,e);
+    return '<li class="tr-participate'+(e.date===today?' tr-is-today':'')+(e.status==='done'?' tr-is-done':'')+'">'+
+     '<button type="button" data-tradition-action="entry" data-series="'+safe(row.key)+'" data-entry="'+safe(e.id)+'">'+
+     '<time datetime="'+safe(e.date)+'">'+safe(short(e.date))+'</time><span>'+safe(display(row,e))+
+     (note||e.reserved?'<small>'+safe([note,e.reserved?'Reserved':''].filter(Boolean).join(' · '))+'</small>':'')+'</span></button>'+
+     (control||'<span class="tr-row-status">'+(status==='Completed'?'✓':status==='Surprise'?'🔒':'')+'</span>')+'</li>';
    }).join('')+'</ol>'+
-   (!row.projected?label('Start another tradition','start',row.kind):''));
+   (!row.projected?label('Start another tradition','start',row.kind,'','class="quiet"'):''));
+
  }
  function alternativePool(row,e,filter=''){
   const type=row.kind==='advent'?(e.type==='advent'?'activity':e.type||'activity'):row.kind;
@@ -357,8 +463,8 @@ function mount({state,bridge,root,modal,open,change,today,add,short,long,safe,ar
   return items.filter(item=>item.title!==e.title&&!used.has(item.key||item.id)&&
    (!filter||filter==='quick'&&item.minutes>0&&item.minutes<=10||
     filter==='supplies'&&Array.isArray(item.supplies)&&!item.supplies.length||
-    filter==='out'&&['Community','Kindness out and about'].includes(item.group)||
-    filter==='home'&&(['Helping at home','Creativity'].includes(item.group)||['storybook','movie','baking','memory'].includes(type))))
+    filter==='out'&&item.location==='Out and about'||
+    filter==='home'&&(item.location==='At home'||['storybook','movie','baking','memory'].includes(type))))
    .map(item=>({item,type}));
  }
  function different(row,e,filter=''){
@@ -366,16 +472,18 @@ function mount({state,bridge,root,modal,open,change,today,add,short,long,safe,ar
   open('Choose something different today','<p class="tr-date">'+safe(long(e.date))+'</p>'+
    '<div class="tr-actions">'+label('Surprise me','randomDay',row.key,e.id,'data-choice="'+safe(filter)+'"')+label('Write your own','custom',row.key,e.id)+
    label('More activity choices','swap',row.key,e.id)+'</div>'+
-   (row.kind==='kindness'?'<div class="tr-actions">'+[['','All'],['home','At Home'],['out','Going Out'],['quick','Quick & Easy'],['supplies','No Supplies Needed']].map(([key,name])=>label(name,'dayFilter',row.key,e.id,'data-choice="'+key+'" aria-pressed="'+(filter===key)+'"')).join('')+'</div>':'')+
+   (row.kind==='kindness'?'<div class="tr-filter-strip" aria-label="Filter activities">'+[['','All'],['home','At Home'],['out','Going Out'],['quick','Quick & Easy'],['supplies','No Supplies Needed']].map(([key,name])=>label(name,'dayFilter',row.key,e.id,'data-choice="'+key+'" aria-pressed="'+(filter===key)+'"')).join('')+'</div>':'')+
    (upcoming.length?'<details><summary>Swap with an upcoming activity</summary><ul class="tr-list">'+upcoming.map(slot=>'<li>'+label(short(slot.date)+' · '+display(row,slot),'exchange',row.key,e.id,'data-target="'+safe(slot.id)+'"')+'</li>').join('')+'</ul></details>':'')+
-   '<ul class="tr-list">'+pool.slice(0,18).map(({item})=>'<li>'+label(item.title,'dayChoice',row.key,e.id,'data-choice="'+safe(item.key||item.id)+'" data-target="'+safe(filter)+'"')+'</li>').join('')+'</ul>'+
+   '<ul class="tr-list tr-replacements">'+pool.slice(0,18).map(({item})=>'<li>'+label(item.title,'dayChoice',row.key,e.id,'data-choice="'+safe(item.key||item.id)+'" data-target="'+safe(filter)+'"')+
+    (item.steps||item.notes?'<p>'+safe(item.steps||item.notes)+'</p>':'')+
+    '<small>'+safe([item.location,item.minutes?item.minutes+' min':'',Array.isArray(item.supplies)?item.supplies.join(', ')||'No supplies':''].filter(Boolean).join(' · '))+'</small></li>').join('')+'</ul>'+
    (!pool.length?'<p>No matches for these choices. Try another filter or write your own.</p>':'')+label('‹ Back','entry',row.key,e.id));
  }
  function activityEditor(row,selected=[]){
   open('Customize activities','<form class="form" data-tradition-form="activitySelection" data-series="'+safe(row.key)+'">'+
    '<ol class="tr-list">'+byDate(row.entries).map(e=>'<li><label class="check"><input type="checkbox" name="selection" value="'+safe(e.id)+'" '+
    (!canChange(row,e)?'disabled ':selected.includes(e.id)?'checked ':'')+'>'+safe(short(e.date)+' · '+display(row,e))+'</label></li>').join('')+'</ol>'+
-   '<div class="tr-actions"><button name="operation" value="random">Random replacements</button><button name="operation" value="choices">Edit selected activities</button></div></form>'+back(row));
+   '<div class="tr-edit-footer"><output aria-live="polite">'+selected.length+' selected</output><div class="tr-actions"><button name="operation" value="random">Random replacements</button><button class="primary" name="operation" value="choices">Edit selected activities</button></div></div></form>'+back(row));
  }
  function selectedActivityChoices(row,ids){
   open('Edit selected activities','<ul class="tr-list">'+ids.map(id=>row.entries.find(e=>e.id===id)).filter(Boolean).map(e=>'<li><b>'+safe(short(e.date)+' · '+display(row,e))+'</b><div class="tr-actions">'+
@@ -444,21 +552,23 @@ function mount({state,bridge,root,modal,open,change,today,add,short,long,safe,ar
    (isBook(row)&&item?.acquisition==='buy'&&unlocked()?label('Add book to Shopping','purchase',row.key,e.id):'')+
    (e.prepText?label(e.ready?'✓ Prepared':'Mark prepared','readyEntry',row.key,e.id):'')+
    (row.kind==='advent'?label('Customize this day','custom',row.key,e.id):''):'';
-  open(display(row,e),heading(row,e)+art(artwork[row.kind]).replace('<img','<img class="tr-daily-picture"')+
-   ('speechSynthesis' in window?label('Read aloud','readActivity',row.key,e.id):'')+
-   (activitiesToday?'<p class="tr-conflict">'+activitiesToday+(activitiesToday===1?' other activity is':' other activities are')+' planned for this date.</p>':'')+
+  const subject=e.type==='kindness'||row.kind==='kindness'?kindnessArt[kindnessById.get(e.item)?.group]||featureArt.kindness:featureArt[row.kind];
+  const steps=instructions(e)||item?.steps||'';
+  open(display(row,e),'<div class="tr-daily-scene">'+illustration(subject,'tr-daily-picture')+
+   '<div>'+heading(row,e)+(steps?'<p>'+safe(steps)+'</p>':'')+'</div>'+
+   ('speechSynthesis' in window?label('🔊','readActivity',row.key,e.id,'class="quiet tr-listen" aria-label="Read aloud" title="Read aloud"'):'')+'</div>'+
    (item?.author?'<p>By '+safe(item.author)+(item.minutes?' · about '+item.minutes+' min':'')+'</p>':'')+
    (viewing&&item?'<p>'+safe([item.year,item.minutes?item.minutes+' min':'',item.rating&&item.rating!=='NR'?'Rating '+item.rating:'Rating not listed'].filter(Boolean).join(' · '))+'</p><p>'+safe(item.age?'Age guide '+item.age+'+. ':'')+safe(item.notes)+'</p>':'')+
-   (e.steps||item?.steps?'<p>'+safe(e.steps||item.steps)+'</p>':'')+(e.prepText||item?.prep?'<p><b>Prepare:</b> '+safe(e.prepText||item.prep)+'</p>':'')+
+   (e.prepText||item?.prep?'<p><b>Prepare:</b> '+safe(e.prepText||item.prep)+'</p>':'')+
    (bakery&&item?.sourceName?'<small>'+safe(item.sourceName)+'</small>':'')+(item?.source&&safeLink(item.source)?'<p><a href="'+safe(safeLink(item.source))+'" target="_blank" rel="noopener noreferrer">'+(bakery?'Open recipe source':'Source information')+'</a></p>':'')+
-   participation(row,e,'detailStatus')+
-   (canChange(row,e)?label('Choose something different today','different',row.key,e.id,'class="tr-main"'):'')+
+   '<div class="tr-daily-actions">'+participation(row,e,'detailStatus')+
+   (canChange(row,e)?label('Choose something different today','different',row.key,e.id,'class="quiet tr-different"'):'')+'</div>'+
    (row.kind==='memory'&&unlocked()?label('Save a memory','memory',row.key,e.id):'')+
    (row.kind==='kindness'&&e.status==='done'?
-     (window.SantaFamilies?.kindnessReported(row.key,e.id)?'<p>Sent to Santa ✓</p>':label('Tell Santa!','tellSanta',row.key,e.id)):'')+
+     (window.SantaFamilies?.kindnessReported(row.key,e.id)?'<p>Sent to Santa ✓</p>':'<button type="button" class="tr-tell" data-tradition-action="tellSanta" data-series="'+safe(row.key)+'" data-entry="'+safe(e.id)+'">'+illustration('kid-art/post','tr-tell-art')+'<span>Tell Santa!<small>Share your kind act with a little note</small></span></button>'):'')+
    (viewing&&full?'<form class="form tr-form" data-tradition-form="snacks" data-series="'+safe(row.key)+'" data-entry="'+safe(e.id)+'"><label>Snacks or supplies<input name="supplies" maxlength="150" value="'+safe(e.supplies?.join(', '))+'" placeholder="Popcorn, cocoa"></label><button>Save snacks</button></form>':'')+
    (bakery&&item?bakingDetails(row,e,item):'')+
-   (controls?'<details class="tr-customize"><summary>Grown-up options</summary><div class="tr-actions">'+controls+'</div></details>':'')+'<div class="tr-actions">'+
+   (controls?'<details class="tr-customize"><summary>Grown-up options</summary>'+(activitiesToday?'<p class="tr-conflict">'+activitiesToday+(activitiesToday===1?' other activity is':' other activities are')+' planned for this date.</p>':'')+'<div class="tr-actions">'+controls+'</div></details>':'')+'<div class="tr-actions">'+
    (isBook(row)&&unlocked()?label('Prepare books','preparation',row.key):'')+
    (e.status==='done'&&unlocked()&&row.kind!=='memory'?label('Save a memory','memory',row.key,e.id):'')+'</div>'+back(row));
  }
@@ -570,7 +680,7 @@ function mount({state,bridge,root,modal,open,change,today,add,short,long,safe,ar
  }
  function printOptions(row){
   open('Print Calendar','<form class="form" data-tradition-form="printCalendar" data-series="'+safe(row.key)+'">'+
-   sel('Format','layout',[['december','December calendar'],['countdown','Numbered countdown']],'december')+
+   sel('Format','layout',[['december','December calendar'],['countdown','Numbered countdown']],row.entries.length<=16?'countdown':'december')+
    check('ink','Ink-friendly',false)+check('completed','Include completion marks',true)+
    (unlocked()&&!row.projected&&(protectedRow(row)||row.entries.some(e=>e.private))?check('reveal','Include protected activity titles in this printout',false):'')+
    '<button class="primary">Open printable calendar</button></form>'+back(row));
@@ -584,10 +694,11 @@ function mount({state,bridge,root,modal,open,change,today,add,short,long,safe,ar
   const lines=e=>{
    const protectedEntry=hidden||e.private||e.projected;
    const caption=protectedEntry&&!reveal?(row.kind==='memory'?'Christmas memory':generic(row)):display(row,e);
-   return '<span class="print-check" aria-label="'+(marks&&entryStatus(e)==='done'?'Completed':'Check off')+'">'+(marks&&entryStatus(e)==='done'?'✓':'')+'</span><span>'+safe(caption)+'</span>';
+   return '<span class="print-check" aria-label="'+(marks&&(!protectedEntry||reveal)&&entryStatus(e)==='done'?'Completed':'Check off')+'">'+(marks&&(!protectedEntry||reveal)&&entryStatus(e)==='done'?'✓':'')+'</span><span>'+safe(caption)+'</span>';
   };
   const year=row.start.slice(0,4);
-  const tree=row.kind==='kindness'?'<p class="print-goal">🎄 Kindness tree · Color a star for each kind act.<br>'+ '☆ '.repeat(entries.filter(e=>!e.spontaneous).length)+'</p>':'';
+  const count=marks?entries.filter(e=>entryStatus(e)==='done'&&(!hidden&&!e.private&&!e.projected||reveal)).length:0;
+  const goal=entries.filter(e=>!e.spontaneous).length;
   const december=Array.from({length:31},(_,i)=>{
    const date=year+'-12-'+String(i+1).padStart(2,'0');
    return '<div class="print-date"><b>'+String(i+1)+'</b>'+entries.filter(e=>e.date===date).map(e=>'<p>'+lines(e)+'</p>').join('')+'</div>';
@@ -596,16 +707,20 @@ function mount({state,bridge,root,modal,open,change,today,add,short,long,safe,ar
   const weekday=new Date(Date.UTC(+year,11,1)).getUTCDay();
   const grid='<h2>December '+safe(year)+'</h2><div class="print-grid">'+['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(d=>'<b>'+d+'</b>').join('')+'<div style="grid-column:span '+weekday+'" '+(weekday?'':'hidden')+'></div>'+december+'</div>';
   const outside=entries.filter(e=>!e.date.startsWith(year+'-12-'));
-  const decoration=color?'>✦ ❄ ✦':'>☆ ❄ ☆';
-  printable(hidden&&!reveal?names[row.kind]:title(row),'<div class="print-tradition '+(color?'':'ink')+'"><p class="print-garland" aria-hidden="true"'+decoration+'</p>'+tree+
-   (calendar?grid+(outside.length?'<h2>More activity dates</h2>'+list(outside):''):list(entries))+'</div>');
+  const heading=hidden&&!reveal?names[row.kind]:title(row);
+  const header='<header class="print-hero"><div><span class="print-brand">Santa HQ</span><h1>'+safe(heading)+'</h1><p>'+
+   (row.kind==='kindness'?'Color an ornament for every kind thing you do.':'Check a circle after each Christmas activity.')+'</p></div>'+
+   (row.kind==='kindness'?kindnessTree(count,goal):illustration(featureArt[row.kind],'print-feature'))+'</header>';
+  const body=calendar?grid+(outside.length?'<h2>More activity dates</h2>'+list(outside):''):list(entries);
+  printable(heading,'<main class="print-tradition print-'+row.kind+(color?'':' ink')+(calendar?' monthly':' countdown')+'">'+header+body+'</main>',true);
+
  }
- function printable(heading,contents){
+ function printable(heading,contents,activitySheet=false){
   closePrintPreview();
   const popup=window.open('','_blank');
   if(!popup){notify('Allow pop-ups to open the printable sheet.');return}
   printPreview=popup;
-  popup.document.write('<!doctype html><html lang="en"><meta charset="utf-8"><title>'+safe(heading)+'</title><style>body{font:16px system-ui;color:#153b31;margin:32px}h1,h2{font-family:Georgia,serif}h1{border-bottom:3px solid #ad2146;padding-bottom:12px}.numbers{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;padding:0;list-style:none}.numbers li{border:2px dashed #a52948;text-align:center;padding:15px;font-size:24px}article,li{break-inside:avoid;padding:8px}figure{margin:12px 0}img{max-width:40%;border-radius:12px}p{white-space:pre-wrap}article{border:1px solid #efd9d0;border-left:4px solid #a52948;border-radius:9px;margin:14px 0;background:#fffaf3}article h3{font-family:Georgia,serif;color:#87334b;margin:4px 0}article figure img{max-width:65%;max-height:260px;object-fit:contain}.print-garland,.print-goal{text-align:center;color:#ad2146;font-size:20px}.print-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}.print-date,.print-count li{border:1px solid #68a798;border-radius:8px;padding:5px;min-height:72px;overflow-wrap:anywhere;background:#f5fff9;break-inside:avoid}.print-tradition p{margin:5px 0;line-height:1.25}.print-date p{font-size:10pt}.print-check{display:inline-grid;place-items:center;width:16px;height:16px;border:1.4px solid currentColor;border-radius:50%;margin-right:4px;vertical-align:middle}.print-count{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;padding:0;list-style:none}.ink,.ink .print-garland,.ink .print-goal{color:#222}.ink .print-date,.ink .print-count li{background:#fff;border-color:#555}@media print{body{margin:8mm}button{display:none}article,.print-tradition{print-color-adjust:exact}}</style><h1>'+safe(heading)+'</h1>'+contents);
+  popup.document.write('<!doctype html><html lang="en"><meta charset="utf-8"><title>'+safe(heading)+'</title><style>body{font:16px system-ui;color:#153b31;margin:32px}h1,h2{font-family:Georgia,serif}h1{border-bottom:3px solid #ad2146;padding-bottom:12px}.numbers{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;padding:0;list-style:none}.numbers li{border:2px dashed #a52948;text-align:center;padding:15px;font-size:24px}article,li{break-inside:avoid;padding:8px}figure{margin:12px 0}img{max-width:40%;border-radius:12px}p{white-space:pre-wrap}article{border:1px solid #efd9d0;border-left:4px solid #a52948;border-radius:9px;margin:14px 0;background:#fffaf3}article h3{font-family:Georgia,serif;color:#87334b;margin:4px 0}article figure img{max-width:65%;max-height:260px;object-fit:contain}@media print{button{display:none}article{print-color-adjust:exact}}</style>'+(activitySheet?'<style>'+activityPrintCSS+'</style>':'<h1>'+safe(heading)+'</h1>')+contents);
   const button=popup.document.createElement('button');
   button.textContent='Print';button.onclick=()=>popup.print();
   popup.document.body.prepend(button);popup.document.close();popup.opener=null;
@@ -911,7 +1026,7 @@ function mount({state,bridge,root,modal,open,change,today,add,short,long,safe,ar
   open("Today’s Traditions",'<p class="tr-date">'+safe(long(date))+'</p><ul class="tr-daily">'+entries.map(({row,e})=>{
    const status=locked(row,e)?'Surprise':e.status==='done'?'Completed':e.status==='skipped'?'Skipped':'Today';
    return '<li>'+art(artwork[row.kind])+label(kindLabel[row.kind]+' · '+display(row,e),'dailyEntry',row.key,e.id,'class="tr-daily-title" data-date="'+date+'"')+
-    (canComplete(row,e)?label(completionLabel(row),'dailyDone',row.key,e.id,'data-date="'+date+'" aria-label="'+safe(completionLabel(row)+' '+display(row,e))+'"'):'<small class="tr-daily-status">'+(status==='Completed'?'<span aria-hidden="true">✓</span> ':'')+safe(status)+'</small>')+(status==='Completed'?label('Undo','dailyUndo',row.key,e.id,'data-date="'+date+'"'):'')+'</li>';
+    (canComplete(row,e)?label('We did it!','dailyDone',row.key,e.id,'data-date="'+date+'" aria-label="'+safe(completionLabel(row)+' '+display(row,e))+'"'):'<small class="tr-daily-status">'+(status==='Completed'?'<span aria-hidden="true">✓</span> ':'')+safe(status)+'</small>')+(status==='Completed'?label('Undo','dailyUndo',row.key,e.id,'data-date="'+date+'"'):'')+'</li>';
   }).join('')+'</ul>'+(entries.length?'':'<p>No traditions scheduled for this day.</p>'));
   if(focusId)[...modal.querySelectorAll('[data-tradition-action="dailyEntry"]')].find(button=>button.dataset.entry===focusId)?.focus();
  }
@@ -927,6 +1042,8 @@ function mount({state,bridge,root,modal,open,change,today,add,short,long,safe,ar
    form.querySelector('[data-end]').hidden=input.value!=='end';
   }
   if(form&&input.name==='frequency')form.querySelector('[data-weekdays]').hidden=input.value!=='custom';
+  const selection=input.closest('[data-tradition-form="activitySelection"]');
+  if(selection&&input.name==='selection')selection.querySelector('output').textContent=selection.querySelectorAll('[name=selection]:checked').length+' selected';
   if(input.dataset.traditionStatus){
    const row=get(input.dataset.series),e=row?.entries.find(slot=>slot.id===input.dataset.entry);
    if(!e||locked(row,e)||!running(row)||e.ref||input.checked&&!canComplete(row,e)||!input.checked&&e.status!=='done')return;
@@ -1032,7 +1149,7 @@ function mount({state,bridge,root,modal,open,change,today,add,short,long,safe,ar
   if(action==='memory')return memoryEditor(row,e);
   if(action==='readActivity'&&'speechSynthesis' in window){
    window.speechSynthesis.cancel();
-   window.speechSynthesis.speak(new SpeechSynthesisUtterance([display(row,e),e.steps].filter(Boolean).join('. ')));return;
+   window.speechSynthesis.speak(new SpeechSynthesisUtterance([display(row,e),instructions(e)].filter(Boolean).join('. ')));return;
   }
   if(action==='tellSanta'&&row.kind==='kindness'&&!protectedRow(row)&&!e.private&&e.status==='done'){
    return window.SantaFamilies?.switchToKids({kindness:{seriesKey:row.key,entryId:e.id}});

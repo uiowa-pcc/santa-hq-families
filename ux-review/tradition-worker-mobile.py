@@ -178,6 +178,14 @@ with sync_playwright() as runtime:
         expect(entries.first).to_contain_text('On hand · gather this book')
         save_screen(page,'Santa-HQ-Mobile-Storybook-Quick-Start.png')
     template(a,'Christmas Storybook Countdown',re.compile(r'\d+ Cozy Christmas Stor(?:y|ies)$'),review=book_review,close=False)
+    hit(a,'Print Calendar')
+    with a.expect_popup() as printable:
+        hit(a,'Open printable calendar')
+    sheet=printable.value
+    expect(sheet.get_by_text('Storybook night',exact=True).first).to_be_visible()
+    expect(sheet.get_by_text('Little Frosted Moon',exact=False)).to_have_count(0)
+    sheet.close()
+    hit(a,'‹ Countdown')
     hit(a,'Prepare books')
     expect(dlg(a).get_by_text('On hand · gather this book',exact=False)).to_be_visible()
     hit(a,'Close')
@@ -283,7 +291,7 @@ with sync_playwright() as runtime:
     a.evaluate("navigator.serviceWorker.ready")
     assert a.evaluate('''async ()=> {
       const names=await caches.keys();
-      return names.some(n=>n.includes('v162-family-traditions'))&&
+      return names.some(n=>n.includes('v163-tradition-polish'))&&
         (await Promise.all(names.map(async name=>(await (await caches.open(name)).keys())
         .every(r=>!new URL(r.url).pathname.startsWith('/api/'))))).every(Boolean);
     }''')
