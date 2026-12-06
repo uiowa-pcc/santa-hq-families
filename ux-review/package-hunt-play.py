@@ -65,7 +65,7 @@ def kids_page():
                   lambda match: match[1]+'@@'+match[2]+'@@'+match[3], html)
     def inline(match):
         script = content(match[2])
-        script = re.sub(r'\./((?:kid-art|thumbnail-art|peppermint-art)/[a-z0-9_.-]+)',
+        script = re.sub(r'\./((?:kid-art|thumbnail-art|peppermint-art|village-art)/[a-z0-9_.-]+)',
                         lambda asset:'@@'+asset[1]+'@@' if asset[1] in assets else asset[0], script)
         if match[2] == 'kid-village.js':
             script = script.replace("if(travelers.length)go('village');", "if(travelers.length)go(window.frameElement.reviewRoom);")

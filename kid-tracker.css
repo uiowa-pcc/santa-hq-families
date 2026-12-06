@@ -232,3 +232,61 @@ body.map-expanded-open{overflow:hidden}
  .deer-stage.ready-to-fly .deer-actor { animation:none!important; }
 }
 .practice-running.expanded .map-toolbar::before { content:"Practice simulation"; }
+
+.flight-story { --story-navy:#101c38; max-width:780px; margin:0 auto 14px; padding:8px clamp(8px,2.8vw,18px); scroll-margin-top:8px; }
+.flight-story-top { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:0 3px 7px; }
+.flight-story-top h2 { margin:0; color:#f9e4b7; font-size:.83rem; line-height:1.25; }
+.story-location { display:block; font-size:clamp(.83rem,3.7vw,1.14rem); line-height:1.3; }
+#nextJourney { color:#f0decb; }
+.flight-story-tools,.city-activities { display:flex; align-items:center; gap:5px; }
+.flight-icon { display:grid; place-items:center; min-height:44px; min-width:44px; padding:0; font-size:1.16rem; flex:none; }
+.story-stage { position:relative; isolation:isolate; overflow:hidden; height:clamp(198px,56vw,435px); border-radius:19px; background:var(--story-navy); box-shadow:0 5px 19px #07142970; border:1px solid #f3d89890; }
+.santa-flight,.story-city { position:absolute; inset:0; overflow:hidden; }
+.flight-sky,.flight-scenery,.flight-clouds,.city-art { position:absolute; inset:0; pointer-events:none; }
+.flight-sky { background:radial-gradient(ellipse at 24% 23%,#f9edc6 0 3%,#f9edc61c 3.4% 12%,transparent 16%),radial-gradient(circle at 18% 17%,#ffebc6 0 1px,transparent 2px) 0 0/39px 47px,radial-gradient(circle at 40% 55%,#d2e8ff 0 1px,transparent 2px) 0 0/67px 35px,linear-gradient(150deg,#121936,#294963 68%,#744759); }
+.santa-flight[data-region=ocean] .flight-sky { background-color:#183950; filter:hue-rotate(-18deg); }
+.santa-flight[data-region=gold] .flight-sky { filter:hue-rotate(36deg); }
+.santa-flight[data-region=east] .flight-sky { filter:hue-rotate(13deg) saturate(1.35); }
+.flight-scenery img,.city-art img { display:block; width:100%; height:100%; object-fit:cover; }
+.flight-scenery { opacity:.69; mask-image:linear-gradient(transparent 2%,#000 58%); }
+.flight-scenery img { animation:story-scenery 8s ease-out both; }
+.flight-clouds { bottom:-15%; background:radial-gradient(ellipse at 20% 77%,#b7d4f54f 1%,transparent 25%),radial-gradient(ellipse at 68% 66%,#f5abc34d 1%,transparent 25%); animation:story-clouds 9s linear infinite; }
+.flight-crew { position:absolute; z-index:1; top:44%; left:50%; translate:-50% -50%; width:95%; height:82%; object-fit:contain; filter:drop-shadow(0 7px 16px #0c163666); animation:story-glide 3.1s ease-in-out infinite; }
+@keyframes story-glide { 0%,100% { transform:translate(-1.4%,2%) rotate(-1.5deg); } 48% { transform:translate(1.4%,-4%) rotate(1.1deg); } }
+@keyframes story-scenery { from { opacity:.1; transform:scale(1.08) translateX(2%); } 22% { opacity:1; } to { opacity:1; transform:scale(1.08) translateX(-2%); } }
+@keyframes story-clouds { from { transform:translateX(12%) scale(1.35); } to { transform:translateX(-16%) scale(1.35); } }
+.story-stage-actions { position:absolute; z-index:2; inset:auto 8px 8px; display:flex; gap:6px; justify-content:flex-end; }
+.story-stage-actions .cream,.city-caption .cream,.city-activities .tool { min-height:44px; }
+.flight-arrival { position:absolute; z-index:2; top:7px; left:8px; margin:0; max-width:85%; padding:4px 8px; border-radius:20px; background:#162846e8; color:#ffedc2; font-weight:800; font-size:.79rem; }
+.story-paused .flight-crew,.story-paused .flight-scenery img,.story-paused .flight-clouds { animation-play-state:paused; }
+.city-art { background:radial-gradient(ellipse at 50% 70%,#486c7f,#202944 75%); }
+.city-art .city-lantern { width:auto; height:58%; margin:6px auto; filter:drop-shadow(0 0 28px #efc981); }
+.city-caption { position:absolute; inset:auto 0 0; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:5px; padding:9px; background:#182946ef; color:#fff0d0; }
+.city-caption h3 { margin:0; font-size:clamp(1.12rem,5vw,1.8rem); }
+.city-activities { position:absolute; top:7px; left:7px; right:7px; justify-content:space-between; }
+.city-activities .tool { background:#172c49ee; color:#fff6db; padding-inline:8px; }
+.city-lit .city-art::after { content:''; position:absolute; inset:0; background:radial-gradient(circle,#ffefaf 0 2px,transparent 3px) 0 0/33px 35px,radial-gradient(circle,#ff9ddd 0 1px,transparent 2px) 1px 2px/48px 48px; box-shadow:inset 0 0 30px #ffe1a450; }
+.story-map { margin-top:6px; padding:0 3px; }
+.story-map .map-toolbar { justify-content:space-between; align-items:center; margin:0 0 3px; font-weight:750; font-size:.83rem; }
+.story-map .map-window { min-height:0; }
+.story-map:not(.expanded) .map-world>svg { display:block; height:clamp(110px,32vw,210px); min-height:0; }
+.story-map .map-world .sleigh { width:33px; filter:drop-shadow(0 0 6px #ffb56f); }
+.story-map .map-star { touch-action:manipulation; }
+.story-map .map-star:focus-visible { z-index:6; outline:2px solid #fff6bf; }
+.story-map progress { display:block; width:100%; height:9px; margin:5px 0 0; accent-color:#86d6b8; }
+.story-map.expanded progress { width:min(100%,1120px); margin-inline:auto; }
+.story-extras { display:flex; justify-content:center; padding:4px; }
+.flight-story [hidden] { display:none!important; }
+@media(prefers-reduced-motion:reduce) {
+ .flight-story *, .flight-story *::after { animation:none!important; transition:none!important; }
+}
+.map-city-picker { display:none; }
+.story-map.expanded .map-city-picker { display:flex; align-items:center; justify-content:center; gap:8px; margin:0 auto 5px; }
+.map-city-picker select { min-height:44px; max-width:58vw; font:inherit; }
+.story-home .flight-crew { top:55%; transform:rotate(-3deg); }
+.story-active :is(.practice-entrance,.practice-disclaimer,.phase-strip,.interior-theater) { display:none; }
+.story-extras { align-items:center; flex-wrap:wrap; gap:6px; }
+.story-extras .tool { min-height:44px; }
+/* Compact map reserves full-sized targets for its three illustrated cities. */
+.story-map:not(.expanded) .map-star:is(:not(.featured-stop),[data-tracker-pin="0"]) { display:none; }
+.story-map:not(.expanded) .map-star { width:44px; height:44px; }
