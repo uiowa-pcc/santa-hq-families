@@ -132,9 +132,28 @@ with sync_playwright() as runtime:
         page.screenshot(path=str(args.screens/name),animations='disabled')
 
     a,email=register('Snowdrop Family')
-    template(a,'Little Acts of Christmas Kindness','12 Days of Little Kindness')
+
+    def customize_during_setup(page):
+        assert rows(page)==[]
+        hit(page,'Customize activities')
+        dlg(page).get_by_label('Random replacement filter').select_option('home')
+        dlg(page).locator('[name=selection]').first.check()
+        hit(page,'Random replacements')
+        expect(dlg(page).locator('.dialog-status')).to_have_text('1 of 1 activities replaced')
+        hit(page,'Edit selected activities')
+        hit(page,'Edit activity')
+        dlg(page).get_by_label('Kind act').fill('Share a cozy story')
+        dlg(page).get_by_label('What will you do?').fill('Ask someone to read a story together.')
+        hit(page,'Use kind act')
+        expect(dlg(page).get_by_role('heading',name='Review your countdown')).to_be_visible()
+        expect(dlg(page).get_by_text('Share a cozy story',exact=False)).to_be_visible()
+        assert rows(page)==[]
+
+    template(a,'Little Acts of Christmas Kindness','12 Days of Little Kindness',review=customize_during_setup)
     sync(a)
     assert [r['kind'] for r in rows(a)]==['kindness']
+    assert rows(a)[0]['entries'][0]['title']=='Share a cozy story'
+    print('Customized the setup draft and confirmed the edited activity was saved only when added to Calendar.',flush=True)
     b=sign_in(email)
     assert len(rows(b))==1
     a.context.set_offline(True)
@@ -291,7 +310,7 @@ with sync_playwright() as runtime:
     a.evaluate("navigator.serviceWorker.ready")
     assert a.evaluate('''async ()=> {
       const names=await caches.keys();
-      return names.some(n=>n.includes('v165-tradition-letter'))&&
+      return names.some(n=>n.includes('v166-tradition-setup'))&&
         (await Promise.all(names.map(async name=>(await (await caches.open(name)).keys())
         .every(r=>!new URL(r.url).pathname.startsWith('/api/'))))).every(Boolean);
     }''')
