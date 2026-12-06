@@ -139,7 +139,7 @@ with sync_playwright() as runtime:
         dlg(page).get_by_label('Random replacement filter').select_option('home')
         dlg(page).locator('[name=selection]').first.check()
         hit(page,'Random replacements')
-        expect(dlg(page).get_by_role('status')).to_have_text('1 of 1 activities replaced')
+        expect(dlg(page).locator('.dialog-status')).to_have_text('1 of 1 activities replaced')
         hit(page,'Edit selected activities')
         hit(page,'Edit activity')
         dlg(page).get_by_label('Kind act').fill('Share a cozy story')
