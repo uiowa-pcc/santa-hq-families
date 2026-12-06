@@ -135,25 +135,52 @@ with sync_playwright() as runtime:
 
     def customize_during_setup(page):
         assert rows(page)==[]
-        hit(page,'Customize activities')
+        dlg(page).get_by_text('Replace several activities',exact=True).click()
         dlg(page).get_by_label('Random replacement filter').select_option('home')
-        dlg(page).locator('[name=selection]').first.check()
-        hit(page,'Random replacements')
-        expect(dlg(page).locator('.dialog-status')).to_have_text('1 of 1 activities replaced')
-        hit(page,'Edit selected activities')
-        hit(page,'Edit activity')
-        dlg(page).get_by_label('Kind act').fill('Share a cozy story')
-        dlg(page).get_by_label('What will you do?').fill('Ask someone to read a story together.')
-        hit(page,'Use kind act')
+        titles=dlg(page).locator('.tr-review-name')
+        prior=titles.all_text_contents()
+        dlg(page).locator('[data-review-select]').nth(1).check()
+        hit(page,'Replace selected at random')
+        changed=titles.all_text_contents()
+        assert prior[0]==changed[0] and prior[1]!=changed[1] and prior[2:]==changed[2:]
+        dlg(page).get_by_text('Replace several activities',exact=True).click()
+        first=dlg(page).locator('.tr-review-activity').first
+        first.locator('summary').click()
+        first.get_by_label('Filter activities').select_option('home')
+        prior=first.locator('.tr-review-name').inner_text()
+        first.get_by_role('button',name='Surprise me').click()
+        assert first.locator('.tr-review-name').inner_text()!=prior
         expect(dlg(page).get_by_role('heading',name='Review your countdown')).to_be_visible()
-        expect(dlg(page).get_by_text('Share a cozy story',exact=False)).to_be_visible()
+        first.get_by_label('Activity name').fill('Share a cozy story')
+        first.get_by_label('What will you do?').fill('Ask someone to read a story together.')
+        expect(first.get_by_label('What will you do?')).to_be_focused()
         assert rows(page)==[]
 
-    template(a,'Little Acts of Christmas Kindness','12 Days of Little Kindness',review=customize_during_setup)
+    template(a,'Little Acts of Christmas Kindness','12 Days of Little Kindness',review=customize_during_setup,close=False)
     sync(a)
     assert [r['kind'] for r in rows(a)]==['kindness']
     assert rows(a)[0]['entries'][0]['title']=='Share a cozy story'
-    print('Customized the setup draft and confirmed the edited activity was saved only when added to Calendar.',flush=True)
+    print('Edited inline on review and confirmed the changes were saved only when added to Calendar.',flush=True)
+
+    hit(a,'Settings & options')
+    dlg(a).get_by_label('Show today’s kind act on shared Home').uncheck()
+    hit(a,'Review schedule changes')
+    hit(a,'Save schedule')
+    sync(a)
+    kindness=rows(a)[0]
+    assert not kindness['reveal'] and kindness['entries'][0]['title']=='Share a cozy story'
+    hit(a,'Print Calendar')
+    with a.expect_popup() as printable:
+        hit(a,'Open printable calendar')
+    countdown=printable.value
+    expect(countdown.locator('.print-candy')).to_be_visible()
+    expect(countdown.get_by_text('Share a cozy story',exact=True)).to_be_visible()
+    countdown.locator('.print-candy').evaluate('(image)=>image.decode()')
+    countdown.emulate_media(media='print')
+    expect(countdown.get_by_role('button',name='Print',exact=True)).to_be_hidden()
+    countdown.pdf(path=str(args.screens/'Kindness-Letter-Countdown.pdf'),prefer_css_page_size=True,print_background=True)
+    countdown.close()
+    hit(a,'Close')
     b=sign_in(email)
     assert len(rows(b))==1
     a.context.set_offline(True)
@@ -310,7 +337,7 @@ with sync_playwright() as runtime:
     a.evaluate("navigator.serviceWorker.ready")
     assert a.evaluate('''async ()=> {
       const names=await caches.keys();
-      return names.some(n=>n.includes('v166-tradition-setup'))&&
+      return names.some(n=>n.includes('v167-inline-review'))&&
         (await Promise.all(names.map(async name=>(await (await caches.open(name)).keys())
         .every(r=>!new URL(r.url).pathname.startsWith('/api/'))))).every(Boolean);
     }''')

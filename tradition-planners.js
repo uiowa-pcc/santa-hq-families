@@ -177,6 +177,20 @@ body:has(.print-tradition){box-sizing:border-box;margin:16px auto;padding:0 14px
 .print-count li{min-height:69px;padding:9px 10px}
 .print-count li:nth-child(4n+1),.print-count li:nth-child(4n+4){background:var(--mint)}
 .print-short .print-count li{box-sizing:border-box;min-height:93px}.print-count li>b,.print-date>b{font-size:9pt;color:var(--accent)}
+.print-tradition.countdown:not(.ink){--accent:#a61f44;--deep:#3e2030;--mint:#ffe7ef;--rim:#db95aa}
+.countdown .print-hero{position:relative;border-top:1.5px solid var(--rim);overflow:hidden;padding-top:14px}
+.countdown .print-hero::before{content:"";position:absolute;inset:0 0 auto;height:7px;background:repeating-linear-gradient(130deg,#ac2149 0 9px,#ffd3e0 9px 16px,#fff9fb 16px 24px)}
+.countdown .print-brand{color:var(--accent)}
+.countdown:not(.ink) .print-hero{background:linear-gradient(112deg,#ffe7ef,#fff4f7 70%,#ffe0e9)}
+.countdown .print-candy{display:block;width:74px;height:36px;object-fit:contain;margin:4px 0 0}
+.countdown .print-count li{border-radius:12px;border-left:4px solid var(--rim)}
+.countdown:not(.ink) .print-count li{background:#fff8fa}
+.countdown:not(.ink) .print-count li:nth-child(4n+1),.countdown:not(.ink) .print-count li:nth-child(4n+4){background:#ffe9f1;border-left-color:#ac2149}
+.countdown .print-day{display:inline-block;padding:2px 8px;border-radius:30px;background:var(--mint);color:var(--accent);font-size:9pt}
+.countdown:not(.ink) .print-count li:nth-child(4n+1) .print-day,.countdown:not(.ink) .print-count li:nth-child(4n+4) .print-day{background:#a61f44;color:#fff}
+.countdown:not(.ink) .print-check{background:#fff}
+.countdown.ink .print-hero::before{background:repeating-linear-gradient(130deg,#777 0 2px,white 2px 10px)}
+.countdown.ink .print-candy{filter:grayscale(1);opacity:.55}
 .print-tradition.ink{--accent:#222;--deep:#111;--mint:white;--rim:#737373}
 .ink .print-hero img{filter:grayscale(1) brightness(1.6);opacity:.42}
 .ink .print-hero .tr-ornament.filled{background:#ddd;color:#111}
@@ -361,7 +375,7 @@ function mount({state,bridge,root,modal,open,change,today,add,short,long,safe,ar
   const collection=kind==='baking'?[...saved,...recipes.filter(r=>!saved.some(x=>x.catalog===r.id))]:saved;
   return collection.map(b=>'<label class="check"><input type="checkbox" name="items" value="'+safe(b.key||b.id)+'" '+((selected.size?selected.has(b.key||b.id):kind==='baking'?b.id==='recipe-sugar-cookies':true)?'checked':'')+'> '+safe(b.title)+(kind==='storybook'?' · '+safe(acquisition[b.acquisition]||'Try borrowing this title'):'')+'</label>').join('')||'<p>Your collection is empty. You can add titles now or fill open nights later.</p>';
  }
- function setup(kind,source=null,edit=false,customize=false){
+ function setup(kind,source=null,edit=false,customize=false,adjustDraft=false){
   if(!names[kind])return;
   if(['storybook','memory'].includes(kind)&&!unlocked()||source&&!editable(source)){requireUnlock();return}
   const prior=source||earlier(kind),existing=source?.preferences||{};
@@ -374,8 +388,8 @@ function mount({state,bridge,root,modal,open,change,today,add,short,long,safe,ar
   const quick=!source&&!edit?'<section class="tr-quickstart">'+art(artwork[kind])+'<div><h3>'+safe(startName)+'</h3><p>'+safe(template.description)+'</p></div>'+
    label('Review suggested plan','quickStart',kind,'','class="primary tr-main"')+'</section>':'';
   const optionsStart=quick?'<details class="tr-customize" '+(customize?'open':'')+'><summary>Customize your tradition</summary>':'';
-  open(edit?'Edit '+title(source):names[kind],quick+optionsStart+
-   '<form class="form tr-form" data-tradition-form="setup" data-series="'+kind+'" data-choice="'+safe(source?.key)+'" data-edit="'+edit+'">'+
+  open(edit?'Settings & options':names[kind],quick+optionsStart+
+   '<form class="form tr-form" data-tradition-form="setup" data-series="'+kind+'" data-choice="'+safe(source?.key)+'" data-edit="'+edit+'" data-adjust-draft="'+adjustDraft+'">'+
    '<p>'+introduction[kind]+'. Review the dates before adding them to Calendar.</p>'+
    '<div class="tr-pair"><label>Starts<input type="date" name="start" required min="2000-01-01" max="2099-12-31" value="'+start+'"></label>'+
    sel('Schedule length','length',[[1,'1 occurrence'],[7,'7 occurrences'],[12,'12 occurrences'],[24,'24 occurrences'],[25,'25 occurrences'],['custom','Custom number'],['eve','Through Christmas Eve'],['christmas','Through Christmas Day'],['month','Through the end of the starting month'],['end','Choose an end date']],length)+'</div>'+
@@ -386,13 +400,13 @@ function mount({state,bridge,root,modal,open,change,today,add,short,long,safe,ar
    (kind==='kindness'?check('reveal','Show today’s kind act on shared Home',prior?.reveal??true):'')+
    (kind==='storybook'?check('wrap','Wrap books',prior?.wrap??true)+check('number','Number wrapped books',prior?.number)+check('surprise','Keep titles and preparations private',prior?.surprise??true)+check('shareGeneric','Show a generic Storybook night on the family Calendar',prior?.shareGeneric??true):'')+
    (libraryTitle[kind]?'<details><summary>Choose '+(kind==='baking'?'recipes':kind==='movie'?'movies':'books')+'</summary>'+selectedItems(kind,source?.entries.map(e=>e.item))+'</details>':'')+
-   '<details><summary>More options</summary><label>Tradition name<input name="name" maxlength="80" value="'+safe(source?.name)+'"></label>'+
+   '<details '+(edit?'open':'')+'><summary>More options</summary><label>Tradition name<input name="name" maxlength="80" value="'+safe(source?.name)+'"></label>'+
    (kind==='kindness'?'<div class="tr-pair">'+sel('Effort','effort',[[5,'Up to 5 minutes'],[10,'Up to 10 minutes'],[15,'Up to 15 minutes']],prior?.effort??10)+
     sel('Spending','cost',[[0,'Free'],[5,'Up to $5 per act']],prior?.cost??0)+sel('Child age','age',[['','Use family ages'],...[3,4,5,6,7,8,9,10,11,12].map(a=>[a,a])],prior?.age||'')+
     sel('Kind of kindness','category',[['','Mix of activities'],...Object.keys(groups).map(g=>[g,g])],prior?.category||'')+'</div>'+check('reuse','Include your favorite and custom acts',true):'')+
    (kind==='advent'?check('random','Mix up suggested activities',false)+check('private','Keep this countdown behind Surprises',source?.visibility==='private')+check('shareGeneric','Show a generic Advent entry on the family Calendar',source?.shareGeneric):'')+
    '</details><button class="primary">'+(edit?'Review schedule changes':kind==='storybook'?'Plan reading nights':kind==='kindness'?'Suggest my countdown':'Review suggested plan')+'</button>'+
-   (libraryTitle[kind]?label(libraryTitle[kind],'library',kind):'')+(prior&&!source?label('Open previous '+(kind==='baking'?'baking plan':'countdown'),'view',prior.key):'')+'</form>'+(quick?'</details>':''));
+   (libraryTitle[kind]?label(libraryTitle[kind],'library',kind):'')+(prior&&!source?label('Open previous '+(kind==='baking'?'baking plan':'countdown'),'view',prior.key):'')+'</form>'+(quick?'</details>':'')+(adjustDraft?back(source):''));
  }
  function kindnessPool(row){
   return acts.filter(a=>a.age<=(row.age||bridge.age||3)&&a.minutes<=(row.effort||10)&&a.cost<=(row.cost||0)&&(!row.category||a.group===row.category)).concat(row.custom||[]);
@@ -424,7 +438,7 @@ function mount({state,bridge,root,modal,open,change,today,add,short,long,safe,ar
  }
  function manage(row){
   const actions=
-   (editable(row)?label('Customize activities','editActivities',row.key)+label('Edit schedule','edit',row.key)+
+   (editable(row)?label('Customize activities','editActivities',row.key)+label('Settings & options','edit',row.key)+
     (running(row)||row.lifecycle==='paused'?label(row.lifecycle==='paused'?'Resume':'Pause',row.lifecycle==='paused'?'resume':'pause',row.key):'')+
     label(row.lifecycle==='archived'?'Return to Bucket List':'Archive',row.lifecycle==='archived'?'unarchive':'archive',row.key)+
     (running(row)||row.lifecycle==='paused'?label('End tradition','end',row.key):''):'')+
@@ -451,6 +465,7 @@ function mount({state,bridge,root,modal,open,change,today,add,short,long,safe,ar
   open(title(row),progress+(stateLabel||'')+
    (n&&running(row)?'<button type="button" class="tr-today-link" data-tradition-action="entry" data-series="'+safe(row.key)+'" data-entry="'+safe(n.id)+'"><span><small>'+(n.date===today?'Today’s activity':'Next activity')+'</small>'+safe(display(row,n))+'</span><span aria-hidden="true">›</span></button>':'')+
    '<div class="tr-schedule-tools">'+label('Print Calendar','printOptions',row.key,'','class="quiet"')+
+   (!row.projected?label('Settings & options',editable(row)?'edit':'unlock',row.key,'','class="quiet"'):'')+
    (tools?'<div class="tr-schedule-other-tools">'+tools+'</div>':'')+'</div>'+
    '<ol class="tr-list tr-compact-schedule">'+byDate(row.entries).map(e=>{
     const status=locked(row,e)?'Surprise':dateState(row,e);
@@ -482,13 +497,13 @@ function mount({state,bridge,root,modal,open,change,today,add,short,long,safe,ar
   const pool=alternativePool(row,e,filter), upcoming=byDate(row.entries).filter(slot=>slot.date>e.date&&slot.title&&canChange(row,slot));
   open('Choose something different today','<p class="tr-date">'+safe(long(e.date))+'</p>'+
    '<div class="tr-actions">'+label('Surprise me','randomDay',row.key,e.id,'data-choice="'+safe(filter)+'"')+label('Write your own','custom',row.key,e.id)+
-   (isSetupDraft(row)?'':label('More activity choices','swap',row.key,e.id))+'</div>'+
+   label('More activity choices','swap',row.key,e.id)+'</div>'+
    (row.kind==='kindness'?'<div class="tr-filter-strip" aria-label="Filter activities">'+[['','All'],['home','At Home'],['out','Going Out'],['quick','Quick & Easy'],['supplies','No Supplies Needed']].map(([key,name])=>label(name,'dayFilter',row.key,e.id,'data-choice="'+key+'" aria-pressed="'+(filter===key)+'"')).join('')+'</div>':'')+
    (upcoming.length?'<details><summary>Swap with an upcoming activity</summary><ul class="tr-list">'+upcoming.map(slot=>'<li>'+label(short(slot.date)+' · '+display(row,slot),'exchange',row.key,e.id,'data-target="'+safe(slot.id)+'"')+'</li>').join('')+'</ul></details>':'')+
    '<ul class="tr-list tr-replacements">'+pool.slice(0,18).map(({item})=>'<li>'+label(item.title,'dayChoice',row.key,e.id,'data-choice="'+safe(item.key||item.id)+'" data-target="'+safe(filter)+'"')+
     (item.steps||item.notes?'<p>'+safe(item.steps||item.notes)+'</p>':'')+
     '<small>'+safe([item.location,item.minutes?item.minutes+' min':'',Array.isArray(item.supplies)?item.supplies.join(', ')||'No supplies':''].filter(Boolean).join(' · '))+'</small></li>').join('')+'</ul>'+
-   (!pool.length?'<p>No matches for these choices. Try another filter or write your own.</p>':'')+(isSetupDraft(row)?back(row):label('‹ Back','entry',row.key,e.id)));
+   (!pool.length?'<p>No matches for these choices. Try another filter or write your own.</p>':'') +label('‹ Back','entry',row.key,e.id));
  }
  function activityEditor(row,selected=[]){
   const filter=replacementFilters.get(row.key)||'';
@@ -529,21 +544,81 @@ function mount({state,bridge,root,modal,open,change,today,add,short,long,safe,ar
    if(row.number)slot.numbered=false;
   }
  }
- function review(plan,replace=''){
+ function review(plan,replace='',expanded='',bulk=false){
   draft={plan,replace};
-  const dates=datesFor(plan),baking=plan.kind==='baking';
+  const dates=datesFor(plan),baking=plan.kind==='baking',inline=isSetupDraft(plan)&&editable(plan);
   const range=dates.length===1?short(dates[0]):dates.length?short(dates[0])+' to '+short(dates.at(-1)):'';
-  open(replace?'Review schedule changes':baking?'Review your baking plan':'Review your countdown','<p><strong>'+safe(title(plan))+'</strong></p><p>'+nightSummary(plan)+(range?' · '+safe(range):'')+'</p>'+
-   label(replace?'Save schedule':baking?'Add baking plan to Calendar':'Add countdown to Calendar','schedule',plan.key,'','class="primary tr-main"')+
-   '<div class="tr-actions">'+
-   (isSetupDraft(plan)&&editable(plan)?label('Customize activities','editActivities',plan.key):'')+
-   label('Change setup',replace?'edit':'customize',replace||plan.kind)+'</div>'+
-   (isSetupDraft(plan)?'<p class="muted">Customize your activities before adding the schedule to Calendar.</p>':'')+
-   '<ol class="tr-list">'+byDate(plan.entries).map(e=>{
-    const media=mediaFor(plan,e);
-    return '<li'+(media?' class="tr-book"':'')+'>'+media+'<span>'+safe(short(e.date)+' · '+display(plan,e))+
-     (isBook(plan)&&e.title?'<small>'+safe(bookReadiness(plan,e))+'</small>':'')+'</span></li>';
-   }).join('')+'</ol>');
+  const summary='<p><strong>'+safe(title(plan))+'</strong></p><p>'+nightSummary(plan)+(range?' · '+safe(range):'')+'</p>';
+  const settings=label('Settings & options',inline?'draftSettings':replace?'edit':'customize',inline?plan.key:replace||plan.kind,'','class="quiet"');
+  const save=label(replace?'Save schedule':baking?'Add baking plan to Calendar':'Add countdown to Calendar','schedule',plan.key,'','class="primary tr-main"');
+  if(!inline){
+   open(replace?'Review schedule changes':baking?'Review your baking plan':'Review your countdown',summary+save+settings+
+    '<ol class="tr-list">'+byDate(plan.entries).map(e=>'<li class="tr-book">'+mediaFor(plan,e)+'<span>'+safe(short(e.date)+' · '+display(plan,e))+
+     (isBook(plan)&&e.title?'<small>'+safe(bookReadiness(plan,e))+'</small>':'')+'</span></li>').join('')+'</ol>');
+   return;
+  }
+  open(baking?'Review your baking plan':'Review your countdown',summary+
+   '<div class="tr-review-tools">'+settings+'<p>Tap an activity to edit it before you save.</p></div>'+
+   '<details class="tr-review-bulk"'+(bulk?' open':'')+'><summary>Replace several activities</summary>'+
+   (plan.kind==='kindness'?'<label>Random replacement filter<select data-review-bulk-filter>'+opts(filterOptions,replacementFilters.get(plan.key)||'')+'</select></label>':'')+
+   label('Replace selected at random','reviewBulk',plan.key,'','class="quiet"')+'</details>'+
+   '<ol class="tr-list tr-review-activities">'+byDate(plan.entries).map(e=>reviewActivity(plan,e,expanded)).join('')+'</ol>'+
+   '<div class="tr-review-save">'+save+'</div>');
+ }
+ function reviewActivity(row,e,expanded){
+  const name=display(row,e),media=mediaFor(row,e);
+  const heading='<span class="tr-review-date">'+safe(short(e.date))+'</span>'+media+'<span class="tr-review-name">'+safe(name)+
+   (isBook(row)&&e.title?'<small>'+safe(bookReadiness(row,e))+'</small>':'')+'</span>';
+  if(!canChange(row,e))return '<li><div class="tr-review-row">'+heading+'</div></li>';
+  const filter=replacementFilters.get(row.key)||'';
+  const suggestions=alternativePool(row,e,filter).slice(0,18);
+  const entries=byDate(row.entries).filter(other=>other.id!==e.id&&other.date!==e.date&&canChange(row,other));
+  const attributes=' data-series="'+safe(row.key)+'" data-entry="'+safe(e.id)+'"';
+  return '<li class="tr-review-editable"><input type="checkbox" data-review-select value="'+safe(e.id)+'" aria-label="'+safe('Select '+short(e.date)+' '+name)+'"><details class="tr-review-activity"'+attributes+(e.id===expanded?' open':'')+'><summary class="tr-review-row">'+heading+'<span class="tr-review-edit">Edit</span></summary>'+
+   '<div class="tr-review-fields form">'+
+   '<label>Activity name<input maxlength="120" data-review-field="title" value="'+safe(e.title===name?e.title:e.title?name:'')+'"></label>'+
+   '<label>What will you do?<textarea rows="2" maxlength="400" data-review-field="steps">'+safe(instructions(e))+'</textarea></label>'+
+   '<label>Supplies (optional)<input maxlength="150" data-review-field="supplies" value="'+safe(e.supplies?.join(', '))+'"></label>'+
+   (row.kind==='advent'?'<label>Preparation reminder<input maxlength="120" data-review-field="prepText" value="'+safe(e.prepText)+'"></label>':'')+
+   '<div class="tr-review-choices">'+
+   (row.kind==='kindness'?'<label>Filter activities<select data-review-filter'+attributes+'>'+opts(filterOptions,filter)+'</select></label>':'')+
+   (suggestions.length?'<label>Suggested replacement<select data-review-replacement'+attributes+'>'+opts([['','Choose an activity'],...suggestions.map(({item})=>[item.key||item.id,item.title])],'')+'</select></label>'+
+    label('Surprise me','reviewRandom',row.key,e.id,'class="quiet"'):'')+
+   (entries.length?'<label>Swap with another date<select data-review-swap'+attributes+'>'+opts([['','Choose a date'],...entries.map(other=>[other.id,short(other.date)+' · '+display(row,other)])],'')+'</select></label>':'')+
+   '</div></div></details></li>';
+ }
+ function updateReviewFields(row){
+  if(!isSetupDraft(row)||!editable(row))return;
+  for(const details of modal.querySelectorAll('.tr-review-activity')){
+   if(details.dataset.series!==row.key)continue;
+   const e=row.entries.find(entry=>entry.id===details.dataset.entry);
+   if(!e||!canChange(row,e))continue;
+   const field=name=>details.querySelector('[data-review-field="'+name+'"]');
+   const title=clean(field('title').value),steps=clean(field('steps').value),supplies=field('supplies').value.split(',').map(clean).filter(Boolean).slice(0,12);
+   const visibleTitle=e.title?display(row,e):'';
+   const prep=field('prepText')?clean(field('prepText').value):e.prepText;
+   if(title===visibleTitle&&steps===(instructions(e)||'')&&supplies.join(', ')===(e.supplies||[]).join(', ')&&prep===e.prepText)continue;
+   if(title!==visibleTitle){
+    e.item='';e.title=title;
+   }
+   e.steps=steps;e.supplies=supplies;e.prepText=prep;
+   details.querySelector('.tr-review-name').textContent=display(row,e);
+  }
+ }
+ function changeReviewChoice(row,e,select){
+  updateReviewFields(row);
+  if(select.hasAttribute('data-review-filter')){
+   if(filterOptions.some(([key])=>key===select.value))replacementFilters.set(row.key,select.value);
+  }else if(select.hasAttribute('data-review-swap')){
+   const other=row.entries.find(slot=>slot.id===select.value&&slot.date!==e.date&&canChange(row,slot));
+   if(!other)return;
+   exchangeDates(row,e,other);
+  }else{
+   const choice=alternativePool(row,e,replacementFilters.get(row.key)||'').find(({item})=>(item.key||item.id)===select.value);
+   if(!choice)return;
+   replaceActivity(row,e,choice);
+  }
+  review(row,'',e.id);
  }
  function detail(row,e){
   if(e.ref){
@@ -725,13 +800,13 @@ function mount({state,bridge,root,modal,open,change,today,add,short,long,safe,ar
    const date=year+'-12-'+String(i+1).padStart(2,'0');
    return '<div class="print-date"><b>'+String(i+1)+'</b>'+entries.filter(e=>e.date===date).map(e=>'<p>'+lines(e)+'</p>').join('')+'</div>';
   }).join('');
-  const list=(rows)=>'<ol class="print-count">'+rows.map((e,i)=>'<li><b>Day '+(i+1)+' · '+safe(short(e.date))+'</b><p>'+lines(e)+'</p></li>').join('')+'</ol>';
+  const list=(rows)=>'<ol class="print-count">'+rows.map((e,i)=>'<li><b class="print-day">Day '+(i+1)+' · '+safe(short(e.date))+'</b><p>'+lines(e)+'</p></li>').join('')+'</ol>';
   const weekday=new Date(Date.UTC(+year,11,1)).getUTCDay();
   const grid='<h2>December '+safe(year)+'</h2><div class="print-grid">'+['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(d=>'<b>'+d+'</b>').join('')+'<div style="grid-column:span '+weekday+'" '+(weekday?'':'hidden')+'></div>'+december+'</div>';
   const outside=entries.filter(e=>!e.date.startsWith(year+'-12-'));
   const heading=hidden&&!reveal?names[row.kind]:title(row);
   const header='<header class="print-hero"><div><span class="print-brand">Santa HQ</span><h1>'+safe(heading)+'</h1><p>'+
-   (row.kind==='kindness'?'Color an ornament for every kind thing you do.':'Check a circle after each Christmas activity.')+'</p></div>'+
+   (row.kind==='kindness'?'Color an ornament for every kind thing you do.':'Check a circle after each Christmas activity.')+'</p>'+(calendar?'':illustration('peppermint-art/peppermint-and-candy-canes','print-candy'))+'</div>'+
    (row.kind==='kindness'?kindnessTree(count,goal):illustration(featureArt[row.kind],'print-feature'))+'</header>';
   const body=calendar?grid+(outside.length?'<h2>More activity dates</h2>'+list(outside):''):list(entries);
   printable(heading,'<main class="print-tradition print-'+row.kind+(color?'':' ink')+(calendar?' monthly':entries.length<=12?' countdown print-short':' countdown')+'">'+header+body+'</main>',true);
@@ -897,13 +972,9 @@ function mount({state,bridge,root,modal,open,change,today,add,short,long,safe,ar
    (row.kind==='advent'?'<label>Preparation reminder<input name="prepText" maxlength="120" value="'+safe(e.prepText)+'"></label>'+
     check('private','Private surprise',e.private)+check('generic','Show a generic entry before reveal',e.revealGeneric)+
     '<label>Reveal the title on this date (optional)<input name="revealOn" type="date" value="'+safe(e.revealOn)+'"></label>':'')+
-   '<button class="primary">'+(row.kind==='kindness'?'Use kind act':'Save activity')+'</button></form>'+(isSetupDraft(row)?back(row):''));
+   '<button class="primary">'+(row.kind==='kindness'?'Use kind act':'Save activity')+'</button></form>');
  }
  const store=message=>change(message);
- function finishActivityChange(row,e,message){
-  if(isSetupDraft(row)){review(row);notify(message);return}
-  detail(row,e);store(message);
- }
  function completionMessage(row,e){
   const planned=row.entries.filter(slot=>!slot.spontaneous);
   if(!e.spontaneous&&planned.length&&planned.every(slot=>entryStatus(slot)==='done'))return 'Tradition completed!';
@@ -958,7 +1029,7 @@ function mount({state,bridge,root,modal,open,change,today,add,short,long,safe,ar
   }
   produce(kind,data,null,false,true);
  }
- function produce(kind,data,source,editing,quick=false){
+ function produce(kind,data,source,editing,quick=false,adjustDraft=false){
   const value=name=>clean(data.get(name)), from=value('start'), length=value('length');
   const numeric=Number(length),mode=numeric||length==='custom'?'count':length,
    count=numeric||(length==='custom'?+value('count'):12);
@@ -1051,7 +1122,7 @@ function mount({state,bridge,root,modal,open,change,today,add,short,long,safe,ar
    }));
    if(plan.entries.length>31){notify('This edit exceeds 31 dates including your past entries. Shorten the new range or start another tradition.');return}
   }
-  review(plan,editing?source.key:'');
+  review(plan,editing&&!adjustDraft?source.key:'');
  }
  function daily(date,focusId=''){
   const entries=series().filter(running).flatMap(row=>row.entries.filter(e=>e.date===date&&!e.ref&&(e.title||e.projected)).map(e=>({row,e})));
@@ -1077,6 +1148,16 @@ function mount({state,bridge,root,modal,open,change,today,add,short,long,safe,ar
   const selection=input.closest('[data-tradition-form="activitySelection"]');
   if(selection&&input.name==='selection')selection.querySelector('output').textContent=selection.querySelectorAll('[name=selection]:checked').length+' selected';
   if(selection&&input.name==='replacementFilter'&&filterOptions.some(([key])=>key===input.value))replacementFilters.set(selection.dataset.series,input.value);
+  if(input.matches('[data-review-filter],[data-review-swap],[data-review-replacement]')){
+   const row=setupDraftFor(input.dataset.series),e=row?.entries.find(slot=>slot.id===input.dataset.entry);
+   if(e&&canChange(row,e))changeReviewChoice(row,e,input);
+   return;
+  }
+  if(input.hasAttribute('data-review-field')){
+   const row=setupDraftFor(input.closest('.tr-review-activity')?.dataset.series);
+   if(row)updateReviewFields(row);
+   return;
+  }
   if(input.dataset.traditionStatus){
    const row=get(input.dataset.series),e=row?.entries.find(slot=>slot.id===input.dataset.entry);
    if(!e||locked(row,e)||!running(row)||e.ref||input.checked&&!canComplete(row,e)||!input.checked&&e.status!=='done')return;
@@ -1094,11 +1175,35 @@ function mount({state,bridge,root,modal,open,change,today,add,short,long,safe,ar
   const button=event.target.closest('[data-tradition-action]');
   if(!button)return;
   const {traditionAction:action,series:key,entry:id,choice,target,kind,date}=button.dataset;
-  const setupActions=['draftReview','editActivities','different','dayFilter','exchange','randomDay','dayChoice','custom','move'];
+  const setupActions=['draftReview','draftSettings','reviewRandom','reviewBulk'];
   const row=get(key)||(setupActions.includes(action)?setupDraftFor(key):null);
   const e=row?.entries.find(entry=>entry.id===id), type=kind||row?.kind||key;
   if(isSetupDraft(row)&&!editable(row))return requireUnlock();
   if(action==='draftReview'&&isSetupDraft(row))return review(row);
+  if(action==='draftSettings'&&isSetupDraft(row)){updateReviewFields(row);return setup(row.kind,row,true,false,true);}
+  if(action==='reviewBulk'&&isSetupDraft(row)){
+   updateReviewFields(row);
+   const selected=new Set([...modal.querySelectorAll('[data-review-select]:checked')].map(input=>input.value));
+   const slots=byDate(row.entries).filter(slot=>selected.has(slot.id)&&canChange(row,slot));
+   if(!slots.length)return notify('Select the activities you want to change.');
+   const filter=modal.querySelector('[data-review-bulk-filter]')?.value||'';
+   if(!filterOptions.some(([value])=>value===filter))return;
+   replacementFilters.set(row.key,filter);
+   let changed=0;
+   for(const slot of slots){
+    const pool=alternativePool(row,slot,filter);
+    if(pool.length){replaceActivity(row,slot,pool[Math.floor(Math.random()*pool.length)]);changed++;}
+   }
+   if(!changed)return notify('No replacements match the selected filter.');
+   review(row,'','',true);notify(changed+' of '+slots.length+' activities replaced');return;
+  }
+  if(action==='reviewRandom'&&isSetupDraft(row)&&e&&canChange(row,e)){
+   updateReviewFields(row);
+   const pool=alternativePool(row,e,replacementFilters.get(row.key)||'');
+   if(!pool.length)return notify('No replacements match the selected filter.');
+   replaceActivity(row,e,pool[Math.floor(Math.random()*pool.length)]);
+   return review(row,'',e.id);
+  }
   if(action==='unlock')return requireUnlock();
   if(['daily','dailyBack'].includes(action)&&validDate(date))return daily(date,id);
   if(action==='activityMemory')return memoryFromActivity(key);
@@ -1107,6 +1212,7 @@ function mount({state,bridge,root,modal,open,change,today,add,short,long,safe,ar
   if(action==='customize')return setup(key,null,false,true);
   if(action==='schedule'&&draft?.plan.key===key){
    if(!editable(draft.plan))return requireUnlock();
+   updateReviewFields(draft.plan);
    const {plan,replace}=draft;draft=null;
    if(replace){
     const index=state.series.findIndex(s=>s.key===replace);
@@ -1201,12 +1307,12 @@ function mount({state,bridge,root,modal,open,change,today,add,short,long,safe,ar
    if(action==='exchange'){
     const other=row.entries.find(slot=>slot.id===target&&slot.date>e.date&&canChange(row,slot));
     if(!other)return;
-    exchangeDates(row,e,other);return finishActivityChange(row,other,'Activities swapped');
+    exchangeDates(row,e,other);detail(row,other);store('Activities swapped');return;
    }
    const pool=alternativePool(row,e,action==='dayChoice'?target:choice);
    const selected=action==='dayChoice'?pool.find(({item})=>(item.key||item.id)===choice):pool[Math.floor(Math.random()*pool.length)];
    if(!selected)return notify('No matching alternatives. Try another filter or write your own.');
-   replaceActivity(row,e,selected);return finishActivityChange(row,e,'Activity updated');
+   replaceActivity(row,e,selected);detail(row,e);store('Activity updated');return;
   }
 
   if(!running(row))return;
@@ -1270,13 +1376,14 @@ function mount({state,bridge,root,modal,open,change,today,add,short,long,safe,ar
   const data=new FormData(form),value=name=>clean(data.get(name)),action=form.dataset.traditionForm;
   const {series:key,entry:id,kind,choice,date,mode}=form.dataset;
   const fromActivity=action==='memory'&&activityMemory?.row.key===key&&activityMemory.e.id===id?activityMemory:null;
-  const row=get(key)||fromActivity?.row||(['activitySelection','move','custom'].includes(action)?setupDraftFor(key):null);
+  const row=get(key)||fromActivity?.row;
   const e=row?.entries.find(entry=>entry.id===id)||fromActivity?.e;
-  if(isSetupDraft(row)&&!editable(row))return requireUnlock();
   if(action==='setup'){
-   const source=get(choice);
+   const adjusting=form.dataset.adjustDraft==='true';
+   const source=adjusting?setupDraftFor(choice):get(choice);
+   if(adjusting&&!source)return;
    if(!names[key]||(['storybook','memory'].includes(key)&&!unlocked())||source&&!editable(source))return requireUnlock();
-   produce(key,data,source,form.dataset.edit==='true');return;
+   produce(key,data,source,form.dataset.edit==='true',false,adjusting);return;
   }
   if(action==='library'){
    if(kind==='storybook'&&!unlocked())return requireUnlock();
@@ -1323,7 +1430,7 @@ function mount({state,bridge,root,modal,open,change,today,add,short,long,safe,ar
    activityEditor(row,ids);
    if(!changed)return notify('No replacements match the selected filter.');
    const message=changed+' of '+slots.length+' activities replaced';
-   return isSetupDraft(row)?notify(message):store(message);
+   return store(message);
   }
   if(action==='extraAct'&&row.kind==='kindness'&&editable(row)&&running(row)){
    if(!value('title')||row.entries.length>=31)return notify('This tradition has room for up to 31 activities.');
@@ -1371,7 +1478,6 @@ function mount({state,bridge,root,modal,open,change,today,add,short,long,safe,ar
   }
   if(!editable(row)||!running(row))return;
   if(action==='move'){
-   if(isSetupDraft(row)&&!canChange(row,e))return;
    const nextDate=value('date'),other=row.kind==='baking'?null:row.entries.find(n=>n.date===nextDate&&n.id!==e.id);
    if(!validDate(nextDate))return;
    if(e.reserved||other?.reserved||other&&locked(row,other)){notify('Unreserve the date before moving these entries.');return}
@@ -1379,7 +1485,7 @@ function mount({state,bridge,root,modal,open,change,today,add,short,long,safe,ar
    if(other)other.date=e.date;
    e.date=nextDate;
    if(isBook(row)&&row.number)byDate(row.entries).forEach((entry,i)=>{if(entry.id!==before[i])entry.numbered=false;});
-   return finishActivityChange(row,e,'Date updated');
+   detail(row,e);store('Date updated');return;
   }
   if(action==='custom'){
    if(!canChange(row,e)){notify('This activity can’t be replaced.');return}
@@ -1390,7 +1496,7 @@ function mount({state,bridge,root,modal,open,change,today,add,short,long,safe,ar
    if(row.kind==='advent'&&(data.has('private')||value('revealOn')||data.has('generic'))&&!unlocked())return requireUnlock();
    replaceActivity(row,e,{item,type:row.kind});
    if(row.kind==='advent')Object.assign(e,{private:data.has('private')||!!value('revealOn'),revealGeneric:data.has('generic'),revealOn:validDate(value('revealOn'))?value('revealOn'):'',prepText:value('prepText')});
-   return finishActivityChange(row,e,'Activity saved');
+   detail(row,e);store('Activity saved');return;
   }
   if(action==='snacks'){
    e.supplies=value('supplies').split(',').map(clean).filter(Boolean).slice(0,12);

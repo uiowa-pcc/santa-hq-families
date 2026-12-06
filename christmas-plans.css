@@ -197,3 +197,28 @@ dialog a{color:#922344}
 .tr-edit-rows{max-height:max(6rem,calc(90dvh - 19rem));overflow:auto;overscroll-behavior:contain;scroll-padding:.3rem;padding:.2rem .3rem .55rem;margin:0}
 .tr-edit-rows:focus-visible{outline:2px solid #276a55;outline-offset:2px}
 .tr-edit-rows label{min-height:44px}
+.tr-review-tools{display:flex;align-items:center;flex-wrap:wrap;column-gap:.55rem}
+.tr-review-tools p{margin:.15rem 0;color:#496052;font-size:.86rem}
+.tr-review-tools .quiet{padding-inline:.35rem;text-decoration:underline;text-underline-offset:3px}
+.tr-review-activities>li{padding:0}
+.tr-review-row{list-style:none;display:flex;align-items:center;gap:.55rem;padding:.55rem .35rem;min-height:48px}
+.tr-review-row::-webkit-details-marker{display:none}
+.tr-review-row:focus-visible{outline:3px solid #276a55;outline-offset:-2px;border-radius:8px}
+summary.tr-review-row{cursor:pointer}
+.tr-review-date{flex:0 0 3.25rem;font-size:.8rem;color:#435e53}
+.tr-review-name{flex:1;min-width:0;overflow-wrap:anywhere;font-weight:700}
+.tr-review-row img{width:38px;height:46px;object-fit:contain;border-radius:5px}
+.tr-review-edit{flex:none;font-size:.82rem;color:#8b2443;background:#ffe8ef;border-radius:20px;padding:.32rem .62rem}
+.tr-review-activity[open]>.tr-review-row{background:#ffeaf1;border-radius:10px 10px 0 0}
+.tr-review-fields{padding:.6rem .55rem;background:#fff6f8;border-radius:0 0 10px 10px}
+.tr-review-choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:.45rem  .65rem}
+.tr-review-choices .quiet{align-self:end;border:1px solid #e3c3ce}
+.tr-review-save{position:sticky;bottom:-18px;background:var(--paper);box-shadow:0 -5px 9px #23423717;padding:.45rem 0 .55rem;z-index:1}
+.tr-review-save .tr-main{margin:0}
+.tr-review-bulk{padding:.42rem .45rem;background:#f7edea;border-radius:10px}
+.tr-review-bulk summary{min-height:36px;display:list-item;align-content:center;cursor:pointer;font-weight:700}
+.tr-review-bulk label{max-width:20rem}
+.tr-review-bulk button{padding-inline:.25rem}
+.tr-review-editable>input{display:none}
+.tr-review-bulk[open]+.tr-review-activities .tr-review-editable{display:grid;grid-template-columns:32px minmax(0,1fr);align-items:start}
+.tr-review-bulk[open]+.tr-review-activities .tr-review-editable>input{display:block;margin:14px auto}
