@@ -235,7 +235,7 @@ body.map-expanded-open{overflow:hidden}
 
 .flight-story { --story-navy:#101c38; max-width:780px; margin:0 auto 14px; padding:8px clamp(8px,2.8vw,18px); scroll-margin-top:8px; }
 .flight-story-top { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:0 3px 7px; }
-.flight-story-top h2 { margin:0; color:#f9e4b7; font-size:.83rem; line-height:1.25; }
+.flight-story-top h1 { margin:0; color:#f9e4b7; font-size:.83rem; line-height:1.25; }
 .story-location { display:block; font-size:clamp(.83rem,3.7vw,1.14rem); line-height:1.3; }
 #nextJourney { color:#f0decb; }
 .flight-story-tools,.city-activities { display:flex; align-items:center; gap:5px; }
@@ -341,4 +341,13 @@ body.map-expanded-open{overflow:hidden}
  .flight-crew .crew-santa { clip-path:none; }
  .flight-crew .crew-reindeer,.flight-trail { display:none; }
  .flight-story #exploreNearby { animation:none!important; }
+}
+
+/* Anchor to the route itself. At the pole the artwork hangs below its map point. */
+.story-map .map-world .sleigh { width:0; height:0; aspect-ratio:auto; transform:none; transition:none; }
+.story-map .map-world .sleigh img { position:absolute; width:33px; height:33px; left:-16.5px; top:-21px; max-width:none; }
+.story-map .map-world .sleigh.polar-marker img { top:2px; }
+.story-map .map-world .sleigh::after {
+ content:''; position:absolute; top:-2.5px; left:-2.5px; width:5px; height:5px;
+ border-radius:50%; background:#ffecb7; box-shadow:0 0 0 1px #34464c;
 }
