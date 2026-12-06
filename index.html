@@ -4060,13 +4060,16 @@ function mountFamilyChristmasPlans(host){
      (item.ingredientKey&&row.ingredientKey?item.ingredientKey===row.ingredientKey:normalizeHolidaySupply(item.name)===normalizeHolidaySupply(row.name)));
     if(!match){
      if(['activity','elf','tradition','storybook'].includes(row.source))shopping.set(row.id,row);
-    }else if(row.seriesRefs?.length||row.ingredientRefs?.length){
+    }else if(Object.hasOwn(fields,'seriesRefs')||Object.hasOwn(fields,'ingredientRefs')){
      const patch={...match};
      for(const key of ['seriesRefs','ingredientRefs']){
       if(!fields[key])continue;
-      const refs=new Map((match[key]||[]).map(ref=>[ref.entryId,ref]));
-      const original=new Map((before?.[key]||[]).map(ref=>[ref.entryId,ref]));
-      for(const ref of fields[key])if(JSON.stringify(original.get(ref.entryId))!==JSON.stringify(ref))refs.set(ref.entryId,ref);
+      const identity=ref=>ref.seriesKey+'|'+ref.entryId;
+      const refs=new Map((match[key]||[]).map(ref=>[identity(ref),ref]));
+      const original=new Map((before?.[key]||[]).map(ref=>[identity(ref),ref]));
+      const proposed=new Map(fields[key].map(ref=>[identity(ref),ref]));
+      for(const [id,ref] of original)if(!proposed.has(id)&&JSON.stringify(refs.get(id))===JSON.stringify(ref))refs.delete(id);
+      for(const [id,ref] of proposed)if(JSON.stringify(original.get(id))!==JSON.stringify(ref))refs.set(id,ref);
       patch[key]=[...refs.values()];
      }
      if(row.ingredientKey){patch.ingredientKey||=row.ingredientKey;patch.ingredientUnit||=row.ingredientUnit;}

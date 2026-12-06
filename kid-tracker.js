@@ -69,6 +69,20 @@ function showOfficial(now = Date.now()) {
  const local = new Date(now);
  return (local.getMonth() === 11 && (local.getDate() === 24 || (local.getDate() === 25 && local.getHours() < 12))) || clock(now).phase === 'flight';
 }
+function liveFlightPhase(now){
+ const date=new Date(now),month=date.getMonth()+1,day=date.getDate();
+ if(month===12&&(day===24||day===25&&date.getHours()<12))return 'open';
+ return month===12&&day<24?'locked':'closed';
+}
+function noradInvitation(now){
+ const phase=liveFlightPhase(now);
+ const offline=!navigator.onLine||kidConnectionUnavailable;
+ return '<aside class="norad-invitation" id="tracker-norad" data-phase="'+phase+'" data-offline="'+offline+'"'+(phase==='closed'?' hidden':'')+'>'+
+  image('clock')+'<div><strong>'+(phase==='locked'?'Santa’s Live Flight unlocks on Christmas Eve!':'Santa’s Live Flight')+'</strong>'+
+  (phase==='open'?'<small>Official NORAD Tracks Santa · NORAD sets its own start time.</small>'+
+  (offline?'<span role="status">Connect to open NORAD. Your Santa HQ flight is still here.</span>':
+   '<a class="primary norad-link" href="https://www.noradsanta.org/" target="_blank" rel="noopener noreferrer">Track Santa Live! <span aria-hidden="true">↗</span></a>'):'')+'</div></aside>';
+}
 function xy(stop) {return [(stop[1]+180)/360*760,(90-stop[2])/165*330]}
 function map() {
  const stars=Array.from({length:76},(_,i)=>'<circle class="'+(i%11===0?'scene-twinkle':'')+'" cx="'+((i*89+19)%760)+'" cy="'+((i*57+i*i*17)%330)+'" r="'+(i%7===0?1.2:.55)+'" fill="#ffefc7" opacity="'+(i%5===0?.8:.28)+'"/>').join('');
@@ -117,6 +131,8 @@ function updateFlight(c=clock()) {
  if(route!=='tracker')return;
  if(c.phase!==lastState&&!replay&&cityIndex===null){setMapExpanded(false);window.kidTracker.render();return}
  const official = $('tracker-official'); if (official) official.hidden=!showOfficial(c.now);
+ const norad=$('tracker-norad');
+ if(norad&&(norad.dataset.phase!==liveFlightPhase(c.now)||norad.dataset.offline!==String(!navigator.onLine||kidConnectionUnavailable)))norad.outerHTML=noradInvitation(c.now);
  if(c.phase==='prepare'){
   const minutes=Math.max(0,Math.ceil((c.start-c.now)/60000));
   [Math.floor(minutes/1440),Math.floor(minutes/60)%24,minutes%60].forEach((v,i)=>put('count'+i,v));
@@ -274,7 +290,7 @@ function setMapExpanded(on){
  iconState('flightExpand',expandedMap?'Close expanded map':'Expand map',expandedMap?'close':'expand');
  $('flightExpand').setAttribute('aria-expanded',String(expandedMap));
  if(wasExpanded!==expandedMap){
-  for(const element of document.querySelectorAll('.world > header,.track-top,.tracker-head,.interior-theater,.phase-strip,#tracker-official,.flight-story-top,.story-stage,.story-extras'))element.inert=expandedMap;
+  for(const element of document.querySelectorAll('.world > header,.track-top,.tracker-head,.interior-theater,.phase-strip,#tracker-official,#tracker-norad,.flight-story-top,.story-stage,.story-extras'))element.inert=expandedMap;
   $('flightExpand').focus({preventScroll:true});
  }
 }
@@ -336,10 +352,9 @@ function flight(c) {
   (home?'<div>'+button('Save a keepsake','keepsake','tool')+'</div>':'')+'</div>';
  }
  const officialBar = '<div class="tracker-official" id="tracker-official"'+(showOfficial(c.now)?'':' hidden')+'>'+
-  '<span class="tracker-official-label">Official trackers</span>'+
-  button('Track Santa with NORAD','norad','cream')+button('Google Santa Tracker','google','tool')+'</div>';
+  button('Google Santa Tracker','google','tool')+'</div>';
  return '<section class="track tracker"><div class="track-top">'+goButton('‹ Village','village','back')+
-  '<span class="tracker-name">Santa Tracker</span></div>'+officialBar+content+'</section>';
+  '<span class="tracker-name">Santa Tracker</span></div>'+noradInvitation(c.now)+content+officialBar+'</section>';
 }
 function openDialog(title, body, opener) {
  if(opener)modalReturn=opener;

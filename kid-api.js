@@ -51,6 +51,19 @@ export async function handleKids(request,env,url,helpers){
  const children=(noProfiles?[]:Array.isArray(p.children)&&p.children.length?p.children:[{id:'1',name:p.child1,icon:'elf-pink-girl'},{id:'2',name:p.child2,icon:'elf-green-boy'}])
   .filter(c=>c&&/^[1-6]$/.test(String(c.id))).slice(0,6).map(c=>({id:String(c.id),name:String(c.name||'Little elf').slice(0,50),icon:/^elf-[a-z-]+$/.test(c.icon)?c.icon:'elf-mint'}));
  const hasChild=value=>children.some(c=>c.id===value);
+ const kindAct=(seriesKey,entryId)=>{
+  const row=p.holidayPlans?.editorial?.series?.find(r=>r.key===seriesKey&&r.kind==='kindness'&&r.visibility!=='private'&&!r.projected);
+  const entry=row?.entries?.find(e=>e.id===entryId&&!e.private&&!e.projected&&!e.ref&&e.status==='done');
+  return typeof entry?.title==='string'?entry.title.slice(0,120):'';
+ };
+ const reportId=async(seriesKey,entryId)=>'kindness-'+await digest(JSON.stringify([household,seriesKey,entryId]));
+ if(path==='/api/kids/kindness-post'&&method==='GET'){
+  const seriesKey=url.searchParams.get('series'),entryId=url.searchParams.get('entry');
+  const title=kindAct(seriesKey,entryId);
+  if(!title)return error('This act is unavailable.',404);
+  const existing=await db.prepare("SELECT id FROM records WHERE household_id=? AND kind='mail' AND id=? AND deleted=0").bind(household,await reportId(seriesKey,entryId)).first();
+  return json({title,reported:!!existing});
+ }
  if(path==='/api/kids/view'&&method==='GET'){
   if(noProfiles&&!url.searchParams.has('child'))return json({children:[],selected:'',familyExit,letters:[],preferences:{}});
   const selected=url.searchParams.get('child')||children[0]?.id;
@@ -99,17 +112,29 @@ export async function handleKids(request,env,url,helpers){
   const body=binary?{child:request.headers.get('X-Santa-Child')}:await bodyJSON(request);
   if(!hasChild(body.child))return error('Choose a traveler.',400);
   const submission=binary?request.headers.get('X-Santa-Photo-Id'):null;
+  const report=binary?request.headers.get('X-Santa-Kindness-Report'):body.kindnessReport;
+  let kindKey='';
+  if(report!=null){
+   const parts=typeof report==='string'?report.split('|'):[];
+   if(parts.length!==2||parts.some(part=>!part||part.length>180)||!kindAct(...parts))return error('This act is unavailable.',404);
+   if(binary&&!submission||!binary&&body.format!=='text')return error('Choose a message type.',400);
+   kindKey=report;
+  }
   let messageId=id(),note='';
   if(submission!==null){
    if(!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(submission)||!request.headers.get('Content-Type')?.startsWith('image/'))return error('Choose a photo again.',400);
    try{note=decodeURIComponent(request.headers.get('X-Santa-Photo-Message')||'').trim().slice(0,450)}
    catch{return error('This message could not be read.',400)}
    messageId='photo-'+await digest(JSON.stringify([household,body.child,submission]));
+  }
+  if(kindKey)messageId=await reportId(...kindKey.split('|'));
+  if(submission||kindKey){
    const existing=await db.prepare("SELECT id FROM records WHERE household_id=? AND kind='mail' AND id=?").bind(household,messageId).first();
    if(existing)return json({ok:true,id:messageId},200);
   }
   if(!await guardLimit(db,'kids-message',household,60,86400000))return error('The mailbox is full today. Try again tomorrow.',429);
   const message={id:messageId,kid:body.child,type:'Say hello',text:'',format:'text',media:'',mediaId:'',mediaMime:'',createdAt:new Date(now).toISOString(),read:false,reply:''};
+  if(kindKey)message.kindnessReport=kindKey;
   if(binary){
    const uploaded=await uploadMailMedia(request,env,childSession);
    if(!uploaded.ok)return uploaded;
@@ -129,9 +154,9 @@ export async function handleKids(request,env,url,helpers){
    }
   }
   try{
-   const result=await db.prepare("INSERT INTO records(household_id,kind,id,data,deleted,updated_at) VALUES(?,'mail',?,?,0,?)"+(submission?' ON CONFLICT(household_id,kind,id) DO NOTHING':'')).bind(household,messageId,JSON.stringify(message),now).run();
-   if(submission&&result.meta.changes===0){
-    await env.MEDIA.delete(`${household}/mail/${message.mediaId}`).catch(()=>{});
+   const result=await db.prepare("INSERT INTO records(household_id,kind,id,data,deleted,updated_at) VALUES(?,'mail',?,?,0,?)"+(submission||kindKey?' ON CONFLICT(household_id,kind,id) DO NOTHING':'')).bind(household,messageId,JSON.stringify(message),now).run();
+   if((submission||kindKey)&&result.meta.changes===0){
+    if(message.mediaId)await env.MEDIA.delete(`${household}/mail/${message.mediaId}`).catch(()=>{});
     return json({ok:true,id:messageId},200);
    }
   }catch(error){
