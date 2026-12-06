@@ -1142,7 +1142,9 @@ async function uploadPhoto(){
   }
   void (async()=>{
    if(item.indices.length)await sendProgress();
-   await loadGallery();window.huntMoments?.refresh(true);
+   await loadGallery();
+   if(draft.shared&&draft.scope===captureScope())window.huntMoments?.shared(saved?.id||saved?.photoId);
+   else window.huntMoments?.refresh(true);
    void refresh();
    const failures=[];
    for(const choice of savedChoices){try{await uploadToOtherHunt(choice,blob,item.id)}catch(e){failures.push(choice.target.title)}}

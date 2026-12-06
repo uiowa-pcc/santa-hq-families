@@ -32,8 +32,8 @@ def call(path, body=None, token=None, photo=None, status=200, cookie=None):
         headers['Content-Type'] = 'multipart/form-data; boundary=' + boundary
         fields = [f'--{boundary}\r\nContent-Disposition: form-data; name="{key}"\r\n\r\n{value}\r\n'.encode()
                   for key, value in body.items()]
-        name, content, mime = photo['photo']
-        fields.extend([f'--{boundary}\r\nContent-Disposition: form-data; name="photo"; filename="{name}"\r\nContent-Type: {mime}\r\n\r\n'.encode(), content, f'\r\n--{boundary}--\r\n'.encode()])
+        field, (name, content, mime) = next(iter(photo.items()))
+        fields.extend([f'--{boundary}\r\nContent-Disposition: form-data; name="{field}"; filename="{name}"\r\nContent-Type: {mime}\r\n\r\n'.encode(), content, f'\r\n--{boundary}--\r\n'.encode()])
         payload = b''.join(fields)
     elif body is not None:
         headers['Content-Type'] = 'application/json'
@@ -195,3 +195,29 @@ if args.chromium:
         assert all(row.get('caption') != 'Restored draft' for row in photos(route, other))
         assert score(route, second) == {0, 1, 3, 5}
         print('PASS: real mobile browser sign-in, keyboard collection while offline, reconnection sync, private photo draft across reload, and a second device token.')
+
+        def moment_post(token, caption):
+            return call(route+'/moments/create', {'caption':caption,'uploadId':uuid.uuid4().hex}, token,
+                        {'photos':('fixture.jpg',jpeg.getvalue(),'image/jpeg')}, 201).json()['id']
+
+        for i in range(5):
+            moment_post(other, 'Earlier post '+str(i))
+        page.locator('[data-mega-view=photos]').click()
+        page.evaluate('window.huntMoments.refresh(true)')
+        expect(page.get_by_text('Earlier post 4',exact=True)).to_be_visible()
+        page.locator('.moments-compose button').click()
+        page.locator('#momentsForm textarea').fill('Immediately visible own post')
+        anchor=page.get_by_text('Earlier post 1',exact=True).locator('xpath=ancestor::article')
+        top=lambda:anchor.evaluate('(el)=>el.getBoundingClientRect().top')
+        anchor.evaluate('(el)=>el.scrollIntoView({block:"start"})')
+        initial_top=top()
+        incoming=moment_post(other,'Deferred incoming post')
+        page.locator('#momentsForm button[type=submit]').click()
+        expect(page.get_by_text('Immediately visible own post',exact=True)).to_be_visible()
+        expect(page.get_by_text('Immediately visible own post',exact=True)).to_have_count(1)
+        expect(page.locator('#momentsNewActivity')).to_be_visible()
+        assert abs(top()-initial_top)<4,(initial_top,top())
+        expect(page.locator('[data-mom-post="'+incoming+'"]')).to_have_count(0)
+        page.locator('#momentsNewActivity').click()
+        expect(page.get_by_text('Deferred incoming post',exact=True)).to_be_visible()
+        print('PASS: own Friends post appears immediately, the visible post stays anchored, and other teams remain behind See new activity.')
