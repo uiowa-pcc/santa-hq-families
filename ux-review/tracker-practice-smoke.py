@@ -35,7 +35,7 @@ with sync_playwright() as playwright:
     kids.get_by_role('button', name='Expand map', exact=True).tap()
     expect(kids.locator('#mapImmersive')).to_have_class('map-immersive story-map expanded')
     assert meter.get_attribute('value') == paused
-    kids.get_by_role('combobox', name='Explore a stop').select_option(label='London')
+    kids.get_by_role('combobox', name='Visit a stop').select_option(label='London')
     expect(kids.get_by_role('heading',name='London',exact=True)).to_be_visible()
     expect(sleigh.locator('img')).to_be_visible()
     kids.get_by_role('button',name='Resume',exact=True).tap()
@@ -103,13 +103,13 @@ with sync_playwright() as playwright:
     view=timed.frame_locator('#kids-review')
     view.get_by_role('button',name='Start Practice Flight',exact=True).tap()
     cue=view.locator('#exploreNearby')
-    expect(cue).to_have_text('Explore North Pole')
+    expect(cue).to_have_text('Visit North Pole')
     assert cue.evaluate('(el)=>getComputedStyle(el).animationName')=='none'
     # The launch invitation expires well before Sydney comes into range.
     timed.clock.fast_forward(4900)
     expect(cue).to_be_hidden()
     timed.clock.fast_forward(5800)
-    expect(cue).to_have_text('Explore Sydney')
+    expect(cue).to_have_text('Visit Sydney')
     expect(cue).to_be_visible()
     cue.press('Enter')
     expect(view.get_by_role('heading',name='Sydney',exact=True)).to_be_focused()
