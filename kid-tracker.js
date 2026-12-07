@@ -1,4 +1,4 @@
-// The illustrated journey is local and simulated. Outside sites open only after a grown-up chooses one.
+// The illustrated journey, music, and destination facts are local. NORAD opens separately.
 (() => {
 'use strict';
 const $ = id => document.getElementById(id);
@@ -21,32 +21,31 @@ function iconState(id,label,icon){
  const control=$(id);
  if(control&&control.getAttribute('aria-label')!==label){control.setAttribute('aria-label',label);control.title=label;control.firstElementChild.textContent=icons[icon]}
 }
-const announce = (text, read = false) => {
+const announce = text => {
   put('sceneStatus', text);
   put('tracker-announcement', text);
-  if (read && sound) speak(text);
 };
 const stops = [
- ['North Pole',0,87,0,'The elves light the runway and wave as Santa lifts off.'],
- ['Kiribati',-157,2,.035,'Tiny islands sparkle in the Pacific.'],
- ['Auckland',175,-37,.10,'Santa swoops past the harbor in New Zealand.'],
- ['Sydney',151,-34,.17,'The sleigh bells ring over Sydney Harbour.'],
- ['Tokyo',140,36,.23,'From above, Tokyo looks like a blanket of stars.'],
- ['Manila',121,15,.28,'Glowing Christmas lanterns light the way.'],
- ['Singapore',104,1,.34,'Santa follows the lights along the waterfront.'],
- ['Mumbai',73,19,.40,'The reindeer spot the coast of the Arabian Sea.'],
- ['Dubai',55,25,.46,'A trail of stardust crosses the desert.'],
- ['Nairobi',37,-1,.51,'Santa waves as the sleigh crosses the equator.'],
- ['Cape Town',18,-34,.55,'The sleigh circles the mountain above the sea.'],
- ['Rome',12,42,.61,'Warm lights glow in the streets below.'],
- ['London',0,52,.66,'Santa skims over the River Thames.'],
- ['Reykjavík',-22,64,.69,'The reindeer look for the northern lights.'],
- ['Rio de Janeiro',-43,-23,.74,'From the coast, the city lights look like little jewels.'],
- ['New York',-74,41,.80,'Santa spots the bright skyline.'],
- ['Chicago',-88,42,.85,'The sleigh bells ring over Lake Michigan.'],
- ['Vancouver',-123,49,.90,'Snowy mountains shine near the coast.'],
- ['Honolulu',-158,21,.95,'One more island stop before the reindeer head home.'],
- ['North Pole',0,87,1,'The sleigh lands. The reindeer tuck in, and Santa says thank you.']
+ ['North Pole',0,87,0],
+ ['Kiribati',-157,2,.035],
+ ['Auckland',175,-37,.10],
+ ['Sydney',151,-34,.17],
+ ['Tokyo',140,36,.23],
+ ['Manila',121,15,.28],
+ ['Singapore',104,1,.34],
+ ['Mumbai',73,19,.40],
+ ['Dubai',55,25,.46],
+ ['Nairobi',37,-1,.51],
+ ['Cape Town',18,-34,.55],
+ ['Rome',12,42,.61],
+ ['London',0,52,.66],
+ ['Reykjavík',-22,64,.69],
+ ['Rio de Janeiro',-43,-23,.74],
+ ['New York',-74,41,.80],
+ ['Chicago',-88,42,.85],
+ ['Vancouver',-123,49,.90],
+ ['Honolulu',-158,21,.95],
+ ['North Pole',0,87,1]
 ];
 const scenes={
  0:{art:'pole',activity:'Light the workshop door',glyph:'✦',x:52,y:63},
@@ -55,6 +54,166 @@ const scenes={
  12:{art:'london',activity:'Ring the Westminster bells',glyph:'♬',x:74,y:34}
 };
 const featuredStops=Object.keys(scenes).map(Number);
+// North Pole: education.nationalgeographic.org/resource/north-pole/,
+// pmel.noaa.gov/arctic-zone/faq.html, fisheries.noaa.gov/species/narwhal.
+// Sydney: sydneyoperahouse.com/our-story/the-spherical-solution, Sydney.com (Manly Ferry,
+// Homegrown Christmas), Botanic Gardens of Sydney (Getting here), Taronga Zoo (Koala Encounter).
+// Tokyo: GO TOKYO (Ueno, Hachiko, Shibuya and Ryogoku); JNTO (Tokyo Tower and Tsukiji).
+// London: Visit London (Facts About London), The London Eye (FAQs), Tower Bridge (Bridge Lifts),
+// The Royal Parks (Pelicans of St. James's Park), London City Hall (Christmas at Trafalgar Square).
+const facts={
+ 0:[
+  'At the North Pole, every way you walk is south!',
+  'The North Pole is over an ocean. The ice there floats on the water.',
+  'The North Star shines almost straight above the North Pole.',
+  'At the North Pole, the sun stays up through the summer.',
+  'Polar bears in the Arctic use sea ice to hunt for food.',
+  'An Arctic whale called a narwhal can grow a long, twisty tusk. It’s really a tooth!'
+ ],
+ 3:[
+  'The Sydney Opera House has a roof that looks like a set of giant shells.',
+  'You can ride a ferry across Sydney Harbour and pass right by the Opera House.',
+  'Christmas comes in summer in Sydney!',
+  'At Sydney’s Taronga Zoo, you can see koalas.',
+  'Some people eat fish and chips by the sea at Manly Beach.',
+  'There’s a big garden right next to the Opera House called the Royal Botanic Garden.'
+ ],
+ 4:[
+  'Tokyo Tower is red and white. On a clear day, you might spot Mount Fuji from up high.',
+  'In spring, cherry trees fill Tokyo’s Ueno Park with blossoms.',
+  'A statue of a dog named Hachikō is a favorite place for friends to meet in Shibuya.',
+  'At Shibuya Crossing, people walk across from many directions at once.',
+  'In Ryogoku, sumo wrestlers eat a hearty stew called chanko-nabe.',
+  'Tokyo’s Tsukiji Outer Market is a place to try sushi and other seafood.'
+ ],
+ 12:[
+  'Big Ben is the giant bell inside London’s famous clock tower.',
+  'Tower Bridge opens in the middle to let tall boats pass along the River Thames.',
+  'The London Eye is a giant wheel with 32 pods for people to ride in.',
+  'You can spot pelicans in St. James’s Park, right in the middle of London.',
+  'Every year, Norway sends London a Christmas tree for Trafalgar Square.',
+  'London has bright red buses with two floors. You can sit upstairs!'
+ ]
+};
+const factPositions=new Map();
+let factTimer=0,factsPaused=null;
+const factsShouldPause=()=>factsPaused??reducedMotion.matches;
+function stopFactTimer(){clearTimeout(factTimer);factTimer=0}
+function syncFactTimer(){
+ stopFactTimer();
+ if(route!=='tracker'||cityIndex===null||factsShouldPause()||document.hidden||expandedMap)return;
+ factTimer=setTimeout(()=>advanceFact(),12000);
+}
+function displayFact(){
+ if(cityIndex===null)return;
+ put('cityFact',facts[cityIndex][factPositions.get(cityIndex)||0]);
+ const toggle=$('factPause');
+ toggle.textContent=factsShouldPause()?'Resume rotation':'Pause rotation';
+}
+function advanceFact(manual=false){
+ if(cityIndex===null)return;
+ factPositions.set(cityIndex,((factPositions.get(cityIndex)||0)+1)%facts[cityIndex].length);
+ displayFact();
+ if(manual)put('factAnnouncement',$('cityFact').textContent);
+ syncFactTimer();
+}
+
+// An original 8-bar celesta tune, warm chords, and quiet sleigh-bell taps.
+// All audio is synthesized on this device. A single looping bed and one cue share one context.
+const musicNotes=[
+ [72,76,79,null],[77,76,74,null],[69,72,76,74],[71,74,79,null],
+ [76,79,81,79],[77,74,72,null],[69,72,74,71],[72,null,67,null]
+];
+const musicChords=[[48,55,64],[50,57,65],[45,52,60],[43,55,62],[48,55,64],[53,60,69],[43,55,62],[48,55,64]];
+const cues={
+ takeoff:[[67,0,.26],[72,.12,.3],[76,.24,.35],[84,.38,.18]],
+ discovery:[[76,0,.16],[84,.13,.24]],
+ landmark:[[79,0,.2],[83,.10,.25],[88,.20,.24]],
+ landing:[[79,0,.35],[76,.15,.38],[72,.3,.6],[60,.30,.55]]
+};
+let audioContext,musicBuffer,musicNode,musicGain,cueNode,activation;
+const cueBuffers=new Map();
+const soundRate=22050,musicBeat=.54;
+function addTone(samples,note,at,duration,volume,bell=false){
+ const start=Math.round(at*soundRate),end=Math.min(samples.length,start+Math.round(duration*soundRate));
+ const frequency=440*2**((note-69)/12);
+ for(let i=start;i<end;i++){
+  const t=(i-start)/soundRate;
+  const fade=Math.min(1,t/.015,(end-i)/(soundRate*.045));
+  const angle=2*Math.PI*frequency*t;
+  const overtone=bell?.28*Math.sin(angle*2.76)*Math.exp(-t*19):.12*Math.sin(angle*2);
+  samples[i]+=volume*fade*Math.exp(-t*(bell?6.6:2))*(Math.sin(angle)+overtone);
+ }
+}
+function makeMusic(){
+ const buffer=audioContext.createBuffer(1,Math.ceil(32*musicBeat*soundRate),soundRate);
+ const samples=buffer.getChannelData(0);
+ musicNotes.forEach((bar,i)=>{
+  const start=i*4*musicBeat;
+  musicChords[i].forEach((note,n)=>addTone(samples,note,start+n*.055,1.35,.012));
+  bar.forEach((note,j)=>{if(note)addTone(samples,note,start+j*musicBeat,.65,.035,true)});
+  addTone(samples,95,start+1.5*musicBeat,.14,.009,true);
+  addTone(samples,100,start+3.5*musicBeat,.14,.007,true);
+ });
+ return buffer;
+}
+const canPlayTrackerAudio=()=>route==='tracker'&&sound&&!document.hidden;
+function startMusic(){
+ if(!canPlayTrackerAudio()||musicNode||audioContext?.state!=='running')return;
+ musicBuffer??=makeMusic();
+ musicGain=audioContext.createGain();musicGain.gain.value=1;musicGain.connect(audioContext.destination);
+ musicNode=audioContext.createBufferSource();musicNode.buffer=musicBuffer;musicNode.loop=true;
+ musicNode.connect(musicGain);musicNode.start();
+}
+function stopCue(){
+ if(!cueNode)return;
+ cueNode.onended=null;cueNode.stop();cueNode.disconnect();cueNode=null;
+}
+function stopTrackerAudio(){
+ stopCue();
+ if(musicNode){musicNode.stop();musicNode.disconnect();musicNode=null;}
+ if(musicGain){musicGain.disconnect();musicGain=null;}
+}
+function trackerSound(gesture=false,effect=''){
+ if(!canPlayTrackerAudio()){stopTrackerAudio();return;}
+ const Audio=window.AudioContext||window.webkitAudioContext;
+ if(!Audio)return;
+ if(!audioContext){
+  if(!gesture)return;
+  try{audioContext=new Audio()}catch{return}
+ }
+ if(audioContext.state==='running'){
+  startMusic();if(effect)playCue(effect);
+ }else if(gesture||musicNode){
+  // iOS accepts the resume from the visit, play, or sound button's user gesture.
+  const request=audioContext.resume();
+  activation=request;
+  request.then(()=>{if(activation===request&&canPlayTrackerAudio()){startMusic();if(effect)playCue(effect);}}).catch(()=>{});
+ }
+}
+function playCue(name){
+ if(!musicNode||!canPlayTrackerAudio())return;
+ if(cueNode&&name==='discovery')return;
+ stopCue();
+ const notes=cues[name];
+ if(!cueBuffers.has(name)){
+  const length=Math.max(...notes.map(([,at,duration])=>at+duration));
+  const buffer=audioContext.createBuffer(1,Math.ceil(length*soundRate),soundRate);
+  const samples=buffer.getChannelData(0);
+  notes.forEach(([note,at,duration])=>addTone(samples,note,at,duration,.085,true));
+  cueBuffers.set(name,buffer);
+ }
+ const node=audioContext.createBufferSource();
+ node.buffer=cueBuffers.get(name);node.connect(audioContext.destination);
+ const now=audioContext.currentTime,gain=musicGain.gain;
+ gain.cancelScheduledValues(now);gain.setTargetAtTime(.46,now,.035);
+ node.onended=()=>{
+  node.disconnect();
+  if(cueNode===node){cueNode=null;musicGain?.gain.setTargetAtTime(1,audioContext.currentTime,.11);}
+ };
+ cueNode=node;node.start();
+}
+
 function flightWindow(now) {
  const date=new Date(now);
  const year=date.getUTCFullYear()-Number(date.getUTCMonth()===0&&date.getUTCDate()<=5);
@@ -93,7 +252,7 @@ function map() {
   return '<button type="button" class="map-star'+([0,3,4,12].includes(i)?' featured-stop':'')+'" style="left:'+Math.max(3,Math.min(97,x/760*100))+'%;top:'+Math.max(6,Math.min(94,y/330*100))+'%" aria-label="'+s[0]+'" aria-pressed="false" data-tracker-pin="'+i+'"><span aria-hidden="true">✦</span></button>';
  }).join('');
  return '<div class="map-immersive story-map" id="mapImmersive"><div class="map-toolbar"><span>World map</span>'+iconButton('flightExpand','expand-map','Expand map','expand')+'</div>'+
- '<label class="map-city-picker">Explore a stop <select id="mapCity"><option value="">Choose a stop</option>'+featuredStops.map(i=>'<option value="'+i+'">'+stops[i][0]+'</option>').join('')+'</select></label><div class="map-window" role="group" aria-label="World map. Tap a star to explore."><div class="map-world" id="mapWorld"><svg viewBox="0 0 760 330" preserveAspectRatio="none" aria-hidden="true"><defs><radialGradient id="water"><stop stop-color="#336c70"/><stop offset="1" stop-color="#163846"/></radialGradient></defs><rect width="760" height="330" fill="url(#water)"/><image href="./kid-art/tracker-world.svg" width="760" height="330"/>'+stars+'<path d="'+trail(1)+'" class="route-base"/><path id="routeDone" class="route-done"/></svg>'+pins+
+ '<label class="map-city-picker">Visit a stop <select id="mapCity"><option value="">Choose a stop</option>'+featuredStops.map(i=>'<option value="'+i+'">'+stops[i][0]+'</option>').join('')+'</select></label><div class="map-window" role="group" aria-label="World map. Tap a star to visit."><div class="map-world" id="mapWorld"><svg viewBox="0 0 760 330" preserveAspectRatio="none" aria-hidden="true"><defs><radialGradient id="water"><stop stop-color="#336c70"/><stop offset="1" stop-color="#163846"/></radialGradient></defs><rect width="760" height="330" fill="url(#water)"/><image href="./kid-art/tracker-world.svg" width="760" height="330"/>'+stars+'<path d="'+trail(1)+'" class="route-base"/><path id="routeDone" class="route-done"/></svg>'+pins+
  '<span class="sleigh" id="sleigh">'+image('sleigh')+'</span><span class="sleigh practice-wrap" id="practiceWrap" aria-hidden="true" hidden>'+image('sleigh')+'</span></div></div>'+
  '<progress id="practiceProgress" aria-label="Journey progress" max="100" value="0"></progress></div>';
 }
@@ -103,7 +262,10 @@ function journey(){
  '<div class="story-stage"><div id="santaFlight" class="santa-flight" data-region="pole"><div class="flight-sky" aria-hidden="true"></div><div class="flight-scenery" aria-hidden="true" id="flightScenery"></div><div class="flight-clouds" aria-hidden="true"></div>'+
  '<div class="flight-trail" aria-hidden="true">✦ · ✧ ·</div><div class="flight-crew">'+image('flight','crew-santa','Santa and two reindeer flying together')+image('flight','crew-reindeer')+'</div><div class="landing-stars" aria-hidden="true">✧ ✦ ✧</div>'+
  '<div class="story-stage-actions"><button type="button" id="exploreNearby" class="cream" data-tracker="nearby-city" hidden></button><button type="button" id="replayJourney" class="cream" data-tracker="replay" hidden>Replay Flight</button></div><p id="flightArrival" class="flight-arrival" role="status" hidden></p></div>'+
- '<div id="cityScene" class="story-city" hidden><div id="cityArt" class="city-art"></div><div class="city-caption"><h3 id="cityName" tabindex="-1"></h3>'+button('Back to Santa','back-to-santa','cream')+'</div><button type="button" class="city-landmark" data-tracker="light-city" aria-pressed="false"><span aria-hidden="true"></span></button><div class="city-activities"><button type="button" class="tool" data-tracker="city-voice">♫ Hear the story</button></div></div></div>'+
+ '<div id="cityScene" class="story-city" hidden><div id="cityArt" class="city-art"></div><div class="city-caption"><h3 id="cityName" tabindex="-1"></h3>'+button('Back to Santa','back-to-santa','cream')+'</div><button type="button" class="city-landmark" data-tracker="light-city" aria-pressed="false"><span aria-hidden="true"></span></button></div></div>'+
+ '<section id="cityFacts" class="city-facts" aria-labelledby="factHeading" hidden><h4 id="factHeading"><span aria-hidden="true">✦</span> Did you know?</h4><p id="cityFact"></p>'+
+ '<div class="fact-controls">'+button('Another fun fact','another-fact','tool')+'<button type="button" id="factPause" class="tool" data-tracker="fact-pause">Pause rotation</button></div>'+
+ '<span id="factAnnouncement" class="tracker-sr-only" role="status"></span></section>'+
  map()+'<div class="story-extras">'+reindeerLinks()+'<button type="button" class="tool" id="practiceFromLive" data-tracker="replay" hidden>Start Practice Flight</button><button class="tool" id="leavePractice" type="button" data-tracker="leave-practice" hidden>Return to Christmas Eve</button></div></section>';
 }
 
@@ -219,7 +381,8 @@ function startReplay(){
  discovered.clear();explorePress=null;
  closeCity(false);lastArrival=null;lastDraw=0;
  $('flightArrival').hidden=true;clearTimeout(arrivalTimeout);
- revealPractice(true);announce('Practice flight. Santa is taking off from the North Pole!',true);
+ revealPractice(true);announce('Practice flight. Santa is taking off from the North Pole!');
+ trackerSound(true,'takeoff');
  updateFlight();resumeFrames();
 }
 function stageButton(label,action,icon,position) {
@@ -247,12 +410,12 @@ function updateExplore(index,progress){
  }
  if(invite.dataset.stop!==String(target)){
   invite.dataset.stop=target;
-  invite.textContent='Explore '+stops[target][0];
+  invite.textContent='Visit '+stops[target][0];
  }
  invite.hidden=false;
  if(!discovered.has(target)&&cityIndex===null&&!expandedMap){
   discovered.add(target);
-  if(target!==0)chime();
+  if(target!==0)trackerSound(false,'discovery');
  }
 }
 function openCity(index){
@@ -273,10 +436,10 @@ function openCity(index){
  put('cityName',stops[index][0]);
  for(const pin of app.querySelectorAll('[data-tracker-pin]'))pin.setAttribute('aria-pressed',String(Number(pin.dataset.trackerPin)===index));
  $('cityName').focus({preventScroll:true});
- if(sound)speak(stops[index][4]);
+ $('cityFacts').hidden=false;put('factAnnouncement','');displayFact();syncFactTimer();
 }
 function closeCity(focus=true){
- cityIndex=null;
+ cityIndex=null;stopFactTimer();$('cityFacts').hidden=true;
  $('cityScene').hidden=true;$('santaFlight').hidden=false;
  for(const pin of app.querySelectorAll('[data-tracker-pin][aria-pressed="true"]'))pin.setAttribute('aria-pressed','false');
  if(focus)$('storyMode').focus({preventScroll:true});
@@ -290,7 +453,8 @@ function setMapExpanded(on){
  iconState('flightExpand',expandedMap?'Close expanded map':'Expand map',expandedMap?'close':'expand');
  $('flightExpand').setAttribute('aria-expanded',String(expandedMap));
  if(wasExpanded!==expandedMap){
-  for(const element of document.querySelectorAll('.world > header,.track-top,.tracker-head,.interior-theater,.phase-strip,#tracker-official,#tracker-norad,.flight-story-top,.story-stage,.story-extras'))element.inert=expandedMap;
+  syncFactTimer();
+  for(const element of document.querySelectorAll('.world > header,.track-top,.tracker-head,.interior-theater,.phase-strip,#tracker-official,#tracker-norad,.flight-story-top,.story-stage,.story-extras,#cityFacts'))element.inert=expandedMap;
   $('flightExpand').focus({preventScroll:true});
  }
 }
@@ -310,7 +474,7 @@ function showArrival(index){
  const home=index===stops.length-1;
  note.textContent=home?'✦ Welcome home, Santa!':'✦ Hello, '+stops[index][0]+'!';
  note.hidden=false;
- if(sound&&cityIndex===null){if(home||!scenes[index])chime();speak(note.textContent.slice(2))}
+ if(home)trackerSound(false,'landing');
  if(!home)arrivalTimeout=setTimeout(()=>{note.hidden=true},2800);
 }
 document.addEventListener('keydown',event=>{
@@ -387,10 +551,6 @@ function saveKeepsake(){
  const download=document.createElement('a');
  download.href=canvas.toDataURL('image/png');download.download='Santa-HQ-Flight-Keepsake.png';download.click();
 }
-function currentStop() {
- const progress=replay?replayProgress():clock().progress;
- return progress===1?stops.length-1:legAt(progress).i;
-}
 function trackerAction(action, control) {
  if(action==='close-dialog'){modal.close();return}
  if(action==='norad'||action==='google'){official(action,control);return}
@@ -405,15 +565,16 @@ function trackerAction(action, control) {
  if(action==='nearby-city'){explorePress=null;openCity(Number(control.dataset.stop));return}
  if(action==='back-to-santa'){closeCity();updateFlight();return}
  if(action==='light-city'){
-  const lit=$('cityScene').classList.toggle('city-lit');control.setAttribute('aria-pressed',String(lit));chime();return;
+  const lit=$('cityScene').classList.toggle('city-lit');control.setAttribute('aria-pressed',String(lit));trackerSound(true,'landmark');return;
  }
- if(action==='city-voice'){if(cityIndex!==null&&speechSupported)speak(stops[cityIndex][4]);return}
+ if(action==='another-fact'){advanceFact(true);return}
+ if(action==='fact-pause'){factsPaused=!factsShouldPause();displayFact();syncFactTimer();return}
  if(action==='story-sound'){
   if(child.value)$('sound').click();
-  else{sound=!sound;if(!sound&&speechSupported)speechSynthesis.cancel()}
-  updateFlight();if(sound&&cityIndex===null)speak(stops[currentStop()][4]);return;
+  else{sound=!sound;window.kidTracker.soundChanged()}
+  return;
  }
- if(action==='replay'){startReplay();chime();return}
+ if(action==='replay'){startReplay();return}
  if(action==='leave-practice'){window.kidTracker.leave();window.kidTracker.resetPractice();window.kidTracker.render();app.querySelector('h1').focus();return}
  if(action==='pause'){
   if(!replay||replayProgress()>=1){startReplay();return}
@@ -442,7 +603,9 @@ function trackerAction(action, control) {
  if(action==='lantern')stage.querySelector('.theater-glow')?.classList.toggle('lit');
  if(action==='sleigh'&&child.value){playState().sleigh=true;savePreferences()}
  festiveObject(control,effects[action]);
- announce(lines[action],true);chime();
+ announce(lines[action]);
+ if(route==='tracker')trackerSound(true,action==='sleigh'?'takeoff':'landmark');
+ else if(sound){speak(lines[action]);chime();}
 }
 app.addEventListener('pointerdown',event=>{
  const invite=event.target.closest('#exploreNearby');
@@ -473,9 +636,16 @@ app.addEventListener('change',event=>{
 });
 setInterval(()=>{if(!document.hidden&&route==='tracker'&&!replay)updateFlight()},500);
 document.addEventListener('visibilitychange',()=>{
- if(!document.hidden&&route==='tracker'){updateFlight();resumeFrames()}
+ if(route!=='tracker')return;
+ trackerSound(!document.hidden);syncFactTimer();
+ if(!document.hidden){updateFlight();resumeFrames()}
 });
-reducedMotion.addEventListener('change',()=>{if(replay&&route==='tracker')revealPractice()});
+window.addEventListener('pagehide',()=>{activation=null;stopTrackerAudio();stopFactTimer()});
+window.addEventListener('pageshow',()=>{trackerSound();syncFactTimer()});
+reducedMotion.addEventListener('change',()=>{
+ if(replay&&route==='tracker')revealPractice();
+ if(route==='tracker'&&cityIndex!==null){displayFact();syncFactTimer();}
+});
 const places=[['tracker','Santa Tracker','clock'],['post','North Pole Post','post'],['workshop','Toy Workshop','workshop'],['stables','Reindeer Stables','stables'],['house','Santa’s House','house']];
 window.kidTracker={
  render(){
@@ -486,9 +656,10 @@ window.kidTracker={
   if(cityIndex!==null)openCity(cityIndex);
   updateFlight();resumeFrames();
  },
- resetPractice(){replay=null;cityIndex=null;lastArrival=null;explorePress=null;discovered.clear()},
+ soundChanged(){trackerSound(true);updateFlight();},
+ resetPractice(){stopFactTimer();replay=null;cityIndex=null;lastArrival=null;explorePress=null;discovered.clear()},
  leave(){
-  setMapExpanded(false);clearTimeout(arrivalTimeout);cancelAnimationFrame(frame);frame=0;
+  setMapExpanded(false);activation=null;stopTrackerAudio();stopFactTimer();clearTimeout(arrivalTimeout);cancelAnimationFrame(frame);frame=0;
   peekOpen=false;
   if(modal.open)modal.close();
  },
