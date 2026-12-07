@@ -105,9 +105,9 @@ with sync_playwright() as playwright:
     cue=view.locator('#exploreNearby')
     expect(cue).to_have_text('Visit North Pole')
     assert cue.evaluate('(el)=>getComputedStyle(el).animationName')=='none'
-    # The launch invitation expires well before Sydney comes into range.
+    # North Pole gives way to Auckland, then Sydney.
     timed.clock.fast_forward(4900)
-    expect(cue).to_be_hidden()
+    expect(cue).to_have_text('Visit Auckland')
     timed.clock.fast_forward(5800)
     expect(cue).to_have_text('Visit Sydney')
     expect(cue).to_be_visible()
@@ -119,7 +119,7 @@ with sync_playwright() as playwright:
     timed.clock.fast_forward(12000)
     expect(view.get_by_role('heading',name='Sydney',exact=True)).to_be_visible()
     view.get_by_role('button',name='Back to Santa',exact=True).press('Enter')
-    expect(cue).to_be_hidden()
+    expect(cue).not_to_have_text('Visit Sydney')
     expect(view.get_by_role('heading',name='Practice Flight',exact=True)).to_be_focused()
     view.get_by_role('button',name='Sydney',exact=True).tap()
     expect(view.get_by_role('heading',name='Sydney',exact=True)).to_be_visible()
@@ -148,3 +148,23 @@ with sync_playwright() as playwright:
     wrap=mapview.locator('#practiceWrap').evaluate('(el)=>parseFloat(el.style.left)')
     assert abs(wrap-left()+100)<.25,(wrap,left())
     print('PASS: the date-line crossing continues at the opposite edge and the marker has no position tween.')
+
+    # Verify the new route legs in travel order, with each cue near its actual city.
+    elapsed=7050
+    for city,at,lon,lat in [
+        ('Auckland',7500,174.76,-36.85),
+        ('Agra',30000,78.01,27.18),
+        ('Giza',36750,31.13,29.98),
+        ('Paris',48375,2.35,48.86),
+        ('Chicago',64125,-87.63,41.88),
+        ('North Pole',75000,0,87),
+    ]:
+        flight.clock.fast_forward(at+30-elapsed)
+        elapsed=at+30
+        expect(mapview.locator('#practiceCurrent')).to_have_text(city)
+        if city!='North Pole':
+            expect(mapview.locator('#exploreNearby')).to_have_text(f'Visit {city}')
+        actual=marker.evaluate('(el)=>[parseFloat(el.style.left),parseFloat(el.style.top)]')
+        expected=((lon+180)/360*100,(90-lat)/165*100)
+        assert all(abs(a-b)<1 for a,b in zip(actual,expected)),(city,actual,expected)
+    print('PASS: route positions and invitations match Auckland, Agra, Giza, Paris and Chicago; landing returns to the North Pole.')
