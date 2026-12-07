@@ -3,7 +3,7 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const app = $('app'), modal = $('tracker-dialog');
-const art = {"post": "./kid-art/post.webp", "clock": "./kid-art/clock.webp", "workshop": "./kid-art/workshop.webp", "stables": "./kid-art/stables.webp", "house": "./kid-art/house.webp", "santa": "./kid-art/santa.webp", "bell": "./kid-art/bell.webp", "book-light": "./kid-art/book-light.webp", "star": "./kid-art/star.webp", "sleigh": "./village-art/find-santa-sleigh.webp", "present": "./peppermint-art/wrapped-gifts.webp", "lantern": "./peppermint-art/christmas-lantern.webp", "bear": "./thumbnail-art/plush.webp", "pole": "./kid-art/tracker-pole.webp", "sydney": "./kid-art/tracker-sydney.webp", "tokyo": "./kid-art/tracker-tokyo.webp", "london": "./kid-art/tracker-london.webp"};
+const art = {"post": "./kid-art/post.webp", "clock": "./kid-art/clock.webp", "workshop": "./kid-art/workshop.webp", "stables": "./kid-art/stables.webp", "house": "./kid-art/house.webp", "santa": "./kid-art/santa.webp", "bell": "./kid-art/bell.webp", "book-light": "./kid-art/book-light.webp", "star": "./kid-art/star.webp", "sleigh": "./village-art/find-santa-sleigh.webp", "present": "./peppermint-art/wrapped-gifts.webp", "lantern": "./peppermint-art/christmas-lantern.webp", "bear": "./thumbnail-art/plush.webp"};
 let expandedMap=false,lastArrival=null,arrivalTimeout;
 let cityIndex=null,replay=null, lastState = '', peekOpen = false, modalReturn = null;
 let frame=0,lastDraw=0;
@@ -25,76 +25,35 @@ const announce = text => {
   put('sceneStatus', text);
   put('tracker-announcement', text);
 };
+// Positions along the same 75-second practice flight. Non-featured waypoints remain on the route.
 const stops = [
- ['North Pole',0,87,0],
+ ['North Pole',0,87,0,'pole'],
  ['Kiribati',-157,2,.035],
- ['Auckland',175,-37,.10],
- ['Sydney',151,-34,.17],
- ['Tokyo',140,36,.23],
- ['Manila',121,15,.28],
- ['Singapore',104,1,.34],
- ['Mumbai',73,19,.40],
- ['Dubai',55,25,.46],
- ['Nairobi',37,-1,.51],
- ['Cape Town',18,-34,.55],
- ['Rome',12,42,.61],
- ['London',0,52,.66],
- ['Reykjavík',-22,64,.69],
- ['Rio de Janeiro',-43,-23,.74],
- ['New York',-74,41,.80],
- ['Chicago',-88,42,.85],
+ ['Auckland',174.76,-36.85,.10,'auckland'],
+ ['Sydney',151.21,-33.87,.16,'sydney'],
+ ['Tokyo',139.69,35.68,.22,'tokyo'],
+ ['Manila',120.98,14.60,.27,'manila'],
+ ['Singapore',103.82,1.35,.32,'singapore'],
+ ['Mumbai',72.88,19.08,.365],
+ ['Agra',78.01,27.18,.40,'agra'],
+ ['Dubai',55.27,25.20,.445,'dubai'],
+ ['Giza',31.13,29.98,.49,'giza'],
+ ['Nairobi',36.82,-1.29,.53],
+ ['Cape Town',18.42,-33.92,.57,'capetown'],
+ ['Rome',12.50,41.90,.615,'rome'],
+ ['Paris',2.35,48.86,.645,'paris'],
+ ['London',-.13,51.51,.675,'london'],
+ ['Reykjavík',-22,64,.702],
+ ['Rio de Janeiro',-43.17,-22.91,.75,'rio'],
+ ['New York City',-74.01,40.71,.805,'newyork'],
+ ['Chicago',-87.63,41.88,.855,'chicago'],
  ['Vancouver',-123,49,.90],
  ['Honolulu',-158,21,.95],
  ['North Pole',0,87,1]
 ];
-const scenes={
- 0:{art:'pole',activity:'Light the workshop door',glyph:'✦',x:52,y:63},
- 3:{art:'sydney',activity:'Light the Opera House sails',glyph:'✧',x:52,y:45},
- 4:{art:'tokyo',activity:'Send a star up Tokyo Tower',glyph:'★',x:50,y:39},
- 12:{art:'london',activity:'Ring the Westminster bells',glyph:'♬',x:74,y:34}
-};
+const scenes=Object.fromEntries(stops.flatMap((stop,index)=>stop[4]?[[index,trackerDestinations[stop[4]]]]:[]));
 const featuredStops=Object.keys(scenes).map(Number);
-// North Pole: education.nationalgeographic.org/resource/north-pole/,
-// pmel.noaa.gov/arctic-zone/faq.html, fisheries.noaa.gov/species/narwhal.
-// Sydney: sydneyoperahouse.com/our-story/the-spherical-solution, Sydney.com (Manly Ferry,
-// Homegrown Christmas), Botanic Gardens of Sydney (Getting here), Taronga Zoo (Koala Encounter).
-// Tokyo: GO TOKYO (Ueno, Hachiko, Shibuya and Ryogoku); JNTO (Tokyo Tower and Tsukiji).
-// London: Visit London (Facts About London), The London Eye (FAQs), Tower Bridge (Bridge Lifts),
-// The Royal Parks (Pelicans of St. James's Park), London City Hall (Christmas at Trafalgar Square).
-const facts={
- 0:[
-  'At the North Pole, every way you walk is south!',
-  'The North Pole is over an ocean. The ice there floats on the water.',
-  'The North Star shines almost straight above the North Pole.',
-  'At the North Pole, the sun stays up through the summer.',
-  'Polar bears in the Arctic use sea ice to hunt for food.',
-  'An Arctic whale called a narwhal can grow a long, twisty tusk. It’s really a tooth!'
- ],
- 3:[
-  'The Sydney Opera House has a roof that looks like a set of giant shells.',
-  'You can ride a ferry across Sydney Harbour and pass right by the Opera House.',
-  'Christmas comes in summer in Sydney!',
-  'At Sydney’s Taronga Zoo, you can see koalas.',
-  'Some people eat fish and chips by the sea at Manly Beach.',
-  'There’s a big garden right next to the Opera House called the Royal Botanic Garden.'
- ],
- 4:[
-  'Tokyo Tower is red and white. On a clear day, you might spot Mount Fuji from up high.',
-  'In spring, cherry trees fill Tokyo’s Ueno Park with blossoms.',
-  'A statue of a dog named Hachikō is a favorite place for friends to meet in Shibuya.',
-  'At Shibuya Crossing, people walk across from many directions at once.',
-  'In Ryogoku, sumo wrestlers eat a hearty stew called chanko-nabe.',
-  'Tokyo’s Tsukiji Outer Market is a place to try sushi and other seafood.'
- ],
- 12:[
-  'Big Ben is the giant bell inside London’s famous clock tower.',
-  'Tower Bridge opens in the middle to let tall boats pass along the River Thames.',
-  'The London Eye is a giant wheel with 32 pods for people to ride in.',
-  'You can spot pelicans in St. James’s Park, right in the middle of London.',
-  'Every year, Norway sends London a Christmas tree for Trafalgar Square.',
-  'London has bright red buses with two floors. You can sit upstairs!'
- ]
-};
+const compactStops=new Set(['sydney','tokyo','london']);
 const factPositions=new Map();
 let factTimer=0,factsPaused=null;
 const factsShouldPause=()=>factsPaused??reducedMotion.matches;
@@ -106,64 +65,159 @@ function syncFactTimer(){
 }
 function displayFact(){
  if(cityIndex===null)return;
- put('cityFact',facts[cityIndex][factPositions.get(cityIndex)||0]);
+ put('cityFact',scenes[cityIndex].facts[factPositions.get(cityIndex)||0]);
  const toggle=$('factPause');
  toggle.textContent=factsShouldPause()?'Resume rotation':'Pause rotation';
 }
 function advanceFact(manual=false){
  if(cityIndex===null)return;
- factPositions.set(cityIndex,((factPositions.get(cityIndex)||0)+1)%facts[cityIndex].length);
+ factPositions.set(cityIndex,((factPositions.get(cityIndex)||0)+1)%scenes[cityIndex].facts.length);
  displayFact();
  if(manual)put('factAnnouncement',$('cityFact').textContent);
  syncFactTimer();
 }
 
-// An original 8-bar celesta tune, warm chords, and quiet sleigh-bell taps.
-// All audio is synthesized on this device. A single looping bed and one cue share one context.
-const musicNotes=[
- [72,76,79,null],[77,76,74,null],[69,72,76,74],[71,74,79,null],
- [76,79,81,79],[77,74,72,null],[69,72,74,71],[72,null,67,null]
+// Public-domain melodies. MIDI pitches, in a new instrumental arrangement for Santa HQ.
+// Jingle Bells: Pierpont, 1857 (Library of Congress item 2023812429).
+// Deck the Halls: Welsh tune Nos Galan, published in the 18th century; O Tannenbaum: German folk tune.
+const carols=[
+ {tempo:.46,beats:4,bars:[
+  [[76,1],[76,1],[76,2]], [[76,1],[76,1],[76,2]],
+  [[76,1],[79,1],[72,1.5],[74,.5]], [[76,4]],
+  [[77,1],[77,1],[77,1.5],[77,.5]], [[77,1],[76,1],[76,1],[76,.5],[76,.5]],
+  [[76,1],[74,1],[74,1],[76,1]], [[74,2],[79,2]],
+  [[76,1],[76,1],[76,2]], [[76,1],[76,1],[76,2]],
+  [[76,1],[79,1],[72,1.5],[74,.5]], [[76,4]],
+  [[77,1],[77,1],[77,1.5],[77,.5]], [[77,1],[76,1],[76,1],[76,.5],[76,.5]],
+  [[79,1],[79,1],[77,1],[74,1]], [[72,4]]
+ ],chords:[0,0,0,0,2,0,1,1,0,0,0,0,2,0,1,0]},
+ {tempo:.48,beats:4,bars:[
+  [[79,1.5],[77,.5],[76,1],[74,1]], [[72,1],[74,1],[76,1],[72,1]],
+  [[74,.5],[76,.5],[77,.5],[74,.5],[76,1.5],[74,.5]], [[72,1],[71,1],[72,2]],
+  [[79,1.5],[77,.5],[76,1],[74,1]], [[72,1],[74,1],[76,1],[72,1]],
+  [[74,.5],[76,.5],[77,.5],[74,.5],[76,1.5],[74,.5]], [[72,1],[71,1],[72,2]]
+ ],chords:[0,0,1,0,0,2,1,0]},
+ {tempo:.56,beats:3,pickup:67,bars:[
+  [[72,1.5],[72,.5],[72,1]], [[74,1],[76,1.5],[76,.5]],
+  [[76,1],[76,1],[74,.5],[76,.5]], [[77,1],[71,1],[74,1]], [[72,2],[67,1]],
+  [[72,1.5],[72,.5],[72,1]], [[74,1],[76,1.5],[76,.5]],
+  [[76,1],[76,1],[74,.5],[76,.5]], [[77,1],[71,1],[74,1]], [[72,3]]
+ ],chords:[0,0,2,1,0,0,0,2,1,0]}
 ];
-const musicChords=[[48,55,64],[50,57,65],[45,52,60],[43,55,62],[48,55,64],[53,60,69],[43,55,62],[48,55,64]];
+const harmonies=[[48,55,60,64],[43,55,59,62],[41,53,57,60]];
 const cues={
- takeoff:[[67,0,.26],[72,.12,.3],[76,.24,.35],[84,.38,.18]],
- discovery:[[76,0,.16],[84,.13,.24]],
- landmark:[[79,0,.2],[83,.10,.25],[88,.20,.24]],
- landing:[[79,0,.35],[76,.15,.38],[72,.3,.6],[60,.30,.55]]
+ takeoff:[[91,0,.14],[98,.13,.13],[95,.27,.16],[84,.44,.32]],
+ discovery:[[81,0,.20],[88,.14,.32]],
+ landmark:[[76,0,.19],[84,.12,.26]],
+ pole:[[72,0,.20],[79,.14,.26],[84,.30,.23]],
+ auckland:[[76,0,.18],[81,.10,.18],[84,.22,.28]],
+ sydney:[[84,0,.19],[79,.14,.23],[88,.30,.24]],
+ tokyo:[[81,0,.18],[86,.08,.17],[93,.18,.29]],
+ manila:[[84,0,.20],[88,.1,.20],[91,.2,.32]],
+ singapore:[[76,0,.18],[84,.08,.19],[91,.16,.26],[96,.24,.29]],
+ agra:[[81,0,.22],[79,.13,.21],[76,.26,.31]],
+ dubai:[[74,0,.19],[81,.10,.20],[86,.22,.33]],
+ giza:[[79,0,.19],[86,.17,.27],[91,.35,.18]],
+ capetown:[[72,0,.22],[79,.13,.18],[81,.27,.25]],
+ rome:[[79,0,.22],[83,.18,.25],[88,.30,.34]],
+ paris:[[81,0,.16],[84,.08,.18],[89,.17,.27]],
+ london:[[76,0,.33],[72,.24,.33],[74,.45,.42],[67,.64,.48]],
+ rio:[[79,0,.14],[84,.09,.15],[83,.23,.16],[86,.32,.28]],
+ newyork:[[79,0,.18],[84,.10,.20],[88,.22,.28],[91,.38,.29]],
+ chicago:[[72,0,.22],[76,.15,.23],[79,.32,.27],[84,.48,.3]],
+ landing:[[79,0,.25],[76,.16,.25],[74,.32,.28],[72,.50,.65],[60,.50,.61],[67,.50,.56]]
 };
-let audioContext,musicBuffer,musicNode,musicGain,cueNode,activation;
+let audioContext,musicBuffer,musicNode,musicGain,cueNode,activation,preparingMusic=false;
+let musicOffset=0,musicStartedAt=0,openingCarol=0;
+let medleyStarts;
 const cueBuffers=new Map();
-const soundRate=22050,musicBeat=.54;
-function addTone(samples,note,at,duration,volume,bell=false){
- const start=Math.round(at*soundRate),end=Math.min(samples.length,start+Math.round(duration*soundRate));
- const frequency=440*2**((note-69)/12);
- for(let i=start;i<end;i++){
-  const t=(i-start)/soundRate;
-  const fade=Math.min(1,t/.015,(end-i)/(soundRate*.045));
-  const angle=2*Math.PI*frequency*t;
-  const overtone=bell?.28*Math.sin(angle*2.76)*Math.exp(-t*19):.12*Math.sin(angle*2);
-  samples[i]+=volume*fade*Math.exp(-t*(bell?6.6:2))*(Math.sin(angle)+overtone);
+const soundRate=22050;
+function makeVoice(note,voice,seconds){
+ const samples=new Float32Array(Math.ceil(seconds*soundRate));
+ const step=2*Math.PI*440*2**((note-69)/12)/soundRate;
+ for(let i=0;i<samples.length;i++){
+  const t=i/soundRate;
+  const angle=step*i,fundamental=Math.sin(angle);
+  if(voice==='strings'){
+   const shimmer=.63*fundamental+.23*Math.sin(angle*1.003)+.14*Math.sin(angle*2);
+   samples[i]=shimmer*Math.min(t/.14,1);
+  }else if(voice==='sleigh'){
+   samples[i]=(.21*fundamental+.39*Math.sin(angle*1.47)+.40*Math.sin(angle*2.67))*Math.exp(-t*35);
+  }else{
+   const overtone=.22*Math.sin(angle*2)+.20*Math.sin(angle*2.76)*Math.exp(-t*16);
+   samples[i]=(fundamental+overtone)*Math.exp(-t*3.5)*Math.min(t/.012,1);
+  }
+ }
+ return samples;
+}
+function mixVoice(samples,source,at,duration,volume,release=.09){
+ const start=Math.round(at*soundRate);
+ const count=Math.min(source.length,Math.round(duration*soundRate),samples.length-start);
+ const sustain=count-release*soundRate;
+ for(let i=0;i<count;i++){
+  samples[start+i]+=volume*source[i]*(i<sustain?1:(count-i)/(release*soundRate));
  }
 }
-function makeMusic(){
- const buffer=audioContext.createBuffer(1,Math.ceil(32*musicBeat*soundRate),soundRate);
- const samples=buffer.getChannelData(0);
- musicNotes.forEach((bar,i)=>{
-  const start=i*4*musicBeat;
-  musicChords[i].forEach((note,n)=>addTone(samples,note,start+n*.055,1.35,.012));
-  bar.forEach((note,j)=>{if(note)addTone(samples,note,start+j*musicBeat,.65,.035,true)});
-  addTone(samples,95,start+1.5*musicBeat,.14,.009,true);
-  addTone(samples,100,start+3.5*musicBeat,.14,.007,true);
- });
- return buffer;
+function renderMedley(){
+ const length=carols.reduce((total,carol)=>total+carol.tempo*(carol.beats*carol.bars.length+(carol.pickup?1:0))+.34,0);
+ const samples=new Float32Array(Math.ceil(length*soundRate)),voices=new Map(),starts=[];
+ const part=(note,voice,at,duration,volume,release)=>{
+  const key=voice+note;
+  if(!voices.has(key))voices.set(key,makeVoice(note,voice,voice==='strings'?2.25:1.4));
+  mixVoice(samples,voices.get(key),at,duration,volume,release);
+ };
+ let position=0;
+ for(const carol of carols){
+  const {tempo,beats,bars,chords,pickup}=carol;
+  starts.push(position);
+  if(pickup){part(pickup,'celesta',position,tempo,.044);position+=tempo}
+  bars.forEach((bar,index)=>{
+   const chord=harmonies[chords[index]];
+   chord.forEach((note,i)=>part(note,'strings',position+i*.018,beats*tempo,.011,.22));
+   let at=position;
+   for(const [note,beatsHeld] of bar){
+    part(note,'celesta',at,Math.min(beatsHeld*tempo+.10,1.25),.044);
+    at+=beatsHeld*tempo;
+   }
+   part(96,'sleigh',position+tempo*.55,.17,.011);
+   part(101,'sleigh',position+tempo*1.55,.15,.009);
+   position+=beats*tempo;
+  });
+  position+=.34;
+ }
+ return {samples,starts};
+}
+function prepareMusic(){
+ if(preparingMusic)return;
+ preparingMusic=true;
+ const complete=({samples,starts})=>{
+  musicBuffer=audioContext.createBuffer(1,samples.length,soundRate);
+  musicBuffer.getChannelData(0).set(samples);
+  medleyStarts=starts;
+  preparingMusic=false;
+  startMusic();
+ };
+ // The soundtrack is prepared off the UI thread so the first tap can launch the flight.
+ const script='const soundRate='+soundRate+',carols='+JSON.stringify(carols)+',harmonies='+JSON.stringify(harmonies)+';'+
+  makeVoice.toString()+mixVoice.toString()+renderMedley.toString()+
+  ';const medley=renderMedley();postMessage(medley,[medley.samples.buffer]);';
+ const url=URL.createObjectURL(new Blob([script],{type:'text/javascript'}));
+ let worker;
+ const fallback=()=>{worker?.terminate();URL.revokeObjectURL(url);complete(renderMedley());};
+ try{worker=new Worker(url)}catch{fallback();return;}
+ worker.onmessage=event=>{worker.terminate();URL.revokeObjectURL(url);complete(event.data);};
+ worker.onerror=fallback;
 }
 const canPlayTrackerAudio=()=>route==='tracker'&&sound&&!document.hidden;
 function startMusic(){
  if(!canPlayTrackerAudio()||musicNode||audioContext?.state!=='running')return;
- musicBuffer??=makeMusic();
- musicGain=audioContext.createGain();musicGain.gain.value=1;musicGain.connect(audioContext.destination);
+ if(!musicBuffer){prepareMusic();return;}
+ if(musicOffset===null)musicOffset=medleyStarts[openingCarol];
+ const now=audioContext.currentTime;
+ musicGain=audioContext.createGain();musicGain.gain.value=0;musicGain.connect(audioContext.destination);
+ musicGain.gain.setTargetAtTime(cueNode ? .52 : 1,now,.12);
  musicNode=audioContext.createBufferSource();musicNode.buffer=musicBuffer;musicNode.loop=true;
- musicNode.connect(musicGain);musicNode.start();
+ musicNode.connect(musicGain);musicNode.start(now,musicOffset);musicStartedAt=now;
 }
 function stopCue(){
  if(!cueNode)return;
@@ -171,7 +225,10 @@ function stopCue(){
 }
 function stopTrackerAudio(){
  stopCue();
- if(musicNode){musicNode.stop();musicNode.disconnect();musicNode=null;}
+ if(musicNode){
+  musicOffset=(musicOffset+audioContext.currentTime-musicStartedAt)%musicBuffer.duration;
+  musicNode.stop();musicNode.disconnect();musicNode=null;
+ }
  if(musicGain){musicGain.disconnect();musicGain=null;}
 }
 function trackerSound(gesture=false,effect=''){
@@ -192,7 +249,7 @@ function trackerSound(gesture=false,effect=''){
  }
 }
 function playCue(name){
- if(!musicNode||!canPlayTrackerAudio())return;
+ if(!canPlayTrackerAudio()||audioContext?.state!=='running')return;
  if(cueNode&&name==='discovery')return;
  stopCue();
  const notes=cues[name];
@@ -200,13 +257,16 @@ function playCue(name){
   const length=Math.max(...notes.map(([,at,duration])=>at+duration));
   const buffer=audioContext.createBuffer(1,Math.ceil(length*soundRate),soundRate);
   const samples=buffer.getChannelData(0);
-  notes.forEach(([note,at,duration])=>addTone(samples,note,at,duration,.085,true));
+  notes.forEach(([note,at,duration])=>{
+   const voice=name==='takeoff'&&note>90?'sleigh':'celesta';
+   mixVoice(samples,makeVoice(note,voice,duration),at,duration,.084);
+  });
   cueBuffers.set(name,buffer);
  }
  const node=audioContext.createBufferSource();
  node.buffer=cueBuffers.get(name);node.connect(audioContext.destination);
- const now=audioContext.currentTime,gain=musicGain.gain;
- gain.cancelScheduledValues(now);gain.setTargetAtTime(.46,now,.035);
+ const now=audioContext.currentTime,gain=musicGain?.gain;
+ gain?.cancelScheduledValues(now);gain?.setTargetAtTime(.52,now,.035);
  node.onended=()=>{
   node.disconnect();
   if(cueNode===node){cueNode=null;musicGain?.gain.setTargetAtTime(1,audioContext.currentTime,.11);}
@@ -248,8 +308,13 @@ function map() {
  const pins=stops.map((s,i)=>{
   if(i===stops.length-1)return '';
   const [x,y]=xy(s);
-  if(!scenes[i])return '<span class="route-stop-dot" aria-hidden="true" style="left:'+x/760*100+'%;top:'+y/330*100+'%"></span>';
-  return '<button type="button" class="map-star'+([0,3,4,12].includes(i)?' featured-stop':'')+'" style="left:'+Math.max(3,Math.min(97,x/760*100))+'%;top:'+Math.max(6,Math.min(94,y/330*100))+'%" aria-label="'+s[0]+'" aria-pressed="false" data-tracker-pin="'+i+'"><span aria-hidden="true">✦</span></button>';
+  const origin='left:'+x/760*100+'%;top:'+y/330*100+'%';
+  const dot='<span class="route-stop-dot" aria-hidden="true" style="'+origin+'"></span>';
+  if(!scenes[i])return dot;
+  const position='left:'+Math.max(3,Math.min(97,x/760*100))+'%;top:'+Math.max(6,Math.min(94,y/330*100))+'%';
+  const star='<button type="button" class="map-star'+(compactStops.has(s[4])?' featured-stop':'')+'" style="'+position+
+   '" aria-label="'+s[0]+'" aria-pressed="false" data-tracker-pin="'+i+'" data-city="'+s[4]+'"><span aria-hidden="true">✦</span></button>';
+  return dot+star;
  }).join('');
  return '<div class="map-immersive story-map" id="mapImmersive"><div class="map-toolbar"><span>World map</span>'+iconButton('flightExpand','expand-map','Expand map','expand')+'</div>'+
  '<label class="map-city-picker">Visit a stop <select id="mapCity"><option value="">Choose a stop</option>'+featuredStops.map(i=>'<option value="'+i+'">'+stops[i][0]+'</option>').join('')+'</select></label><div class="map-window" role="group" aria-label="World map. Tap a star to visit."><div class="map-world" id="mapWorld"><svg viewBox="0 0 760 330" preserveAspectRatio="none" aria-hidden="true"><defs><radialGradient id="water"><stop stop-color="#336c70"/><stop offset="1" stop-color="#163846"/></radialGradient></defs><rect width="760" height="330" fill="url(#water)"/><image href="./kid-art/tracker-world.svg" width="760" height="330"/>'+stars+'<path d="'+trail(1)+'" class="route-base"/><path id="routeDone" class="route-done"/></svg>'+pins+
@@ -262,7 +327,7 @@ function journey(){
  '<div class="story-stage"><div id="santaFlight" class="santa-flight" data-region="pole"><div class="flight-sky" aria-hidden="true"></div><div class="flight-scenery" aria-hidden="true" id="flightScenery"></div><div class="flight-clouds" aria-hidden="true"></div>'+
  '<div class="flight-trail" aria-hidden="true">✦ · ✧ ·</div><div class="flight-crew">'+image('flight','crew-santa','Santa and two reindeer flying together')+image('flight','crew-reindeer')+'</div><div class="landing-stars" aria-hidden="true">✧ ✦ ✧</div>'+
  '<div class="story-stage-actions"><button type="button" id="exploreNearby" class="cream" data-tracker="nearby-city" hidden></button><button type="button" id="replayJourney" class="cream" data-tracker="replay" hidden>Replay Flight</button></div><p id="flightArrival" class="flight-arrival" role="status" hidden></p></div>'+
- '<div id="cityScene" class="story-city" hidden><div id="cityArt" class="city-art"></div><div class="city-caption"><h3 id="cityName" tabindex="-1"></h3>'+button('Back to Santa','back-to-santa','cream')+'</div><button type="button" class="city-landmark" data-tracker="light-city" aria-pressed="false"><span aria-hidden="true"></span></button></div></div>'+
+ '<div id="cityScene" class="story-city" hidden><div id="cityArt" class="city-art"></div><div class="city-caption"><div><h3 id="cityName" tabindex="-1"></h3><p id="cityCountry"></p></div>'+button('Back to Santa','back-to-santa','cream')+'</div><button type="button" class="city-landmark" data-tracker="light-city" aria-pressed="false"><span aria-hidden="true"></span></button></div></div>'+
  '<section id="cityFacts" class="city-facts" aria-labelledby="factHeading" hidden><h4 id="factHeading"><span aria-hidden="true">✦</span> Did you know?</h4><p id="cityFact"></p>'+
  '<div class="fact-controls">'+button('Another fun fact','another-fact','tool')+'<button type="button" id="factPause" class="tool" data-tracker="fact-pause">Pause rotation</button></div>'+
  '<span id="factAnnouncement" class="tracker-sr-only" role="status"></span></section>'+
@@ -389,11 +454,11 @@ function stageButton(label,action,icon,position) {
  return '<button type="button" class="scene-hotspot '+position+'" aria-label="'+label+'" title="'+label+'" data-tracker="'+action+'">'+(icon?image(icon):'')+'<span class="scene-hint" aria-hidden="true">'+label+'</span></button>';
 }
 function updateScenery(index){
- const region=index===stops.length-1||index===0?'pole':index<3||index>=18?'ocean':index<7?'east':index<11?'gold':index<14?'europe':'snow';
+ const region=index===stops.length-1||index===0?'pole':index<3||index>=20?'ocean':index<7?'east':index<13?'gold':index<17?'europe':index===17?'east':'snow';
  const flight=$('santaFlight'),scenery=$('flightScenery');
  flight.dataset.region=region;
  const key=index===stops.length-1?'pole':scenes[index]?.art||'';
- if(scenery.dataset.asset!==key){scenery.dataset.asset=key;scenery.innerHTML=key?image(key):''}
+ if(scenery.dataset.asset!==key){scenery.dataset.asset=key;scenery.innerHTML=key?cityPicture(key):''}
 }
 function updateExplore(index,progress){
  const invite=$('exploreNearby');
@@ -418,13 +483,32 @@ function updateExplore(index,progress){
   if(target!==0)trackerSound(false,'discovery');
  }
 }
+function cityPicture(key,alt=''){
+ return '<img data-tracker-picture src="'+trackerDestinations[key].image+'" alt="'+alt+'" decoding="async">';
+}
+// A freshly installed worker may have cached the art before it controls this page.
+app.addEventListener('error',async event=>{
+ const picture=event.target;
+ if(!picture.matches?.('img[data-tracker-picture]')||picture.src.startsWith('data:')||!window.caches)return;
+ try{
+  const response=await caches.match(picture.src);
+  if(!response?.ok||!picture.isConnected)return;
+  const bytes=new Uint8Array(await response.arrayBuffer());
+  if(!picture.isConnected)return;
+  let binary='';
+  for(let offset=0;offset<bytes.length;offset+=8192)binary+=String.fromCharCode(...bytes.subarray(offset,offset+8192));
+  picture.src='data:image/webp;base64,'+btoa(binary);
+ }catch{}
+},true);
 function openCity(index){
  const scene=scenes[index];
  if(!scene)return;
  cityIndex=index;
+ trackerSound(true);
  const city=$('cityScene'),target=city.querySelector('[data-tracker="light-city"]');
  $('santaFlight').hidden=true;city.hidden=false;
  city.dataset.landmark=scene.art;
+ city.style.setProperty('--landmark-glow',scene.color);
  city.classList.remove('city-lit');
  city.style.setProperty('--landmark-x',scene.x+'%');
  city.style.setProperty('--landmark-y',scene.y+'%');
@@ -432,8 +516,9 @@ function openCity(index){
  target.title=scene.activity;
  target.firstElementChild.textContent=scene.glyph;
  target.setAttribute('aria-pressed','false');
- $('cityArt').innerHTML=image(scene.art,'','Illustrated nighttime view of '+stops[index][0]);
+ $('cityArt').innerHTML=cityPicture(scene.art,'Illustrated view of '+stops[index][0]);
  put('cityName',stops[index][0]);
+ put('cityCountry',scene.country);
  for(const pin of app.querySelectorAll('[data-tracker-pin]'))pin.setAttribute('aria-pressed',String(Number(pin.dataset.trackerPin)===index));
  $('cityName').focus({preventScroll:true});
  $('cityFacts').hidden=false;put('factAnnouncement','');displayFact();syncFactTimer();
@@ -565,7 +650,7 @@ function trackerAction(action, control) {
  if(action==='nearby-city'){explorePress=null;openCity(Number(control.dataset.stop));return}
  if(action==='back-to-santa'){closeCity();updateFlight();return}
  if(action==='light-city'){
-  const lit=$('cityScene').classList.toggle('city-lit');control.setAttribute('aria-pressed',String(lit));trackerSound(true,'landmark');return;
+  const lit=$('cityScene').classList.toggle('city-lit');control.setAttribute('aria-pressed',String(lit));trackerSound(true,scenes[cityIndex].art);return;
  }
  if(action==='another-fact'){advanceFact(true);return}
  if(action==='fact-pause'){factsPaused=!factsShouldPause();displayFact();syncFactTimer();return}
@@ -659,7 +744,8 @@ window.kidTracker={
  soundChanged(){trackerSound(true);updateFlight();},
  resetPractice(){stopFactTimer();replay=null;cityIndex=null;lastArrival=null;explorePress=null;discovered.clear()},
  leave(){
-  setMapExpanded(false);activation=null;stopTrackerAudio();stopFactTimer();clearTimeout(arrivalTimeout);cancelAnimationFrame(frame);frame=0;
+  setMapExpanded(false);activation=null;stopTrackerAudio();musicOffset=null;openingCarol=(openingCarol+1)%carols.length;
+  stopFactTimer();clearTimeout(arrivalTimeout);cancelAnimationFrame(frame);frame=0;
   peekOpen=false;
   if(modal.open)modal.close();
  },

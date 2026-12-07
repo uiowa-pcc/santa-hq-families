@@ -371,3 +371,37 @@ body.map-expanded-open{overflow:hidden}
  text-decoration:underline;text-underline-offset:3px;font-size:.8rem}
 .fact-controls button.tool:focus-visible{outline:2px solid #ffe2a1;outline-offset:1px}
 .tracker-sr-only{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+#cityCountry { margin:2px 0 0; color:#f2dcad; font-size:.77rem; line-height:1.15; }
+.city-lit .city-art::after {
+ background:radial-gradient(ellipse,color-mix(in srgb,var(--landmark-glow) 70%,transparent),transparent 62%);
+}
+.city-lit:not([data-landmark=pole],[data-landmark=sydney],[data-landmark=tokyo],[data-landmark=london]) .city-landmark {
+ box-shadow:0 0 20px 9px var(--landmark-glow);
+}
+.story-map.expanded .map-star { width:30px; height:30px; }
+.story-map.expanded .map-star:hover,.story-map.expanded .map-star:focus-visible { z-index:5; }
+.map-city-picker select { color:#182946; background:#fff7e6; border:0; border-radius:12px; padding:5px 8px; }
+/* Keep geographically close stars tappable on phone screens. Quiet dots mark the exact stops. */
+@media(max-width:640px) {
+ .story-map.expanded .map-star { translate:var(--pin-x,0) var(--pin-y,0); }
+ .story-map.expanded [data-city=london] { --pin-x:-10px; --pin-y:-15px; }
+ .story-map.expanded [data-city=paris] { --pin-x:-16px; --pin-y:15px; }
+ .story-map.expanded [data-city=rome] { --pin-x:10px; --pin-y:27px; }
+ .story-map.expanded [data-city=giza] { --pin-x:-10px; --pin-y:-12px; }
+ .story-map.expanded [data-city=dubai] { --pin-y:17px; }
+ .story-map.expanded [data-city=agra] { --pin-x:10px; --pin-y:-13px; }
+ .story-map.expanded [data-city=manila] { --pin-x:10px; --pin-y:-7px; }
+ .story-map.expanded [data-city=singapore] { --pin-x:-4px; --pin-y:10px; }
+ .story-map.expanded [data-city=chicago] { --pin-x:-10px; --pin-y:-8px; }
+ .story-map.expanded [data-city=newyork] { --pin-x:9px; --pin-y:10px; }
+}
+.city-lit:is([data-landmark=dubai],[data-landmark=agra]) .city-art::after {
+ background:repeating-radial-gradient(ellipse at center,transparent 0 9%,var(--landmark-glow) 10% 11%,transparent 12% 19%);
+ mask-image:radial-gradient(ellipse,#000 16%,transparent 63%);
+}
+.city-lit:is([data-landmark=singapore],[data-landmark=giza],[data-landmark=paris]) .city-art::after {
+ background:radial-gradient(circle,var(--landmark-glow) 0 2px,transparent 3px) 0 0/27px 24px,
+  radial-gradient(circle,#fff0c8 0 1px,transparent 3px) 8px 9px/37px 31px;
+ mask-image:radial-gradient(#000,transparent 67%);
+}
