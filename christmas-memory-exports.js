@@ -93,25 +93,32 @@
   const scale=Math.min(w/image.width,h/image.height),width=image.width*scale,height=image.height*scale;
   ctx.drawImage(image,x+(w-width)/2,y+(h-height)/2,width,height);
  }
- function layout(rows){
+ function wordsHeight(ctx,row,width,compact){
+  const meta=[dateText(row.date),row.source].filter(Boolean).join(' · ');
+  ctx.font=compact?'bold 22px Georgia':'bold 30px Georgia';
+  const titles=lines(ctx,row.prompt||'Christmas memory',width).length*(compact?25:33);
+  ctx.font=compact?'17px system-ui':'21px system-ui';
+  return titles+(lines(ctx,row.note,width).length+lines(ctx,meta,width).length)*(compact?20:26)+16;
+ }
+ function layout(ctx,rows){
   const pages=[];
   let group=[];
   function flush(){if(group.length)pages.push(group);group=[]}
   for(const row of rows){
-   if((row.note||'').length>265){flush();pages.push([row]);continue}
+   if((row.note||'').length>265||wordsHeight(ctx,row,340,true)>301){flush();pages.push([row]);continue}
    if(group.length===4||(group.length>=2&&row.date!==group.at(-1).date&&
        (group.length===3||group.some(item=>item.date!==group[0].date))))flush();
    group.push(row);
   }
   flush();return pages;
  }
- function boxes(images){
+ function boxes(ctx,group,images){
   const allWide=images.every(image=>image&&image.width>=1.28*image.height);
   if(images.length===1)return [[78,172,762,888]];
   if(images.length===2)return allWide?[[78,163,762,428],[78,610,762,428]]:[[78,173,370,852],[470,173,370,852]];
   if(images.length===3){
-   if(!images[0])return [[78,163,762,160],[78,343,370,690],[470,343,370,690]];
-   if(images[0].width<images[0].height&&images[2]?.width>=images[2]?.height){
+   if(!images[0]&&wordsHeight(ctx,group[0],732,false)<108)return [[78,163,762,160],[78,343,370,690],[470,343,370,690]];
+   if(images[0]&&images[0].width<images[0].height&&images[2]?.width>=images[2]?.height){
     return [[78,163,370,425],[470,163,370,425],[78,608,762,425]];
    }
    return [[78,163,762,425],[78,608,370,425],[470,608,370,425]];
@@ -148,7 +155,7 @@
   head('34px Georgia',colors.pine,'center');text(ctx,family||'Our family Christmas',459,1018,610,38);
   if(candy)contain(ctx,candy,92,1008,170,111);
   await page(year+' Christmas Memory Book. '+(family||'Our family Christmas'));
-  for(const group of layout(rows)){
+  for(const group of layout(ctx,rows)){
    if(!canExport())throw Error('Unlock your album to open your book.');
    const images=await Promise.all((await photos(group,source)).map(file=>file?pageImage(file):null));
    blank();
@@ -157,16 +164,12 @@
    ctx.fillText(first.date===last.date?dateText(first.date):dateText(first.date)+' – '+dateText(last.date),78,117,762);
    head('20px system-ui',colors.pine);
    ctx.fillText(sameActivity?first.prompt||first.source||'Christmas memories':group.every(row=>row.source===first.source)?first.source||'Christmas memories':'Christmas memories',78,145,760);
-   for(const [i,[x,y,w,h]] of boxes(images).entries()){
+   for(const [i,[x,y,w,h]] of boxes(ctx,group,images).entries()){
     const row=group[i],image=images[i],pad=15,inner=w-2*pad;
     const compact=w<400;
     ctx.fillStyle=i%2?colors.mint:'#f9e6e9';ctx.fillRect(x,y,w,h);
-    head(compact?'bold 22px Georgia':'bold 30px Georgia',colors.rose);
-    const title=lines(ctx,row.prompt||'Christmas memory',inner),titleLine=compact?25:33;
-    head(compact?'17px system-ui':'21px system-ui',colors.ink);
-    const caption=lines(ctx,row.note,inner),captionLine=compact?20:26;
-    const meta=lines(ctx,[dateText(row.date),row.source].filter(Boolean).join(' · '),inner);
-    const wordingHeight=title.length*titleLine+caption.length*captionLine+meta.length*captionLine+16;
+    const titleLine=compact?25:33,captionLine=compact?20:26;
+    const wordingHeight=wordsHeight(ctx,row,inner,compact);
     const imageHeight=image?Math.max(45,h-3*pad-wordingHeight):0;
     if(image)contain(ctx,image,x+pad,y+pad,inner,imageHeight);
     let baseline=y+pad+imageHeight+(image?pad:0)+titleLine;
