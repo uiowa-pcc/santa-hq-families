@@ -236,6 +236,7 @@
 .stables-room.mini-game-active .stable-game-area{margin:2px 0}
 .stable-play-lane{background:linear-gradient(#eaf7fc88,#fff7eaaa)}
 .stable-play-lane.carrots{background:linear-gradient(#fdf4df88,#e4b27e88)}
+.play-scene.stables-room:has(.stable-play-lane.jumps){padding-top:39px}
 .stable-play-lane.jumps{display:flex;justify-content:center;min-height:42px}
 .stable-jump-hint{font-weight:700}
 .stable-jump-hint span{color:#a32f55;font-size:1.4em}

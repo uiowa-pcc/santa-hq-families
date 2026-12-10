@@ -109,7 +109,13 @@
   const allWide=images.every(image=>image&&image.width>=1.28*image.height);
   if(images.length===1)return [[78,172,762,888]];
   if(images.length===2)return allWide?[[78,163,762,428],[78,610,762,428]]:[[78,173,370,852],[470,173,370,852]];
-  if(images.length===3)return [[78,163,762,425],[78,608,370,425],[470,608,370,425]];
+  if(images.length===3){
+   if(!images[0])return [[78,163,762,160],[78,343,370,690],[470,343,370,690]];
+   if(images[0].width<images[0].height&&images[2]?.width>=images[2]?.height){
+    return [[78,163,370,425],[470,163,370,425],[78,608,762,425]];
+   }
+   return [[78,163,762,425],[78,608,370,425],[470,608,370,425]];
+  }
   return [[78,163,370,425],[470,163,370,425],[78,608,370,425],[470,608,370,425]];
  }
  async function renderBook(rows,year,family,source,canExport){
