@@ -1023,6 +1023,14 @@ $('huntBoard').addEventListener('click',event=>{
 let captureDraft=null,restoredCaptureScope='',captureOpener=null,captureScroll=0,previewObject='',captureStatus='',captureWriting=Promise.resolve(),toastTimer;
 const captureSheet=$('photoComposer');
 const captureScope=()=>room&&state.playerId?room+':'+state.playerId:'';
+let huntMemoryScope='';
+async function offerHuntMemories(){
+ const draft=captureDraft,item=draft?.items[0];if(!item||!window.SantaMemoryCapture)return;
+ try{huntMemoryScope=await SantaMemoryCapture.permission();if(captureDraft===draft&&draft.items[0]===item){
+  $('huntMemoryChoice').hidden=!huntMemoryScope;
+  $('huntMemory').checked=item.memoryScope===huntMemoryScope;
+ }}catch{}
+}
 const captureSharingKey=()=>'santa-hunt-capture-sharing:'+captureScope();
 const canShareCapture=()=>state.hunt?.playMode!=='solo';
 const canCapture=()=>!!(room&&state.playerId&&state.token&&state.photoMode&&!waiting()&&!state.hunt?.ended&&!state.hunt?.archived);
@@ -1092,7 +1100,7 @@ function updateCaptureAssignment(){
  $('capturePickClue').textContent=!clues.length?'Match to clues (optional)':clues.length<6?'+ Add or edit clues':'Edit clues';
  $('photoClueSelect').replaceChildren(...(item?.indices||[]).map(i=>new Option(state.picks[i]?.name,i)));
  $('photoSave').disabled=state.photoBusy||!captureDraft.teamPhoto&&!clues.length;
- for(const control of ['captureCameraButton','captureLibraryButton','capturePickClue','photoShare','captureSearch'])$(control).disabled=state.photoBusy||!!item?.attempted;
+ for(const control of ['captureCameraButton','captureLibraryButton','capturePickClue','photoShare','huntMemory','captureSearch'])$(control).disabled=state.photoBusy||!!item?.attempted;
  $('captureClueResults').inert=!!item?.attempted;
  $('photoSave').textContent=item?.attempted?'Retry Save':'Save Privately';
  $('captureShareAction').hidden=!item||!canShareCapture()||!!item.attempted;
@@ -1126,6 +1134,9 @@ function drawCapture(){
  $('captureQueue').textContent=captureDraft.items.length+' photos left · Save this photo to continue';
  $('capturePickClue').hidden=captureDraft.teamPhoto;
  $('photoShareLabel').hidden=true;
+ $('huntMemoryChoice').hidden=!hasPhoto||!huntMemoryScope;
+ $('huntMemory').checked=!!huntMemoryScope&&item?.memoryScope===huntMemoryScope;
+ if(hasPhoto)void offerHuntMemories();
  $('captureCaption').value=item?.caption||'';
  $('captureCaptionLabel').open=!!item?.caption;
  $('photoShare').checked=captureDraft.shared;
@@ -1178,7 +1189,7 @@ async function uploadPhoto(){
  if(!canCapture()||state.photoBusy||!item)return;
  if(draft.scope!==captureScope()||draft.night!==state.activeNightId)return;
  state.photoBusy=true;
- for(const id of ['photoSave','photoCancel','captureDiscard','captureCameraButton','captureLibraryButton','capturePickClue','photoShare','captureSearch'])$(id).disabled=true;
+ for(const id of ['photoSave','photoCancel','captureDiscard','captureCameraButton','captureLibraryButton','capturePickClue','photoShare','huntMemory','captureSearch'])$(id).disabled=true;
  $('captureClueResults').inert=true;$('otherHuntChoices').inert=true;
  $('photoUploadStatus').textContent='Preparing photo…';
  try{
@@ -1216,6 +1227,15 @@ async function uploadPhoto(){
    payload.append('caption',item.caption||'');
   }
   const saved=await sendHuntPhoto(endpoint,payload,percent=>$('photoUploadStatus').textContent=percent===100?'Saving your photo…':'Uploading · '+percent+'%');
+  let albumFeedback='';
+  if(huntMemoryScope&&item.memoryScope===huntMemoryScope&&window.SantaMemoryCapture){
+   try{
+    const date=SantaMemoryCapture.today();
+    const memoryKey=item.id.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/,'$1-$2-$3-$4-$5');
+    const result=await SantaMemoryCapture.save(blob,{source:'Lights & Hunts',prompt:'A night of Christmas lights',note:item.caption||'',date},huntMemoryScope,memoryKey);
+    albumFeedback=result.pending?' Album photo will sync when you reconnect.':' Added to Christmas Memories.';
+   }catch{albumFeedback=' Hunt photo saved. Your Christmas Memories album could not be reached.';}
+  }
   if(item.indices.length){
    progressRevision++;
    const additions=item.indices.filter(index=>!state.found.has(index));
@@ -1230,7 +1250,7 @@ async function uploadPhoto(){
    }
   }
   draft.items.shift();
-  const success=draft.shared?(item.indices.length?'Find shared!':'Moment shared!'):(item.indices.length?'Find and photo saved privately.':'Moment saved privately.');
+  const success=(draft.shared?(item.indices.length?'Find shared!':'Moment shared!'):(item.indices.length?'Find and photo saved privately.':'Moment saved privately.'))+albumFeedback;
   captureStatus=draft.items.length?'Saved · Next photo ready':success;
  if(!draft.items.length){hideCapture();captureDraft=null;captureFeedback(success)}
   await rememberCapture();
@@ -1255,7 +1275,7 @@ async function uploadPhoto(){
  }finally{
   state.photoBusy=false;
   scheduleHuntSync();
-  for(const id of ['photoCancel','captureDiscard','captureCameraButton','captureLibraryButton','capturePickClue','photoShare','captureSearch'])$(id).disabled=false;
+  for(const id of ['photoCancel','captureDiscard','captureCameraButton','captureLibraryButton','capturePickClue','photoShare','huntMemory','captureSearch'])$(id).disabled=false;
   $('captureClueResults').inert=false;$('otherHuntChoices').inert=false;
   if(captureDraft){
    if(captureDraft.items[0]!==item)drawCapture();
@@ -1326,6 +1346,7 @@ $('captureDiscard').onclick=()=>{
  if(state.photoBusy||!confirm(captureDraft.items[0]?.attempted?'Discard this draft? If the upload reached the hunt, its photo may already be saved.':'Discard the pending photos on this device?'))return;
  hideCapture();captureDraft=null;captureStatus='';$('huntCaptureToast').hidden=true;void rememberCapture();
 };
+$('huntMemory').onchange=()=>{if(captureDraft?.items[0]){captureDraft.items[0].memoryScope=$('huntMemory').checked?huntMemoryScope:'';void rememberCapture();}};
 $('captureCaption').oninput=()=>{
  if(captureDraft?.items[0]&&!captureDraft.items[0].attempted){
   captureDraft.items[0].caption=$('captureCaption').value.trim();

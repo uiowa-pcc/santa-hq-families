@@ -1,3 +1,4 @@
+import { memories, memoryDate, validMemoryDate, changeAlbum } from './memory-album-api.js';
 import { familyAccessEnabled, familyDevice, accessState, handleFamilyAccess, issueFamilyDevice, clearAccessCookies, revokeAccess, projectFamilyProfile, mergeFamilyProfile } from './family-access.js';
 import { handleNearEvents } from './near-events.js';
 import { handleMoments } from "./hunt-moments-api.js";
@@ -6,6 +7,7 @@ import { projectGuide } from "./family-guide-data.js";
 /** Santa HQ — shared website, private household accounts. Deploy with wrangler.json and a NEW D1. */
 const MAX_BODY=850000;
 const MAX_PRIVATE_MEDIA=15*1024*1024;
+const VOICE_MIMES=new Set(['audio/mp4','audio/x-m4a','audio/webm','audio/ogg']);
 const MEDIA_MIMES=new Set(['image/jpeg','image/png','image/webp','video/mp4','video/quicktime','video/webm']);
 const SESSION_LIFE=14*86400*1000;
 const INVITE_LIFE=7*86400*1000;
@@ -280,69 +282,73 @@ async function ensureHuntHQTables(db){
   ].map(sql=>db.prepare(sql)));
 }
 
-async function uploadMailMedia(request,env,me){
-    if(!env.MEDIA)return error('The site owner must create the private Santa media bucket first.',503);
-    const mime=String(request.headers.get('Content-Type')||'').split(';')[0].trim().toLowerCase();
-    if(!MEDIA_MIMES.has(mime))return error('Choose a JPEG, PNG, WebP, MP4, MOV, or WebM file.',415);
-    const announced=Number(request.headers.get('Content-Length')||0);
-    if(announced>MAX_PRIVATE_MEDIA)return error('Choose a photo or video smaller than 15 MB.',413);
-    const buffer=await request.arrayBuffer();
-    if(!buffer.byteLength||buffer.byteLength>MAX_PRIVATE_MEDIA)return error('Choose a file smaller than 15 MB.',413);
-    const mark=new Uint8Array(buffer.slice(0,16));
-    const ascii=(start,len)=>String.fromCharCode(...mark.slice(start,start+len));
-    const valid=mime==='image/jpeg'?mark[0]===255&&mark[1]===216&&mark[2]===255:
-      mime==='image/png'?mark[0]===137&&ascii(1,3)==='PNG':
-      mime==='image/webp'?ascii(0,4)==='RIFF'&&ascii(8,4)==='WEBP':
-      mime==='video/webm'?mark[0]===26&&mark[1]===69&&mark[2]===223&&mark[3]===163:
-      ascii(4,4)==='ftyp';
-    if(!valid)return error('This file does not match its photo/video format.',415);
-    const mediaId=id(),key=`${me.household_id}/mail/${mediaId}`;
-    await env.MEDIA.put(key,buffer,{httpMetadata:{contentType:mime},customMetadata:{mime,uploadedBy:me.user_id,householdId:me.household_id}});
-    return json({ok:true,mediaId,mime,format:mime.startsWith('image/')?'photo':'video'});
-}
-const memoryPhotoPath='/api/private/memory-photo';
-const memoryPhotoLimit=1024*1024;
-const memoryPhotoId=value=>typeof value==='string'&&/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(value);
-const memoryKey=value=>typeof value==='string'&&/^[A-Za-z0-9_-]{1,180}$/.test(value);
-const memoryPhotoKey=(household,photoId)=>household+'/tradition-memory/'+photoId;
-function memories(profile){
- const rows=profile?.holidayPlans?.editorial?.seriesMemories;
- return Array.isArray(rows)?rows:[];
-}
-async function validNewMemoryPhotos(env,household,original,merged){
- const current=new Map(memories(original).filter(Boolean).map(row=>[row.key,row.photoId]));
- for(const row of memories(merged)){
-  if(!row?.photoId||current.get(row.key)===row.photoId)continue;
-  if(!memoryKey(row.key)||!memoryPhotoId(row.photoId)||!env.MEDIA?.head)return false;
-  const photo=await env.MEDIA.head(memoryPhotoKey(household,row.photoId));
-  if(photo?.customMetadata?.memoryKey!==row.key||photo.httpMetadata?.contentType!=='image/jpeg')return false;
- }
- return true;
-}
-async function uploadMemoryPhoto(request,env,me){
- if(!env.MEDIA)return error('Private memory photo storage is unavailable.',503);
- const key=request.headers.get('X-Memory-Key')||'';
- if(!memoryKey(key))return error('Invalid memory key.',400);
- if(request.headers.get('Content-Type')?.split(';')[0].toLowerCase()!=='image/jpeg')return error('Choose a JPEG photo.',415);
- if(Number(request.headers.get('Content-Length')||0)>memoryPhotoLimit)return error('Choose a photo smaller than 1 MiB.',413);
+async function limitedMedia(request,limit){
  const stream=request.body?.getReader();
- if(!stream)return error('Choose a photo.',400);
+ if(!stream)return new Uint8Array();
  const chunks=[];let length=0;
  try{
   for(;;){
    const {value,done}=await stream.read();
    if(done)break;
    length+=value.byteLength;
-   if(length>memoryPhotoLimit){await stream.cancel();return error('Choose a photo smaller than 1 MiB.',413);}
+   if(length>limit){await stream.cancel();return null;}
    chunks.push(value);
   }
  }finally{stream.releaseLock();}
- const bytes=new Uint8Array(length);
- let offset=0;
+ const bytes=new Uint8Array(length);let offset=0;
  for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength;}
+ return bytes;
+}
+async function uploadMailMedia(request,env,me,voice=false){
+    if(!env.MEDIA)return error('The site owner must create the private Santa media bucket first.',503);
+    const mime=String(request.headers.get('Content-Type')||'').split(';')[0].trim().toLowerCase();
+    if(!(voice?VOICE_MIMES:MEDIA_MIMES).has(mime))return error(voice?'Record a new voice message in Santa HQ.':'Choose a JPEG, PNG, WebP, MP4, MOV, or WebM file.',415);
+    const limit=voice?2*1024*1024:MAX_PRIVATE_MEDIA;
+    const announced=Number(request.headers.get('Content-Length')||0);
+    if(announced>limit)return error(voice?'Record a shorter message.':'Choose a photo or video smaller than 15 MB.',413);
+    const buffer=await limitedMedia(request,limit);
+    if(!buffer?.byteLength)return error(voice?'Record a short voice message and try again.':'Choose a file smaller than 15 MB.',413);
+    const mark=new Uint8Array(buffer.slice(0,16));
+    const ascii=(start,len)=>String.fromCharCode(...mark.slice(start,start+len));
+    const valid=mime==='image/jpeg'?mark[0]===255&&mark[1]===216&&mark[2]===255:
+      mime==='image/png'?mark[0]===137&&ascii(1,3)==='PNG':
+      mime==='image/webp'?ascii(0,4)==='RIFF'&&ascii(8,4)==='WEBP':
+      mime==='audio/ogg'?ascii(0,4)==='OggS':
+      mime.endsWith('/webm')?mark[0]===26&&mark[1]===69&&mark[2]===223&&mark[3]===163:
+      ascii(4,4)==='ftyp';
+    if(!valid)return error('This file does not match its recording or media format.',415);
+    const mediaId=id(),key=`${me.household_id}/mail/${mediaId}`;
+    await env.MEDIA.put(key,buffer,{httpMetadata:{contentType:mime},customMetadata:{mime,uploadedBy:me.user_id,householdId:me.household_id}});
+    return json({ok:true,mediaId,mime,format:voice?'audio':mime.startsWith('image/')?'photo':'video'});
+}
+const memoryPhotoPath='/api/private/memory-photo';
+const memoryPhotoLimit=1024*1024;
+const memoryPhotoId=value=>typeof value==='string'&&/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(value);
+const memoryKey=value=>typeof value==='string'&&/^[A-Za-z0-9_-]{1,180}$/.test(value);
+const memoryPhotoKey=(household,photoId)=>household+'/tradition-memory/'+photoId;
+async function validNewMemoryPhotos(env,household,original,merged){
+ const current=new Map(memories(original).filter(Boolean).map(row=>[row.key,row]));
+ for(const row of memories(merged)){
+  if(row?.mailPhotoId&&current.get(row.key)?.mailPhotoId!==row.mailPhotoId)return false;
+  if(!row?.photoId||current.get(row.key)?.photoId===row.photoId)continue;
+  if(!memoryKey(row.key)||!memoryPhotoId(row.photoId)||!env.MEDIA?.head)return false;
+  const photo=await env.MEDIA.head(memoryPhotoKey(household,row.photoId));
+  if(photo?.customMetadata?.memoryKey!==row.key||photo.httpMetadata?.contentType!=='image/jpeg')return false;
+ }
+ return true;
+}
+async function uploadMemoryPhoto(request,env,me,stableId){
+ if(!env.MEDIA)return error('Private memory photo storage is unavailable.',503);
+ const key=request.headers.get('X-Memory-Key')||'';
+ if(!memoryKey(key))return error('Invalid memory key.',400);
+ if(request.headers.get('Content-Type')?.split(';')[0].toLowerCase()!=='image/jpeg')return error('Choose a JPEG photo.',415);
+ if(Number(request.headers.get('Content-Length')||0)>memoryPhotoLimit)return error('Choose a photo smaller than 1 MiB.',413);
+ const bytes=await limitedMedia(request,memoryPhotoLimit);
+ if(!bytes)return error('Choose a photo smaller than 1 MiB.',413);
+ const length=bytes.length;
  if(length<4||bytes[0]!==255||bytes[1]!==216||bytes[length-2]!==255||bytes[length-1]!==217)return error('This file does not match the JPEG format.',415);
  if(!await guardLimit(env.DB,'private-memory-photo-upload',me.user_id,80,86400000))return error('Too many memory photo uploads today. Try again tomorrow.',429);
- const photoId=id();
+ const photoId=stableId||id();
  await env.MEDIA.put(memoryPhotoKey(me.household_id,photoId),bytes,{httpMetadata:{contentType:'image/jpeg'},customMetadata:{memoryKey:key}});
  return json({ok:true,photoId});
 }
@@ -353,7 +359,7 @@ async function handleApi(request,env,url){
   if(method==='POST'){
     // Cookie-authenticated writes must originate from THIS website; no cross-origin credential APIs.
     if(request.headers.get('Origin')!==url.origin)return error('Origin check failed.',403);
-    if(path!=='/api/private/media'&&path!==memoryPhotoPath&&path!=='/api/kids/media-message'&&!/^\/api\/hunts\/[a-f0-9]{32}\/photos\/upload$/.test(path)&&!/^\/api\/hunts\/[a-f0-9]{32}\/moments\/create$/.test(path)&&!(request.headers.get('Content-Type')||'').startsWith('application/json'))return error('JSON required.',415);
+    if(path!=='/api/private/media'&&path!==memoryPhotoPath&&path!=='/api/private/memory-entry'&&!['/api/kids/media-message','/api/kids/voice-message'].includes(path)&&!/^\/api\/hunts\/[a-f0-9]{32}\/photos\/upload$/.test(path)&&!/^\/api\/hunts\/[a-f0-9]{32}\/moments\/create$/.test(path)&&!(request.headers.get('Content-Type')||'').startsWith('application/json'))return error('JSON required.',415);
   }
   const ip=request.headers.get('CF-Connecting-IP')||'local';
   const accessEnabled=familyAccessEnabled(env), kids=!!kidToken(request);
@@ -1347,23 +1353,58 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
     return json({authenticated:false,kidsMode:kids,authorize,accessEnabled});
   }
   if(!me)return error('Please sign in to your family.',401);
+  const family=me.household_id;
   if(accessEnabled){
     const protectedPath=(path.startsWith('/api/private/')&&!['/api/private/state','/api/private/write'].includes(path))||path.startsWith('/api/family/');
     if(protectedPath&&!unlocked)return error('Unlock Santa’s Secret Workshop first.',403);
     const verifiedPath=['/api/private/media/abandon','/api/private/mail/delete','/api/auth/invite','/api/auth/accept','/api/family/publish','/api/family/release'].includes(path);
     if(verifiedPath&&!adult)return error('Verify your grown-up account first.',403);
   }
+  if(path==='/api/private/memory-entry'&&method==='GET'){
+    const scope=(await digest('christmas-memories|'+family)).slice(0,32);
+    return json(url.searchParams.has('scope')?{scope}:{scope,memories:memories(await profile(db,family)).filter(row=>row&&!row.removed)});
+  }
+  if(path==='/api/private/memory-entry'&&method==='POST'){
+    const info=request.headers.get('Content-Type')?.startsWith('application/json')?await bodyJSON(request):null;
+    const key=info?.key||request.headers.get('X-Memory-Key'),scope=(await digest('christmas-memories|'+family)).slice(0,32);
+    if((info?.scope||request.headers.get('X-Memory-Scope'))!==scope)return error('Open Christmas Memories for this household again.',403);
+    if(!memoryKey(key))return error('This memory could not be identified.',400);
+    let updated;
+    if(info){
+      if(!['caption','remove'].includes(info.action)||info.action==='caption'&&typeof info.note!=='string')return error('Choose a memory action.',400);
+      updated=await changeAlbum(db,family,key,old=>old&&!old.removed?{...old,...(info.action==='remove'?{removed:true}:{note:info.note.trim().slice(0,600)})}:null);
+    }else{
+      if(!memoryPhotoId(key))return error('Choose a new memory.',400);
+      const current=memories(await profile(db,family)).find(row=>row?.key===key);
+      if(current)return json({ok:true,key});
+      let meta;
+      try{const raw=request.headers.get('X-Memory-Metadata')||'';if(raw.length>9000)throw Error();meta=JSON.parse(decodeURIComponent(raw));}catch{return error('This memory could not be read.',400)}
+      const clean=(value,size)=>typeof value==='string'?value.trim().slice(0,size):'';
+      const date=validMemoryDate(meta?.date)?meta.date:memoryDate();
+      const source=clean(meta?.source,40)||'Family memories';
+      const uploaded=await uploadMemoryPhoto(request,env,me,key);
+      if(!uploaded.ok)return uploaded;
+      const entry={key,date,source,prompt:clean(meta?.prompt,140)||'Christmas memory',note:clean(meta?.note,600),seriesKey:clean(meta?.seriesKey,180),entryId:clean(meta?.entryId,180),photoId:key,visibility:'private'};
+      updated=await changeAlbum(db,family,key,old=>old?null:entry);
+    }
+    if(updated==='missing')return error('This memory is unavailable.',404);
+    if(updated==='full')return error('The family profile is full.',413);
+    if(updated==='retry')return error('Your family is saving another change. Try again.',409);
+    return json({ok:true,key});
+  }
   if(path===memoryPhotoPath&&method==='POST')return uploadMemoryPhoto(request,env,me);
   if(path.startsWith(memoryPhotoPath+'/')&&method==='GET'){
     if(!env.MEDIA)return error('Private memory photo storage is unavailable.',503);
     const photoId=path.slice(memoryPhotoPath.length+1);
     if(!memoryPhotoId(photoId))return error('This private memory photo is unavailable.',404);
-    const record=memories(await profile(db,me.household_id)).find(row=>row?.photoId===photoId);
+    const record=memories(await profile(db,me.household_id)).find(row=>row&&!row.removed&&(row.photoId===photoId||row.mailPhotoId===photoId));
     if(!record)return error('This private memory photo is unavailable.',404);
-    const object=await env.MEDIA.get(memoryPhotoKey(me.household_id,photoId));
-    if(object?.customMetadata?.memoryKey!==record.key||object.httpMetadata?.contentType!=='image/jpeg')return error('This private memory photo is unavailable.',404);
+    const fromMail=record.mailPhotoId===photoId;
+    const object=await env.MEDIA.get(fromMail?`${me.household_id}/mail/${photoId}`:memoryPhotoKey(me.household_id,photoId));
+    const mime=object?.httpMetadata?.contentType||'';
+    if(!object|| (fromMail?!['image/jpeg','image/png','image/webp'].includes(mime):object.customMetadata?.memoryKey!==record.key||mime!=='image/jpeg'))return error('This private memory photo is unavailable.',404);
     return new Response(object.body,{headers:{
-      'Content-Type':'image/jpeg','Cache-Control':'private, no-store, max-age=0','Cross-Origin-Resource-Policy':'same-origin',
+      'Content-Type':mime,'Cache-Control':'private, no-store, max-age=0','Cross-Origin-Resource-Policy':'same-origin',
       'X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; sandbox"
     }});
   }
@@ -1378,7 +1419,7 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
     const object=await env.MEDIA.get(key,request.headers.has('range')?{range:request.headers}:undefined);
     if(!object)return error('This private file is unavailable.',404);
     const mime=String(object.httpMetadata?.contentType||object.customMetadata?.mime||'');
-    if(!MEDIA_MIMES.has(mime))return error('Unsupported media type.',415);
+    if(!MEDIA_MIMES.has(mime)&&!VOICE_MIMES.has(mime))return error('Unsupported media type.',415);
     const headers=new Headers({'Content-Type':mime,'Cache-Control':'private, no-store, max-age=0','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; sandbox",'Accept-Ranges':'bytes','Cross-Origin-Resource-Policy':'same-origin'});
     let status=200;
     if(request.headers.has('range')&&object.range&&typeof object.range.offset==='number'&&typeof object.range.length==='number'){
@@ -1396,7 +1437,7 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
     if(!env.MEDIA)return error('Private media storage is not configured.',503);
     // Only remove an unreferenced upload belonging to the signed-in household.
     const rows=await db.prepare("SELECT data FROM records WHERE household_id=? AND kind='mail' AND deleted=0").bind(me.household_id).all();
-    if((rows.results||[]).some(r=>r.data&&JSON.parse(r.data).mediaId===mediaId))return error('This media belongs to a saved letter.',409);
+    if((rows.results||[]).some(r=>r.data&&JSON.parse(r.data).mediaId===mediaId)||memories(await profile(db,me.household_id)).some(row=>row?.mailPhotoId===mediaId&&!row.removed))return error('This media belongs to a saved letter.',409);
     await env.MEDIA.delete(`${me.household_id}/mail/${mediaId.toLowerCase()}`);
     return json({ok:true});
   }
@@ -1407,7 +1448,7 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
     if(!row)return error('This letter is unavailable.',404);
     const mail=JSON.parse(row.data||'{}');
     const mediaId=String(mail.mediaId||'');
-    if(/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(mediaId)&&env.MEDIA){
+    if(memoryPhotoId(mediaId)&&env.MEDIA&&!memories(await profile(db,family)).some(row=>row?.mailPhotoId===mediaId&&!row.removed)){
       await env.MEDIA.delete(`${me.household_id}/mail/${mediaId.toLowerCase()}`);
     }
     await db.prepare("UPDATE records SET data=NULL,deleted=1,updated_at=? WHERE household_id=? AND kind='mail' AND id=?").bind(Date.now(),me.household_id,messageId).run();
@@ -1459,7 +1500,6 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
     }else await insertHunt.run();
     return json({ok:true,hunt:{id:huntId,mode,title,theme,playMode,seed,photoMode,characters,clues,expiresAt,startAt,pending:!!startAt,serverNow:now,endAt:mode==='mega'&&expiresAt!==NO_MEGA_DEADLINE?expiresAt:null,ended:false,clueCount:mode==='mega'?125:mode==='standalone'?clues.length:mode==='family'?16:9,goal:mode==='mega'?100:undefined}});
   }
-  const family=me.household_id;
   if(path==='/api/auth/logout'&&method==='POST'){
     if(accessEnabled){
       await db.prepare('DELETE FROM family_devices WHERE token_hash=?').bind(me.token_hash).run();
