@@ -60,6 +60,13 @@
     const next=line?line+' '+word:word;
     if(line&&ctx.measureText(next).width>width){result.push(line);line=word}
     else line=next;
+    if(ctx.measureText(line).width>width){
+     const pieces=Array.from(line);line='';
+     for(const char of pieces){
+      if(line&&ctx.measureText(line+char).width>width){result.push(line);line=''}
+      line+=char;
+     }
+    }
    }
    result.push(line);
   }
@@ -71,44 +78,107 @@
   }
   return y;
  }
- async function book(rows,year,family,source,canExport){
-  const pictures=await photos(rows,source),pages=[];
-  const canvas=document.createElement('canvas');canvas.width=918;canvas.height=1188;
-  const ctx=canvas.getContext('2d');
+ const pageWidth=918,pageHeight=1188,scale=2;
+ const colors={paper:'#fffaf3',rose:'#982647',pink:'#f6d5df',pine:'#245648',ink:'#342d31',mint:'#e1eee4'};
+ const longDate=new Intl.DateTimeFormat('en-US',{month:'long',day:'numeric',year:'numeric'});
+ function dateText(day){return longDate.format(new Date(day+'T12:00:00'))}
+ function loadImage(url){
+  const image=new Image();image.src=url;return image.decode().then(()=>image);
+ }
+ async function pageImage(blob){
+  const url=URL.createObjectURL(blob);
+  try{return await loadImage(url)}finally{URL.revokeObjectURL(url)}
+ }
+ function contain(ctx,image,x,y,w,h){
+  const scale=Math.min(w/image.width,h/image.height),width=image.width*scale,height=image.height*scale;
+  ctx.drawImage(image,x+(w-width)/2,y+(h-height)/2,width,height);
+ }
+ function layout(rows){
+  const pages=[];
+  let group=[];
+  function flush(){if(group.length)pages.push(group);group=[]}
+  for(const row of rows){
+   if((row.note||'').length>265){flush();pages.push([row]);continue}
+   if(group.length===4||(group.length>=2&&row.date!==group.at(-1).date&&
+       (group.length===3||group.some(item=>item.date!==group[0].date))))flush();
+   group.push(row);
+  }
+  flush();return pages;
+ }
+ function boxes(images){
+  const allWide=images.every(image=>image&&image.width>=1.28*image.height);
+  if(images.length===1)return [[78,172,762,888]];
+  if(images.length===2)return allWide?[[78,163,762,428],[78,610,762,428]]:[[78,173,370,852],[470,173,370,852]];
+  if(images.length===3)return [[78,163,762,425],[78,608,370,425],[470,608,370,425]];
+  return [[78,163,370,425],[470,163,370,425],[78,608,370,425],[470,608,370,425]];
+ }
+ async function renderBook(rows,year,family,source,canExport){
+  const pages=[];
+  const canvas=document.createElement('canvas');canvas.width=pageWidth*scale;canvas.height=pageHeight*scale;
+  const ctx=canvas.getContext('2d');ctx.scale(scale,scale);
+  const [landscape,candy]=await Promise.all(['snowy-north-pole-landscape','peppermint-and-candy-canes'].map(asset=>
+   loadImage('./peppermint-art/'+asset+'.webp').catch(()=>null)));
+  const head=(font,fill,align='left')=>{ctx.font=font;ctx.fillStyle=fill;ctx.textAlign=align};
   const blank=()=>{
-   ctx.fillStyle='#fffdf9';ctx.fillRect(0,0,918,1188);
-   ctx.strokeStyle='#b8315b';ctx.lineWidth=5;ctx.strokeRect(39,39,840,1110);
-   ctx.strokeStyle='#eac0ca';ctx.lineWidth=2;ctx.strokeRect(49,49,820,1090);
+   ctx.fillStyle=colors.paper;ctx.fillRect(0,0,pageWidth,pageHeight);
+   ctx.strokeStyle=colors.pink;ctx.lineWidth=2;ctx.strokeRect(49,49,820,1090);
+   for(let x=65;x<850;x+=18){
+    ctx.fillStyle=(x%36===11)?colors.rose:'#e798ac';
+    ctx.beginPath();ctx.moveTo(x,50);ctx.lineTo(x+8,50);ctx.lineTo(x+16,61);ctx.lineTo(x+8,61);ctx.fill();
+   }
   };
-  const page=async()=>pages.push(new Uint8Array(await (await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.84))).arrayBuffer()));
-  async function draw(file,x,y,maxW,maxH){
-   const url=URL.createObjectURL(file);
-   try{
-    const image=new Image();image.src=url;await image.decode();
-    const ratio=Math.min(maxW/image.width,maxH/image.height);
-    const w=image.width*ratio,h=image.height*ratio;
-    ctx.drawImage(image,x+(maxW-w)/2,y,w,h);return h;
-   }finally{URL.revokeObjectURL(url)}
+  const page=async description=>{
+   if(!canExport())throw Error('Unlock your album to open your book.');
+   const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.92));
+   if(!blob)throw Error('The book could not be created. Try again.');
+   pages.push({blob,description});
+  };
+  blank();
+  ctx.fillStyle=colors.pink;ctx.fillRect(70,88,778,630);
+  ctx.fillStyle=colors.paper;ctx.fillRect(87,105,744,596);
+  if(landscape)contain(ctx,landscape,99,119,720,612);
+  head('bold 26px Georgia',colors.pine,'center');ctx.fillText('A FAMILY KEEPSAKE  ·  '+year,459,772);
+  head('bold 76px Georgia',colors.rose,'center');ctx.fillText('Christmas',459,870);ctx.fillText('Memory Book',459,948);
+  head('34px Georgia',colors.pine,'center');text(ctx,family||'Our family Christmas',459,1018,610,38);
+  if(candy)contain(ctx,candy,92,1008,170,111);
+  await page(year+' Christmas Memory Book. '+(family||'Our family Christmas'));
+  for(const group of layout(rows)){
+   if(!canExport())throw Error('Unlock your album to open your book.');
+   const images=await Promise.all((await photos(group,source)).map(file=>file?pageImage(file):null));
+   blank();
+   const first=group[0],last=group.at(-1),sameActivity=group.every(row=>row.prompt===first.prompt);
+   head('bold 39px Georgia',colors.rose);
+   ctx.fillText(first.date===last.date?dateText(first.date):dateText(first.date)+' – '+dateText(last.date),78,117,762);
+   head('20px system-ui',colors.pine);
+   ctx.fillText(sameActivity?first.prompt||first.source||'Christmas memories':group.every(row=>row.source===first.source)?first.source||'Christmas memories':'Christmas memories',78,145,760);
+   for(const [i,[x,y,w,h]] of boxes(images).entries()){
+    const row=group[i],image=images[i],pad=15,inner=w-2*pad;
+    const compact=w<400;
+    ctx.fillStyle=i%2?colors.mint:'#f9e6e9';ctx.fillRect(x,y,w,h);
+    head(compact?'bold 22px Georgia':'bold 30px Georgia',colors.rose);
+    const title=lines(ctx,row.prompt||'Christmas memory',inner),titleLine=compact?25:33;
+    head(compact?'17px system-ui':'21px system-ui',colors.ink);
+    const caption=lines(ctx,row.note,inner),captionLine=compact?20:26;
+    const meta=lines(ctx,[dateText(row.date),row.source].filter(Boolean).join(' · '),inner);
+    const wordingHeight=title.length*titleLine+caption.length*captionLine+meta.length*captionLine+16;
+    const imageHeight=image?Math.max(45,h-3*pad-wordingHeight):0;
+    if(image)contain(ctx,image,x+pad,y+pad,inner,imageHeight);
+    let baseline=y+pad+imageHeight+(image?pad:0)+titleLine;
+    head(compact?'bold 22px Georgia':'bold 30px Georgia',colors.rose);
+    baseline=text(ctx,row.prompt||'Christmas memory',x+pad,baseline,inner,titleLine)+3;
+    head(compact?'17px system-ui':'21px system-ui',colors.pine);
+    baseline=text(ctx,[dateText(row.date),row.source].filter(Boolean).join(' · '),x+pad,baseline,inner,captionLine)+5;
+    head(compact?'17px system-ui':'21px system-ui',colors.ink);
+    text(ctx,row.note,x+pad,baseline,inner,captionLine);
+   }
+   head('22px Georgia',colors.rose,'center');ctx.fillText('✦   '+pages.length+'   ✦',459,1103);
+   await page(group.map(row=>[dateText(row.date),row.source,row.prompt,row.note].filter(Boolean).join('. ')).join(' • '));
   }
-  blank();ctx.fillStyle='#184c40';ctx.textAlign='center';ctx.font='27px system-ui';
-  ctx.fillText('S A N T A   H Q',459,220);
-  ctx.fillStyle='#982345';ctx.font='bold 65px Georgia';ctx.fillText('Christmas',459,355);ctx.fillText('Memory Book',459,432);
-  ctx.font='39px Georgia';ctx.fillText(year,459,560);
-  ctx.fillStyle='#184c40';ctx.font='30px system-ui';text(ctx,family||'Our family Christmas',459,652,740,42);
-  ctx.fillStyle='#982345';ctx.font='53px Georgia';ctx.fillText('✦  ❦  ✦',459,805);
-  await page();
-  for(const [i,row] of rows.entries()){
-   if(!canExport())return;
-   blank();ctx.textAlign='left';ctx.fillStyle='#184c40';ctx.font='24px system-ui';
-   text(ctx,[row.date,row.source].filter(Boolean).join(' · '),84,112,750,32);
-   ctx.fillStyle='#982345';ctx.font='bold 40px Georgia';
-   let y=text(ctx,row.prompt||'Christmas memory',84,180,750,48)+20;
-   if(pictures[i])y+=await draw(pictures[i],84,y,750,500)+35;
-   ctx.fillStyle='#283d34';ctx.font='25px system-ui';text(ctx,row.note,84,y,750,33);
-   ctx.fillStyle='#982345';ctx.textAlign='center';ctx.fillText(String(i+1),459,1100);
-   await page();
-  }
-  if(canExport())save(pdf(pages),'Christmas-Memory-Book-'+year+'.pdf');
+  return pages;
+ }
+ async function book(pages,year,canExport){
+  const bytes=await Promise.all(pages.map(async page=>new Uint8Array(await page.blob.arrayBuffer())));
+  if(canExport())save(pdf(bytes),'Christmas-Memory-Book-'+year+'.pdf');
  }
  function pdf(images){
   const chunks=[],offsets=[0];let length=0;
@@ -126,12 +196,12 @@
    object(n,'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /XObject << /Photo '+(n+2)+' 0 R >> >> /Contents '+(n+1)+' 0 R >>');
    const paint=utf8.encode('q 612 0 0 792 0 0 cm /Photo Do Q');
    object(n+1,'<< /Length '+paint.length+' >>',paint);
-   object(n+2,'<< /Type /XObject /Subtype /Image /Width 918 /Height 1188 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+bytes.length+' >>',bytes);
+   object(n+2,'<< /Type /XObject /Subtype /Image /Width '+pageWidth*scale+' /Height '+pageHeight*scale+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+bytes.length+' >>',bytes);
   }
   const xref=length;
   append('xref\n0 '+offsets.length+'\n0000000000 65535 f \n'+offsets.slice(1).map(n=>String(n).padStart(10,'0')+' 00000 n \n').join(''));
   append('trailer\n<< /Size '+offsets.length+' /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF');
   return new Blob(chunks,{type:'application/pdf'});
  }
- window.SantaMemoryExports={book,archive};
+ window.SantaMemoryExports={book,renderBook,archive};
 })();

@@ -1566,7 +1566,7 @@ function detail(key){
  '<div class="row gap"><button data-inspire="'+safe(key)+'">'+(inspired?'Remove saved idea':elf?'Save favorite':'Save inspiration')+'</button>'+
  (!elf&&!key.startsWith('legacy-')?'<button data-bucket-add="'+safe(key)+'">'+(it.bucket?'Remove from bucket list':'Add to bucket list')+'</button>':'')+
  (it.date||it.bucket?'<button data-done="'+safe(key)+'">'+(it.done?'Mark incomplete':'Mark complete')+'</button>':'')+
- (!elf&&it.done&&bridge.surprisesUnlocked?.()?'<button type="button" data-tradition-action="activityMemory" data-series="'+safe(key)+'">Add a memory</button>':'')+'</div>'+
+ (!elf&&it.done&&it.visibility!=='private'?'<button type="button" data-tradition-action="activityMemory" data-series="'+safe(key)+'">Add a memory</button>':'')+'</div>'+
  (it.bucket?'<form class="form gap" id="memory" data-key="'+safe(key)+'"><label class="check"><input type="checkbox" name="must" '+(it.must?'checked':'')+'> Must-do this season</label><label class="check"><input type="checkbox" name="carry" '+(it.carry?'checked':'')+'> Carry forward next Christmas</label><label>Memory or note<textarea name="note" maxlength="400">'+safe(it.note)+'</textarea></label><label>Private photo<input name="photo" type="file" accept="image/*"></label><label class="check"><input name="saveToMemories" type="checkbox"> Save to Christmas Memories</label>'+(it.photo?'<img class="memory" src="'+safe(it.photo)+'" alt="Saved activity memory"><label class="check"><input name="removePhoto" type="checkbox"> Remove this photo</label>':'')+'<button>Save bucket-list details</button></form>':''));
 }
 function assistant(elf=false,range){

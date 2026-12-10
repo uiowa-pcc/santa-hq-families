@@ -111,7 +111,7 @@ function speak(text){if(!speechSupported)return;
 function chime(notes=[523,659,784]){if(!sound)return;const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)return;const ac=new Audio();const gain=ac.createGain();gain.gain.value=.055;gain.connect(ac.destination);notes.forEach((frequency,i)=>{const o=ac.createOscillator();o.frequency.value=frequency;o.connect(gain);o.start(ac.currentTime+i*.085);o.stop(ac.currentTime+.10+i*.085)});setTimeout(()=>ac.close().catch(()=>{}),450)}
 document.querySelector('.snow').innerHTML=Array.from({length:20},(_,i)=>`<i style="--x:${i*29%100}%;--t:${7+i%9}s;--d:-${i*.71}s"></i>`).join('');
 document.querySelector('#sound').onclick=e=>{if(!child.value)return;sound=!sound;e.currentTarget.setAttribute('aria-pressed',String(sound));if(!sound&&speechSupported)speechSynthesis.cancel();savePreferences();if(route==='tracker')window.kidTracker.soundChanged();else chime()};
-function clearDraft(){recordingRequest++;if(recorder?.state==='recording')recorder.stop();stream?.getTracks().forEach(t=>t.stop());stream=null;recorder=null;if(previewUrl)URL.revokeObjectURL(previewUrl);previewUrl='';draft=null}
+function clearDraft(){recordingRequest++;clearInterval(voiceClock);clearTimeout(voiceTimer);if(recorder?.state==='recording')recorder.stop();stream?.getTracks().forEach(t=>t.stop());stream=null;recorder=null;if(previewUrl)URL.revokeObjectURL(previewUrl);previewUrl='';draft=null}
 document.querySelector('#grown').onclick=async event=>{
  const button=event.currentTarget;
  if(button.dataset.familyExit!=='true'){go('grown');return}
@@ -131,7 +131,7 @@ function pictureAction(action,label,icon,pressed){
 function activity(){
  const state=playState();
  if(route==='workshop')return screen('Toy Workshop',workshop(state)+`<div class="actions">${btn('Elf star mission','adventure')}</div>`);
- if(route==='stables')return screen('Reindeer Stables',stables(state)+`<div class="actions">${btn('Visit Santa Tracker','tracker','primary')}</div>`);
+ if(route==='stables')return screen('Reindeer Stables',stables(state)+`<div class="actions">${btn('Visit Santa Tracker','tracker','quiet')}</div>`);
  const story=stories[state.story];
  return screen('Santa’s House',window.kidTracker.house()+`<details class="house-stories"${story?' open':''}><summary>Santa’s storybooks</summary><div class="book-shelf">${stories.map((entry,i)=>pictureAction('story-'+i,entry.title,entry.art,state.story===i)).join('')}</div>${story?`<section class="story-page"><h2>${story.title}</h2><p>${story.text}</p>${speechSupported?'<button type="button" class="quiet" data-play="read-story">Listen to the story</button>':''}</section>`:''}</details><div class="actions">${btn('Santa’s Magic Window','magic-window')}</div>`);
 }
@@ -159,7 +159,7 @@ function render(){
  }
  if(route==='write'){app.innerHTML=screen('Write to Santa',`<img class="studio-prop" src="${art.envelope}" alt=""><div class="desk"><label for="note">What would you like to say?</label><textarea id="note" maxlength="450" placeholder="Dear Santa…"></textarea><div class="actions"><button type="button" class="primary" data-review>Review message</button></div></div>`,'post');document.querySelector('#note').value=draft.text||'';return}
  if(route==='draw'){app.innerHTML=screen('Draw for Santa',`<img class="studio-prop" src="${art.pen}" alt=""><div class="desk"><canvas width="540" height="300" aria-label="Drawing area"></canvas><div class="actions"><button type="button" class="quiet" id="clear">Start drawing over</button><button type="button" class="primary" data-review>Review drawing</button></div></div>`,'post');bindCanvas();return}
- if(route==='talk'){app.innerHTML=screen('Talk to Santa',`<img class="studio-prop" src="${art.mic}" alt=""><div class="desk recorder-desk"><p>Tap to start, then tap Stop when you’re ready.</p><div class="actions"><button type="button" class="primary" id="record">Start recording</button></div><div id="record-review"></div></div>`,'post');document.querySelector('#record').onclick=record;recordReview();void restoreVoice();return}
+ if(route==='talk'){app.innerHTML=screen('Talk to Santa',`<img class="studio-prop" src="${art.mic}" alt=""><div class="desk recorder-desk"><p id="voice-instructions">Tap Start recording and say hello to Santa.</p><div class="voice-recording" hidden><span aria-hidden="true"></span>Recording <time aria-live="off">0:00</time></div><div class="actions"><button type="button" class="primary" id="record">Start recording</button></div><div id="record-review"></div></div>`,'post');document.querySelector('#record').onclick=record;recordReview();void restoreVoice();return}
  if(route==='kindness-post'){
   app.innerHTML=screen('Tell Santa!',`<div class="desk photo-post">${img('envelope')}<label for="kindness-note">Your message</label><textarea id="kindness-note" maxlength="450" rows="3" placeholder="Dear Santa…"></textarea><button type="button" id="send" class="primary">Send to Santa</button><button type="button" id="attach-kindness" class="quiet">Add a photo</button></div>`,'post');
   const note=app.querySelector('#kindness-note');
@@ -241,7 +241,7 @@ function bindCanvas(){
  document.querySelector('#clear').onclick=()=>{ctx.clearRect(0,0,canvas.width,canvas.height);draft.dirty=false;draft.drawing=''};
 }
 const voiceDraftKey=()=>activeScope&&child.value?'voice:'+activeScope+':'+child.value:'';
-let voiceTimer,voicePersist=Promise.resolve();
+let voiceTimer,voiceClock,voicePersist=Promise.resolve();
 async function restoreVoice(){
  const current=draft,key=voiceDraftKey();
  if(current?.file||!key||!window.SantaMediaDrafts)return;
@@ -260,6 +260,7 @@ function recordReview(){
  box.querySelector('audio').setAttribute('aria-label','Listen to your recording');
  box.querySelector('#send').onclick=send;
  document.querySelector('#record').textContent='Record again';
+ app.querySelector('#voice-instructions').textContent='Listen to your message, record again, or send it to Santa.';
 }
 async function record(){
  const button=document.querySelector('#record');
@@ -281,20 +282,27 @@ async function record(){
   instance.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
   instance.onerror=()=>{failed=true};
   instance.onstop=()=>{
-   clearTimeout(voiceTimer);media.getTracks().forEach(track=>track.stop());
+   media.getTracks().forEach(track=>track.stop());
    if(request!==recordingRequest||route!=='talk'||draft!==current)return;
-   recorder=null;stream=null;button.disabled=false;
+   clearTimeout(voiceTimer);clearInterval(voiceClock);
+   recorder=null;stream=null;button.disabled=false;app.querySelector('.voice-recording').hidden=true;
    const mime=(chunks[0]?.type||instance.mimeType||type||'').split(';')[0].trim().toLowerCase();
    const file=new Blob(chunks,{type:mime});
    if(failed||!file.size||!types.some(value=>value.split(';')[0]===mime)&&mime!=='audio/x-m4a'){
     button.textContent=current.file?'Record again':'Start recording';if(previous)previous.disabled=false;
+    app.querySelector('#voice-instructions').textContent=current.file?'Your earlier recording is ready to listen to or send.':'Tap Start recording and say hello to Santa.';
     message('We couldn’t hear that recording. Tap Record and try again.');return;
    }
    const entry={file,sendId:crypto.randomUUID()};
    Object.assign(current,entry);recordReview();message('Listen to your message or send it to Santa.');
    if(key&&window.SantaMediaDrafts)voicePersist=voicePersist.then(()=>SantaMediaDrafts.put(key,entry)).catch(()=>{});
   };
-  instance.start();button.disabled=false;button.textContent='Stop recording';message('Recording…');
+  instance.start();
+  const indicator=app.querySelector('.voice-recording'),elapsed=indicator.querySelector('time'),start=performance.now();
+  elapsed.textContent='0:00';indicator.hidden=false;
+  app.querySelector('#voice-instructions').textContent='Say your message for Santa, then tap Stop recording.';
+  voiceClock=setInterval(()=>{elapsed.textContent='0:'+String(Math.min(20,Math.floor((performance.now()-start)/1000))).padStart(2,'0');},250);
+  button.disabled=false;button.textContent='Stop recording';message('Recording started.');
   voiceTimer=setTimeout(()=>{if(instance.state==='recording')instance.stop()},20000);
  }catch(error){
   stream?.getTracks().forEach(track=>track.stop());stream=null;recorder=null;

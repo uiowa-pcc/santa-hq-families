@@ -224,3 +224,31 @@
 .post-memory-choice input{min-width:20px;min-height:20px;accent-color:#a72d56}
 .stables-room.mini-game-active .stable-shelf{display:none}
 .stables-room.mini-game-active .stable-game-area{width:min(100%,440px);justify-self:center;margin:8px 0 0;text-align:center}
+
+.voice-recording{display:flex;align-items:center;justify-content:center;gap:.5rem;color:#8d2146;font-weight:800;font-variant-numeric:tabular-nums}
+.voice-recording[hidden]{display:none}
+.voice-recording>span{width:.7rem;height:.7rem;border-radius:50%;background:#b2234e}
+.recorder-desk audio{width:min(100%,340px);display:block;margin:8px auto 12px}
+.stables-room .stable-shelf{width:min(100%,440px);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin:0 auto}
+.stable-shelf button{min-width:0;min-height:48px;padding:3px}
+.stable-games{margin:6px auto}
+.stable-game-menu button{min-height:54px;padding:4px}
+.stables-room.mini-game-active .stable-game-area{margin:2px 0}
+.stable-play-lane{background:linear-gradient(#eaf7fc88,#fff7eaaa)}
+.stable-play-lane.carrots{background:linear-gradient(#fdf4df88,#e4b27e88)}
+.stable-play-lane.jumps{display:flex;justify-content:center;min-height:42px}
+.stable-jump-hint{font-weight:700}
+.stable-jump-hint span{color:#a32f55;font-size:1.4em}
+.stable-play-hit.stable-hay{position:relative;width:64px;height:48px;min-height:48px;border:0;border-radius:10px;background:none;box-shadow:none}
+.stable-hay>span{width:58px;height:35px;border:2px solid #946034;border-radius:55% 55% 20% 20%;background:repeating-linear-gradient(115deg,#deaa55 0 4px,#f7d78e 5px 8px);box-shadow:0 4px #a5704633}
+.stable-hay.searched>span{transform:translateX(8px) rotate(11deg);opacity:.57}
+.stable-play-hit.stable-flake{border:0;color:#225970;background:#effaff}
+.stable-game-finish p{margin:.2rem 0}
+@media(prefers-reduced-motion:no-preference){
+ .voice-recording>span{animation:voice-pulse 1.15s ease-in-out infinite}
+ .stable-play-hit.stable-flake{animation:stable-snowfall .8s ease-out both}
+ .deer-stage[data-reaction=flight] .deer-actor{animation:stable-flight .95s ease-in-out}
+ @keyframes voice-pulse{50%{box-shadow:0 0 0 5px #b2234e33}}
+ @keyframes stable-snowfall{from{transform:translateY(-24px) rotate(-30deg);opacity:.5}to{transform:none;opacity:1}}
+ @keyframes stable-flight{35%{transform:translateY(-36px) rotate(-10deg)}65%{transform:translateY(-29px) rotate(4deg)}}
+}

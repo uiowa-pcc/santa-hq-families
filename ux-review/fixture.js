@@ -44,15 +44,29 @@
   ];
   editorial.seriesMemories=[{key:'demo-memory-note',seriesKey:'demo-memory',entryId:'demo-memory-saved',date:year+'-12-01',prompt:'Something magical we noticed',note:'We took the long way home to see our first neighborhood lights.',visibility:'private'}];
  }
- const demoPhotoIds=['12345678-1234-4234-8234-123456789001','12345678-1234-4234-8234-123456789002','12345678-1234-4234-8234-123456789003'];
+ const demoMemories=[
+  [2,'Christmas Reading','A story under the blankets','We each picked a page to read.','kid-art/book-snow.webp'],
+  [2,'Christmas Reading','A story under the blankets','The smallest reader picked the biggest book.','christmas-plans-art/activity-54.webp'],
+  [5,'Christmas Baking','Gingerbread together','A little extra frosting never hurt.','planner-art/gingerbread.webp'],
+  [5,'Christmas Baking','Gingerbread together','Our gingerbread house leaned a little. We propped it up with a mug, called it the North Pole bakery, and ate the extra roof pieces while it set.','christmas-plans-art/activity-37.webp'],
+  [5,'Christmas Baking','Gingerbread together','A star for each of us.','christmas-plans-art/activity-39.webp'],
+  [5,'Christmas Baking','Gingerbread together','The first batch for our neighbors.','christmas-plans-art/activity-38.webp'],
+  [8,'Lights & Hunts','Our neighborhood lights walk','We brought cocoa and sang our favorite carol.','planner-art/lights.webp'],
+  [8,'Lights & Hunts','Our neighborhood lights walk','We counted six reindeer and one pink tree.','peppermint-art/snowy-north-pole-landscape.webp'],
+  [8,'Lights & Hunts','Our neighborhood lights walk','The lantern was our favorite new find.','peppermint-art/christmas-lantern.webp'],
+  [10,'Acts of Kindness','Thank-you notes for our neighbors','We left a note for the neighbor who clears snow from the sidewalk.','christmas-plans-art/activity-60.webp'],
+  [10,'Advent','Make a paper snowflake','No two snowflakes looked alike.','christmas-plans-art/activity-45.webp'],
+  [12,'Family outings','First skate of the season','We made one whole lap together.','planner-art/skates.webp'],
+  [24,'Christmas Eve','Cookies by the fireplace','We put out a plate after dinner. Then we took turns reading a story under the lights, made up names for the reindeer, and wrote Santa a note about the friend who helped us learn to skate. We left the note beside his cookies so he would see it as soon as he came in. We also left a tiny carrot for each reindeer and kept the porch light on for their landing.','planner-art/eve.webp'],
+  [25,'Christmas Morning','A slow Christmas morning','Everyone stayed in pajamas for breakfast.','planner-art/morning.webp']
+ ];
+ const demoPhotoId=i=>'12345678-1234-4234-8234-'+String(i+1).padStart(12,'0');
  if(scenario==='enhancements'){
   const editorial=profile.holidayPlans.editorial,year=today.getFullYear();
   editorial.series.find(row=>row.kind==='kindness').entries[0].status='done';
-  editorial.seriesMemories.push(
-   {key:'demo-bake-photo',photoId:demoPhotoIds[0],date:year+'-12-05',source:'Christmas Baking',prompt:'Gingerbread together',note:'Everyone picked a favorite decoration.',visibility:'private'},
-   {key:'demo-light-photo',photoId:demoPhotoIds[1],date:year+'-12-08',source:'Lights & Hunts',prompt:'Our neighborhood lights walk',note:'We brought cocoa and sang our favorite carol.',visibility:'private'},
-   {key:'demo-old-photo',photoId:demoPhotoIds[2],date:(year-1)+'-12-25',source:'Christmas Morning',prompt:'A slow Christmas morning',note:'Everyone stayed in pajamas for breakfast.',visibility:'private'}
-  );
+  editorial.seriesMemories.push(...[...demoMemories,demoMemories.at(-1)].map(([day,source,prompt,note],i)=>({
+   key:'sample-memory-'+i,photoId:demoPhotoId(i),date:(i===demoMemories.length?year-1:year)+'-12-'+String(day).padStart(2,'0'),source,prompt,note,visibility:'private'
+  })));
   // The sample preview uses a short instrumental tone instead of activating the device microphone.
   Object.defineProperty(navigator,'mediaDevices',{value:{async getUserMedia(){
    const audio=new AudioContext(),stream=audio.createMediaStreamDestination(),tone=audio.createOscillator(),gain=audio.createGain();
@@ -66,11 +80,7 @@
  if(session.profile){profile=session.profile;records=session.records;pinSet=session.pinSet;found=session.found;signedIn=session.signedIn;previewEmail=session.previewEmail;}
  const memoryAssets=session.memoryAssets??={};
  if(scenario==='enhancements'){
-  Object.assign(memoryAssets,{
-   [demoPhotoIds[0]]:assets['planner-art/gingerbread.webp'],
-   [demoPhotoIds[1]]:assets['planner-art/lights.webp'],
-   [demoPhotoIds[2]]:assets['planner-art/morning.webp']
-  });
+  [...demoMemories,demoMemories.at(-1)].forEach((entry,i)=>{memoryAssets[demoPhotoId(i)]=assets['sample-memories/'+i]||assets[entry[4]];});
  }
  const asDataURL=blob=>new Promise((resolve,reject)=>{
   const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(blob);

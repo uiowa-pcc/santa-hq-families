@@ -88,8 +88,8 @@ function stableFriend(){
  :{name:'Pip',hint:'Pip is curious about every little sound.',pet:'Pip pricks up their ears and bobs their head.'};
 }
 const careAreas=[
- ['pet','Love','heart'],['feed','Energy','carrot'],['water','Hydration','water'],
- ['brush','Grooming','brush'],['happy','Happiness','bell']
+ ['pet','Love','heart'],['feed','Food','carrot'],['water','Water','water'],
+ ['brush','Brushing','brush'],['happy','Play','bell']
 ];
 function careCount(state){return careAreas.filter(([key])=>state[key]).length}
 function readinessMarkup(state){
@@ -134,7 +134,7 @@ let careTimer,petCount=0,stableGame='',gameStep=0;
 const stableGames={
  flakes:{title:'Catch snowflakes',icon:'flake',hit:'Catch the snowflake',reaction:'play',done:'You caught the snowflakes together!'},
  carrots:{title:'Find carrots',icon:'carrot',hit:'Pick up the carrot',reaction:'carrot',done:'You found all the carrots together!'},
- jumps:{title:'Practice jumps',icon:'bell',hit:'Help the reindeer jump',reaction:'play',done:'What a lovely practice flight!'}
+ jumps:{title:'Practice jumps',icon:'star',hit:'Help the reindeer jump',reaction:'flight',done:'What a lovely practice flight!'}
 };
 function openStableGame(key){
  stableGame=key;gameStep=0;selectedTool='';syncPlaySelection();
@@ -146,13 +146,15 @@ function drawStableGame(){
  const area=app.querySelector('.stable-game-area'),game=stableGames[stableGame];
  if(!area||!game)return;
  const done=gameStep>=3,spot=([0,2,1][gameStep]+['flakes','carrots','jumps'].indexOf(stableGame))%3;
+ const surface=app.querySelector('.deer-stage [data-surface]');
+ surface.setAttribute('aria-label',stableGame==='jumps'&&!done?game.hit:'Pet or care for '+stableFriend().name);
  area.hidden=false;
+ const hay=[0,1,2].map(index=>`<button type="button" data-stable-search="${index===spot?'carrot':'hay'}" class="stable-play-hit stable-hay" aria-label="Look behind hay pile ${index+1}"><span aria-hidden="true"></span></button>`).join('');
+ const target=stableGame==='carrots'?hay:stableGame==='flakes'?`<button type="button" aria-label="${game.hit}" data-stable-hit class="stable-play-hit stable-flake spot-${spot}">${playIcon('flake')}</button>`:'<span class="stable-jump-hint">Tap your reindeer to jump! <span aria-hidden="true">↑</span></span>';
  area.innerHTML='<div class="stable-game-header"><strong>'+game.title+'</strong><button type="button" class="quiet" data-stable-close aria-label="Finish playing">Done</button></div>'+
-  (done?'<p role="status">✦ '+game.done+'</p><button class="primary" type="button" data-stable-game="'+stableGame+'">Play again</button>':
-  '<div class="stable-play-lane">'+(stableGame==='carrots'?[0,1,2].map(index=>'<button type="button" data-stable-search="'+(index===spot?'carrot':'snow')+'" class="stable-play-hit" aria-label="Look behind snow pile '+(index+1)+'">'+playIcon('flake')+'</button>').join(''):
-   '<button type="button" aria-label="'+game.hit+'" data-stable-hit class="stable-play-hit spot-'+spot+'">'+playIcon(game.icon)+'</button>')+
-   '</div><p class="stable-play-progress" role="status" aria-label="'+gameStep+' of 3">'+['○ ○ ○','✦ ○ ○','✦ ✦ ○'][gameStep]+'</p>');
- area.querySelector(done?'[data-stable-game]':'[data-stable-hit],[data-stable-search]')?.focus({preventScroll:true});
+  (done?'<div class="stable-game-finish"><p role="status">✦ '+game.done+'</p><button class="primary" type="button" data-stable-game="'+stableGame+'">Play again</button></div>':
+   '<div class="stable-play-lane '+stableGame+'">'+target+'</div><p class="stable-play-progress" role="status" aria-label="'+gameStep+' of 3">'+['○ ○ ○','✦ ○ ○','✦ ✦ ○'][gameStep]+'</p>');
+ (area.querySelector(done?'[data-stable-game]':'[data-stable-hit],[data-stable-search]')||surface).focus({preventScroll:true});
 }
 
 function careFor(key){
@@ -161,18 +163,18 @@ function careFor(key){
  const feedback={
   brush:`${name} relaxes as you brush their coat.`,carrot:`Crunch, crunch! ${name} loves the carrot.`,
   water:`Sip, sip. ${name} had a drink.`,bow:`A festive bow for ${name}!`,
-  bell:`Jingle, jingle! ${name} bounces with the bell.`,pet:stableFriend().pet,play:`${name} hops up to play!`
+  bell:`Jingle, jingle! ${name} bounces with the bell.`,pet:stableFriend().pet,play:`${name} hops up to play!`,flight:`${name} springs into the air!`
  };
  if(key==='brush')state.brush=true;
  if(key==='carrot')state.feed=true;
  if(key==='water')state.water=true;
  if(key==='bow'||key==='bell')state.accessory=key;
  if(key==='pet')state.pet=true;
- if(action==='play'||key==='bell')state.happy=true;
+ if(action==='play'||action==='flight'||key==='bell')state.happy=true;
  const count=careCount(state),ready=previous<5&&count===5;
  if(count!==previous)saveReindeerCare();
  if(key==='bow'||key==='bell')savePreferences();
- syncPlaySelection();chime({carrot:[370,493,587],water:[659,987],brush:[587,740],pet:[440,554],bell:[784,1047,1319],play:[523,659,880]}[action]);
+ syncPlaySelection();chime({carrot:[370,493,587],water:[659,987],brush:[587,740],pet:[440,554],bell:[784,1047,1319],play:[523,659,880],flight:[523,784,1047]}[action]);
  const stage=app.querySelector('.deer-stage'),reaction=stage.querySelector('.deer-reaction');
  stage.removeAttribute('data-reaction');void stage.offsetWidth;stage.dataset.reaction=action;
  stage.classList.toggle('ready-to-fly',ready);
@@ -273,12 +275,13 @@ function bindPlaysets(){
    const pick=event.target.closest('[data-stable-game]');
    if(pick){openStableGame(pick.dataset.stableGame);return;}
    const search=event.target.closest('[data-stable-search]');
-   if(search?.dataset.stableSearch==='snow'){
-    search.textContent='✧';search.setAttribute('aria-label','A snowy sparkle');return;
+   if(search?.dataset.stableSearch==='hay'){
+    search.classList.add('searched');search.setAttribute('aria-label','This hay pile is empty');return;
    }
-   if((search?.dataset.stableSearch==='carrot'||event.target.closest('[data-stable-hit]'))&&stableGame&&gameStep<3){careFor(stableGames[stableGame].reaction);gameStep++;drawStableGame();return;}
+   if((search?.dataset.stableSearch==='carrot'||event.target.closest('[data-stable-hit]')||(stableGame==='jumps'&&event.target.closest('[data-surface]')))&&stableGame&&gameStep<3){careFor(stableGames[stableGame].reaction);gameStep++;drawStableGame();return;}
    if(event.target.closest('[data-stable-close]')){
     const choice=stableGame;stableGame='';app.querySelector('.stable-game-area').hidden=true;app.querySelector('.stables-room').classList.remove('mini-game-active');
+    app.querySelector('.deer-stage [data-surface]').setAttribute('aria-label','Pet or care for '+stableFriend().name);
     app.querySelector('[data-stable-game="'+choice+'"]')?.focus();return;
    }
   }

@@ -654,15 +654,15 @@ function mount({state,bridge,root,modal,open,change,today,add,short,long,safe,ar
    (e.prepText||item?.prep?'<p><b>Prepare:</b> '+safe(e.prepText||item.prep)+'</p>':'')+
    (bakery&&item?.sourceName?'<small>'+safe(item.sourceName)+'</small>':'')+(item?.source&&safeLink(item.source)?'<p><a href="'+safe(safeLink(item.source))+'" target="_blank" rel="noopener noreferrer">'+(bakery?'Open recipe source':'Source information')+'</a></p>':'')+
    '<div class="tr-daily-actions">'+participation(row,e,'detailStatus')+
-   (canChange(row,e)?label('Choose something different today','different',row.key,e.id,'class="quiet tr-different"'):'')+'</div>'+
+   (canChange(row,e)?label('Choose something different today','different',row.key,e.id,'class="quiet tr-different"'):'')+
+   (e.status==='done'&&!e.private&&!e.projected?label('Add a memory','captureMemory',row.key,e.id,'class="quiet tr-different"'):'')+'</div>'+
    (row.kind==='memory'&&unlocked()?label('Save a note or photo','memory',row.key,e.id):'')+
    (row.kind==='kindness'&&e.status==='done'?
      (window.SantaFamilies?.kindnessReported(row.key,e.id)?'<p>Sent to Santa ✓</p>':'<button type="button" class="tr-tell" data-tradition-action="tellSanta" data-series="'+safe(row.key)+'" data-entry="'+safe(e.id)+'">'+illustration('kid-art/post','tr-tell-art')+'<span>Tell Santa!<small>Share your kind act with a little note</small></span></button>'):'')+
    (viewing&&full?'<form class="form tr-form" data-tradition-form="snacks" data-series="'+safe(row.key)+'" data-entry="'+safe(e.id)+'"><label>Snacks or supplies<input name="supplies" maxlength="150" value="'+safe(e.supplies?.join(', '))+'" placeholder="Popcorn, cocoa"></label><button>Save snacks</button></form>':'')+
    (bakery&&item?bakingDetails(row,e,item):'')+
    (controls?'<details class="tr-customize"><summary>Grown-up options</summary>'+(activitiesToday?'<p class="tr-conflict">'+activitiesToday+(activitiesToday===1?' other activity is':' other activities are')+' planned for this date.</p>':'')+'<div class="tr-actions">'+controls+'</div></details>':'')+'<div class="tr-actions">'+
-   (isBook(row)&&unlocked()?label('Prepare books','preparation',row.key):'')+
-   (e.status==='done'&&!e.private&&!e.projected&&unlocked()?label('Add a memory','captureMemory',row.key,e.id):'')+'</div>'+back(row));
+   (isBook(row)&&unlocked()?label('Prepare books','preparation',row.key):'')+'</div>'+back(row));
  }
  function safeLink(value){
   try{const url=new URL(value);return url.protocol==='https:'&&!url.username&&!url.password?url.href:''}catch{return ''}
@@ -1298,7 +1298,8 @@ function mount({state,bridge,root,modal,open,change,today,add,short,long,safe,ar
    open('Prepare for tomorrow','<div class="tr-actions">'+preparationsFor(date).map(({row,e})=>label(docTitle(row,e),'entry',row.key,e.id)).join('')+'</div>');return;
   }
   if(locked(row,e))return requireUnlock();
-  if(action==='captureMemory'&&e.status==='done'&&!e.private&&!e.projected&&unlocked()){
+  if(action==='captureMemory'&&e.status==='done'&&!e.private&&!e.projected){
+   if(!unlocked())return requireUnlock();
    return window.ChristmasMemories?.compose({prompt:docTitle(row,e),date:e.date,fixedDate:true,source:title(row),seriesKey:row.key,entryId:e.id});
   }
   if(action==='memory')return memoryEditor(row,e);
