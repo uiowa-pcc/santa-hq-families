@@ -655,14 +655,14 @@ function mount({state,bridge,root,modal,open,change,today,add,short,long,safe,ar
    (bakery&&item?.sourceName?'<small>'+safe(item.sourceName)+'</small>':'')+(item?.source&&safeLink(item.source)?'<p><a href="'+safe(safeLink(item.source))+'" target="_blank" rel="noopener noreferrer">'+(bakery?'Open recipe source':'Source information')+'</a></p>':'')+
    '<div class="tr-daily-actions">'+participation(row,e,'detailStatus')+
    (canChange(row,e)?label('Choose something different today','different',row.key,e.id,'class="quiet tr-different"'):'')+'</div>'+
-   (row.kind==='memory'&&unlocked()?label('Save a memory','memory',row.key,e.id):'')+
+   (row.kind==='memory'&&unlocked()?label('Save a note or photo','memory',row.key,e.id):'')+
    (row.kind==='kindness'&&e.status==='done'?
      (window.SantaFamilies?.kindnessReported(row.key,e.id)?'<p>Sent to Santa ✓</p>':'<button type="button" class="tr-tell" data-tradition-action="tellSanta" data-series="'+safe(row.key)+'" data-entry="'+safe(e.id)+'">'+illustration('kid-art/post','tr-tell-art')+'<span>Tell Santa!<small>Share your kind act with a little note</small></span></button>'):'')+
    (viewing&&full?'<form class="form tr-form" data-tradition-form="snacks" data-series="'+safe(row.key)+'" data-entry="'+safe(e.id)+'"><label>Snacks or supplies<input name="supplies" maxlength="150" value="'+safe(e.supplies?.join(', '))+'" placeholder="Popcorn, cocoa"></label><button>Save snacks</button></form>':'')+
    (bakery&&item?bakingDetails(row,e,item):'')+
    (controls?'<details class="tr-customize"><summary>Grown-up options</summary>'+(activitiesToday?'<p class="tr-conflict">'+activitiesToday+(activitiesToday===1?' other activity is':' other activities are')+' planned for this date.</p>':'')+'<div class="tr-actions">'+controls+'</div></details>':'')+'<div class="tr-actions">'+
    (isBook(row)&&unlocked()?label('Prepare books','preparation',row.key):'')+
-   (e.status==='done'&&unlocked()&&row.kind!=='memory'?label('Save a memory','memory',row.key,e.id):'')+'</div>'+back(row));
+   (e.status==='done'&&!e.private&&!e.projected&&unlocked()?label('Add a memory','captureMemory',row.key,e.id):'')+'</div>'+back(row));
  }
  function safeLink(value){
   try{const url=new URL(value);return url.protocol==='https:'&&!url.username&&!url.password?url.href:''}catch{return ''}
@@ -912,9 +912,10 @@ function mount({state,bridge,root,modal,open,change,today,add,short,long,safe,ar
  }
  function memoryFromActivity(key){
   if(!unlocked())return requireUnlock();
-  const item=state.items.find(item=>item.key===key&&item.done);
+  const item=state.items.find(item=>item.key===key);
   const activity=activities().find(item=>item.key===key)||state.custom.find(item=>item.key===key);
-  if(!item||!activity||activity.art==='elf')return;
+  if(!item||!activity||activity.art==='elf'||item.visibility==='private'||!item.done&&!(activity.local&&item.date))return;
+  if(window.ChristmasMemories)return ChristmasMemories.compose({prompt:activity.name,date:item.date||today,fixedDate:true,source:'Calendar & outings',entryId:key});
   const date=item.date||today,old=state.seriesMemories.find(m=>m.activityKey===key&&m.date===date);
   const collection=get(old?.seriesKey)||series().find(r=>r.kind==='memory'&&r.start.slice(0,4)===date.slice(0,4));
   const row=collection||{key:bridge.id(),kind:'memory',start:date,visibility:'private',lifecycle:'active',favorites:[],custom:[],entries:[]};
@@ -924,7 +925,7 @@ function mount({state,bridge,root,modal,open,change,today,add,short,long,safe,ar
  }
  function memoryEditor(row,e){
   if(!unlocked()){requireUnlock();return}
-  const saved=state.seriesMemories.find(m=>m.seriesKey===row.key&&m.entryId===e.id);
+  const saved=state.seriesMemories.find(m=>!m.removed&&m.seriesKey===row.key&&m.entryId===e.id);
   open('Save a Christmas memory',heading(row,e)+(e.title?'<p>'+safe(e.title)+'</p>':'')+
    '<form class="form tr-form" data-tradition-form="memory" data-series="'+safe(row.key)+'" data-entry="'+safe(e.id)+'">'+
    '<label>What would you like to remember?<textarea name="note" maxlength="600">'+safe(saved?.note)+'</textarea></label>'+
@@ -936,14 +937,14 @@ function mount({state,bridge,root,modal,open,change,today,add,short,long,safe,ar
  const validPhoto=photo=>/^data:image\/jpeg;base64,[a-z\d+/=]+$/i.test(photo||'');
  function memoryPhoto(memory,printing=false){
   if(unlocked()&&pendingPhoto?.id===memory?.photoId&&pendingPhoto?.preview)return pendingPhoto.preview;
-  if(/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(memory?.photoId||'')){
-   const path='/api/private/memory-photo/'+memory.photoId;
+  if(/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(memory?.mailPhotoId||memory?.photoId||'')){
+   const path='/api/private/memory-photo/'+(memory.mailPhotoId||memory.photoId);
    return printing?new URL(path,window.location.href).href:path;
   }
   return validPhoto(memory?.photo)?memory.photo:'';
  }
  function memoryCards(year,filter='',printing=false){
-  return [...state.seriesMemories].filter(m=>m.date.startsWith(year+'-')&&(!filter||m.seriesKey===filter))
+  return [...state.seriesMemories].filter(m=>!m.removed&&m.date.startsWith(year+'-')&&(!filter||m.seriesKey===filter))
    .sort((a,b)=>a.date.localeCompare(b.date)).map(m=>{
     const photo=memoryPhoto(m,printing);
     return '<article class="tr-memory">'+(!printing&&photo?memoryPicture(photo):'')+
@@ -1206,6 +1207,10 @@ function mount({state,bridge,root,modal,open,change,today,add,short,long,safe,ar
   }
   if(action==='unlock')return requireUnlock();
   if(['daily','dailyBack'].includes(action)&&validDate(date))return daily(date,id);
+  if(action==='annualAlbum'){
+   if(!unlocked())return requireUnlock();
+   return window.ChristmasMemories?.open({rows:state.seriesMemories,family:bridge.familyName?.()||'',source:id=>get(id)?title(get(id)):''});
+  }
   if(action==='activityMemory')return memoryFromActivity(key);
   if(action==='start')return setup(key);
   if(action==='quickStart')return quickStart(key);
@@ -1274,7 +1279,11 @@ function mount({state,bridge,root,modal,open,change,today,add,short,long,safe,ar
    if(recipe){const entry=blank(bridge.id(),date);assign(entry,recipe,'baking');row.entries.push(entry);bakingDay(row,date);store('Baking session added');}
    return;
   }
-  if(action==='keepsake')return keepsake(row);
+  if(action==='keepsake'){
+   if(!unlocked())return requireUnlock();
+   if(window.ChristmasMemories)return ChristmasMemories.open({rows:state.seriesMemories,year:row.start.slice(0,4),family:bridge.familyName?.()||'',source:id=>get(id)?title(get(id)):''});
+   return keepsake(row);
+  }
   if(action==='printMemory'&&unlocked()&&/^\d{4}$/.test(button.dataset.year))return printable('Christmas Memory Book · '+button.dataset.year,memoryCards(button.dataset.year,target,true));
   if(action==='ingredients'&&editable(row))return ingredientForm(row,e,date);
   if(!e)return;
@@ -1289,6 +1298,9 @@ function mount({state,bridge,root,modal,open,change,today,add,short,long,safe,ar
    open('Prepare for tomorrow','<div class="tr-actions">'+preparationsFor(date).map(({row,e})=>label(docTitle(row,e),'entry',row.key,e.id)).join('')+'</div>');return;
   }
   if(locked(row,e))return requireUnlock();
+  if(action==='captureMemory'&&e.status==='done'&&!e.private&&!e.projected&&unlocked()){
+   return window.ChristmasMemories?.compose({prompt:docTitle(row,e),date:e.date,fixedDate:true,source:title(row),seriesKey:row.key,entryId:e.id});
+  }
   if(action==='memory')return memoryEditor(row,e);
   if(action==='readActivity'&&'speechSynthesis' in window){
    window.speechSynthesis.cancel();
@@ -1448,7 +1460,7 @@ function mount({state,bridge,root,modal,open,change,today,add,short,long,safe,ar
   if(!e||locked(row,e))return;
   if(action==='memory'){
    if(!unlocked())return requireUnlock();
-   const note=value('note'),file=data.get('photo'),saved=state.seriesMemories.find(m=>m.seriesKey===row.key&&m.entryId===e.id);
+   const note=value('note'),file=data.get('photo'),saved=state.seriesMemories.find(m=>!m.removed&&m.seriesKey===row.key&&m.entryId===e.id);
    const key=saved?.key||bridge.id();
    let photo=data.has('removePhoto')?'':saved?.photo||'',photoId=data.has('removePhoto')?'':saved?.photoId||'';
    if(file?.size){

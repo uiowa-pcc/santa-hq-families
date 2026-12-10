@@ -304,6 +304,7 @@ export function mergeFamilyProfile(current,incoming,{unlocked,adult,preserveMiss
     for(const field of ['seriesRefs','ingredientRefs'])candidate[field]=array(item[field]).map(ref=>primitive(ref,['seriesKey','entryId','amount'])).slice(0,200);
    }else candidate={...existing,...pick(item,sharedFields[key])};
    if(key==='seriesBooks'||key==='seriesMemories')candidate.visibility='private';
+   if(key==='seriesMemories'&&existing?.removed)candidate={...existing,visibility:'private'};
    if(fixedPrivate(candidate))candidate.visibility='private';
    rows.set(id,candidate);
    const allowedSeries=key==='shoppingItems'&&existing?allowed.series.filter(seriesShared):null;

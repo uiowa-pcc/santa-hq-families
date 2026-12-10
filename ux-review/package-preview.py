@@ -102,5 +102,11 @@ document.querySelector('header').addEventListener('click',event=>{
 santaReview.open('index');
 })().catch(()=>{document.getElementById('app').srcdoc='<p>This preview needs a recent browser with gzip stream support.</p>';});
 </script></body></html>'''
+if '--enhancements' in sys.argv:
+    shell=shell.replace('Tradition Planners preview','Voice, stables & Christmas Memories preview')
+    shell=shell.replace('Fictional data · PIN 1234','Fictional family · Sample audio · PIN 1234')
+    shell=shell.replace('<button data-scenario="populated" aria-pressed="true">Populated family</button><button data-scenario="collection" aria-pressed="false">Six traditions</button><button data-scenario="late" aria-pressed="false">Late December</button><button data-scenario="empty" aria-pressed="false">New family</button>', '<button data-view="index">Family Home</button><button data-view="kids">Kids View</button>')
+    shell=shell.replace("scenario:'populated'", "scenario:'enhancements'")
+    shell=shell.replace("const button=event.target.closest('[data-scenario]');", "const direct=event.target.closest('[data-view]');if(direct){santaReview.open(direct.dataset.view);return;}const button=event.target.closest('[data-scenario]');")
 compressed=base64.b64encode(gzip.compress(payload({'assets':assets,'pages':pages}).encode(),mtime=0)).decode()
 Path(sys.argv[1]).write_text(shell.replace('PAYLOAD',compressed,1))

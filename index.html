@@ -2928,8 +2928,9 @@ function mailPage(){const mail=[...appState.messages].sort((a,b)=>String(b.creat
 let kidRecorder=null,kidStream=null,kidRecordParts=[],kidRecordTimer=null,kidSeconds=0,kidAudio='',kidDrawing='',kidDrawTouched=false,kidSpeech=null,kidDrawColor='#8268d7',kidCanvasUndo=[],kidIsDrawing=false,kidMediaFile=null,kidMediaPreviewURL='';
 function safeKidMedia(v,format){const u=String(v||'');if(format==='drawing')return /^data:image\/(png|webp|jpeg);base64,[a-zA-Z0-9+/=]+$/.test(u)?u:'';if(format==='audio')return /^data:audio\/(mp4|x-m4a|webm|ogg|mpeg|wav|aac)(;codecs=[^;,]+)?;base64,[a-zA-Z0-9+/=]+$/i.test(u)?u:'';return ''}
 function mailMediaHTML(m){
- if(['photo','video'].includes(m.format)&&/^[a-f0-9-]{36}$/.test(m.mediaId||'')){
+ if(['photo','video','audio'].includes(m.format)&&/^[a-f0-9-]{36}$/.test(m.mediaId||'')){
   const src='/api/private/media/'+encodeURIComponent(m.mediaId);
+  if(m.format==='audio')return '<audio controls preload="metadata" src="'+src+'" aria-label="Recorded message to Santa"></audio>';
   return m.format==='photo'?`<img class="mail-drawing mail-upload" src="${src}" alt="Private photo from ${escapeHTML(kidName(m.kid))}" loading="lazy">`:`<video class="mail-video" controls playsinline preload="none" src="${src}">Video from Santa Mail</video>`;
  }
  const media=safeKidMedia(m.media,m.format);if(!media)return '';
@@ -3607,7 +3608,7 @@ function holidayTaskMarkup(task,kind){
 function holidayListHTML(items,kind){const sorted=[...items].sort((a,b)=>Number(!!a.done)-Number(!!b.done)||String(a.date||'9999-12-31').localeCompare(String(b.date||'9999-12-31')));const open=sorted.filter(t=>!t.done),done=sorted.filter(t=>t.done);return sorted.length?`<div class="cp-list">${open.map(t=>holidayTaskMarkup(t,kind)).join('')}${done.length?`<details class="completed-drawer"><summary>${ico('check')} Completed <span>${done.length}</span></summary><div>${done.map(t=>holidayTaskMarkup(t,kind)).join('')}</div></details>`:''}</div>`:'<div class="cp-empty">Nothing here yet. Add something when it comes to mind.</div>';}
 function holidayEvePage(){
  const items=holidayPlan().eve,confirmed=appState.gifts.filter(morningConfirmed);
- const phase=(id,title,date,art)=>`<section id="pp-phase-${id}" class="pp-phase pp-phase-${id}"><header><img src="./planner-art/${art}.webp" alt=""><div><time>${date}</time><h2>${title}</h2></div><button type="button" class="pp-text" data-action="holiday-add" data-kind="eve" data-phase="${id}">+ Step</button></header>
+ const phase=(id,title,date,art)=>`<section id="pp-phase-${id}" class="pp-phase pp-phase-${id}"><header><img src="./planner-art/${art}.webp" alt=""><div><time>${date}</time><h2>${title}</h2></div><button type="button" class="pp-text" data-action="holiday-add" data-kind="eve" data-phase="${id}">+ Step</button></header><button type="button" class="pp-text" data-memories-phase="${title}">Add a memory</button>
  ${holidayListHTML(items.filter(t=>(t.phase==='morning'?'morning':'eve')===id),'eve')}
  ${id==='morning'?`<section class="pp-morning-gifts"><h3>Confirmed gifts</h3>${giftPlacementGroups(confirmed,(place,label,items)=>`<div data-placement="${place}"><h4>${label}</h4>${giftRecipientGroups(items,(kid,pile)=>`<div data-recipient="${escapeHTML(kid)}"><h5>${escapeHTML(studioRecipient(kid))}</h5><ul>${pile.map(g=>`<li>${itemThumbnail(g,{className:"pp-task-image"})}<button class="pp-event-name" type="button" data-action="board-details" data-id="${escapeHTML(g.id)}">${escapeHTML(g.name)}</button></li>`).join('')}</ul></div>`)}</div>`)||'<p>No confirmed gifts yet.</p>'}<button class="pp-text" type="button" data-action="nav" data-page="morning">Open gift comparison ›</button></section>`:''}</section>`;
  return `<div class="pp-page"><header class="pp-title"><h1>Eve &amp; Morning</h1></header><div class="pp-phases">${phase('eve','Christmas Eve','December 24','eve')}${phase('morning','Christmas Morning','December 25','morning')}</div>
@@ -3989,6 +3990,7 @@ function mountFamilyChristmasPlans(host){
   supplyKey:normalizeHolidaySupply,
   accessEnabled:()=>!!window.Surprises?.enabled(),
   surprisesUnlocked:()=>!window.Surprises?.enabled()||window.Surprises.unlocked(),
+  familyName:()=>settings.familyName||'',
   unlockSurprises:()=>window.Surprises?.request(),
   giftAlreadyPlanned:name=>(!window.Surprises?.enabled()||window.Surprises.unlocked())&&appState.gifts.some(gift=>(bought(gift)||gift.status==='To buy')&&normalizeHolidaySupply(gift.name)===normalizeHolidaySupply(name)),
   visibilityField:(value)=>window.Surprises?.enabled()?window.santaVisibility(value,!window.Surprises.unlocked()):'',
@@ -4298,7 +4300,7 @@ function holidayAction(action,el){const kind=el.dataset.kind,id=el.dataset.id;
 </script>
 <script src="./hybrid-home.js"></script>
 <script>boot();</script>
-<script src="./near-planner.js"></script><script src="./tradition-tools.js"></script><script src="./tradition-catalog.js"></script><script src="./tradition-planners.js"></script><script src="./christmas-plans.js"></script>
+<link rel="stylesheet" href="./christmas-memories.css" data-christmas-memories><script src="./family-media-drafts.js"></script><script src="./christmas-memory-capture.js"></script><script src="./christmas-memory-exports.js"></script><script src="./christmas-memories.js"></script><script src="./near-planner.js"></script><script src="./tradition-tools.js"></script><script src="./tradition-catalog.js"></script><script src="./tradition-planners.js"></script><script src="./christmas-plans.js"></script>
 <link rel="stylesheet" href="./surprise-workshop.css">
 <script src="./family-sync.js"></script>
 <script type="module" src="./family-hq.js"></script>

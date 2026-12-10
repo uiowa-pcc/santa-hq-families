@@ -1,3 +1,4 @@
+import { changeAlbum, memoryDate } from './memory-album-api.js';
 import { projectKidsTraditions } from './family-access.js';
 const COOKIE='__Host-santa_kid';
 const TTL=12*3600;
@@ -107,12 +108,13 @@ export async function handleKids(request,env,url,helpers){
   await db.prepare('INSERT INTO kid_opened_letters(household_id,message_id,reply) VALUES(?,?,?) ON CONFLICT(household_id,message_id) DO UPDATE SET reply=excluded.reply').bind(household,body.id,message.reply).run();
   return json({text:message.reply.slice(0,650)});
  }
- if(['/api/kids/message','/api/kids/media-message'].includes(path)&&method==='POST'){
-  const binary=path.endsWith('/media-message');
+ if(['/api/kids/message','/api/kids/media-message','/api/kids/voice-message'].includes(path)&&method==='POST'){
+  const voice=path.endsWith('/voice-message'),binary=voice||path.endsWith('/media-message');
   const body=binary?{child:request.headers.get('X-Santa-Child')}:await bodyJSON(request);
   if(!hasChild(body.child))return error('Choose a traveler.',400);
-  const submission=binary?request.headers.get('X-Santa-Photo-Id'):null;
-  const report=binary?request.headers.get('X-Santa-Kindness-Report'):body.kindnessReport;
+  const submission=binary?request.headers.get(voice?'X-Santa-Voice-Id':'X-Santa-Photo-Id'):null;
+  if(voice&&!submission)return error('Record a new message first.',400);
+  const report=voice?null:binary?request.headers.get('X-Santa-Kindness-Report'):body.kindnessReport;
   let kindKey='';
   if(report!=null){
    const parts=typeof report==='string'?report.split('|'):[];
@@ -122,21 +124,35 @@ export async function handleKids(request,env,url,helpers){
   }
   let messageId=id(),note='';
   if(submission!==null){
-   if(!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(submission)||!request.headers.get('Content-Type')?.startsWith('image/'))return error('Choose a photo again.',400);
+   if(!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(submission)||!request.headers.get('Content-Type')?.startsWith(voice?'audio/':'image/'))return error(voice?'Record a new message first.':'Choose a photo again.',400);
    try{note=decodeURIComponent(request.headers.get('X-Santa-Photo-Message')||'').trim().slice(0,450)}
    catch{return error('This message could not be read.',400)}
-   messageId='photo-'+await digest(JSON.stringify([household,body.child,submission]));
+   messageId=(voice?'voice-':'photo-')+await digest(JSON.stringify([household,body.child,submission]));
   }
   if(kindKey)messageId=await reportId(...kindKey.split('|'));
+  const saveMemory=binary&&!voice&&request.headers.get('X-Santa-Save-Memory')==='1';
+  if(saveMemory&&!submission)return error('Choose the photo again to save it to your album.',400);
+  async function receipt(message,status){
+   if(!saveMemory)return json({ok:true,id:messageId},status);
+   if(!message?.mediaId||message.format!=='photo')return error('This photo is unavailable for Christmas Memories.',404);
+   const key='mail-'+messageId;
+   const result=await changeAlbum(db,household,key,old=>old?null:{
+    key,mailPhotoId:message.mediaId,date:memoryDate(new Date(message.createdAt)),source:kindKey?'Acts of Kindness':'North Pole Post',
+    prompt:kindKey?kindAct(...kindKey.split('|')):'A photo for Santa',note:message.text||'',visibility:'private'
+   });
+   if(result!=='saved'&&result!=='unchanged')return error('The letter is saved. Tap Send again to finish adding it to Christmas Memories.',409);
+   return json({ok:true,id:messageId,memorySaved:true},status);
+  }
   if(submission||kindKey){
-   const existing=await db.prepare("SELECT id FROM records WHERE household_id=? AND kind='mail' AND id=?").bind(household,messageId).first();
-   if(existing)return json({ok:true,id:messageId},200);
+   const existing=await db.prepare("SELECT data,deleted FROM records WHERE household_id=? AND kind='mail' AND id=?").bind(household,messageId).first();
+   if(existing?.deleted)return error('This letter has been removed.',409);
+   if(existing)return receipt(JSON.parse(existing.data||'{}'),200);
   }
   if(!await guardLimit(db,'kids-message',household,60,86400000))return error('The mailbox is full today. Try again tomorrow.',429);
   const message={id:messageId,kid:body.child,type:'Say hello',text:'',format:'text',media:'',mediaId:'',mediaMime:'',createdAt:new Date(now).toISOString(),read:false,reply:''};
   if(kindKey)message.kindnessReport=kindKey;
   if(binary){
-   const uploaded=await uploadMailMedia(request,env,childSession);
+   const uploaded=await uploadMailMedia(request,env,childSession,voice);
    if(!uploaded.ok)return uploaded;
    const m=await uploaded.json();
    Object.assign(message,{format:m.format,mediaId:m.mediaId,mediaMime:m.mime,text:note});
@@ -147,7 +163,7 @@ export async function handleKids(request,env,url,helpers){
     message.text=String(body.text||'').trim().slice(0,450);
     if(!message.text)return error('Write a message first.',400);
    }else{
-    const mime=body.format==='drawing'?/^data:image\/(png|webp|jpeg);base64,[a-z0-9+/=]+$/i:/^data:audio\/(mp4|x-m4a|webm|ogg|mpeg|wav|aac)(;codecs=[a-z0-9.-]+)?;base64,[a-z0-9+/=]+$/i;
+    const mime=body.format==='drawing'?/^data:image\/(png|webp|jpeg);base64,[a-z0-9+/=]+$/i:/^data:audio\/(mp4|x-m4a|webm|ogg|mpeg|wav|aac)(?:;\s*codecs=[a-z0-9.\"-]+)?;base64,[a-z0-9+/=]+$/i;
     if(typeof body.media!=='string'||body.media.length>700000||!mime.test(body.media))return error('This recording or drawing could not be saved.',400);
     message.media=body.media;
     if(body.format==='drawing'&&body.toyRequest===true)message.type='Toy creation awaiting approval';
@@ -157,13 +173,14 @@ export async function handleKids(request,env,url,helpers){
    const result=await db.prepare("INSERT INTO records(household_id,kind,id,data,deleted,updated_at) VALUES(?,'mail',?,?,0,?)"+(submission||kindKey?' ON CONFLICT(household_id,kind,id) DO NOTHING':'')).bind(household,messageId,JSON.stringify(message),now).run();
    if((submission||kindKey)&&result.meta.changes===0){
     if(message.mediaId)await env.MEDIA.delete(`${household}/mail/${message.mediaId}`).catch(()=>{});
-    return json({ok:true,id:messageId},200);
+    const existing=await db.prepare("SELECT data FROM records WHERE household_id=? AND kind='mail' AND id=? AND deleted=0").bind(household,messageId).first();
+    return receipt(existing?JSON.parse(existing.data):null,200);
    }
   }catch(error){
    if(message.mediaId)await env.MEDIA.delete(`${household}/mail/${message.mediaId}`).catch(()=>{});
    throw error;
   }
-  return json({ok:true,id:messageId},201);
+  return receipt(message,201);
  }
  return error('Not found.',404);
 }

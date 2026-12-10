@@ -1,0 +1,41 @@
+.christmas-memory-dialog{box-sizing:border-box;max-width:min(94vw,790px);width:100%;max-height:90dvh;padding:clamp(14px,3vw,28px);border:1px solid #edc1cc;border-radius:24px;background:#fff9f2;color:#21493d;box-shadow:0 18px 75px #44192944}
+.christmas-memory-dialog::backdrop{background:#23383188}
+.christmas-memory-dialog h2,.christmas-memory-dialog h3,.christmas-book-print h2,.christmas-book-print h3{font-family:Georgia,serif;color:#972748}
+.christmas-memory-header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.christmas-memory-header h2{margin:0 0 12px}
+.christmas-memory-dialog button{min-height:44px;border-radius:12px;padding:7px 12px;border:1px solid #d9aaad;background:#fff5ee;color:#743046;font-weight:720}
+.christmas-memory-dialog button.primary{color:white;background:#9d284b;border-color:#9d284b}
+.christmas-memory-dialog button:disabled{opacity:.48}
+.christmas-memory-dialog :focus-visible{outline:3px solid #407e6a;outline-offset:3px}
+.christmas-memory-cover,.christmas-book-cover{display:grid;grid-template-columns:1fr auto;align-items:center;padding:18px;border:1px solid #e8bdc7;border-radius:20px;background:linear-gradient(135deg,#f9d9e1,#fff1e0 62%,#e2f1e9);text-align:left}
+.christmas-memory-cover small,.christmas-book-cover small{color:#74404a;font-weight:780;letter-spacing:.1em}
+.christmas-memory-cover h3{font-size:clamp(24px,6vw,38px);margin:6px 0}
+.christmas-memory-cover p{margin:0}
+.christmas-memory-cover img{width:clamp(68px,22vw,154px)}
+.christmas-memory-dialog label,.christmas-book-name{display:grid;gap:4px;font-weight:650}
+.christmas-memory-dialog :is(input:not([type=file]),select,textarea){width:100%;min-width:0;min-height:42px;padding:7px 9px;background:white;border:1px solid #d5aab4;border-radius:9px;color:#263d35;font:inherit}
+.christmas-memory-filters{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:12px 0}
+.christmas-memory-actions,.christmas-memory-picker{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.christmas-memory-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));gap:12px}
+.christmas-memory-card{min-width:0;overflow:hidden;border:1px solid #efd3d7;border-radius:16px;background:white;color:#284a3e;break-inside:avoid}
+.christmas-memory-card>img{display:block;width:100%;height:clamp(180px,37vw,245px);object-fit:cover}
+.christmas-memory-card>div{padding:12px}
+.christmas-memory-card h3,.christmas-memory-card p{margin:5px 0 8px;white-space:pre-wrap;overflow-wrap:anywhere}
+.christmas-memory-card small{color:#743949}
+.christmas-memory-form{display:grid;gap:10px}
+.christmas-memory-preview{width:100%;max-height:38dvh;object-fit:contain;background:#f6e6e4;border-radius:14px}
+.christmas-memory-preview[hidden]{display:none}
+.christmas-book-cover{display:grid;justify-items:center;text-align:center;padding:32px 12px}
+.christmas-book-cover img{max-width:145px}
+.christmas-book-cover p{margin:4px}
+.christmas-book-preview>.christmas-memory-card,.christmas-book-print>.christmas-memory-card{margin:12px auto;max-width:650px}
+.christmas-book-preview>.christmas-memory-card>img,.christmas-book-print>.christmas-memory-card>img{object-fit:contain;height:auto;max-height:340px;background:#faf6ed}
+.christmas-book-print{font:16px system-ui;color:#21493d;margin:24px auto;max-width:760px}
+@media print{
+ @page{size:letter;margin:.55in}
+ .christmas-book-print>button{display:none}
+ .christmas-book-print>.christmas-book-cover{min-height:7.6in;align-content:center;break-after:page;print-color-adjust:exact}
+ .christmas-book-print>.christmas-memory-card{margin:12px 0 22px;print-color-adjust:exact}
+}
+.christmas-memory-launch{width:100%;margin:0 0 14px}
+.christmas-memory-launch>img{object-fit:contain}

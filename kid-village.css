@@ -204,3 +204,23 @@
 .photo-post .preview-image { width:100%; height:min(42dvh,420px); object-fit:contain; }
 .photo-post .quiet { justify-self:center; }
 .screen:has(.photo-post) #status { scroll-margin:5rem; }
+
+.stable-games{max-width:640px;margin:12px auto;text-align:center}
+.stable-game-menu{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.stable-game-menu button{min-height:72px;display:grid;justify-items:center;align-content:center;gap:4px;font-size:.85rem}
+.stable-game-menu img,.stable-game-menu svg{width:29px;height:29px}
+.stable-game-area{padding:10px;margin-bottom:10px;border-radius:23px;border:1px solid #e7b8c5;background:linear-gradient(145deg,#fff8fb,#e6f6ee);color:#533142}
+.stable-game-header{display:flex;align-items:center;justify-content:space-between}
+.stable-game-header button{min-height:44px}
+.stable-play-lane{display:grid;grid-template-columns:repeat(3,1fr);min-height:68px;align-items:center;background:#ffffff88;border-radius:16px}
+.stable-play-hit{justify-self:center;display:grid;place-items:center;min-width:56px;min-height:56px;border:2px solid #d98a9e;border-radius:50%;background:#fff;color:#a52d5b;box-shadow:0 4px 10px #74284022}
+.stable-play-hit img,.stable-play-hit svg{width:32px;height:32px}
+.stable-play-hit.spot-1{grid-column:2}.stable-play-hit.spot-2{grid-column:3}
+.stable-play-progress{margin:4px;color:#9e2249;font-weight:750}
+@media(prefers-reduced-motion:no-preference){.stable-play-hit{animation:stable-game-pop .32s ease-out}@keyframes stable-game-pop{from{opacity:.4;transform:translateY(-8px) scale(.86)}to{opacity:1;transform:none}}}
+.recorder-desk audio{display:block;width:100%;margin:12px 0}
+.recorder-desk #send{width:100%;min-height:48px}
+.post-memory-choice{display:flex;align-items:center;gap:8px;min-height:44px;text-align:left}
+.post-memory-choice input{min-width:20px;min-height:20px;accent-color:#a72d56}
+.stables-room.mini-game-active .stable-shelf{display:none}
+.stables-room.mini-game-active .stable-game-area{width:min(100%,440px);justify-self:center;margin:8px 0 0;text-align:center}

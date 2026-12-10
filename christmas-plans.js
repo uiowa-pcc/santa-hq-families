@@ -1566,8 +1566,8 @@ function detail(key){
  '<div class="row gap"><button data-inspire="'+safe(key)+'">'+(inspired?'Remove saved idea':elf?'Save favorite':'Save inspiration')+'</button>'+
  (!elf&&!key.startsWith('legacy-')?'<button data-bucket-add="'+safe(key)+'">'+(it.bucket?'Remove from bucket list':'Add to bucket list')+'</button>':'')+
  (it.date||it.bucket?'<button data-done="'+safe(key)+'">'+(it.done?'Mark incomplete':'Mark complete')+'</button>':'')+
- (!elf&&it.done&&bridge.surprisesUnlocked?.()?'<button type="button" data-tradition-action="activityMemory" data-series="'+safe(key)+'">Save to Christmas Keepsake</button>':'')+'</div>'+
- (it.bucket?'<form class="form gap" id="memory" data-key="'+safe(key)+'"><label class="check"><input type="checkbox" name="must" '+(it.must?'checked':'')+'> Must-do this season</label><label class="check"><input type="checkbox" name="carry" '+(it.carry?'checked':'')+'> Carry forward next Christmas</label><label>Memory or note<textarea name="note" maxlength="400">'+safe(it.note)+'</textarea></label><label>Private photo<input name="photo" type="file" accept="image/*"></label>'+(it.photo?'<img class="memory" src="'+safe(it.photo)+'" alt="Saved activity memory"><label class="check"><input name="removePhoto" type="checkbox"> Remove this photo</label>':'')+'<button>Save bucket-list details</button></form>':''));
+ (!elf&&it.done&&bridge.surprisesUnlocked?.()?'<button type="button" data-tradition-action="activityMemory" data-series="'+safe(key)+'">Add a memory</button>':'')+'</div>'+
+ (it.bucket?'<form class="form gap" id="memory" data-key="'+safe(key)+'"><label class="check"><input type="checkbox" name="must" '+(it.must?'checked':'')+'> Must-do this season</label><label class="check"><input type="checkbox" name="carry" '+(it.carry?'checked':'')+'> Carry forward next Christmas</label><label>Memory or note<textarea name="note" maxlength="400">'+safe(it.note)+'</textarea></label><label>Private photo<input name="photo" type="file" accept="image/*"></label><label class="check"><input name="saveToMemories" type="checkbox"> Save to Christmas Memories</label>'+(it.photo?'<img class="memory" src="'+safe(it.photo)+'" alt="Saved activity memory"><label class="check"><input name="removePhoto" type="checkbox"> Remove this photo</label>':'')+'<button>Save bucket-list details</button></form>':''));
 }
 function assistant(elf=false,range){
  const f=assistantPrefs,mood=f.mood||'magic';
@@ -1731,7 +1731,13 @@ root.addEventListener('submit',async e=>{
  if(id==='memory'){
   const it=upsert(f.dataset.key),file=fields.get('photo');
   if(file?.size){
-   try{const photo=await readMemoryPhoto(file);if(!bridge.canStorePhoto(photo,it.photo)){notify('There isn’t enough room to sync another scrapbook photo. You can still save a note.');return}it.photo=photo;}
+   try{const photo=await readMemoryPhoto(file);if(!bridge.canStorePhoto(photo,it.photo)){notify('There isn’t enough room to sync another scrapbook photo. You can still save a note.');return}it.photo=photo;
+    if(data.saveToMemories&&lookup(it.key).art!=='elf'&&window.SantaMemoryCapture){
+     const api=window.SantaMemoryCapture;
+     const scope=await api.permission();
+     const result=await api.save(await (await fetch(photo)).blob(),{source:'Calendar & outings',prompt:lookup(it.key).name,date:it.date||today,note:data.note.trim()},scope,f.dataset.albumId||=crypto.randomUUID());
+     if(result.pending)notify('Your album photo will sync when you reconnect.');
+    }}
    catch{notify('That picture couldn’t be opened. Try a JPEG or PNG.');return;}
   }
   if(data.removePhoto&&!file?.size)it.photo='';
@@ -1832,6 +1838,7 @@ function calendarCenter(){
  const picks=candidateList({age:bridge.age,prep:'5'},false).slice(0,4);
  const weekend=add(today,(6-asDate(today).getUTCDay()+7)%7);
  return `<header class="editorial-heading"><div><p class="eyebrow">THE FAMILY CHRISTMAS EDIT</p><h1>Christmas Plans</h1></div><button class="primary pill" data-assistant>✦ Help me plan</button></header>
+  <button class="tr-cover christmas-memory-launch" type="button" data-tradition-action="annualAlbum"><img src="./peppermint-art/wrapped-gifts.webp" alt=""><span><b>Christmas Memories</b><small>Your family’s photos and annual Memory Book</small></span><span aria-hidden="true">›</span></button>
   <section class="calendar-feature" aria-label="Christmas calendar"><div class="calendar-header"><div class="row"><button class="quiet" data-shift="-1" aria-label="Previous ${period.toLowerCase()}">‹</button><h2>${safe(dateMonth(date))}</h2><button class="quiet" data-shift="1" aria-label="Next ${period.toLowerCase()}">›</button><button class="today-jump" data-today>Today</button></div><div class="segments" aria-label="Calendar view">${['Day','Week','Month'].map(p=>`<button data-period="${p}" aria-pressed="${period===p}">${p}</button>`).join('')}</div></div>
   ${period==='Week'?weekPlanner():period==='Month'?calendar():`<label class="date-input">Choose a date<input id="jumpDate" type="date" value="${date}"></label>`}
   ${period!=='Week'?`<div class="day-panel"><h3>${safe(long(date))}</h3>${items.map(it=>`${entry(it,it.done?'Complete':'Scheduled')}`).join('')}${prep.map(it=>entry(it,'Preparation')).join('')}${traditions.day(date)}<button data-plan-date="${date}">${items.length?'Add a little more':'Find an idea for this date'}</button></div>`:''}</section>
