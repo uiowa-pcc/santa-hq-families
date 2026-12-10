@@ -33,7 +33,7 @@ for asset in public.rglob('*'):
 if '--enhancements' in sys.argv:
     for i, source in {1:'christmas-plans-art/activity-54.webp',4:'christmas-plans-art/activity-39.webp',
                       10:'christmas-plans-art/activity-45.webp',11:'planner-art/skates.webp'}.items():
-        image = Image.open(public / source).convert('RGB')
+        image = Image.open(public / source).convert('RGBA')
         width, height = image.size
         portrait_width = min(width, round(height * .71))
         left = (width - portrait_width) // 2

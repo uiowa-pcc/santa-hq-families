@@ -93,22 +93,33 @@
   const scale=Math.min(w/image.width,h/image.height),width=image.width*scale,height=image.height*scale;
   ctx.drawImage(image,x+(w-width)/2,y+(h-height)/2,width,height);
  }
- function wordsHeight(ctx,row,width,compact){
-  const meta=[dateText(row.date),row.source].filter(Boolean).join(' · ');
+ function wordsHeight(ctx,row,width,compact,shared=false){
+  const meta=shared?'':[dateText(row.date),row.source].filter(Boolean).join(' · ');
   ctx.font=compact?'bold 22px Georgia':'bold 30px Georgia';
-  const titles=lines(ctx,row.prompt||'Christmas memory',width).length*(compact?25:33);
+  const titles=shared?0:lines(ctx,row.prompt||'Christmas memory',width).length*(compact?25:33);
   ctx.font=compact?'17px system-ui':'21px system-ui';
-  return titles+(lines(ctx,row.note,width).length+lines(ctx,meta,width).length)*(compact?20:26)+16;
+  return titles+(lines(ctx,row.note,width).length+(shared?0:lines(ctx,meta,width).length))*(compact?20:26)+16;
  }
+ const activityKey=row=>JSON.stringify([row.date,row.source,row.seriesKey||'',row.entryId||'',row.prompt||'']);
  function layout(ctx,rows){
-  const pages=[];
+  const pages=[],activities=new Map();
+  for(const row of rows){
+   const key=activityKey(row);
+   if(!activities.has(key))activities.set(key,[]);
+   activities.get(key).push(row);
+  }
   let group=[];
   function flush(){if(group.length)pages.push(group);group=[]}
-  for(const row of rows){
-   if((row.note||'').length>265||wordsHeight(ctx,row,340,true)>301){flush();pages.push([row]);continue}
-   if(group.length===4||(group.length>=2&&row.date!==group.at(-1).date&&
-       (group.length===3||group.some(item=>item.date!==group[0].date))))flush();
-   group.push(row);
+  for(const activity of activities.values()){
+   const shared=activity.length>1;
+   if(shared)flush();
+   for(const row of activity){
+    if((row.note||'').length>265||wordsHeight(ctx,row,340,true,shared)>301){flush();pages.push([row]);continue}
+    if(group.length===4||(group.length>=2&&row.date!==group.at(-1).date&&
+        (group.length===3||group.some(item=>item.date!==group[0].date))))flush();
+    group.push(row);
+   }
+   if(shared)flush();
   }
   flush();return pages;
  }
@@ -128,7 +139,7 @@
  async function renderBook(rows,year,family,source,canExport){
   const pages=[];
   const canvas=document.createElement('canvas');canvas.width=pageWidth*scale;canvas.height=pageHeight*scale;
-  const ctx=canvas.getContext('2d');ctx.scale(scale,scale);
+  const ctx=canvas.getContext('2d',{alpha:false});ctx.scale(scale,scale);
   const [landscape,candy]=await Promise.all(['snowy-north-pole-landscape','peppermint-and-candy-canes'].map(asset=>
    loadImage('./peppermint-art/'+asset+'.webp').catch(()=>null)));
   const head=(font,fill,align='left')=>{ctx.font=font;ctx.fillStyle=fill;ctx.textAlign=align};
@@ -159,29 +170,34 @@
    if(!canExport())throw Error('Unlock your album to open your book.');
    const images=await Promise.all((await photos(group,source)).map(file=>file?pageImage(file):null));
    blank();
-   const first=group[0],last=group.at(-1),sameActivity=group.every(row=>row.prompt===first.prompt);
+   const first=group[0],last=group.at(-1),shared=group.length>1&&group.every(row=>activityKey(row)===activityKey(first));
    head('bold 39px Georgia',colors.rose);
    ctx.fillText(first.date===last.date?dateText(first.date):dateText(first.date)+' – '+dateText(last.date),78,117,762);
    head('20px system-ui',colors.pine);
-   ctx.fillText(sameActivity?first.prompt||first.source||'Christmas memories':group.every(row=>row.source===first.source)?first.source||'Christmas memories':'Christmas memories',78,145,760);
+   ctx.fillText(shared?first.prompt||first.source||'Christmas memories':group.every(row=>row.source===first.source)?first.source||'Christmas memories':'Christmas memories',78,145,760);
    for(const [i,[x,y,w,h]] of boxes(ctx,group,images).entries()){
     const row=group[i],image=images[i],pad=15,inner=w-2*pad;
     const compact=w<400;
     ctx.fillStyle=i%2?colors.mint:'#f9e6e9';ctx.fillRect(x,y,w,h);
     const titleLine=compact?25:33,captionLine=compact?20:26;
-    const wordingHeight=wordsHeight(ctx,row,inner,compact);
+    const wordingHeight=wordsHeight(ctx,row,inner,compact,shared);
     const imageHeight=image?Math.max(45,h-3*pad-wordingHeight):0;
     if(image)contain(ctx,image,x+pad,y+pad,inner,imageHeight);
-    let baseline=y+pad+imageHeight+(image?pad:0)+titleLine;
-    head(compact?'bold 22px Georgia':'bold 30px Georgia',colors.rose);
-    baseline=text(ctx,row.prompt||'Christmas memory',x+pad,baseline,inner,titleLine)+3;
-    head(compact?'17px system-ui':'21px system-ui',colors.pine);
-    baseline=text(ctx,[dateText(row.date),row.source].filter(Boolean).join(' · '),x+pad,baseline,inner,captionLine)+5;
+    let baseline=y+pad+imageHeight+(image?pad:0);
+    if(shared)baseline+=captionLine;
+    else{
+     head(compact?'bold 22px Georgia':'bold 30px Georgia',colors.rose);
+     baseline=text(ctx,row.prompt||'Christmas memory',x+pad,baseline+titleLine,inner,titleLine)+3;
+     head(compact?'17px system-ui':'21px system-ui',colors.pine);
+     baseline=text(ctx,[dateText(row.date),row.source].filter(Boolean).join(' · '),x+pad,baseline,inner,captionLine)+5;
+    }
     head(compact?'17px system-ui':'21px system-ui',colors.ink);
     text(ctx,row.note,x+pad,baseline,inner,captionLine);
    }
    head('22px Georgia',colors.rose,'center');ctx.fillText('✦   '+pages.length+'   ✦',459,1103);
-   await page(group.map(row=>[dateText(row.date),row.source,row.prompt,row.note].filter(Boolean).join('. ')).join(' • '));
+   const description=shared?[dateText(first.date),first.source,first.prompt,...group.map(row=>row.note)]:
+    group.map(row=>[dateText(row.date),row.source,row.prompt,row.note].filter(Boolean).join('. '));
+   await page(description.filter(Boolean).join(' • '));
   }
   return pages;
  }

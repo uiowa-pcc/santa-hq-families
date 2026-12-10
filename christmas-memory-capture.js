@@ -24,7 +24,10 @@
    const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.78));
    if(!blob||blob.size>1024*1024)throw Error('Choose a smaller photo.');
    return blob;
-  }catch{throw Error('This photo couldn’t open. Try a different picture or take a new photo.');}
+  }catch{
+   if(/heic|heif/i.test(file.type)||/\.hei[cf]$/i.test(file.name||''))throw Error('This device couldn’t open the HEIC photo. Choose a JPEG copy or take a new photo.');
+   throw Error('This photo couldn’t open. Try a different picture or take a new photo.');
+  }
   finally{URL.revokeObjectURL(source)}
  }
  const draftKey=({scope,key})=>'memory:'+scope+':'+key;

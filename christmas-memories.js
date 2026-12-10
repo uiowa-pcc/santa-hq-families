@@ -70,8 +70,8 @@
  function render(status=''){
   const years=[...new Set([year,date().slice(0,4),...rows.map(row=>row.date?.slice(0,4)).filter(y=>/^\d{4}$/.test(y))])].sort().reverse();
   const types=[...new Set(sorted().map(named))].sort();
-  const items=selected();
-  screen('Christmas Memories','<div class="christmas-memory-cover"><div><small>OUR FAMILY ALBUM</small><h3>Christmas '+safe(year)+'</h3><p>Little moments to keep, year after year.</p></div><img src="./peppermint-art/wrapped-gifts.webp" alt=""></div>'+
+  const items=selected(),count=sorted().length;
+  screen('Christmas Memories','<div class="christmas-memory-cover"><div><small>OUR FAMILY ALBUM</small><h3>Christmas '+safe(year)+'</h3><p>'+count+(count===1?' saved memory':' saved memories')+'</p></div><img src="./peppermint-art/wrapped-gifts.webp" alt=""></div>'+
    '<div class="christmas-memory-filters"><label>Year<select id="memory-year">'+options(years,year)+'</select></label><label>Show<select id="memory-filter">'+options(['',...types],filter)+'</select></label></div>'+
    '<div class="christmas-memory-actions"><button type="button" class="primary" data-memory-add>Add a memory</button><button type="button" data-memory-book '+(!sorted().length?'disabled':'')+'>Look back at our Christmas!</button></div>'+
    (items.length?'<section class="christmas-memory-grid" aria-label="Saved memories">'+items.map(card).join('')+'</section>':'<p class="christmas-memory-empty">Your Christmas story starts with one little memory.</p>')+
@@ -86,7 +86,7 @@
   if(!allowed()){window.Surprises.request();return;}
   screen('Add a memory',(meta.prompt?'<p class="christmas-memory-context">'+safe(meta.prompt)+(meta.date?' · '+safe(nice(meta.date)):'')+'</p>':'')+
    '<form class="christmas-memory-form"><div class="christmas-memory-picker"><button type="button" data-memory-pick="camera">Take a Photo</button><button type="button" data-memory-pick="library">Choose Photos</button></div>'+
-   '<input type="file" id="memory-pick-camera" accept="image/*" capture="environment" hidden><input type="file" id="memory-pick-library" accept="image/*" multiple hidden>'+
+   '<input type="file" id="memory-pick-camera" accept="image/*" capture="environment" hidden><input type="file" id="memory-pick-library" accept="image/*,.heic,.heif" multiple hidden>'+
    '<div class="christmas-memory-picks" aria-label="Selected photos"></div>'+
    (!meta.prompt?'<label>Memory title <input name="prompt" maxlength="140" placeholder="A little Christmas moment"></label>':'')+
    (!meta.fixedDate?'<label>Date <input name="date" type="date" required value="'+safe(meta.date||date())+'"></label>':'')+
