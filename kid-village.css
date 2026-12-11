@@ -257,7 +257,7 @@
 .deer-head-motion,.deer-head,.deer-jaw{position:absolute;inset:0;pointer-events:none}
 .deer-head-motion{transform-origin:63% 49%}
 .deer-head,.deer-jaw{display:none;background:url(./kid-art/deer.webp) center/100% 100% no-repeat}
-.deer-head{clip-path:polygon(0 0,100% 0,100% 50%,72% 52%,52% 52%,47% 46%,0 45%)}
+.deer-head{clip-path:polygon(0 0,100% 0,100% 57%,53% 57%,47% 46%,0 45%);mask-image:linear-gradient(#000 45%,transparent 56%)}
 .deer-jaw{transform-origin:76% 39%;clip-path:polygon(74% 36%,90% 35%,94% 38%,91% 43%,83% 45%,76% 44%,73% 42%)}
 .deer-bow{--x:60%;--y:57%;z-index:4;pointer-events:auto;width:48px;min-height:48px;padding:0;border:0;border-radius:50%;background:none;touch-action:none}
 .deer-bow[hidden]{display:none}
@@ -276,7 +276,7 @@
 .stables-room .deer-stage:is([data-reaction=pet],[data-reaction=nuzzle],[data-reaction=ears],.stroking) .deer-eye{display:block}
 @media(prefers-reduced-motion:no-preference){
  .stables-room .deer-stage:is([data-reaction=carrot],[data-reaction=water],[data-reaction=pet],[data-reaction=nuzzle],[data-reaction=ears],[data-reaction=brush],[data-offer],.brushing,.stroking) .deer-actor{animation:none;transform:none}
- .deer-stage:is([data-reaction=carrot],[data-reaction=water],[data-reaction=pet],[data-reaction=nuzzle],.stroking,[data-offer=carrot],[data-offer=water]) .deer-actor>img{clip-path:polygon(0 45%,47% 46%,52% 49%,72% 49%,100% 47%,100% 100%,0 100%)}
+ .deer-stage:is([data-reaction=carrot],[data-reaction=water],[data-reaction=pet],[data-reaction=nuzzle],.stroking,[data-offer=carrot],[data-offer=water]) .deer-actor>img{clip-path:polygon(0 45%,47% 46%,52% 46%,72% 46%,100% 45%,100% 100%,0 100%)}
  .deer-stage:is([data-reaction=carrot],[data-reaction=water],[data-reaction=pet],[data-reaction=nuzzle],.stroking,[data-offer=carrot],[data-offer=water]) .deer-head{display:block}
  .deer-stage:is([data-offer=carrot],[data-offer=water]) .deer-head-motion{transform:rotate(3deg)}
  .deer-stage[data-reaction=carrot] .deer-head-motion{animation:reindeer-bite .52s ease-in-out}
