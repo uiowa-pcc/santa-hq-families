@@ -30,6 +30,19 @@ for asset in public.rglob('*'):
                 mime='image/webp'
         assets[relative] = 'data:' + mime + ';base64,' + base64.b64encode(data).decode()
 
+if '--enhancements' in sys.argv:
+    for i, source in {1:'christmas-plans-art/activity-54.webp',4:'christmas-plans-art/activity-39.webp',
+                      10:'christmas-plans-art/activity-45.webp',11:'planner-art/skates.webp'}.items():
+        image = Image.open(public / source).convert('RGBA')
+        width, height = image.size
+        portrait_width = min(width, round(height * .71))
+        left = (width - portrait_width) // 2
+        portrait = image.crop((left, 0, left + portrait_width, height))
+        portrait.thumbnail((680, 960))
+        output = BytesIO()
+        portrait.save(output, 'WEBP', quality=85)
+        assets[f'sample-memories/{i}'] = 'data:image/webp;base64,' + base64.b64encode(output.getvalue()).decode()
+
 assets['hunt-images/manifest.json'] = 'data:application/json;base64,e30='
 
 def css(text, markers=False):
@@ -102,5 +115,17 @@ document.querySelector('header').addEventListener('click',event=>{
 santaReview.open('index');
 })().catch(()=>{document.getElementById('app').srcdoc='<p>This preview needs a recent browser with gzip stream support.</p>';});
 </script></body></html>'''
+if '--enhancements' in sys.argv:
+    shell=shell.replace('allow-modals allow-popups"','allow-modals allow-popups allow-downloads"')
+    shell=shell.replace('Tradition Planners preview','Voice, stables & Christmas Memories preview')
+    shell=shell.replace('Fictional data · PIN 1234','Fictional family · Sample audio · PIN 1234')
+    shell=shell.replace('<button data-scenario="populated" aria-pressed="true">Populated family</button><button data-scenario="collection" aria-pressed="false">Six traditions</button><button data-scenario="late" aria-pressed="false">Late December</button><button data-scenario="empty" aria-pressed="false">New family</button>', '<button data-view="index">Family Home</button><button data-view="kids">Kids View</button>')
+    shell=shell.replace("scenario:'populated'", "scenario:'enhancements'")
+    shell=shell.replace("const button=event.target.closest('[data-scenario]');", "const direct=event.target.closest('[data-view]');if(direct){santaReview.open(direct.dataset.view);return;}const button=event.target.closest('[data-scenario]');")
+if '--reindeer' in sys.argv:
+    shell=shell.replace('Tradition Planners preview','Reindeer Stables preview')
+    shell=shell.replace('Fictional data · PIN 1234','Use a care tool or pet the reindeer')
+    shell=shell.replace('<button data-scenario="populated" aria-pressed="true">Populated family</button><button data-scenario="collection" aria-pressed="false">Six traditions</button><button data-scenario="late" aria-pressed="false">Late December</button><button data-scenario="empty" aria-pressed="false">New family</button>','')
+    shell=shell.replace("santaReview.open('index');","santaReview.open('kids');")
 compressed=base64.b64encode(gzip.compress(payload({'assets':assets,'pages':pages}).encode(),mtime=0)).decode()
 Path(sys.argv[1]).write_text(shell.replace('PAYLOAD',compressed,1))

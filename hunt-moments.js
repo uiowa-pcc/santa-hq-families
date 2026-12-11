@@ -332,7 +332,11 @@ window.mountHuntMoments=({$,state,room,safe,slugFor,coordinatedFinds,teamIcon,ph
   show(find.name,`<p>${teams.size?'Found by '+[...teams].map(id=>safe(team(id).nickname)).join(', '):'No team has marked this light found yet.'}</p>${rail(photos)||'<p>No shared photos for this light yet.</p>'}`);
  }
  function compose(post){
-  show(post?'Edit caption':'Share a Christmas moment',`${post?'':`<p>Share baking, decorating or another memory with teams in this competition. To score a light, use ${state.photoMode?'Capture in the hunt':'Find in the hunt'}.</p>`}<form id="momentsForm" data-id="${safe(post?.id||'')}"><label>Caption (optional)<textarea name="caption" maxlength="300">${safe(post?.caption||'')}</textarea></label>${post?'':'<label>Add up to four photos<input type="file" accept="image/*" name="photos" multiple></label><div class="moments-upload-preview" id="momentsUploadPreview"></div>'}<button class="btn primary" type="submit">${post?'Save caption':'Share with this competition'}</button><p role="status" id="momentsFormStatus"></p></form>`);
+  show(post?'Edit caption':'Share a Christmas moment',`${post?'':`<p>Share baking, decorating or another memory with teams in this competition. To score a light, use ${state.photoMode?'Capture in the hunt':'Find in the hunt'}.</p>`}<form id="momentsForm" data-id="${safe(post?.id||'')}"><label>Caption (optional)<textarea name="caption" maxlength="300">${safe(post?.caption||'')}</textarea></label>${post?'':'<label>Add up to four photos<input type="file" accept="image/*" name="photos" multiple></label><div class="moments-upload-preview" id="momentsUploadPreview"></div><label hidden id="momentsMemoryChoice"><input type="checkbox" name="saveToMemories"> Save to Christmas Memories</label>'}<button class="btn primary" type="submit">${post?'Save caption':'Share with this competition'}</button><p role="status" id="momentsFormStatus"></p></form>`);
+  const choice=$('momentsMemoryChoice');
+  if(!post&&choice&&window.SantaMemoryCapture)void SantaMemoryCapture.permission().then(scope=>{
+   if(choice.isConnected){choice.dataset.scope=scope;choice.hidden=false;}
+  }).catch(()=>{});
  }
  async function update(action,body){
   try{await request(action,body);await refresh(true)}
@@ -414,6 +418,7 @@ window.mountHuntMoments=({$,state,room,safe,slugFor,coordinatedFinds,teamIcon,ph
     return;
    }
    const token=state.token,fields=new FormData(form),caption=fields.get('caption').trim();
+   let albumFeedback='';
    if(form.dataset.id)await request('edit',{post:form.dataset.id,caption});
    else{
     const originals=fields.getAll('photos').filter(file=>file.size);
@@ -422,16 +427,27 @@ window.mountHuntMoments=({$,state,room,safe,slugFor,coordinatedFinds,teamIcon,ph
     const status=$('momentsFormStatus');status.textContent='Preparing your moment…';
     const body=new FormData();body.append('caption',caption);
     body.append('uploadId',form.dataset.uploadId||=crypto.randomUUID().replaceAll('-',''));
-    for(const file of originals)body.append('photos',await resizeForHunt(file),'moment.jpg');
+    const pictures=[];for(const file of originals){const picture=await resizeForHunt(file);pictures.push(picture);body.append('photos',picture,'moment.jpg');}
     const saved=await sendHuntPhoto(apiPath()+'/create',body,percent=>status.textContent=percent===100?'Saving your moment…':'Uploading · '+percent+'%');
     if(token!==state.token)return;
     if(saved?.id)ownShares.add(saved.id);
+    const scope=form.querySelector('#momentsMemoryChoice')?.dataset.scope;
+    if(fields.has('saveToMemories')&&scope&&pictures.length){
+     try{
+      const keys=form.dataset.memoryIds?JSON.parse(form.dataset.memoryIds):pictures.map(()=>crypto.randomUUID());
+      form.dataset.memoryIds=JSON.stringify(keys);
+      const date=SantaMemoryCapture.today();
+      const results=[];
+      for(const [i,file] of pictures.entries())results.push(await SantaMemoryCapture.save(file,{source:'Christmas Moments',prompt:'A Christmas moment',note:caption,date},scope,keys[i]));
+      albumFeedback=results.some(result=>result.pending)?' Album photos will sync when you reconnect.':' Added to Christmas Memories.';
+     }catch{albumFeedback=' Moment shared. Your Christmas Memories album could not be reached.';}
+    }
    }
    if(token!==state.token)return;
    dialog.close();
    if(tab!=='feed'){tab='feed';draw()}
    await refresh(true);
-   $('momentsStatus').textContent=form.dataset.id?'Caption saved.':'Christmas moment shared.';
+   $('momentsStatus').textContent=form.dataset.id?'Caption saved.':'Christmas moment shared.'+albumFeedback;
   }catch(e){const status=$('momentsFormStatus')||$('momentsStatus');if(status)status.textContent=e.message}
   finally{submit.disabled=false}
  }

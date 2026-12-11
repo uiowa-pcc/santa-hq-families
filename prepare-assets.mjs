@@ -7,7 +7,7 @@
 import { access, copyFile, mkdir, writeFile, readdir } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
-if (['lights-hunt-play-preview', 'santa-hq-usability-fixes'].includes(process.env.WORKERS_CI_BRANCH)) {
+if (['lights-hunt-play-preview', 'santa-hq-usability-fixes', 'memories-stables-voice-preview', 'reindeer-care-preview'].includes(process.env.WORKERS_CI_BRANCH)) {
   throw new Error('Review branches are intentionally excluded from Worker deployment.');
 }
 
@@ -31,7 +31,7 @@ websiteFiles.push('hunt-village.css', ...((await readdir('village-art')).filter(
 websiteFiles.push('christmas-planner.css','hybrid-home.css','hybrid-home.js', ...['gingerbread','lights','skates','eve','morning','present'].map(name => 'planner-art/' + name + '.webp'));
 websiteFiles.push('item-thumbnails.js', ...(await readdir('thumbnail-art')).filter(name => /^[a-z-]+\.webp$/.test(name)).map(name => 'thumbnail-art/' + name));
 websiteFiles.push('family-guide-data.js', 'family-guide-view.js', 'family-guide.css', 'guide-fonts/outfit-latin-wght-normal.woff2', 'guide-fonts/dm-sans-latin-wght-normal.woff2');
-websiteFiles.push('kids.html','kid-playsets.js','kid-village.js','kid-village.css','kid-tracker.js','tracker-destinations.js','kid-tracker.css',...(await readdir('kid-art')).filter(name=>/^[a-z-]+\.(?:webp|svg)$/.test(name)).map(name=>'kid-art/'+name));
+websiteFiles.push('kids.html','kid-playsets.js','kid-village.js','family-media-drafts.js','christmas-memory-capture.js','christmas-memory-exports.js','christmas-memories.js','christmas-memories.css','kid-village.css','kid-tracker.js','tracker-destinations.js','kid-tracker.css',...(await readdir('kid-art')).filter(name=>/^[a-z-]+\.(?:webp|svg)$/.test(name)).map(name=>'kid-art/'+name));
 websiteFiles.push('surprise-workshop.css', 'hunt-capture.css','hunt-capture-drafts.js','hunt-play.css');
 websiteFiles.push('hunt-print.html', 'hunt-print.js','hunt-moments.css','hunt-moments.js');
 websiteFiles.push('mega-hunt-picker-upgrade.js','christmas-plans.js','christmas-plans.css','near-planner.js','tradition-tools.js','tradition-catalog.js','tradition-planners.js',...(await readdir('christmas-plans-art')).filter(name=>/^activity-\d+\.webp$/.test(name)).map(name=>'christmas-plans-art/'+name));

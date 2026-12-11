@@ -157,6 +157,7 @@ window.christmasNearPlanner=function({root,app,modal,state,today,add,safe,open,n
    (e.status==='changed'&&e.latest?'<button data-near-action="use-latest" data-key="'+k+'">Review new details</button>':'')+
    (it&&!it.date&&!['cancelled','postponed'].includes(e.status)?'<button class="primary" data-near-action="saved-schedule" data-key="'+k+'">Add to calendar</button>':'')+
    (it?.date?'<button data-near-action="saved-schedule" data-key="'+k+'">Edit attendance</button><button data-unschedule="'+k+'">Remove from calendar</button>':'')+
+   (it&&(it.done||it.date)&&it.visibility!=='private'?'<button type="button" data-tradition-action="activityMemory" data-series="'+k+'">Add a memory</button>':'')+
    (it?.bucket?'<button data-bucket-add="'+k+'">Remove from bucket list</button>':'')+'</div>');
  }
  async function check(e,k){

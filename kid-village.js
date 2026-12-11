@@ -30,7 +30,11 @@ async function loadTraveler(id='',switching=false){
  travelers=data.children;child.value=data.selected;letters=data.letters;todayTraditions=Array.isArray(data.traditions)?data.traditions.slice(0,3):[];toyDelivery=data.toyDelivery||'';activeScope=data.scope;
  if(switching||!playByChild.has(child.value)){playByChild.set(child.value,{color:0,bow:false,star:false,feed:false,brush:false,story:-1,...data.preferences});sound=data.preferences.sound===true;}
  const pending=pendingCare(careStorage()),state=playState();
- for(const [key] of careAreas)if(pending[key]===true||data.preferences[key]===true)state[key]=true;
+ for(const [key] of careAreas){
+  const earned=Math.max(careLevel(state,key),careLevel(pending,key),careLevel(data.preferences,key));
+  (state.careLevels??={})[key]=earned;
+  state[key]=earned===3;
+ }
  flushReindeerCare(child.value);
  document.querySelector('#sound').setAttribute('aria-pressed',String(sound));drawTravelers();
 }
@@ -42,7 +46,7 @@ function pendingCare(key){
 function saveReindeerCare(){
  if(!child.value||!activeScope)return;
  const key=careStorage(),state=playState();
- const care=Object.fromEntries(careAreas.filter(([area])=>state[area]).map(([area])=>[area,true]));
+ const care={careLevels:Object.fromEntries(careAreas.map(([area])=>[area,careLevel(state,area)]))};
  reindeerQueue.set(key,care);
  try{localStorage.setItem(key,JSON.stringify(care))}catch{}
  flushReindeerCare(child.value);
@@ -57,6 +61,11 @@ function flushReindeerCare(id){
    reindeerQueue.delete(key);try{localStorage.removeItem(key)}catch{}
   }
  }).catch(()=>{});
+}
+function saveStableBow(){
+ const payload={child:child.value,scope:activeScope,stableBowOnly:true,stableBow:playState().stableBow};
+ if(!payload.child||!payload.scope)return;
+ preferenceQueue=preferenceQueue.catch(()=>{}).then(()=>kidApi('preferences',payload)).catch(()=>message('The bow could not save. Reposition it to try again.'));
 }
 function savePreferences(){
  const payload=structuredClone({...playState(),child:child.value,sound});
@@ -108,10 +117,10 @@ function speak(text){if(!speechSupported)return;
  const voice=speechSynthesis.getVoices().find(candidate=>candidate.localService&&candidate.lang.toLowerCase().startsWith('en'));
  if(!voice){message('Read-aloud is unavailable on this device.');return}
  speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.voice=voice;u.rate=.9;speechSynthesis.speak(u)}
-function chime(){if(!sound)return;const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)return;const ac=new Audio();const gain=ac.createGain();gain.gain.value=.055;gain.connect(ac.destination);[523,659,784].forEach((frequency,i)=>{const o=ac.createOscillator();o.frequency.value=frequency;o.connect(gain);o.start(ac.currentTime+i*.085);o.stop(ac.currentTime+.10+i*.085)});setTimeout(()=>ac.close().catch(()=>{}),450)}
+function chime(notes=[523,659,784]){if(!sound)return;const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)return;const ac=new Audio();const gain=ac.createGain();gain.gain.value=.055;gain.connect(ac.destination);notes.forEach((frequency,i)=>{const o=ac.createOscillator();o.frequency.value=frequency;o.connect(gain);o.start(ac.currentTime+i*.085);o.stop(ac.currentTime+.10+i*.085)});setTimeout(()=>ac.close().catch(()=>{}),450)}
 document.querySelector('.snow').innerHTML=Array.from({length:20},(_,i)=>`<i style="--x:${i*29%100}%;--t:${7+i%9}s;--d:-${i*.71}s"></i>`).join('');
 document.querySelector('#sound').onclick=e=>{if(!child.value)return;sound=!sound;e.currentTarget.setAttribute('aria-pressed',String(sound));if(!sound&&speechSupported)speechSynthesis.cancel();savePreferences();if(route==='tracker')window.kidTracker.soundChanged();else chime()};
-function clearDraft(){recordingRequest++;if(recorder?.state==='recording')recorder.stop();stream?.getTracks().forEach(t=>t.stop());stream=null;recorder=null;if(previewUrl)URL.revokeObjectURL(previewUrl);previewUrl='';draft=null}
+function clearDraft(){recordingRequest++;clearInterval(voiceClock);clearTimeout(voiceTimer);if(recorder?.state==='recording')recorder.stop();stream?.getTracks().forEach(t=>t.stop());stream=null;recorder=null;if(previewUrl)URL.revokeObjectURL(previewUrl);previewUrl='';draft=null}
 document.querySelector('#grown').onclick=async event=>{
  const button=event.currentTarget;
  if(button.dataset.familyExit!=='true'){go('grown');return}
@@ -124,14 +133,14 @@ function go(next){if(saving||switchingTraveler)return;if(!child.value&&next==='v
 const btn=(label,page,cls='quiet')=>`<button type="button" class="${cls}" data-go="${page}">${label}</button>`;
 const screen=(title,body,back='village')=>`<section class="screen"><div class="subbar">${btn(back==='post'?'‹ Post Office':'‹ Village',back)}</div><h1 tabindex="-1">${title}</h1>${body}<p class="status" role="status" id="status"></p></section>`;
 const prompts={welcome:'Tap a building to visit it. Look for the red mailbox to send a letter.'};
-const roomInstructions={workshop:'Pick a color. Drag a decoration, or tap it and then tap your toy.',stables:'Pet, or choose a tool.'};
+const roomInstructions={workshop:'Pick a color. Drag a decoration, or tap it and then tap your toy.',stables:'Pet me or bring me a treat!'};
 function pictureAction(action,label,icon,pressed){
  return `<button type="button" class="picture-action" data-play="${action}" ${typeof pressed==='boolean'?`aria-pressed="${pressed}"`:''}>${img(icon)}<span>${label}</span></button>`;
 }
 function activity(){
  const state=playState();
  if(route==='workshop')return screen('Toy Workshop',workshop(state)+`<div class="actions">${btn('Elf star mission','adventure')}</div>`);
- if(route==='stables')return screen('Reindeer Stables',stables(state)+`<div class="actions">${btn('Visit Santa Tracker','tracker','primary')}</div>`);
+ if(route==='stables')return screen('Reindeer Stables',stables(state)+`<div class="actions">${btn('Visit Santa Tracker','tracker','quiet')}</div>`);
  const story=stories[state.story];
  return screen('Santa’s House',window.kidTracker.house()+`<details class="house-stories"${story?' open':''}><summary>Santa’s storybooks</summary><div class="book-shelf">${stories.map((entry,i)=>pictureAction('story-'+i,entry.title,entry.art,state.story===i)).join('')}</div>${story?`<section class="story-page"><h2>${story.title}</h2><p>${story.text}</p>${speechSupported?'<button type="button" class="quiet" data-play="read-story">Listen to the story</button>':''}</section>`:''}</details><div class="actions">${btn('Santa’s Magic Window','magic-window')}</div>`);
 }
@@ -159,7 +168,7 @@ function render(){
  }
  if(route==='write'){app.innerHTML=screen('Write to Santa',`<img class="studio-prop" src="${art.envelope}" alt=""><div class="desk"><label for="note">What would you like to say?</label><textarea id="note" maxlength="450" placeholder="Dear Santa…"></textarea><div class="actions"><button type="button" class="primary" data-review>Review message</button></div></div>`,'post');document.querySelector('#note').value=draft.text||'';return}
  if(route==='draw'){app.innerHTML=screen('Draw for Santa',`<img class="studio-prop" src="${art.pen}" alt=""><div class="desk"><canvas width="540" height="300" aria-label="Drawing area"></canvas><div class="actions"><button type="button" class="quiet" id="clear">Start drawing over</button><button type="button" class="primary" data-review>Review drawing</button></div></div>`,'post');bindCanvas();return}
- if(route==='talk'){app.innerHTML=screen('Talk to Santa',`<img class="studio-prop" src="${art.mic}" alt=""><div class="desk recorder-desk"><p>Tap to start, then tap Stop when you’re ready.</p><div class="actions"><button type="button" class="primary" id="record">Start recording</button></div><div id="record-review"></div></div>`,'post');document.querySelector('#record').onclick=record;recordReview();return}
+ if(route==='talk'){app.innerHTML=screen('Talk to Santa',`<img class="studio-prop" src="${art.mic}" alt=""><div class="desk recorder-desk"><p id="voice-instructions">Tap Start recording and say hello to Santa.</p><div class="voice-recording" hidden><span aria-hidden="true"></span>Recording <time aria-live="off">0:00</time></div><div class="actions"><button type="button" class="primary" id="record">Start recording</button></div><div id="record-review"></div></div>`,'post');document.querySelector('#record').onclick=record;recordReview();void restoreVoice();return}
  if(route==='kindness-post'){
   app.innerHTML=screen('Tell Santa!',`<div class="desk photo-post">${img('envelope')}<label for="kindness-note">Your message</label><textarea id="kindness-note" maxlength="450" rows="3" placeholder="Dear Santa…"></textarea><button type="button" id="send" class="primary">Send to Santa</button><button type="button" id="attach-kindness" class="quiet">Add a photo</button></div>`,'post');
   const note=app.querySelector('#kindness-note');
@@ -172,7 +181,7 @@ function render(){
  if(route==='media'){
   const preview=!!draft.file&&!draft.choosing;
   app.innerHTML=screen(preview?'Send to Santa':'Send a Photo',preview?
-   '<div class="desk photo-post"><div id="photo-post-preview"></div><label for="photo-note">Message (optional)</label><textarea id="photo-note" maxlength="450" rows="2" placeholder="Dear Santa…"></textarea><button type="button" class="primary" id="send">Send to Santa</button><button type="button" class="quiet" id="change-photo">Change photo</button></div>':
+   '<div class="desk photo-post"><div id="photo-post-preview"></div><label for="photo-note">Message (optional)</label><textarea id="photo-note" maxlength="450" rows="2" placeholder="Dear Santa…"></textarea><label class="post-memory-choice"><input type="checkbox" id="post-memory-choice"> Save to Christmas Memories</label><button type="button" class="primary" id="send">Send to Santa</button><button type="button" class="quiet" id="change-photo">Change photo</button></div>':
    '<div class="methods photo-sources"><button type="button" data-photo-source="photo-camera"><span aria-hidden="true">📷</span>Take a Photo</button><button type="button" data-photo-source="photo-library"><span aria-hidden="true">🖼️</span>Choose a Photo</button></div><input type="file" id="photo-camera" accept="image/*" capture="environment" hidden><input type="file" id="photo-library" accept="image/*" hidden>','post');
   if(!preview&&(draft.file||draft.kindnessReport)){
    const back=app.querySelector('.subbar button');
@@ -185,6 +194,7 @@ function render(){
    const note=app.querySelector('#photo-note');
    note.value=draft.text||'';
    note.oninput=()=>{draft.text=note.value};
+   const memory=app.querySelector('#post-memory-choice');memory.checked=!!draft.saveMemory;memory.onchange=()=>{draft.saveMemory=memory.checked;};
    app.querySelector('#send').onclick=send;
    app.querySelector('#change-photo').onclick=()=>{draft.choosing=true;go('media')};
   }else{
@@ -239,19 +249,76 @@ function bindCanvas(){
  canvas.onpointermove=e=>{if(drawing){ctx.lineTo(...position(e));ctx.stroke()}};canvas.onpointerup=canvas.onpointercancel=()=>{drawing=false};
  document.querySelector('#clear').onclick=()=>{ctx.clearRect(0,0,canvas.width,canvas.height);draft.dirty=false;draft.drawing=''};
 }
-function recordReview(){if(!draft?.file)return;const box=document.querySelector('#record-review');box.innerHTML='<div></div><button type="button" class="quiet" data-review>Review recording</button>';insertMedia(box.firstElementChild,draft.file)}
-async function record(){
- const button=document.querySelector('#record');if(recorder?.state==='recording'){recorder.stop();button.disabled=true;return}
- if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){message('Recording is unavailable here. Try Write or Draw.');return}
- const request=++recordingRequest;button.disabled=true;
+const voiceDraftKey=()=>activeScope&&child.value?'voice:'+activeScope+':'+child.value:'';
+let voiceTimer,voiceClock,voicePersist=Promise.resolve();
+async function restoreVoice(){
+ const current=draft,key=voiceDraftKey();
+ if(current?.file||!key||!window.SantaMediaDrafts)return;
  try{
-  const media=await navigator.mediaDevices.getUserMedia({audio:true});if(request!==recordingRequest||route!=='talk'){media.getTracks().forEach(t=>t.stop());return}
-  stream=media;const instance=new MediaRecorder(stream),chunks=[];recorder=instance;
+  const saved=await SantaMediaDrafts.get(key);
+  if(saved?.file?.size&&draft===current&&route==='talk'&&!draft.file&&!recorder){
+   Object.assign(draft,saved);recordReview();message('Your voice message is ready to send.');
+  }
+ }catch{}
+}
+function recordReview(){
+ const box=document.querySelector('#record-review');
+ if(!box||!draft?.file)return;
+ box.innerHTML='<div></div><button type="button" class="primary" id="send">Send to Santa</button>';
+ insertMedia(box.firstElementChild,draft.file);
+ box.querySelector('audio').setAttribute('aria-label','Listen to your recording');
+ box.querySelector('#send').onclick=send;
+ document.querySelector('#record').textContent='Record again';
+ app.querySelector('#voice-instructions').textContent='Listen to your message, record again, or send it to Santa.';
+}
+async function record(){
+ const button=document.querySelector('#record');
+ if(recorder?.state==='recording'){button.disabled=true;recorder.stop();return}
+ if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){message('Open Santa HQ in Safari to use the microphone, or choose Write or Draw.');return}
+ const request=++recordingRequest,current=draft,key=voiceDraftKey();button.disabled=true;
+ const previous=app.querySelector('#send');if(previous)previous.disabled=true;
+ app.querySelector('audio')?.pause();
+ try{
+  const media=await navigator.mediaDevices.getUserMedia({audio:true});
+  if(request!==recordingRequest||route!=='talk'){media.getTracks().forEach(t=>t.stop());return}
+  stream=media;
+  const types=['audio/mp4;codecs=mp4a.40.2','audio/mp4','audio/webm;codecs=opus','audio/webm','audio/ogg;codecs=opus'];
+  const type=types.find(value=>MediaRecorder.isTypeSupported?.(value));
+  const instance=type?new MediaRecorder(media,{mimeType:type,audioBitsPerSecond:48000}):new MediaRecorder(media);
+  recorder=instance;
+  const chunks=[];
+  let failed=false;
   instance.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
-  instance.onstop=()=>{media.getTracks().forEach(t=>t.stop());if(request!==recordingRequest||route!=='talk')return;draft.file=new Blob(chunks,{type:instance.mimeType||'audio/webm'});button.disabled=false;button.textContent='Record again';recordReview()};
-  instance.start();button.disabled=false;button.textContent='Stop recording';
-  setTimeout(()=>{if(instance.state==='recording')instance.stop()},20000);
- }catch{button.disabled=false;message('Microphone unavailable. Ask a grown-up or try Write or Draw.')}
+  instance.onerror=()=>{failed=true};
+  instance.onstop=()=>{
+   media.getTracks().forEach(track=>track.stop());
+   if(request!==recordingRequest||route!=='talk'||draft!==current)return;
+   clearTimeout(voiceTimer);clearInterval(voiceClock);
+   recorder=null;stream=null;button.disabled=false;app.querySelector('.voice-recording').hidden=true;
+   const mime=(chunks[0]?.type||instance.mimeType||type||'').split(';')[0].trim().toLowerCase();
+   const file=new Blob(chunks,{type:mime});
+   if(failed||!file.size||!types.some(value=>value.split(';')[0]===mime)&&mime!=='audio/x-m4a'){
+    button.textContent=current.file?'Record again':'Start recording';if(previous)previous.disabled=false;
+    app.querySelector('#voice-instructions').textContent=current.file?'Your earlier recording is ready to listen to or send.':'Tap Start recording and say hello to Santa.';
+    message('We couldn’t hear that recording. Tap Record and try again.');return;
+   }
+   const entry={file,sendId:crypto.randomUUID()};
+   Object.assign(current,entry);recordReview();message('Listen to your message or send it to Santa.');
+   if(key&&window.SantaMediaDrafts)voicePersist=voicePersist.then(()=>SantaMediaDrafts.put(key,entry)).catch(()=>{});
+  };
+  instance.start();
+  const indicator=app.querySelector('.voice-recording'),elapsed=indicator.querySelector('time'),start=performance.now();
+  elapsed.textContent='0:00';indicator.hidden=false;
+  app.querySelector('#voice-instructions').textContent='Say your message for Santa, then tap Stop recording.';
+  voiceClock=setInterval(()=>{elapsed.textContent='0:'+String(Math.min(20,Math.floor((performance.now()-start)/1000))).padStart(2,'0');},250);
+  button.disabled=false;button.textContent='Stop recording';message('Recording started.');
+  voiceTimer=setTimeout(()=>{if(instance.state==='recording')instance.stop()},20000);
+ }catch(error){
+  stream?.getTracks().forEach(track=>track.stop());stream=null;recorder=null;
+  if(request!==recordingRequest||route!=='talk')return;
+  button.disabled=false;if(previous)previous.disabled=false;
+  message(error.name==='NotAllowedError'?'Microphone access is off. Ask a grown-up to open Safari’s website settings, allow Microphone, and try again.':'The microphone couldn’t start. Close other apps using it and try again, or choose Write.');
+ }
 }
 function review(){
  if(route==='write'){draft.text=document.querySelector('#note').value.trim();if(!draft.text){message('Write something first.');return}}
@@ -263,6 +330,7 @@ function toDataURL(blob){
  return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(reader.error);reader.readAsDataURL(blob)});
 }
 async function storeMessage(entry){
+ if(entry.kind==='talk')return kidApi('voice-message',entry.file,{'X-Santa-Child':entry.child,'X-Santa-Voice-Id':entry.sendId});
  if(entry.kind==='media'){
   let photo=entry.file;
   if(!['image/jpeg','image/png','image/webp'].includes(photo.type)){
@@ -281,7 +349,7 @@ async function storeMessage(entry){
     if(!photo)throw Error();
    }catch{throw Error('This photo could not open. Try choosing a different photo.')}
   }
-  return kidApi('media-message',photo,{'X-Santa-Child':entry.child,'X-Santa-Photo-Id':entry.sendId,'X-Santa-Photo-Message':encodeURIComponent((entry.text||'').toWellFormed()),...(entry.kindnessReport?{'X-Santa-Kindness-Report':entry.kindnessReport}:{})});
+  return kidApi('media-message',photo,{'X-Santa-Child':entry.child,'X-Santa-Photo-Id':entry.sendId,...(entry.saveMemory?{'X-Santa-Save-Memory':'1'}:{}),'X-Santa-Photo-Message':encodeURIComponent((entry.text||'').toWellFormed()),...(entry.kindnessReport?{'X-Santa-Kindness-Report':entry.kindnessReport}:{})});
  }
  const data={child:entry.child,format:entry.kind==='write'?'text':entry.kind==='draw'?'drawing':'audio'};
  if(data.format==='text')data.text=entry.text;
@@ -299,11 +367,12 @@ async function grownSignIn(event){
 }
 async function send(){
  if(saving)return;const button=document.querySelector('#send');button.disabled=true;saving=true;message('Saving your message…');
- const photo=draft.kind==='media',kindness=draft.kindnessReport;
- const controls=photo||kindness?[...app.querySelectorAll('.photo-post button,.photo-post textarea')]:[button];
+ const photo=draft.kind==='media',voice=draft.kind==='talk',kindness=draft.kindnessReport;
+ const voiceKey=voice?voiceDraftKey():'';
+ const controls=photo||kindness?[...app.querySelectorAll('.photo-post button,.photo-post textarea,.photo-post input')]:voice?[button,app.querySelector('#record')]:[button];
  controls.forEach(control=>{control.disabled=true});
- try{await storeMessage({...draft,child:child.value,savedAt:new Date().toISOString()});saving=false;if(kindness)try{sessionStorage.setItem('santa-kindness-sent:'+kindness,'1')}catch{}chime();go(photo||kindness?'photo-sent':'delivery')}
- catch(error){saving=false;controls.forEach(control=>{control.disabled=false});message(photo&&error.message.startsWith('This photo could not open')?error.message:'Your message did not save. Try again.')}
+ try{await storeMessage({...draft,child:child.value,savedAt:new Date().toISOString()});if(voiceKey&&window.SantaMediaDrafts){await voicePersist;await SantaMediaDrafts.remove(voiceKey).catch(()=>{});}saving=false;if(kindness)try{sessionStorage.setItem('santa-kindness-sent:'+kindness,'1')}catch{}chime();go(photo||kindness?'photo-sent':'delivery')}
+ catch(error){saving=false;controls.forEach(control=>{control.disabled=false});message(voice?'Your recording is still here. Check your connection and tap Send to Santa again.':photo&&/^(This photo could not open|The letter is saved)/.test(error.message)?error.message:'Your message did not save. Try again.')}
 }
 const appState={kidActive:true,get kidSelected(){return child.value},set kidSelected(value){void loadTraveler(value,true).catch(error=>message(error.message))},get kidScope(){return activeScope}};
 function configuredChildren(){return travelers}
