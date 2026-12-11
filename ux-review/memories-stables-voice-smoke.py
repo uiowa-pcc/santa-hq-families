@@ -125,26 +125,15 @@ with sync_playwright() as runtime:
     parent.locator('[data-surface]').tap()
     expect(parent.locator('.deer-stage')).to_have_attribute('data-reaction','carrot')
     shot(parent,'03-reindeer-care')
-    press(parent,'Find carrots')
-    expect(parent.locator('[data-stable-search]')).to_have_count(3)
-    shot(parent,'04-reindeer-carrot-game')
-    parent.locator('[data-stable-search=hay]').first.tap()
-    for _ in range(3):
-        parent.locator('[data-stable-search=carrot]').tap()
-    press(parent,'Play again')
-    expect(parent.locator('[data-stable-search]')).to_have_count(3)
-    press(parent,'Finish playing')
-    press(parent,'Practice jumps')
-    for _ in range(3):
-        press(parent,'Help the reindeer jump')
-    expect(parent.get_by_text('What a lovely practice flight!')).to_be_visible()
-
-    press(parent,'Finish playing')
-    press(parent,'Catch snowflakes')
-    for _ in range(3):
-        expect(parent.locator('.stable-flake')).to_be_visible()
-        press(parent,'Catch the snowflake')
-    expect(parent.get_by_text('You caught the snowflakes together!')).to_be_visible()
+    for name in ('Find carrots','Practice jumps','Catch snowflakes'):
+        expect(parent.get_by_role('button',name=name,exact=True)).to_have_count(0)
+    for tool in ('water','brush','bell','bow'):
+        parent.locator('[data-tool='+tool+']').tap()
+        parent.locator('[data-surface]').tap()
+        expect(parent.locator('.deer-stage')).to_have_attribute('data-reaction',tool)
+        parent.locator('[data-tool='+tool+']').tap()
+    parent.locator('[data-surface]').tap()
+    expect(parent.get_by_text('Ready to Fly!',exact=True)).to_be_visible()
 
     other=sign_in()
     api(other,'/api/private/memory-entry',status=403)
@@ -237,4 +226,4 @@ with sync_playwright() as runtime:
     api(other,'/api/access/lock',{})
     api(other,'/api/private/memory-entry',status=403)
     assert not errors, errors
-    print('Passed browser recording/re-record with simulated microphone input, failed upload recovery, D1/R2 voice playback on device two, touch games, completed-activity photo recovery, album locking, both exports, and Hunt and Moments opt-ins.')
+    print('Passed browser recording/re-record with simulated microphone input, failed upload recovery, D1/R2 voice playback on device two, stable care and absence of mini-games, completed-activity photo recovery, album locking, both exports, and Hunt and Moments opt-ins.')

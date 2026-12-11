@@ -101,7 +101,7 @@
   return titles+(lines(ctx,row.note,width).length+(shared?0:lines(ctx,meta,width).length))*(compact?20:26)+16;
  }
  const activityKey=row=>JSON.stringify([row.date,row.source,row.seriesKey||'',row.entryId||'',row.prompt||'']);
- function layout(ctx,rows){
+ function layout(ctx,rows,source){
   const pages=[],activities=new Map();
   for(const row of rows){
    const key=activityKey(row);
@@ -112,7 +112,8 @@
   function flush(){if(group.length)pages.push(group);group=[]}
   for(const activity of activities.values()){
    const shared=activity.length>1;
-   if(shared)flush();
+   const nearbyNote=group.length===1&&activity.length===2&&!source(group[0])&&wordsHeight(ctx,group[0],732,false)<108;
+   if(shared&&!nearbyNote)flush();
    for(const row of activity){
     if((row.note||'').length>265||wordsHeight(ctx,row,340,true,shared)>301){flush();pages.push([row]);continue}
     if(group.length===4||(group.length>=2&&row.date!==group.at(-1).date&&
@@ -166,25 +167,28 @@
   head('34px Georgia',colors.pine,'center');text(ctx,family||'Our family Christmas',459,1018,610,38);
   if(candy)contain(ctx,candy,92,1008,170,111);
   await page(year+' Christmas Memory Book. '+(family||'Our family Christmas'));
-  for(const group of layout(ctx,rows)){
+  for(const group of layout(ctx,rows,source)){
    if(!canExport())throw Error('Unlock your album to open your book.');
    const images=await Promise.all((await photos(group,source)).map(file=>file?pageImage(file):null));
    blank();
-   const first=group[0],last=group.at(-1),shared=group.length>1&&group.every(row=>activityKey(row)===activityKey(first));
+   const first=group[0],last=group.at(-1);
+   const shareFrom=group.length===3&&!images[0]?1:0;
+   const activity=group[shareFrom],shared=group.length-shareFrom>1&&group.slice(shareFrom).every(row=>activityKey(row)===activityKey(activity));
    head('bold 39px Georgia',colors.rose);
    ctx.fillText(first.date===last.date?dateText(first.date):dateText(first.date)+' – '+dateText(last.date),78,117,762);
    head('20px system-ui',colors.pine);
-   ctx.fillText(shared?first.prompt||first.source||'Christmas memories':group.every(row=>row.source===first.source)?first.source||'Christmas memories':'Christmas memories',78,145,760);
+   ctx.fillText(shared?[shareFrom?dateText(activity.date):'',activity.prompt||activity.source||'Christmas memories'].filter(Boolean).join(' · '):group.every(row=>row.source===first.source)?first.source||'Christmas memories':'Christmas memories',78,145,760);
    for(const [i,[x,y,w,h]] of boxes(ctx,group,images).entries()){
     const row=group[i],image=images[i],pad=15,inner=w-2*pad;
     const compact=w<400;
     ctx.fillStyle=i%2?colors.mint:'#f9e6e9';ctx.fillRect(x,y,w,h);
     const titleLine=compact?25:33,captionLine=compact?20:26;
-    const wordingHeight=wordsHeight(ctx,row,inner,compact,shared);
+    const sharedCard=shared&&i>=shareFrom;
+    const wordingHeight=wordsHeight(ctx,row,inner,compact,sharedCard);
     const imageHeight=image?Math.max(45,h-3*pad-wordingHeight):0;
     if(image)contain(ctx,image,x+pad,y+pad,inner,imageHeight);
     let baseline=y+pad+imageHeight+(image?pad:0);
-    if(shared)baseline+=captionLine;
+    if(sharedCard)baseline+=captionLine;
     else{
      head(compact?'bold 22px Georgia':'bold 30px Georgia',colors.rose);
      baseline=text(ctx,row.prompt||'Christmas memory',x+pad,baseline+titleLine,inner,titleLine)+3;
@@ -195,7 +199,7 @@
     text(ctx,row.note,x+pad,baseline,inner,captionLine);
    }
    head('22px Georgia',colors.rose,'center');ctx.fillText('✦   '+pages.length+'   ✦',459,1103);
-   const description=shared?[dateText(first.date),first.source,first.prompt,...group.map(row=>row.note)]:
+   const description=shared?[...(shareFrom?[dateText(first.date),first.source,first.prompt,first.note]:[]),dateText(activity.date),activity.source,activity.prompt,...group.slice(shareFrom).map(row=>row.note)]:
     group.map(row=>[dateText(row.date),row.source,row.prompt,row.note].filter(Boolean).join('. '));
    await page(description.filter(Boolean).join(' • '));
   }
