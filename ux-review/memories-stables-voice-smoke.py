@@ -121,19 +121,45 @@ with sync_playwright() as runtime:
     shot(parent,'02-voice-delivery')
     press(parent,'Back to village')
     press(parent,'Reindeer Stables')
-    parent.locator('[data-tool=carrot]').tap()
-    parent.locator('[data-surface]').tap()
-    expect(parent.locator('.deer-stage')).to_have_attribute('data-reaction','carrot')
-    shot(parent,'03-reindeer-care')
-    for name in ('Find carrots','Practice jumps','Catch snowflakes'):
-        expect(parent.get_by_role('button',name=name,exact=True)).to_have_count(0)
-    for tool in ('water','brush','bell','bow'):
+    initial=api(parent,'/api/kids/view')
+    child_id=initial['selected']
+    scope=initial['scope']
+    def apply_care(tool):
         parent.locator('[data-tool='+tool+']').tap()
         parent.locator('[data-surface]').tap()
         expect(parent.locator('.deer-stage')).to_have_attribute('data-reaction',tool)
-        parent.locator('[data-tool='+tool+']').tap()
-    parent.locator('[data-surface]').tap()
+
+    apply_care('carrot')
+    expect(parent.get_by_role('progressbar',name='Christmas Readiness')).to_have_attribute('value','1')
+    shot(parent,'03-reindeer-care')
+    for name in ('Find carrots','Practice jumps','Catch snowflakes'):
+        expect(parent.get_by_role('button',name=name,exact=True)).to_have_count(0)
+    parent.wait_for_function("""async ()=>(await (await fetch('/api/kids/view')).json()).preferences.careLevels?.feed===1""")
+    parent.reload()
+    press(parent,'Reindeer Stables')
+    expect(parent.get_by_role('progressbar',name='Christmas Readiness')).to_have_attribute('value','1')
+    for _ in range(2):
+        apply_care('carrot')
+    for tool in ('water','brush','bell'):
+        for _ in range(3):
+            apply_care(tool)
+    for _ in range(3):
+        parent.locator('[data-surface]').tap()
     expect(parent.get_by_text('Ready to Fly!',exact=True)).to_be_visible()
+
+    apply_care('bow')
+    bow=parent.get_by_role('button',name='Remove bow',exact=True)
+    expect(bow).to_be_visible()
+    bow.press('ArrowLeft')
+    parent.wait_for_function("""async ()=>(await (await fetch('/api/kids/view')).json()).preferences.stableBow?.[0]<.60""")
+    # An older preferences client does not drop the new progress or the bow.
+    api(parent,'/api/kids/preferences',{'child':child_id,'sound':False,'feed':False})
+    api(parent,'/api/kids/preferences',{'child':child_id,'scope':scope,'careOnly':True,'careLevels':{'feed':1}})
+    saved=api(parent,'/api/kids/view')['preferences']
+    assert saved['feed'] is True and saved['careLevels']['feed']==3 and saved['stableBow'][0]<.60
+    bow.tap()
+    expect(bow).to_be_hidden()
+    parent.wait_for_function("""async ()=>(await (await fetch('/api/kids/view')).json()).preferences.stableBow===null""")
 
     other=sign_in()
     api(other,'/api/private/memory-entry',status=403)
@@ -225,5 +251,11 @@ with sync_playwright() as runtime:
     assert {row['note'] for row in final_album} >= {'Cocoa after our lights walk','We stopped for gingerbread'}
     api(other,'/api/access/lock',{})
     api(other,'/api/private/memory-entry',status=403)
+    other.goto(base)
+    api(other,'/api/kids/enter',{})
+    other.goto(base+'/kids.html')
+    press(other,'Reindeer Stables')
+    expect(other.get_by_role('progressbar',name='Christmas Readiness')).to_have_attribute('value','15')
+    expect(other.get_by_role('button',name='Remove bow',exact=True)).to_have_count(0)
     assert not errors, errors
     print('Passed browser recording/re-record with simulated microphone input, failed upload recovery, D1/R2 voice playback on device two, stable care and absence of mini-games, completed-activity photo recovery, album locking, both exports, and Hunt and Moments opt-ins.')

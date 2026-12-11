@@ -99,22 +99,44 @@ const careAreas=[
  ['pet','Love','heart'],['feed','Food','carrot'],['water','Water','water'],
  ['brush','Brushing','brush'],['happy','Play','bell']
 ];
-function careCount(state){return careAreas.filter(([key])=>state[key]).length}
+function careLevel(state,key){return state[key]===true?3:state.careLevels?.[key]||0}
+function careCount(state){return careAreas.filter(([key])=>careLevel(state,key)===3).length}
 function readinessMarkup(state){
- const count=careCount(state);
+ const count=careCount(state),total=careAreas.reduce((sum,[key])=>sum+careLevel(state,key),0);
  return `<div class="reindeer-care"><div class="reindeer-care-title"><strong>${count===5?'Ready to Fly!':'Christmas Readiness'}</strong><span>${count} / 5</span></div>
- <progress value="${count}" max="5" aria-label="Christmas Readiness"></progress>
- <ul aria-label="Reindeer care">${careAreas.map(([key,label,icon])=>`<li class="${state[key]?'care-done':''}" aria-label="${label}, ${state[key]?'complete':'to do'}">${playIcon(icon)}<span>${label}</span><span class="care-check" aria-hidden="true">${state[key]?'✓':'○'}</span></li>`).join('')}</ul></div>`;
+ <progress value="${total}" max="15" aria-label="Christmas Readiness"></progress>
+ <ul aria-label="Reindeer care">${careAreas.map(([key,label,icon])=>{
+ const level=careLevel(state,key);
+ return `<li class="${level===3?'care-done':''}" aria-label="${label}, ${level===3?'complete':level+' of 3'}">${playIcon(icon)}<span>${label}</span><span class="care-steps" aria-hidden="true">${[1,2,3].map(step=>`<i ${step<=level?'class="earned"':''}></i>`).join('')}</span></li>`;
+ }).join('')}</ul></div>`;
+}
+const bowPosition=state=>state.stableBow===undefined?(state.accessory==='bow'?[.60,.57]:null):state.stableBow;
+function reflectStableBow(button,state){
+ const point=bowPosition(state);
+ button.hidden=!point;
+ if(point){button.style.setProperty('--x',point[0]*100+'%');button.style.setProperty('--y',point[1]*100+'%');}
+}
+function moveStableBow(point){
+ const state=playState();
+ state.stableBow=point?[Math.max(.22,Math.min(.81,point[0])),Math.max(.35,Math.min(.73,point[1]))]:null;
+ const button=app.querySelector('[data-stable-bow]');
+ reflectStableBow(button,state);
+ if(!point&&document.activeElement===button)app.querySelector('[data-tool=bow]').focus();
+ saveStableBow();
 }
 function stables(state){
+ const bow=bowPosition(state);
  return `<p class="play-hint stable-prompt"><strong>${stableFriend().name}</strong> · ${roomInstructions.stables}</p>
  <div class="play-scene stables-room hands-on">
   <div class="deer-stage play-target">
    <div class="deer-actor">${img('deer','Reindeer')}
-    <span class="deer-ear" aria-hidden="true"></span><span class="deer-tail" aria-hidden="true"></span><span class="deer-cheek" aria-hidden="true"></span><span class="deer-eye" aria-hidden="true"></span>
-    <span class="deer-accessory" aria-hidden="true">${state.accessory?playIcon(state.accessory):''}</span>
+    <div class="deer-head-motion" aria-hidden="true"><span class="deer-head"></span><span class="deer-jaw"></span><span class="deer-ear"></span><span class="deer-eye"></span><span class="deer-cheek"></span></div>
+    <span class="deer-tail" aria-hidden="true"></span>
+    ${state.accessory==='bell'?'<span class="deer-accessory" aria-hidden="true">'+playIcon('bell')+'</span>':''}
    </div>
    <button type="button" class="surface-hit" data-surface aria-label="Pet or care for ${stableFriend().name}"></button>
+   <button type="button" class="deer-accessory deer-bow" data-stable-bow aria-label="Remove bow" aria-describedby="stable-bow-help" ${bow?`style="--x:${bow[0]*100}%;--y:${bow[1]*100}%"`:'hidden'}>${playIcon('bow')}</button>
+   <span id="stable-bow-help" class="stable-instructions">Drag to move the bow. Use arrow keys to reposition it, or tap to remove it.</span>
    <span class="deer-target" aria-hidden="true"></span>
    <span class="deer-reaction" aria-hidden="true"></span>
    <span class="deer-celebration" aria-hidden="true">✦ ★ ✦</span>
@@ -148,23 +170,23 @@ function finishToy(text,focus=''){
 }
 let careTimer,petCount=0,lastCareSound=-Infinity;
 
-function careFor(key){
+function careFor(key,x,y){
  const state=playState(),name=stableFriend().name,previous=careCount(state);
- const action=key==='pet'&&++petCount%3===0?'nuzzle':key;
+ const action=key==='pet'?['pet','nuzzle','ears'][petCount++%3]:key;
  const feedback={
   brush:`${name} relaxes as you brush their coat.`,carrot:`Crunch, crunch! ${name} loves the carrot.`,
   water:`Sip, sip. ${name} had a drink.`,bow:`A festive bow for ${name}!`,
-  bell:`Jingle! ${name} bounces with the bell.`,pet:stableFriend().pet,nuzzle:`${name} leans in for another pet.`
+  bell:`Jingle! ${name} bounces with the bell.`,pet:stableFriend().pet,nuzzle:`${name} leans in for another pet.`,ears:`${name} perks up their ears.`
  };
- if(key==='brush')state.brush=true;
- if(key==='carrot')state.feed=true;
- if(key==='water')state.water=true;
- if(key==='bow')state.accessory=key;
- if(key==='pet')state.pet=true;
- if(key==='bell')state.happy=true;
+ const area={brush:'brush',carrot:'feed',water:'water',pet:'pet',bell:'happy'}[key];
+ if(area&&careLevel(state,area)<3){
+  const level=careLevel(state,area)+1;
+  (state.careLevels??={})[area]=level;state[area]=level===3;
+  saveReindeerCare();
+  app.querySelector('.care-progress').innerHTML=readinessMarkup(state);
+ }
+ if(key==='bow')moveStableBow([x,y]);
  const count=careCount(state),ready=previous<5&&count===5;
- if(count!==previous)saveReindeerCare();
- if(key==='bow')savePreferences();
  syncPlaySelection();
  if(sound&&(ready||performance.now()-lastCareSound>420)){
   lastCareSound=performance.now();chime(ready?[523,659,784,1047]:stableActions[key].notes);
@@ -172,15 +194,14 @@ function careFor(key){
  const stage=app.querySelector('.deer-stage'),reaction=stage.querySelector('.deer-reaction');
  stage.removeAttribute('data-reaction');void stage.offsetWidth;stage.dataset.reaction=action;
  stage.classList.toggle('care-celebration',ready);
- stage.querySelector('.deer-accessory').innerHTML=state.accessory?playIcon(state.accessory):'';
- reaction.innerHTML=key==='carrot'||key==='water'?playIcon(key):key==='brush'?'<span>✧ ✦</span>':key==='bell'?'<span>♪ ♫</span>':'<span>♡ ✦</span>';
+ stage.style.setProperty('--offer-x',x*100+'%');stage.style.setProperty('--offer-y',y*100+'%');
+ reaction.innerHTML=key==='carrot'?playIcon(key):key==='water'?playIcon(key)+'<i></i><i></i>':key==='bell'?'<span>♪</span>':'';
  app.querySelector('.stable-feedback').textContent=feedback[action]+(ready?' Ready to Fly!':'');
- if(count!==previous)app.querySelector('.care-progress').innerHTML=readinessMarkup(state);
  clearTimeout(careTimer);
- careTimer=setTimeout(()=>{stage.removeAttribute('data-reaction');stage.classList.remove('care-celebration');reaction.replaceChildren()},1500);
+ careTimer=setTimeout(()=>{stage.removeAttribute('data-reaction');stage.classList.remove('care-celebration');reaction.replaceChildren()},1700);
 }
 function placeOnSurface(key,piece,x=.54,y=.46){
- if(route==='stables'){selectedTool='';careFor(key||'pet');return}
+ if(route==='stables'){selectedTool='';careFor(key||'pet',x,y);return}
  const state=playState(),list=pieces(state);
  if(piece<0&&!key)return;
  if(piece<0&&list.length>=40){message('The toy is full. Remove a decoration to make room.');return}
@@ -253,6 +274,7 @@ async function requestToy(button){
  finally{saving=false}
 }
 function cancelPlayDrag(){
+ if(pointerPlay?.bow)reflectStableBow(pointerPlay.source,playState());
  pointerPlay?.ghost?.remove();pointerPlay=null;
  const stage=app.querySelector('.deer-stage');
  if(stage){stage.classList.remove('brushing','stroking');delete stage.dataset.offer;}
@@ -277,7 +299,12 @@ function bindPlaysets(){
    if(selectedTool&&selectedPiece<0){placeOnSurface(selectedTool,-1,...surfacePoint(event,button));return}
    selectedPiece=Number(button.dataset.piece);selectedTool='';syncPlaySelection();return
   }
+  if(button.hasAttribute('data-stable-bow')){moveStableBow(null);return}
   if(button.hasAttribute('data-surface')){
+   if(route==='stables'){
+    const tool=selectedTool||'pet',target=stableActions[tool].point;
+    placeOnSurface(tool,-1,...(tool==='bow'&&event.detail?surfacePoint(event,button):target));return;
+   }
    const piece=selectedPiece;placeOnSurface(selectedTool,piece,...surfacePoint(event,button));return
   }
   if(button.hasAttribute('data-play-toy')){playFinishedToy();return}
@@ -287,20 +314,27 @@ function bindPlaysets(){
  app.addEventListener('keydown',event=>{
   const piece=event.target.closest('[data-piece]');
   const offset={ArrowLeft:[-.08,0],ArrowRight:[.08,0],ArrowUp:[0,-.08],ArrowDown:[0,.08]}[event.key];
-  if(!piece||!offset)return;
+  if(!offset)return;
+  if(route==='stables'&&event.target.matches('[data-stable-bow]')){
+   event.preventDefault();
+   const [x,y]=bowPosition(playState());
+   moveStableBow([x+offset[0]/2,y+offset[1]/2]);return;
+  }
+  if(!piece)return;
   event.preventDefault();
   const index=Number(piece.dataset.piece),{x,y}=pieces(playState())[index];
   placeOnSurface('',index,x/100+offset[0],y/100+offset[1]);
  });
  app.addEventListener('pointerdown',event=>{
   if(!event.isPrimary||event.button!==0)return;
-  const source=event.target.closest(route==='stables'?'[data-tool],[data-surface]':'[data-tool],[data-piece]');
+  const source=event.target.closest(route==='stables'?'[data-tool],[data-surface],[data-stable-bow]':'[data-tool],[data-piece]');
   if(!source)return;
   const piece=source.dataset.piece===undefined?-1:Number(source.dataset.piece);
   const onDeer=route==='stables'&&source.hasAttribute('data-surface');
-  const key=onDeer?(selectedTool==='brush'?'brush':!selectedTool?'pet':''):source.dataset.tool||pieces(playState())[piece]?.key;
+  const bow=source.hasAttribute('data-stable-bow');
+  const key=bow?'bow':onDeer?(selectedTool==='brush'?'brush':!selectedTool?'pet':''):source.dataset.tool||pieces(playState())[piece]?.key;
   if(!key)return;
-  pointerPlay={source,id:event.pointerId,x:event.clientX,y:event.clientY,key,piece,onDeer,distance:0,previous:null};
+  pointerPlay={source,id:event.pointerId,x:event.clientX,y:event.clientY,key,piece,onDeer,bow,distance:0,previous:null};
   source.setPointerCapture(event.pointerId);
  });
  app.addEventListener('pointermove',event=>{
@@ -308,13 +342,14 @@ function bindPlaysets(){
   if(!drag||event.pointerId!==drag.id)return;
   if(!drag.moved&&Math.hypot(event.clientX-drag.x,event.clientY-drag.y)<7)return;
   drag.moved=true;
-  if(!drag.onDeer&&!drag.ghost){
+  if(!drag.onDeer&&!drag.bow&&!drag.ghost){
    drag.ghost=document.createElement('div');drag.ghost.className='play-drag-ghost';
    drag.ghost.innerHTML=playIcon(drag.key);document.body.append(drag.ghost);
   }
   if(drag.ghost)drag.ghost.style.transform=`translate(${event.clientX}px,${event.clientY}px) translate(-50%,-50%)`;
   if(route!=='stables')return;
   const stage=app.querySelector('.deer-stage'),point=dropPoint(event,drag.key);
+  if(drag.bow){if(point)reflectStableBow(drag.source,{stableBow:point});return;}
   if(point&&drag.previous)drag.distance+=Math.hypot(point[0]-drag.previous[0],point[1]-drag.previous[1]);
   drag.previous=point;
   stage.classList.toggle('brushing',!!point&&drag.key==='brush');
@@ -330,6 +365,11 @@ function bindPlaysets(){
   const ignoreClick=e=>{e.stopImmediatePropagation();e.preventDefault()};
   app.addEventListener('click',ignoreClick,{capture:true,once:true});
   setTimeout(()=>app.removeEventListener('click',ignoreClick,true),0);
+  if(drag.bow){
+   if(point)moveStableBow(point);
+   else reflectStableBow(drag.source,playState());
+   return;
+  }
   const stroke=route==='stables'&&(drag.key==='pet'||drag.key==='brush');
   if(stroke?drag.distance>=.13:point)placeOnSurface(drag.key,drag.piece,...(point||[]));
  });

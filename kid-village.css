@@ -252,3 +252,53 @@
 @media(prefers-reduced-motion:reduce){
  .deer-stage[data-offer=carrot] .deer-actor,.deer-stage[data-offer=water] .deer-actor{transform:none}
 }
+
+/* Pose layers reuse the stable artwork. The neck overlaps the torso as the head moves. */
+.deer-head-motion,.deer-head,.deer-jaw{position:absolute;inset:0;pointer-events:none}
+.deer-head-motion{transform-origin:63% 49%}
+.deer-head,.deer-jaw{display:none;background:url(./kid-art/deer.webp) center/100% 100% no-repeat}
+.deer-head{clip-path:polygon(0 0,100% 0,100% 50%,72% 52%,52% 52%,47% 46%,0 45%)}
+.deer-jaw{transform-origin:76% 39%;clip-path:polygon(74% 36%,90% 35%,94% 38%,91% 43%,83% 45%,76% 44%,73% 42%)}
+.deer-bow{--x:60%;--y:57%;z-index:4;pointer-events:auto;width:48px;min-height:48px;padding:0;border:0;border-radius:50%;background:none;touch-action:none}
+.deer-bow[hidden]{display:none}
+.deer-bow:focus-visible{outline:3px solid #9d2354}
+.stable-instructions{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.care-steps{display:flex;gap:3px;justify-content:center}
+.care-steps i{display:block;width:8px;height:8px;border:1px solid #426951;border-radius:50%;background:#fff}
+.care-steps i.earned{background:#217759}
+.stables-room .deer-stage[data-reaction=carrot] .deer-reaction,
+.stables-room .deer-stage[data-reaction=water] .deer-reaction{left:var(--offer-x);top:var(--offer-y);width:40px;height:40px;z-index:3}
+.stables-room .deer-reaction img{width:100%;height:100%}
+.deer-reaction i{position:absolute;top:1%;left:30%;width:7px;height:9px;border:1px solid #4488a4;border-radius:75% 45% 60% 45%;background:#c9f1ff;rotate:30deg}
+.deer-reaction i+i{left:60%;top:22%;width:5px;height:7px}
+.stables-room .deer-stage.brushing::after{content:'✧';color:#fff8d0;filter:drop-shadow(0 0 4px #864727);transform:translate(-50%,-50%);z-index:3}
+.stables-room .deer-stage.stroking .deer-cheek{opacity:.9}
+.stables-room .deer-stage:is([data-reaction=pet],[data-reaction=nuzzle],[data-reaction=ears],.stroking) .deer-eye{display:block}
+@media(prefers-reduced-motion:no-preference){
+ .stables-room .deer-stage:is([data-reaction=carrot],[data-reaction=water],[data-reaction=pet],[data-reaction=nuzzle],[data-reaction=ears],[data-reaction=brush],[data-offer],.brushing,.stroking) .deer-actor{animation:none;transform:none}
+ .deer-stage:is([data-reaction=carrot],[data-reaction=water],[data-reaction=pet],[data-reaction=nuzzle],.stroking,[data-offer=carrot],[data-offer=water]) .deer-actor>img{clip-path:polygon(0 45%,47% 46%,52% 49%,72% 49%,100% 47%,100% 100%,0 100%)}
+ .deer-stage:is([data-reaction=carrot],[data-reaction=water],[data-reaction=pet],[data-reaction=nuzzle],.stroking,[data-offer=carrot],[data-offer=water]) .deer-head{display:block}
+ .deer-stage:is([data-offer=carrot],[data-offer=water]) .deer-head-motion{transform:rotate(3deg)}
+ .deer-stage[data-reaction=carrot] .deer-head-motion{animation:reindeer-bite .52s ease-in-out}
+ .deer-stage[data-reaction=carrot] .deer-jaw{display:block;animation:reindeer-chew .28s .42s 3 alternate ease-in-out both}
+ .deer-stage[data-reaction=water] .deer-head-motion{animation:reindeer-drink 1.15s ease-in-out}
+ .deer-stage:is([data-reaction=pet],[data-reaction=nuzzle],.stroking) .deer-head-motion{animation:reindeer-nuzzle .8s ease-in-out}
+ .deer-stage:is([data-reaction=ears],[data-reaction=nuzzle]) .deer-ear{display:block;animation:stable-ear .37s 3 alternate ease-in-out}
+ .stables-room .deer-stage[data-reaction=carrot] .deer-reaction{animation:reindeer-carrot .52s ease-in forwards}
+ .stables-room .deer-stage[data-reaction=water] .deer-reaction{animation:reindeer-drinking-bucket 1.15s ease-in-out both}
+ .deer-stage[data-reaction=water] .deer-reaction i{animation:reindeer-water-drop .37s .34s 2 ease-out both}
+ .stables-room .deer-stage[data-reaction=bell] .deer-actor{animation:reindeer-dance 1.2s ease-in-out}
+ @keyframes reindeer-bite{55%{transform:rotate(5deg) translateX(2px)}}
+ @keyframes reindeer-chew{to{transform:translateY(-2px) rotate(-2deg)}}
+ @keyframes reindeer-drink{28%,70%{transform:rotate(8deg) translate(2px,3px)}46%,57%{transform:rotate(6deg) translateY(2px)}}
+ @keyframes reindeer-nuzzle{40%{transform:translate(-3px,2px) rotate(-4deg)}70%{transform:translate(2px,1px) rotate(2deg)}}
+ @keyframes reindeer-carrot{66%{left:83%;top:39%;transform:translate(-45%,-45%) rotate(-20deg);opacity:1}100%{left:83%;top:39%;transform:translate(-46%,-48%) scale(.12);opacity:0}}
+ @keyframes reindeer-drinking-bucket{0%,100%{left:var(--offer-x);top:var(--offer-y);transform:translate(-32%,-8%)}30%,75%{left:80%;top:46%;transform:translate(-25%,-5%) rotate(-8deg)}}
+ @keyframes reindeer-water-drop{0%,100%{opacity:0}25%{opacity:.9}75%{translate:3px -8px}}
+ @keyframes reindeer-dance{20%,60%{transform:translate(-3px,-8px) rotate(-4deg)}40%,78%{transform:translate(3px,-5px) rotate(4deg)}}
+}
+@media(prefers-reduced-motion:reduce){
+ .stables-room .deer-stage[data-reaction=carrot] .deer-reaction,
+ .stables-room .deer-stage[data-reaction=water] .deer-reaction{left:78%;top:42%}
+}
+.stables-room .deer-stage .deer-bow{left:var(--x);top:var(--y);pointer-events:auto}

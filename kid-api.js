@@ -83,11 +83,28 @@ export async function handleKids(request,env,url,helpers){
  if(path==='/api/kids/preferences'&&method==='POST'){
   const body=await bodyJSON(request);
   if(!hasChild(body.child))return error('Choose a traveler.',400);
-  // Progress only advances, including when a second device or older client saves.
-  const previousCare=careFlags.map(key=>`'$.${key}', json(CASE WHEN json_extract(kid_preferences.data,'$.${key}') OR json_extract(excluded.data,'$.${key}') THEN 'true' ELSE 'false' END)`).join(',');
-  if(body.careOnly===true){
+  // Merge snapshots by highest earned level, including retries and older clients.
+  const level=(row,key)=>`CASE WHEN json_extract(${row},'$.${key}')=1 THEN 3
+   ELSE COALESCE(json_extract(${row},'$.careLevels.${key}'),0) END`;
+  const highest=key=>`MAX(${level('kid_preferences.data',key)},${level('excluded.data',key)})`;
+  const flags=careFlags.map(key=>`'$.${key}',json(CASE WHEN ${highest(key)}>=3 THEN 'true' ELSE 'false' END)`).join(',');
+  const levels=careFlags.map(key=>`'${key}',${highest(key)}`).join(',');
+  const previousCare=`${flags},'$.careLevels',json_object(${levels})`;
+  if(body.careOnly===true||body.stableBowOnly===true){
    if(body.scope!==(await digest('kid-activity|'+household)).slice(0,32))return error('Open Kids View again to save care.',403);
-   const care=Object.fromEntries(careFlags.map(key=>[key,body[key]===true]));
+   if(body.stableBowOnly===true){
+    const coords=body.stableBow;
+    const stableBow=Array.isArray(coords)&&coords.length===2&&coords.every(Number.isFinite)?
+     [Math.max(.22,Math.min(.81,coords[0])),Math.max(.35,Math.min(.73,coords[1]))]:null;
+    await db.prepare(`INSERT INTO kid_preferences(household_id,child_id,data) VALUES(?,?,?)
+     ON CONFLICT(household_id,child_id) DO UPDATE SET data=json_set(kid_preferences.data,'$.stableBow',json_extract(excluded.data,'$.stableBow'))`).bind(household,body.child,JSON.stringify({stableBow})).run();
+    return json({ok:true});
+   }
+   const careLevels=Object.fromEntries(careFlags.map(key=>{
+    const value=body.careLevels?.[key];
+    return [key,body[key]===true?3:Number.isInteger(value)?Math.max(0,Math.min(3,value)):0];
+   }));
+   const care={...Object.fromEntries(careFlags.map(key=>[key,careLevels[key]===3])),careLevels};
    await db.prepare(`INSERT INTO kid_preferences(household_id,child_id,data) VALUES(?,?,?)
     ON CONFLICT(household_id,child_id) DO UPDATE SET data=json_set(kid_preferences.data,${previousCare})`).bind(household,body.child,JSON.stringify(care)).run();
    return json({ok:true});
@@ -97,7 +114,8 @@ export async function handleKids(request,env,url,helpers){
   data.toys=(Array.isArray(body.toys)?body.toys:[]).slice(0,20).filter(t=>t&&typeof t==='object').map(t=>({type:toyType(t.type),color:toyColor(t.color),pieces:decorations(t.pieces)}));
   data.sleigh=body.sleigh===true;data.water=body.water===true;data.pet=body.pet===true;data.happy=body.happy===true;
   data.accessory=['bow','bell'].includes(body.accessory)?body.accessory:'';
-  await db.prepare(`INSERT INTO kid_preferences(household_id,child_id,data) VALUES(?,?,?) ON CONFLICT(household_id,child_id) DO UPDATE SET data=json_set(excluded.data,${previousCare})`).bind(household,body.child,JSON.stringify(data)).run();
+  await db.prepare(`INSERT INTO kid_preferences(household_id,child_id,data) VALUES(?,?,?) ON CONFLICT(household_id,child_id) DO UPDATE SET data=json_set(CASE WHEN json_type(kid_preferences.data,'$.stableBow') IS NULL THEN excluded.data
+   ELSE json_set(excluded.data,'$.stableBow',json_extract(kid_preferences.data,'$.stableBow')) END,${previousCare})`).bind(household,body.child,JSON.stringify(data)).run();
   return json({ok:true});
  }
  if(path==='/api/kids/open-letter'&&method==='POST'){

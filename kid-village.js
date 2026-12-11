@@ -30,7 +30,11 @@ async function loadTraveler(id='',switching=false){
  travelers=data.children;child.value=data.selected;letters=data.letters;todayTraditions=Array.isArray(data.traditions)?data.traditions.slice(0,3):[];toyDelivery=data.toyDelivery||'';activeScope=data.scope;
  if(switching||!playByChild.has(child.value)){playByChild.set(child.value,{color:0,bow:false,star:false,feed:false,brush:false,story:-1,...data.preferences});sound=data.preferences.sound===true;}
  const pending=pendingCare(careStorage()),state=playState();
- for(const [key] of careAreas)if(pending[key]===true||data.preferences[key]===true)state[key]=true;
+ for(const [key] of careAreas){
+  const earned=Math.max(careLevel(state,key),careLevel(pending,key),careLevel(data.preferences,key));
+  (state.careLevels??={})[key]=earned;
+  state[key]=earned===3;
+ }
  flushReindeerCare(child.value);
  document.querySelector('#sound').setAttribute('aria-pressed',String(sound));drawTravelers();
 }
@@ -42,7 +46,7 @@ function pendingCare(key){
 function saveReindeerCare(){
  if(!child.value||!activeScope)return;
  const key=careStorage(),state=playState();
- const care=Object.fromEntries(careAreas.filter(([area])=>state[area]).map(([area])=>[area,true]));
+ const care={careLevels:Object.fromEntries(careAreas.map(([area])=>[area,careLevel(state,area)]))};
  reindeerQueue.set(key,care);
  try{localStorage.setItem(key,JSON.stringify(care))}catch{}
  flushReindeerCare(child.value);
@@ -57,6 +61,11 @@ function flushReindeerCare(id){
    reindeerQueue.delete(key);try{localStorage.removeItem(key)}catch{}
   }
  }).catch(()=>{});
+}
+function saveStableBow(){
+ const payload={child:child.value,scope:activeScope,stableBowOnly:true,stableBow:playState().stableBow};
+ if(!payload.child||!payload.scope)return;
+ preferenceQueue=preferenceQueue.catch(()=>{}).then(()=>kidApi('preferences',payload)).catch(()=>message('The bow could not save. Reposition it to try again.'));
 }
 function savePreferences(){
  const payload=structuredClone({...playState(),child:child.value,sound});
