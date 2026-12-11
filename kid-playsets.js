@@ -1,6 +1,14 @@
 const playsetColors=[['Mint','#80ceb1'],['Cherry','#e34770'],['Icy blue','#6dc0eb']];
 const ornaments={bow:'Bow',star:'Star',heart:'Heart',flake:'Snowflake',peppermint:'Peppermint',bell:'Bell'};
-const stableTools={brush:'Brush',carrot:'Carrot',water:'Water bucket',bow:'Bow',bell:'Bell'};
+const stableTools={carrot:'Carrot',water:'Water',brush:'Brush',bow:'Bow',bell:'Bell'};
+const stableActions={
+ carrot:{verb:'Feed',point:[.82,.40],size:[.27,.23],notes:[370,493,587]},
+ water:{verb:'Give water to',point:[.82,.53],size:[.30,.25],notes:[659,987]},
+ brush:{verb:'Brush',point:[.45,.64],size:[.32,.28],notes:[587,740]},
+ bow:{verb:'Put a bow on',point:[.60,.57],size:[.31,.25],notes:[698,880]},
+ bell:{verb:'Play bells with',point:[.56,.54],size:[.51,.42],notes:[784,1047,1319]},
+ pet:{verb:'Pet',point:[.61,.49],size:[.52,.48],notes:[440,554]}
+};
 const extraArt={
  heart:'<path d="M32 54S6 38 6 21C6 7 24 4 32 17 40 4 58 7 58 21 58 38 32 54 32 54Z" fill="#ef6b94" stroke="#aa2856" stroke-width="3"/><path d="M14 22q0-8 9-8" stroke="#ffdce6" stroke-width="4" stroke-linecap="round" fill="none"/>',
  flake:'<path d="M32 5v54M9 19l46 26M9 45l46-26M24 9l8 8 8-8m-16 46 8-8 8 8M9 28l11-3-3-11m30 36-3-11 11-3M9 36l11 3-3 11m30-36-3 11 11 3" stroke="#3e90ba" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>',
@@ -107,7 +115,9 @@ function stables(state){
     <span class="deer-accessory" aria-hidden="true">${state.accessory?playIcon(state.accessory):''}</span>
    </div>
    <button type="button" class="surface-hit" data-surface aria-label="Pet or care for ${stableFriend().name}"></button>
+   <span class="deer-target" aria-hidden="true"></span>
    <span class="deer-reaction" aria-hidden="true"></span>
+   <span class="deer-celebration" aria-hidden="true">✦ ★ ✦</span>
   </div>
   <div class="prop-shelf stable-shelf" aria-label="Reindeer supplies">${toolShelf(stableTools)}</div>
  </div>
@@ -122,44 +132,55 @@ function checkpoint(state){
 function syncPlaySelection(){
  app.querySelectorAll('[data-tool]').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.tool===selectedTool)));
  app.querySelectorAll('[data-piece]').forEach(el=>el.setAttribute('aria-pressed',String(Number(el.dataset.piece)===selectedPiece)));
+ const stage=app.querySelector('.stables-room .deer-stage');
+ if(stage){
+  const action=stableActions[selectedTool]||stableActions.pet;
+  stage.querySelector('[data-surface]').setAttribute('aria-label',action.verb+' '+stableFriend().name);
+  const [x,y]=action.point;
+  stage.style.setProperty('--care-x',x*100+'%');stage.style.setProperty('--care-y',y*100+'%');
+  stage.classList.toggle('care-target-visible',!!selectedTool);
+ }
  const remove=app.querySelector('[data-toy=remove]');if(remove)remove.disabled=selectedPiece<0;
 }
 function finishToy(text,focus=''){
  savePreferences();render();syncPlaySelection();if(focus)app.querySelector(focus)?.focus({preventScroll:true});
  if(text){message(text);chime()}
 }
-let careTimer,petCount=0;
+let careTimer,petCount=0,lastCareSound=-Infinity;
 
 function careFor(key){
  const state=playState(),name=stableFriend().name,previous=careCount(state);
- const action=key==='pet'&&++petCount%3===0?'play':key;
+ const action=key==='pet'&&++petCount%3===0?'nuzzle':key;
  const feedback={
   brush:`${name} relaxes as you brush their coat.`,carrot:`Crunch, crunch! ${name} loves the carrot.`,
   water:`Sip, sip. ${name} had a drink.`,bow:`A festive bow for ${name}!`,
-  bell:`Jingle, jingle! ${name} bounces with the bell.`,pet:stableFriend().pet,play:`${name} hops up to play!`
+  bell:`Jingle! ${name} bounces with the bell.`,pet:stableFriend().pet,nuzzle:`${name} leans in for another pet.`
  };
  if(key==='brush')state.brush=true;
  if(key==='carrot')state.feed=true;
  if(key==='water')state.water=true;
- if(key==='bow'||key==='bell')state.accessory=key;
+ if(key==='bow')state.accessory=key;
  if(key==='pet')state.pet=true;
- if(action==='play'||key==='bell')state.happy=true;
+ if(key==='bell')state.happy=true;
  const count=careCount(state),ready=previous<5&&count===5;
  if(count!==previous)saveReindeerCare();
- if(key==='bow'||key==='bell')savePreferences();
- syncPlaySelection();chime({carrot:[370,493,587],water:[659,987],brush:[587,740],pet:[440,554],bell:[784,1047,1319],play:[523,659,880]}[action]);
+ if(key==='bow')savePreferences();
+ syncPlaySelection();
+ if(sound&&(ready||performance.now()-lastCareSound>420)){
+  lastCareSound=performance.now();chime(ready?[523,659,784,1047]:stableActions[key].notes);
+ }
  const stage=app.querySelector('.deer-stage'),reaction=stage.querySelector('.deer-reaction');
  stage.removeAttribute('data-reaction');void stage.offsetWidth;stage.dataset.reaction=action;
- stage.classList.toggle('ready-to-fly',ready);
+ stage.classList.toggle('care-celebration',ready);
  stage.querySelector('.deer-accessory').innerHTML=state.accessory?playIcon(state.accessory):'';
- reaction.innerHTML=ready?'<span>✧ ★ ✧</span>':key==='carrot'?playIcon('carrot'):key==='water'?'<span>💧</span>':key==='brush'?'<span>✧ ✦</span>':key==='bell'?'<span>♪ ♫</span>':'<span>♡ ✦</span>';
+ reaction.innerHTML=key==='carrot'||key==='water'?playIcon(key):key==='brush'?'<span>✧ ✦</span>':key==='bell'?'<span>♪ ♫</span>':'<span>♡ ✦</span>';
  app.querySelector('.stable-feedback').textContent=feedback[action]+(ready?' Ready to Fly!':'');
  if(count!==previous)app.querySelector('.care-progress').innerHTML=readinessMarkup(state);
  clearTimeout(careTimer);
- careTimer=setTimeout(()=>{stage.removeAttribute('data-reaction');stage.classList.remove('ready-to-fly');reaction.replaceChildren()},1500);
+ careTimer=setTimeout(()=>{stage.removeAttribute('data-reaction');stage.classList.remove('care-celebration');reaction.replaceChildren()},1500);
 }
 function placeOnSurface(key,piece,x=.54,y=.46){
- if(route==='stables'){careFor(key||'pet');return}
+ if(route==='stables'){selectedTool='';careFor(key||'pet');return}
  const state=playState(),list=pieces(state);
  if(piece<0&&!key)return;
  if(piece<0&&list.length>=40){message('The toy is full. Remove a decoration to make room.');return}
@@ -231,7 +252,11 @@ async function requestToy(button){
  }catch{button.disabled=false;message('Your request could not save. Try again.')}
  finally{saving=false}
 }
-function cancelPlayDrag(){pointerPlay?.ghost?.remove();pointerPlay=null;app.querySelector('.brushing')?.classList.remove('brushing')}
+function cancelPlayDrag(){
+ pointerPlay?.ghost?.remove();pointerPlay=null;
+ const stage=app.querySelector('.deer-stage');
+ if(stage){stage.classList.remove('brushing','stroking');delete stage.dataset.offer;}
+}
 function playFinishedToy(){
  const state=playState(),kind=state.type||'horse';
  const toy=app.querySelector('.workshop-room .toy-model'),cue=app.querySelector('.toy-play-cue');
@@ -269,38 +294,44 @@ function bindPlaysets(){
  });
  app.addEventListener('pointerdown',event=>{
   if(!event.isPrimary||event.button!==0)return;
-  const source=event.target.closest('[data-tool],[data-piece]');
+  const source=event.target.closest(route==='stables'?'[data-tool],[data-surface]':'[data-tool],[data-piece]');
   if(!source)return;
   const piece=source.dataset.piece===undefined?-1:Number(source.dataset.piece);
-  pointerPlay={source,id:event.pointerId,x:event.clientX,y:event.clientY,key:source.dataset.tool||pieces(playState())[piece].key,piece};
+  const onDeer=route==='stables'&&source.hasAttribute('data-surface');
+  const key=onDeer?(selectedTool==='brush'?'brush':!selectedTool?'pet':''):source.dataset.tool||pieces(playState())[piece]?.key;
+  if(!key)return;
+  pointerPlay={source,id:event.pointerId,x:event.clientX,y:event.clientY,key,piece,onDeer,distance:0,previous:null};
   source.setPointerCapture(event.pointerId);
  });
  app.addEventListener('pointermove',event=>{
   const drag=pointerPlay;
   if(!drag||event.pointerId!==drag.id)return;
-  if(!drag.ghost&&Math.hypot(event.clientX-drag.x,event.clientY-drag.y)<7)return;
-  if(!drag.ghost){
+  if(!drag.moved&&Math.hypot(event.clientX-drag.x,event.clientY-drag.y)<7)return;
+  drag.moved=true;
+  if(!drag.onDeer&&!drag.ghost){
    drag.ghost=document.createElement('div');drag.ghost.className='play-drag-ghost';
    drag.ghost.innerHTML=playIcon(drag.key);document.body.append(drag.ghost);
   }
-  if(route==='stables'&&drag.key==='brush'){
-   const stage=app.querySelector('.deer-stage'),point=dropPoint(event,'brush');
-   if(point&&point[1]>.35){
-    drag.groomed=true;stage.classList.add('brushing');
-    stage.style.setProperty('--groom-x',point[0]*100+'%');stage.style.setProperty('--groom-y',point[1]*100+'%');
-   }else stage.classList.remove('brushing');
-  }
-  drag.ghost.style.transform=`translate(${event.clientX}px,${event.clientY}px) translate(-50%,-50%)`;
+  if(drag.ghost)drag.ghost.style.transform=`translate(${event.clientX}px,${event.clientY}px) translate(-50%,-50%)`;
+  if(route!=='stables')return;
+  const stage=app.querySelector('.deer-stage'),point=dropPoint(event,drag.key);
+  if(point&&drag.previous)drag.distance+=Math.hypot(point[0]-drag.previous[0],point[1]-drag.previous[1]);
+  drag.previous=point;
+  stage.classList.toggle('brushing',!!point&&drag.key==='brush');
+  stage.classList.toggle('stroking',!!point&&drag.key==='pet');
+  if(!point){delete stage.dataset.offer;return;}
+  stage.dataset.offer=drag.key;
+  stage.style.setProperty('--groom-x',point[0]*100+'%');stage.style.setProperty('--groom-y',point[1]*100+'%');
  },{passive:true});
  app.addEventListener('pointerup',event=>{
   const drag=pointerPlay;if(!drag||drag.id!==event.pointerId)return;
-  const point=drag.ghost&&dropPoint(event,drag.key);cancelPlayDrag();
-  if(!drag.ghost)return;
-  // Pointer capture can dispatch a click back to the supply after a drag.
+  const point=drag.moved&&dropPoint(event,drag.key);cancelPlayDrag();
+  if(!drag.moved)return;
   const ignoreClick=e=>{e.stopImmediatePropagation();e.preventDefault()};
   app.addEventListener('click',ignoreClick,{capture:true,once:true});
   setTimeout(()=>app.removeEventListener('click',ignoreClick,true),0);
-  if(point||drag.groomed){selectedTool='';placeOnSurface(drag.key,drag.piece,...(point||[]))}else message('Try dropping it a little closer.');
+  const stroke=route==='stables'&&(drag.key==='pet'||drag.key==='brush');
+  if(stroke?drag.distance>=.13:point)placeOnSurface(drag.key,drag.piece,...(point||[]));
  });
  app.addEventListener('pointercancel',cancelPlayDrag);
  app.addEventListener('lostpointercapture',cancelPlayDrag);
@@ -314,6 +345,9 @@ function dropPoint(event,key){
  const target=app.querySelector('.play-target');if(!target)return null;
  const r=target.getBoundingClientRect(),x=(event.clientX-r.left)/r.width,y=(event.clientY-r.top)/r.height;
  if(x<-.10||x>1.10||y<-.10||y>1.10)return null;
- if(route==='stables'&&(key==='carrot'||key==='water')&&(x<.53||y>.66))return null;
+ if(route==='stables'){
+  const {point:[cx,cy],size:[rx,ry]}=stableActions[key];
+  if(((x-cx)/rx)**2+((y-cy)/ry)**2>1)return null;
+ }
  return [x,y];
 }

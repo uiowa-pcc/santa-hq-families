@@ -220,3 +220,35 @@
  .voice-recording>span{animation:voice-pulse 1.15s ease-in-out infinite}
  @keyframes voice-pulse{50%{box-shadow:0 0 0 5px #b2234e33}}
 }
+
+/* The same reindeer is the target for every care interaction. */
+.stables-room .deer-stage{width:min(79%,239px);margin-inline:auto}
+.stables-room .surface-hit:focus-visible{outline:3px solid #9d2354;outline-offset:5px}
+.stables-room .stable-shelf .play-prop[aria-pressed=true]{background:#ffe2ee;outline:2px solid #a73161;outline-offset:1px}
+.deer-target,.deer-celebration{position:absolute;pointer-events:none;visibility:hidden}
+.deer-target{left:var(--care-x);top:var(--care-y);width:44px;height:44px;transform:translate(-50%,-50%);z-index:2;border:2px dashed #fff4c2;border-radius:50%;box-shadow:0 0 0 2px #82485a,0 0 17px #fff6bc}
+.care-target-visible .deer-target{visibility:visible}
+.deer-stage[data-offer] .deer-target{background:#fff6bc48;border-style:solid}
+.deer-stage[data-offer=carrot] .deer-actor,.deer-stage[data-offer=water] .deer-actor{transform:translate(3px,5px) rotate(4deg)}
+.deer-reaction img{display:block;width:45px;height:45px;object-fit:contain}
+.deer-stage[data-reaction=water] .deer-reaction{left:76%;right:auto;top:53%}
+.deer-stage[data-reaction=carrot] .deer-reaction{left:83%;right:auto;top:34%}
+.deer-celebration{inset:6% auto auto 0;width:100%;text-align:center;color:#ffe69a;text-shadow:0 0 6px #9e4428,0 0 14px #fbe396;font-size:32px}
+.care-celebration .deer-celebration{visibility:visible}
+.care-celebration{box-shadow:inset 0 0 35px #ffe3a26b;border-radius:50%}
+@media(prefers-reduced-motion:no-preference){
+ .deer-stage:not([data-reaction],[data-offer],.brushing,.stroking) .deer-actor{animation:reindeer-breathe 4.4s ease-in-out infinite}
+ .deer-stage:not([data-reaction],[data-offer]) .deer-ear{display:block;animation:reindeer-listen 7s ease-in-out infinite}
+ .deer-stage:not([data-reaction],[data-offer]) .deer-eye{display:block;animation:reindeer-idle-blink 5.7s ease-in-out infinite}
+ .deer-stage.stroking .deer-actor,.deer-stage[data-reaction=nuzzle] .deer-actor{animation:stable-nuzzle .74s ease-in-out 2}
+ .deer-stage[data-reaction=nuzzle] .deer-ear{display:block;animation:stable-ear .38s ease-in-out 3}
+ .deer-stage[data-reaction=water] .deer-reaction{animation:reindeer-bucket .7s ease-in-out 2}
+ .care-celebration .deer-celebration{animation:deer-sparkle 1.48s ease-out both}
+ @keyframes reindeer-breathe{50%{transform:scaleY(1.02) translateY(-2px)}}
+ @keyframes reindeer-listen{0%,66%,78%,100%{transform:none}72%{transform:rotate(-8deg)}}
+ @keyframes reindeer-idle-blink{0%,85%,95%,100%{opacity:0}90%{opacity:1;transform:scaleY(.55)}}
+ @keyframes reindeer-bucket{50%{transform:translateY(-7px) rotate(-12deg)}}
+}
+@media(prefers-reduced-motion:reduce){
+ .deer-stage[data-offer=carrot] .deer-actor,.deer-stage[data-offer=water] .deer-actor{transform:none}
+}

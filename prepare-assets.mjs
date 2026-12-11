@@ -7,7 +7,7 @@
 import { access, copyFile, mkdir, writeFile, readdir } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
-if (['lights-hunt-play-preview', 'santa-hq-usability-fixes', 'memories-stables-voice-preview'].includes(process.env.WORKERS_CI_BRANCH)) {
+if (['lights-hunt-play-preview', 'santa-hq-usability-fixes', 'memories-stables-voice-preview', 'reindeer-care-preview'].includes(process.env.WORKERS_CI_BRANCH)) {
   throw new Error('Review branches are intentionally excluded from Worker deployment.');
 }
 

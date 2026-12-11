@@ -124,7 +124,7 @@ function go(next){if(saving||switchingTraveler)return;if(!child.value&&next==='v
 const btn=(label,page,cls='quiet')=>`<button type="button" class="${cls}" data-go="${page}">${label}</button>`;
 const screen=(title,body,back='village')=>`<section class="screen"><div class="subbar">${btn(back==='post'?'‹ Post Office':'‹ Village',back)}</div><h1 tabindex="-1">${title}</h1>${body}<p class="status" role="status" id="status"></p></section>`;
 const prompts={welcome:'Tap a building to visit it. Look for the red mailbox to send a letter.'};
-const roomInstructions={workshop:'Pick a color. Drag a decoration, or tap it and then tap your toy.',stables:'Pet, or choose a tool.'};
+const roomInstructions={workshop:'Pick a color. Drag a decoration, or tap it and then tap your toy.',stables:'Pet me or bring me a treat!'};
 function pictureAction(action,label,icon,pressed){
  return `<button type="button" class="picture-action" data-play="${action}" ${typeof pressed==='boolean'?`aria-pressed="${pressed}"`:''}>${img(icon)}<span>${label}</span></button>`;
 }

@@ -122,5 +122,10 @@ if '--enhancements' in sys.argv:
     shell=shell.replace('<button data-scenario="populated" aria-pressed="true">Populated family</button><button data-scenario="collection" aria-pressed="false">Six traditions</button><button data-scenario="late" aria-pressed="false">Late December</button><button data-scenario="empty" aria-pressed="false">New family</button>', '<button data-view="index">Family Home</button><button data-view="kids">Kids View</button>')
     shell=shell.replace("scenario:'populated'", "scenario:'enhancements'")
     shell=shell.replace("const button=event.target.closest('[data-scenario]');", "const direct=event.target.closest('[data-view]');if(direct){santaReview.open(direct.dataset.view);return;}const button=event.target.closest('[data-scenario]');")
+if '--reindeer' in sys.argv:
+    shell=shell.replace('Tradition Planners preview','Reindeer Stables preview')
+    shell=shell.replace('Fictional data · PIN 1234','Use a care tool or pet the reindeer')
+    shell=shell.replace('<button data-scenario="populated" aria-pressed="true">Populated family</button><button data-scenario="collection" aria-pressed="false">Six traditions</button><button data-scenario="late" aria-pressed="false">Late December</button><button data-scenario="empty" aria-pressed="false">New family</button>','')
+    shell=shell.replace("santaReview.open('index');","santaReview.open('kids');")
 compressed=base64.b64encode(gzip.compress(payload({'assets':assets,'pages':pages}).encode(),mtime=0)).decode()
 Path(sys.argv[1]).write_text(shell.replace('PAYLOAD',compressed,1))
