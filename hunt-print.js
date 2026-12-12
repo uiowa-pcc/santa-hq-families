@@ -54,7 +54,7 @@ const SantaHQIllustrations = (() => {
 
 /* Santa HQ — illustrated printable scavenger hunts v3.
    This optional add-on NEVER modifies hunt progress, stored gifts, logins, or the Worker API.
-   Guest-room Print collects the clue cards from the CURRENT visible hunt or themed night.
+   Guest-room Print reads the active board and saved progress without copying player media.
    Printable library uses worker-matched default theme clue definitions in hunt-print.html. */
 (()=>{'use strict';
 if(window.__santaPrintV3)return;window.__santaPrintV3=true;
@@ -63,38 +63,83 @@ const LEGACY_THEMES=[["christmas-friends","Christmas Friends"],["classic","Chris
 const NAMES=Object.fromEntries([...THEMES,...LEGACY_THEMES]);
 const guest=!!document.getElementById('huntBoard');
 const escapeHTML=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function prettyTheme(name){const text=String(name||'').toLowerCase();return THEMES.find(([k,t])=>text===k||text.includes(t.toLowerCase()))?.[0]||''}
 function printLink(theme='festive-decor'){const u=new URL('./hunt-print.html',document.baseURI);u.searchParams.set('theme',NAMES[theme]?theme:'festive-decor');return u;}
 function showSheet(url){window.location.assign(url.href)}
 function openTheme(theme){if(theme==='random'){alert('Create the Surprise Me hunt first, then use Print matching hunt inside it so every clue matches.');return}showSheet(printLink(theme))}
-function readActiveClues(){const board=document.getElementById('huntBoard');if(!board)return null;
- const cards=[...board.querySelectorAll('.find')].sort((a,b)=>Number(a.dataset.spot)-Number(b.dataset.spot));if(cards.length<1||cards.length>125)return null;
- const clues=cards.map(card=>{
-  const content=card.querySelector('.content');
-  const name=content?.querySelector('strong')?.textContent?.trim()||'';
-  const hint=content?.querySelector('small')?.textContent?.trim()||'';
-  const img=card.querySelector('img.custom-hunt-photo')?.getAttribute('src')||'';
-  return {name,hint,img:img.startsWith('./hunt-images/')||img.startsWith('./village-art/find-')?img:''};
- });if(clues.some(x=>!x.name)||clues.length!==cards.length)return null;
- const title=board.dataset.printTitle||document.getElementById('boardTitle')?.textContent?.trim()||'Christmas Lights Hunt';
- const sub=document.getElementById('boardSubtitle')?.textContent||'';
- const activeTab=[...document.querySelectorAll('.hunt-hq-tabs button[aria-pressed="true"]')][0];
- const tabName=activeTab?.querySelector('strong')?.textContent||'';
- const theme=board.dataset.printTheme||prettyTheme(tabName)||prettyTheme(sub)||prettyTheme(title)||'classic';
- return {title,theme,clues,created:Date.now()};
+function symbolArt(c){
+ const drawing=SantaHQIllustrations.forName(c.name);
+ const initials=c.name.split(/\s+/).slice(0,3).map(word=>word[0]).join('').toUpperCase();
+ const svg=drawing||`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 120"><circle cx="70" cy="60" r="52" fill="#fff4ed" stroke="#ae2c49" stroke-dasharray="8 4" stroke-width="5"/><text x="70" y="74" font-size="40" font-family="sans-serif" text-anchor="middle" fill="#882139">${escapeHTML(c.symbol||initials)}</text></svg>`;
+ return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
 }
-function openLiveSheet(){const job=readActiveClues();if(!job){alert('The hunt clues have not loaded yet. Open the hunt board, then try Print again.');return}
- const url=printLink(job.theme);
- // Store a short-lived anonymous print job on this device. The guest's room link,
- // tokens, names, scores, and private family data are intentionally NOT copied.
- const id='p'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,9);
- try{localStorage.setItem('santaHQPrintJob:'+id,JSON.stringify(job));url.searchParams.set('job',id)}
- catch{url.searchParams.set('clues',JSON.stringify(job.clues.map(c=>({name:c.name,hint:c.hint}))));url.searchParams.set('title',job.title)}
- // Return to the exact guest hunt in the same tab, without an account login.
- // The room/night fragment is already part of the shareable guest link; no player token is copied.
- if(/^#(?:room=[a-f0-9]{32}(?:&night=[a-f0-9]{32})?|h=[ef]_[a-f0-9]{24})$/.test(location.hash))url.hash=location.hash;
- window.location.assign(url.href);
+let printDialog;
+async function openLiveSheet(mode){
+ if(!printDialog){
+  printDialog=document.createElement('dialog');printDialog.id='huntPrintDialog';
+  printDialog.setAttribute('aria-labelledby','huntPrintTitle');
+  document.body.append(printDialog);
+  printDialog.addEventListener('close',()=>document.body.classList.remove('hunt-printing'));
+ }
+ if(printDialog.open)return;
+ printDialog.innerHTML='<h2 id="huntPrintTitle">Print your hunt</h2><p role="status">Checking your saved finds…</p><form method="dialog"><button>Close</button></form>';
+ printDialog.showModal();
+ const request=printDialog.querySelector('[role=status]');
+ const job=await window.huntPrintSnapshot?.().catch(()=>null);
+ if(!request.isConnected||!printDialog.open)return;
+ if(!job){request.textContent='The hunt clues are unavailable. Reopen your hunt and try again.';return}
+ printDialog.innerHTML=`<div class="hunt-print-controls"><form method="dialog"><button type="submit" aria-label="Close print preview">Close</button></form><h2 id="huntPrintTitle">Print your hunt</h2>
+  ${job.cached?'<p>Using progress on this device. Recent finds on other devices may be missing.</p>':''}
+  <fieldset><legend>Include</legend><label><input name="hunt-print-mode" type="radio" value="all" ${mode==='all'?'checked':''}> All clues</label><label><input name="hunt-print-mode" type="radio" value="remaining" ${mode==='remaining'?'checked':''}> Only uncollected clues</label></fieldset>
+  <fieldset><legend>Categories</legend><div class="hunt-print-select"><button type="button" data-print-select="all">Select all</button><button type="button" data-print-select="none">Deselect all</button></div><div class="hunt-print-categories"></div></fieldset>
+  <label><input type="checkbox" data-print-ink> Ink-friendly</label>
+  <p class="hunt-print-summary" role="status"></p><button class="btn primary" type="button" data-print-run>Print / Save as PDF</button></div><div class="hunt-print-pages" aria-label="Print preview"></div>`;
+ const categories=[...new Set(job.clues.map(c=>c.category))],selected=new Set(categories);
+ const list=printDialog.querySelector('.hunt-print-categories');
+ list.innerHTML=categories.map((name,i)=>`<label><input type="checkbox" checked data-print-category="${i}"><span>${escapeHTML(name)} <small></small></span></label>`).join('');
+ printDialog.onchange=event=>{
+  const box=event.target;
+  if(box.hasAttribute('data-print-category')){const name=categories[Number(box.dataset.printCategory)];box.checked?selected.add(name):selected.delete(name)}
+  render();
+ };
+ printDialog.onclick=event=>{
+  const button=event.target.closest('button');
+  if(button?.dataset.printSelect){
+   for(const box of list.querySelectorAll('input:not(:disabled)'))box.checked=button.dataset.printSelect==='all';
+   list.querySelectorAll('input:not(:disabled)').forEach(box=>{const name=categories[Number(box.dataset.printCategory)];box.checked?selected.add(name):selected.delete(name)});
+   render();
+  }
+  if(button?.hasAttribute('data-print-run')&&!button.disabled){document.body.classList.add('hunt-printing');window.print();}
+ };
+ function render(){
+  const remaining=printDialog.querySelector('[name=hunt-print-mode]:checked').value==='remaining';
+  const eligible=job.clues.filter(c=>!remaining||!c.found);
+  const items=categories.flatMap(category=>selected.has(category)?eligible.filter(c=>c.category===category):[]);
+  for(const [i,label] of [...list.children].entries()){
+   const count=eligible.filter(c=>c.category===categories[i]).length;
+   label.hidden=count===0;label.firstElementChild.disabled=count===0;label.querySelector('small').textContent='('+count+')';
+  }
+  const pageCount=Math.ceil(items.length/24),pageSize=pageCount?Math.ceil(items.length/pageCount):0;
+  const pages=printDialog.querySelector('.hunt-print-pages');
+  pages.classList.toggle('ink-friendly',printDialog.querySelector('[data-print-ink]').checked);
+  const complete=remaining&&!eligible.length;
+  printDialog.querySelector('.hunt-print-summary').textContent=complete?'🎄 You found every clue in this hunt!':pageCount?`${items.length} clues · ${pageCount} estimated ${pageCount===1?'page':'pages'}`:'Select a category to preview its clues.';
+  const run=printDialog.querySelector('[data-print-run]');run.disabled=true;
+  const found=job.clues.filter(c=>c.found).length,goal=job.goal!==job.clues.length?' · Hunt goal: '+job.goal+' finds'+(found>=job.goal?' ✓':''):'';
+  pages.innerHTML=Array.from({length:pageCount},(_,i)=>{
+   const tiles=items.slice(i*pageSize,(i+1)*pageSize);
+   return `<section class="hunt-print-page"><header><h3>${remaining?'Our Remaining Christmas Finds':'Our Christmas Lights Hunt'}</h3><p>${escapeHTML([job.title,job.team].filter(Boolean).join(' · '))}</p><small>${items.length} selected · ${found} of ${job.clues.length} found${goal} · Page ${i+1} of ${pageCount}${job.cached?' · Local progress':''}</small></header>
+   <ul class="hunt-print-grid ${tiles.length<=6?'is-spacious':tiles.length<=15?'is-standard':'is-compact'}">${tiles.map(c=>`<li><img src="${escapeHTML(c.art||symbolArt(c))}" alt=""><span class="hunt-print-circle" aria-hidden="true"></span><strong>${escapeHTML(c.name)}</strong><small>${escapeHTML(c.category+[c.rarity].filter(Boolean).map(r=>' · '+r).join(''))}</small></li>`).join('')}</ul></section>`;
+  }).join('');
+  const art=[...pages.querySelectorAll('img')];
+  Promise.allSettled(art.map(async(img,i)=>{
+   try{await img.decode()}catch{
+    img.src=symbolArt(items[i]);await img.decode();
+   }
+  })).then(()=>{if(items.length&&art[0]?.isConnected&&printDialog.open)run.disabled=false});
+ }
+ render();
 }
+window.addEventListener('afterprint',()=>document.body.classList.remove('hunt-printing'));
 function library(){if(guest)return;
  const area=document.querySelector('.hunt-yearly-themes');
  if(area&&!document.querySelector('#santaPrintableLibrary')){
@@ -119,8 +164,8 @@ if(guest){const printBtn=document.getElementById('printBtn');if(printBtn){printB
 // to the game's own source file or data flows.
 document.addEventListener('click',event=>{
  const btn=event.target.closest('button');if(!btn)return;
- if(guest&&btn.id==='printBtn'){
-  event.preventDefault();event.stopImmediatePropagation();openLiveSheet();return;
+ if(guest&&window.huntPrintSnapshot&&(btn.id==='printBtn'||btn.dataset.huntPrint)){
+  event.preventDefault();event.stopImmediatePropagation();openLiveSheet(btn.dataset.huntPrint||'all');return;
  }
  if(btn.hasAttribute('data-print-theme')){event.preventDefault();event.stopImmediatePropagation();openTheme(btn.dataset.printTheme);return;}
  if(btn.hasAttribute('data-print-all')){event.preventDefault();event.stopImmediatePropagation();const u=printLink();u.searchParams.set('all','1');showSheet(u);return;}

@@ -349,8 +349,8 @@ function applyRoomData(data){
  if(before!==boardKey()){store();renderBoard()}
  if(previousScores!==scoresKey())renderLeaders();
 }
-async function fetchRoom(){
- const response=await fetch('/api/hunts/'+room,{headers:state.token?{'Authorization':'Bearer '+state.token}:{},cache:'no-store'});
+async function fetchRoom(signal){
+ const response=await fetch('/api/hunts/'+room,{headers:state.token?{'Authorization':'Bearer '+state.token}:{},cache:'no-store',signal});
  const data=await response.json();if(!response.ok)throw Error(data.error||'Cannot load the competition');
  return data;
 }
@@ -1084,6 +1084,46 @@ function captureClueArt(clue){
  const slug=slugFor(clue.name);
  return coordinatedFinds.has(slug)?'./village-art/find-'+slug+'.webp':state.photoOverrides[slug]||'./village-art/'+(chapterArtwork[decGroupFor(clue)]||'arch')+'.webp';
 }
+// Match legacy labels to public illustrations only. Never print participant media.
+function printArtwork(clue){
+ const slug=slugFor(clue.name),short=slug.replace(/^an?-/,'');
+ const aliases={wreath:'holiday-wreath','big-present':'big-light-up-gift',inflatable:'giant-inflatable',
+  'light-up-window':'tree-in-a-window','glowing-roof':'colorful-roof',elf:'christmas-elf',
+  'lighted-doorway':'lighted-front-door',ornament:'giant-ornament',snowflake:'glowing-snowflake',
+  sleigh:'santa-sleigh','yard-full-of-lights':'decorated-porch','blinking-lights':'twinkling-lights',
+  'icicle-shape':'icicle-lights','light-tunnel':'light-tunnel-or-arch','glowing-mailbox':'light-up-mailbox',
+  'dancing-display':'music-synced-lights'};
+ for(const key of [slug,short,aliases[short]]){
+  if(coordinatedFinds.has(key))return './village-art/find-'+key+'.webp';
+  if(Object.hasOwn(state.photoOverrides,key))return state.photoOverrides[key];
+ }
+ return '';
+}
+window.huntPrintSnapshot=async()=>{
+ if(!state.playerId||waiting())return null;
+ const token=state.token,player=state.playerId,night=activeNight(),personal=personalBoard();
+ const indices=personalIndices(),picks=state.picks,revision=progressRevision;
+ const title=$('boardTitle').textContent,team=state.nickname;
+ let found=new Set(state.found),cached=!room||!token||!navigator.onLine||state.saving||!!state.pendingOps?.length;
+ if(room&&token&&!cached&&!state.saving){
+  try{
+   const {myProgress}=await fetchRoom(AbortSignal.timeout?.(2500));
+   if(!myProgress)return null;
+   if(revision===progressRevision&&!state.pendingOps?.length){
+    found=new Set(night?myProgress.nights?.[night.id]||[]:myProgress.found||[]);
+   }else{found=new Set(state.found);cached=true}
+  }catch{cached=true}
+ }
+ if(token!==state.token||player!==state.playerId||night?.id!==activeNight()?.id||personal?.theme!==personalBoard()?.theme)return null;
+ const clues=indices.map(index=>{
+  const clue=picks[index],group=decGroupFor(clue);
+  const tier=night&&Number.isInteger(clue.megaIndex)?state.megaPicks[clue.megaIndex]?.tier:clue.tier;
+  return {name:clue.name,art:printArtwork(clue),symbol:clue.icon,found:found.has(index),
+   category:DEC_GROUPS.find(([key])=>key===group)?.[1]||clue.category||'Christmas lights',
+   rarity:['rare','legendary'].includes(tier)?stickerRarities[tier][0]:''};
+ });
+ return {title,team,clues,cached,goal:!night&&!personal&&isDecemberMega(state.hunt?.seed)?100:clues.length};
+};
 function renderCaptureClues(){
  const query=slugFor($('captureSearch').value),selected=selectedCaptureClues();
  const choices=state.picks.map((clue,index)=>({clue,index,found:state.found.has(index)}))
@@ -1372,7 +1412,7 @@ async function init(){
  if(!room&&!legacy){errors('This is not a valid hunt link. Ask the hunt host for a fresh link.');$('joinPanel').hidden=true;return;}
  try{if(room){const data=await api('/api/hunts/'+room);state.hunt=data.hunt;syncHuntClock();state.awards=data.awards||[];state.leaders=data.leaders||[];state.nights=data.nights||[];state.nightLeaders=data.nightLeaders||{};}else{state.hunt={mode:legacy.startsWith('f_')?'family':'easy',seed:legacy};state.leaders=[];$('liveStatus').textContent='Solo scoring';}}
  catch(e){errors(e.message);$('joinPanel').hidden=true;return}
- await loadPhotoOverrides();state.photoMode=!!state.hunt.photoMode;state.picks=legacy?legacyCards(legacy):state.hunt.mode==='standalone'?state.hunt.clues.map(cardFromClue):generate(state.hunt.seed,state.hunt.mode);state.megaPicks=state.picks.slice();loadLocal();rememberJoined();$('playerName').value=state.nickname;switchNight(requestedNight&&state.nights.some(n=>n.id===requestedNight)?requestedNight:'',false);if(room){if(state.playerId&&state.token)await refresh();if(state.photoMode&&state.playerId){await loadGallery();void restoreCapture()}setInterval(refresh,8000);setInterval(updateCountdown,1000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()})}
+ await loadPhotoOverrides();state.photoMode=!!state.hunt.photoMode;state.picks=legacy?legacyCards(legacy):state.hunt.mode==='standalone'?state.hunt.clues.map(cardFromClue):generate(state.hunt.seed,state.hunt.mode);state.megaPicks=state.picks.slice();loadLocal();rememberJoined();if(!$('playerName').value)$('playerName').value=state.nickname;switchNight(requestedNight&&state.nights.some(n=>n.id===requestedNight)?requestedNight:'',false);if(room){if(state.playerId&&state.token)await refresh();if(state.photoMode&&state.playerId){await loadGallery();void restoreCapture()}setInterval(refresh,8000);setInterval(updateCountdown,1000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()})}
 }
 $('backToMega').addEventListener('click',()=>{state.personalActive=false;store();setMegaView('play');switchNight('');$('quickTitle').focus({preventScroll:true});});
 $('startBtn').addEventListener('click',()=>start('join'));
@@ -1427,7 +1467,7 @@ $('huntBoard').addEventListener('click',e=>{
 
 });
 $('resetBtn').addEventListener('click',()=>{if(waiting()||state.hunt?.archived||personalBoard())return;if(!confirm('Clear finds for this board? Mega keeps points earned in other themed nights.'))return;queueProgress([],activeNight()?[...state.found]:[...state.directFound]);state.found.clear();if(activeNight())state.nightFound[state.activeNightId]=[];else{state.directFound.clear();state.megaFound.clear()}store();renderBoard();sendProgress()});
-$('printBtn').addEventListener('click',()=>window.print());
+
 $('shareBtn').addEventListener('click',async()=>{const url=room?location.origin+location.pathname+'#room='+room:location.href;try{if(navigator.share){await navigator.share({title:'Santa HQ Christmas lights hunt',url,text:'Join our Christmas lights hunt!'});return}await navigator.clipboard.writeText(url);$('shareBtn').textContent='Link copied!';setTimeout(()=>$('shareBtn').textContent='Share hunt',2200)}catch(e){if(e.name!=='AbortError')prompt('Copy the hunt link:',url)}});
 window.addEventListener('online',()=>{if(room){sendProgress();refresh()}});
 window.addEventListener('offline',()=>{if(room)setHuntConnection(false)});
@@ -1481,6 +1521,7 @@ function renderQuickHunt(){
  document.body.classList.toggle('hunt-quick',playing);
  $('quickHunt').hidden=!playing;
  $('quickAlbumBack').hidden=!(enabled&&megaView==='play'&&quickAlbumOpen);
+ $('boardPrintTools').hidden=playing||megaView!=='play';
  if(quickUndo&&(quickUndo.scope!==captureScope()||quickUndo.board!==state.activeNightId||!state.found.has(quickUndo.index)||megaView!=='play')){
   clearTimeout(quickUndoTimer);
   quickUndo=null;
