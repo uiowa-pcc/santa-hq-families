@@ -106,7 +106,7 @@ window.mountHuntMoments=({$,state,room,safe,slugFor,coordinatedFinds,teamIcon,ph
   const signature=pictures.map(p=>p.key).join(',');
   if(!recent.hidden&&recent.dataset.photos!==signature){
    recent.dataset.photos=signature;
-   recent.innerHTML=`<button id="huntRecentOpen" type="button">${pictures.map(p=>photoMarkup(p,'')).join('')}<span>New from other teams</span><span class="hunt-feed-peek-action">See Friends ›</span></button>`;
+   recent.innerHTML=`<button id="huntRecentOpen" type="button">${pictures.map(p=>photoMarkup(p,'')).join('')}<span>New from other teams</span><span class="hunt-feed-peek-action">See Friends &amp; Photos ›</span></button>`;
    observe(recent);
   }
   return hasActivity;
@@ -134,11 +134,14 @@ window.mountHuntMoments=({$,state,room,safe,slugFor,coordinatedFinds,teamIcon,ph
   const available=!!(room&&state.playerId&&state.token&&state.hunt?.playMode!=='solo'&&!waiting());
   const opened=available&&['mega','standalone'].includes(state.hunt.mode)&&document.body.dataset.megaView==='photos';
   const inAlbum=['mega','standalone'].includes(state.hunt?.mode);
-  entry.hidden=!available||opened||inAlbum;
+  entry.hidden=!available||opened||(inAlbum&&document.body.dataset.megaView!=='play');
+  if(!available&&recent)recent.hidden=true;
   intro.hidden=!available||opened||inAlbum||!!readFlag('intro');
   const unseen=available&&updateRecent();
   $('momentsActivityDot').hidden=$('momentsActivityLabel').hidden=!unseen;
-  document.querySelector('#megaMenu [data-mega-view=photos]')?.setAttribute('aria-label',unseen?'Friends, new activity':'Friends');
+  const nav=document.querySelector('#megaMenu [data-mega-view=photos]');
+  nav?.setAttribute('aria-label',unseen?'Friends & Photos, new activity':'Friends & Photos');
+  if(nav?.querySelector('.friends-nav-dot'))nav.querySelector('.friends-nav-dot').hidden=!unseen;
  }
  function markSeen(){
   const shared=state.photos.filter(photo=>photo.shared&&photo.playerId!==state.playerId).map(photo=>photo.createdAt);
@@ -184,7 +187,7 @@ window.mountHuntMoments=({$,state,room,safe,slugFor,coordinatedFinds,teamIcon,ph
    ${unique.size?`<div class="moments-stickers"><small>Notable discoveries</small><div>${[...unique.values()].map(sticker).join('')}</div></div>`:''}${selected.map(postMarkup).join('')||'<p>No moments yet.</p>'}`;
  }
  function emptyFeed(){
-  return `<section class="moments-first"><img src="./peppermint-art/calendar-and-cocoa.webp" alt=""><div><h3>Start the Christmas scrapbook</h3><p>Cookie night, matching pajamas, or your first outing. Share a moment with your competition. When you start checking off lights, your team’s nightly recap starts here too.</p>${data.closed?'':'<button class="btn primary" type="button" data-mom-compose>Share the first moment</button>'}</div></section>`;
+  return `<section class="moments-first"><img src="./peppermint-art/calendar-and-cocoa.webp" alt=""><div><h3>Start the Christmas scrapbook</h3><p>Shared photos, recent finds and team recaps will appear here. Share a favorite moment or cheer for another team when they post.</p>${data.closed?'':'<button class="btn primary" type="button" data-mom-compose>Share the first moment</button>'}</div></section>`;
  }
  const views=new Map(),postState=new Map(),pendingReactions=new Set();
  let renderedView='',profileOrigin=null;
@@ -259,15 +262,16 @@ window.mountHuntMoments=({$,state,room,safe,slugFor,coordinatedFinds,teamIcon,ph
   if(!active())return;
   const oldView=renderedView;remember();
   renderedView=viewKey();
-  if(!data){host.innerHTML='<h2>Friends</h2><p role="status">Opening your competition feed…</p>';return}
+  if(!data){host.innerHTML='<h2>Friends &amp; Photos</h2><p role="status">Opening your competition feed…</p>';return}
   const posts=feed();
   if(tab==='feed')for(const post of posts.slice(0,visibleCount))if(post.team===state.playerId){
    ownShares.delete(post.id);for(const photo of post.photos)ownShares.delete(photo.id);
   }
-  host.innerHTML=`<header class="moments-heading"><img src="./peppermint-art/peppermint-pinwheel.webp" alt=""><h2>Friends</h2>${['mega','standalone'].includes(state.hunt.mode)?'<button type="button" class="moments-text" data-mom-hunt>‹ Hunt</button>':''}</header>
-   <nav aria-label="Browse Friends">${[['feed','Activity'],['albums','Albums'],['teams','Teams']].map(([id,title])=>`<button type="button" data-mom-tab="${id}" aria-current="${tab===id?'page':'false'}">${title}</button>`).join('')}</nav>
+  host.innerHTML=`<header class="moments-heading"><img src="./peppermint-art/peppermint-pinwheel.webp" alt=""><h2>Friends &amp; Photos</h2>${['mega','standalone'].includes(state.hunt.mode)?'<button type="button" class="moments-text" data-mom-hunt>‹ Hunt</button>':''}</header>
+   <p class="moments-purpose">See what your friends are finding, share photos and cheer each other on. Only photos shared with this hunt appear here.</p>
+   <nav aria-label="Browse Friends &amp; Photos">${[['feed','Activity'],['albums','Albums'],['teams','Teams']].map(([id,title])=>`<button type="button" data-mom-tab="${id}" aria-current="${tab===id?'page':'false'}">${title}</button>`).join('')}</nav>
    ${tab==='feed'?`${data.closed?'':`<div class="moments-compose">${teamIcon(team(state.playerId).avatar)}<button type="button" data-mom-compose>${icon('camera')} Share a Christmas moment</button></div>`}
-    ${state.photoMode&&!data.closed&&!state.hunt.ended&&!document.body.classList.contains('hunt-bottom-nav')?`<button class="btn secondary moments-find-action" type="button" data-mom-find-photo>${icon('camera')} Share a light you found</button>`:''}<div class="moments-activity" aria-label="Team scrapbooks">${latestTeams(posts).map(id=>`<button type="button" data-mom-team="${safe(id)}">${teamIcon(team(id).avatar)||'<img src="./kid-art/star.webp" alt="">'}<span>${safe(team(id).nickname)}</span></button>`).join('')}</div>
+    ${state.photoMode&&!data.closed&&!state.hunt.ended?`<button class="btn secondary moments-find-action" type="button" data-mom-find-photo>${icon('camera')} Use Snap to share a find</button>`:''}<div class="moments-activity" aria-label="Team scrapbooks">${latestTeams(posts).map(id=>`<button type="button" data-mom-team="${safe(id)}">${teamIcon(team(id).avatar)||'<img src="./kid-art/star.webp" alt="">'}<span>${safe(team(id).nickname)}</span></button>`).join('')}</div>
     <button id="momentsNewActivity" class="btn secondary moments-new" type="button" data-mom-new hidden>See new activity</button>${posts.slice(0,visibleCount).map(postMarkup).join('')||emptyFeed()}${posts.length>visibleCount?'<button type="button" class="btn secondary" data-mom-more>More memories</button>':''}`:tab==='albums'?albums(posts):scrapbook(posts)}<p role="status" id="momentsStatus"></p>`;
   observe(host);
   if(tab==='feed')markSeen();
@@ -317,7 +321,7 @@ window.mountHuntMoments=({$,state,room,safe,slugFor,coordinatedFinds,teamIcon,ph
    const fingerprint=JSON.stringify([localDay.format(Date.now()),data,state.photos.map(p=>p.id+':'+p.shared),state.leaders]);
    if(!previous)draw();
    else if((fingerprint!==previous||ownShares.size)&&tab==='feed'){updateVisiblePosts();previous=fingerprint;}
-  }catch(e){if(token===state.token&&!data){host.innerHTML='<h2>Friends</h2><p role="status">'+safe(e.message)+'</p><button class="btn secondary" data-mom-retry type="button">Try again</button>'}}
+  }catch(e){if(token===state.token&&!data){host.innerHTML='<h2>Friends &amp; Photos</h2><p role="status">'+safe(e.message)+'</p><button class="btn secondary" data-mom-retry type="button">Try again</button>'}}
   finally{loading=false;if(reloadQueued){reloadQueued=false;void refresh(true)}}
  }
  function show(title,body){

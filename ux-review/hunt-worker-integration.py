@@ -163,6 +163,19 @@ if args.chromium:
         page.locator('#playerPin').fill('7582')
         page.locator('#resumeBtn').click()
         expect(page.locator('#quickProgress')).to_contain_text('3 found')
+        def check_print(page, found, total):
+            button=page.locator('[data-hunt-print=remaining]:visible').first
+            button.click()
+            dialog=page.get_by_role('dialog',name='Print your hunt')
+            pages=dialog.locator('.hunt-print-page')
+            expect(dialog.get_by_role('status')).to_contain_text(str(total-found)+' clues')
+            expect(pages.locator('li')).to_have_count(total-found)
+            expect(pages.first).to_contain_text(f'{found} of {total} found')
+            assert not pages.locator('img[src^="/api/"],[src^="blob:"]').count()
+            dialog.get_by_role('button',name='Close print preview').click()
+
+        check_print(page, 3, main['clueCount'])
+        assert score(route, second)=={0,1,3}
         page.locator('#quickAll').click()
         tile = page.locator('[data-quick-find="5"]')
         tile.locator('xpath=ancestor::details').evaluate('(category)=>category.open=true')
@@ -242,6 +255,7 @@ if args.chromium:
         initial_slots = suggested.evaluate_all('(tiles)=>tiles.map(tile=>tile.dataset.quickFind)')
         suggested.first.click()
         expect(classic_page.locator('#quickProgress')).to_contain_text('1 found')
+        check_print(classic_page, 1, classic['clueCount'])
         stable_slots = suggested.evaluate_all('(tiles)=>[...tiles[0].closest("ul").children].map(slot=>slot.querySelector("button")?.dataset.quickFind)')
         assert stable_slots[1:] == initial_slots[1:], (stable_slots, initial_slots)
         expect(classic_page.locator('[data-quick-find="'+initial_slots[0]+'"]')).to_have_count(0)

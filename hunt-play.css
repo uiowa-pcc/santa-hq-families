@@ -2,7 +2,6 @@
 body.hunt-quick[data-mega-view="play"] #huntBoard,
 body.hunt-quick[data-mega-view="play"] #decemberFilters,
 body.hunt-quick[data-mega-view="play"] #playProgress,
-body.hunt-quick[data-mega-view="play"] #momentsEntry,
 body.hunt-quick[data-mega-view="play"] #momentsIntro,
 body.hunt-quick[data-mega-view="play"] .hunt-main-header { display: none !important; }
 
@@ -101,3 +100,53 @@ body.hunt-quick[data-mega-view="play"] #huntRecentActivity { margin: 8px auto; }
 
 #photoComposer:not(.has-photo) :is(#captureCameraButton, #captureLibraryButton) { flex:1 1 0; min-height:48px; }
 .hunt-sync-note { display:block; font-size:.75rem; color:#805127; }
+
+/* One compact preview that prints only the chosen clue sheets. */
+#huntPrintDialog{box-sizing:border-box;width:min(94vw,820px);max-height:90dvh;padding:clamp(12px,3vw,25px);border:1px solid #d2a0a7;border-radius:20px;background:#fffaf7;color:#253f35}
+#huntPrintDialog::backdrop{background:#16382f88}
+#huntPrintDialog button,#huntPrintDialog label{min-height:44px}
+#huntPrintDialog label{display:flex;align-items:center;gap:7px}
+#huntPrintDialog label[hidden]{display:none}
+#huntPrintDialog h2,#huntPrintDialog h3{color:#952248;margin:0}
+#huntPrintDialog fieldset{margin:9px 0;border:1px solid #dcbdc4;border-radius:12px}
+#huntPrintDialog input{width:19px;height:19px;accent-color:#99284c}
+#huntPrintDialog :focus-visible{outline:3px solid #366b54;outline-offset:3px}
+.hunt-print-controls form{float:right;margin-left:6px}
+.hunt-print-select{display:flex;gap:8px}
+.hunt-print-categories{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));column-gap:9px}
+.hunt-print-summary{font-weight:750}
+.hunt-print-page{background:#fff;padding:10px;margin:10px 0;border:1px solid #dcbdc4;border-top:5px solid #aa3155}
+.hunt-print-page header{padding:0 0 8px;margin-bottom:8px;border-bottom:1px solid #d9bec4}
+.hunt-print-page header p{margin:3px 0}
+.hunt-print-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;padding:0;margin:0;list-style:none}
+.hunt-print-grid.is-compact{grid-template-columns:repeat(4,minmax(0,1fr))}
+.hunt-print-grid li{display:grid;grid-template-columns:auto 1fr;gap:3px 5px;align-content:start;align-items:center;border:1px solid #dbbfc7;border-radius:8px;padding:5px;overflow-wrap:anywhere;break-inside:avoid;font-size:.86rem}
+.hunt-print-grid img{grid-column:1/-1;display:block;width:100%;height:64px;object-fit:contain}
+.hunt-print-grid li small{grid-column:1/-1;color:#59474d;font-size:.73rem}
+.hunt-print-circle{width:17px;height:17px;border:1.5px solid #3b4d41;border-radius:50%;flex:none}
+.ink-friendly .hunt-print-page{color:#191919;border-color:#888}
+.ink-friendly .hunt-print-page :is(h3,small){color:#333!important}
+.ink-friendly img{filter:grayscale(1) contrast(.81) brightness(1.12)}
+#megaMenu [data-mega-view=photos]{position:relative}
+#megaMenu [data-mega-view=photos] svg{width:18px;height:18px;vertical-align:middle;margin-inline-end:4px}
+.friends-nav-dot{position:absolute;width:7px;height:7px;border-radius:50%;background:#a62949;right:6px;top:5px}
+.moments-purpose{font-size:.9rem;margin:.35rem 0 .6rem}
+@media(max-width:420px){.hunt-print-grid.is-compact,.hunt-print-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media print{
+ @page{size:letter;margin:.4in}
+ body.hunt-printing{margin:0!important;background:white!important;overflow:visible!important}
+ body.hunt-printing>:not(#huntPrintDialog){display:none!important}
+ body.hunt-printing #huntPrintDialog{display:block!important;position:static!important;overflow:visible!important;width:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;border-radius:0;background:white;color:#233831}
+ #huntPrintDialog::backdrop,.hunt-print-controls{display:none!important}
+ .hunt-print-page{margin:0;padding:.1in;border-inline:0;border-bottom:0;break-after:page;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+ .hunt-print-page:last-child{break-after:auto}
+ .hunt-print-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:.055in}
+ .hunt-print-grid.is-compact{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .hunt-print-grid li{font-size:10pt;line-height:1.13;min-height:1.35in}
+ .hunt-print-grid img{height:.64in}
+ .hunt-print-grid.is-spacious img{height:1.5in}
+ .hunt-print-grid li small{font-size:8pt}
+ .hunt-print-circle{width:.19in;height:.19in}
+}
+
+body.mega-clean #momentsEntry:not([hidden]){display:block!important}

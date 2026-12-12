@@ -349,8 +349,8 @@ function applyRoomData(data){
  if(before!==boardKey()){store();renderBoard()}
  if(previousScores!==scoresKey())renderLeaders();
 }
-async function fetchRoom(){
- const response=await fetch('/api/hunts/'+room,{headers:state.token?{'Authorization':'Bearer '+state.token}:{},cache:'no-store'});
+async function fetchRoom(signal){
+ const response=await fetch('/api/hunts/'+room,{headers:state.token?{'Authorization':'Bearer '+state.token}:{},cache:'no-store',signal});
  const data=await response.json();if(!response.ok)throw Error(data.error||'Cannot load the competition');
  return data;
 }
@@ -1084,6 +1084,31 @@ function captureClueArt(clue){
  const slug=slugFor(clue.name);
  return coordinatedFinds.has(slug)?'./village-art/find-'+slug+'.webp':state.photoOverrides[slug]||'./village-art/'+(chapterArtwork[decGroupFor(clue)]||'arch')+'.webp';
 }
+window.huntPrintSnapshot=async()=>{
+ if(!state.playerId||waiting())return null;
+ const token=state.token,player=state.playerId,night=activeNight(),personal=personalBoard();
+ const indices=personalIndices(),picks=state.picks,revision=progressRevision;
+ const title=$('boardTitle').textContent,team=state.nickname;
+ let found=new Set(state.found),cached=!navigator.onLine||state.saving||!!state.pendingOps?.length;
+ if(room&&token&&!cached&&!state.saving){
+  try{
+   const {myProgress}=await fetchRoom(AbortSignal.timeout?.(2500));
+   if(!myProgress)return null;
+   if(revision===progressRevision&&!state.pendingOps?.length){
+    found=new Set(night?myProgress.nights?.[night.id]||[]:myProgress.found||[]);
+   }else{found=new Set(state.found);cached=!!state.pendingOps?.length}
+  }catch{cached=true}
+ }
+ if(token!==state.token||player!==state.playerId||night?.id!==activeNight()?.id||personal?.theme!==personalBoard()?.theme)return null;
+ const clues=indices.map(index=>{
+  const clue=picks[index],group=decGroupFor(clue);
+  const tier=night&&Number.isInteger(clue.megaIndex)?state.megaPicks[clue.megaIndex]?.tier:clue.tier;
+  return {name:clue.name,art:captureClueArt(clue),found:found.has(index),
+   category:DEC_GROUPS.find(([key])=>key===group)?.[1]||clue.category||'Christmas lights',
+   rarity:['rare','legendary'].includes(tier)?stickerRarities[tier][0]:''};
+ });
+ return {title,team,clues,cached,goal:!night&&!personal&&isDecemberMega(state.hunt?.seed)?100:clues.length};
+};
 function renderCaptureClues(){
  const query=slugFor($('captureSearch').value),selected=selectedCaptureClues();
  const choices=state.picks.map((clue,index)=>({clue,index,found:state.found.has(index)}))
@@ -1427,7 +1452,7 @@ $('huntBoard').addEventListener('click',e=>{
 
 });
 $('resetBtn').addEventListener('click',()=>{if(waiting()||state.hunt?.archived||personalBoard())return;if(!confirm('Clear finds for this board? Mega keeps points earned in other themed nights.'))return;queueProgress([],activeNight()?[...state.found]:[...state.directFound]);state.found.clear();if(activeNight())state.nightFound[state.activeNightId]=[];else{state.directFound.clear();state.megaFound.clear()}store();renderBoard();sendProgress()});
-$('printBtn').addEventListener('click',()=>window.print());
+
 $('shareBtn').addEventListener('click',async()=>{const url=room?location.origin+location.pathname+'#room='+room:location.href;try{if(navigator.share){await navigator.share({title:'Santa HQ Christmas lights hunt',url,text:'Join our Christmas lights hunt!'});return}await navigator.clipboard.writeText(url);$('shareBtn').textContent='Link copied!';setTimeout(()=>$('shareBtn').textContent='Share hunt',2200)}catch(e){if(e.name!=='AbortError')prompt('Copy the hunt link:',url)}});
 window.addEventListener('online',()=>{if(room){sendProgress();refresh()}});
 window.addEventListener('offline',()=>{if(room)setHuntConnection(false)});
@@ -1481,6 +1506,7 @@ function renderQuickHunt(){
  document.body.classList.toggle('hunt-quick',playing);
  $('quickHunt').hidden=!playing;
  $('quickAlbumBack').hidden=!(enabled&&megaView==='play'&&quickAlbumOpen);
+ $('boardPrintTools').hidden=playing||megaView!=='play';
  if(quickUndo&&(quickUndo.scope!==captureScope()||quickUndo.board!==state.activeNightId||!state.found.has(quickUndo.index)||megaView!=='play')){
   clearTimeout(quickUndoTimer);
   quickUndo=null;
