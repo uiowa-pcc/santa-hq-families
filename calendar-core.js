@@ -1,7 +1,7 @@
 // One explicit allowlist for file downloads, subscription previews and the Worker.
 (()=>{
  const visible=r=>r?.visibility==='family'&&!r.private&&!r.privateElf&&!r.projected&&!r.surprise&&
-  !['gift','elf','memory','storybook'].includes(r.source)&&!/^elf[-_:]/i.test(r.key||'');
+  !['gift','elf','memory'].includes(r.kind)&&r.art!=='elf'&&!['gift','elf','memory','storybook'].includes(r.source)&&!/^elf[-_:]/i.test(r.key||'');
  const valid=d=>/^\d{4}-\d\d-\d\d$/.test(d)&&Number.isFinite(Date.parse(d))&&new Date(d).toISOString().startsWith(d);
  const clock=t=>/^([01]\d|2[0-3]):[0-5]\d$/.test(t);
  function rows(profile,names,zone,year){

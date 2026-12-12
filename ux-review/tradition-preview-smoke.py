@@ -107,6 +107,6 @@ with sync_playwright() as playwright:
     frame = page.frame_locator('#app')
     frame.get_by_label('Email address').fill('fictional-new@example.invalid')
     frame.get_by_label('Password').fill('test-fictional-password')
-    frame.get_by_role('button', name='Create my family HQ', exact=True).click()
+    frame.get_by_role('button', name='Create account', exact=True).click()
     frame.get_by_role('heading', name='Welcome to Santa HQ').wait_for()
     print('New family: registration and Home passed', flush=True)

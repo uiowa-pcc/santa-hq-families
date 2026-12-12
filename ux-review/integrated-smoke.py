@@ -83,7 +83,7 @@ with sync_playwright() as pw:
   frame.get_by_label('Email address').fill('fictional@example.invalid')
   frame.get_by_label('Password').fill('test-fictional-password')
   frame.get_by_label('Where would you like to start?').select_option('shopping')
-  frame.get_by_role('button',name='Create my family HQ').click()
+  frame.get_by_role('button',name='Create account').click()
   expect(frame.get_by_role('heading',name='Shopping List',exact=True)).to_be_visible()
   go('Home')
   expect(frame.get_by_role('heading',name='Welcome to Santa HQ')).to_be_visible()

@@ -14,8 +14,8 @@ export async function calendarApi({request,db,path,family,verified}){
  const body=request.method==='POST'?await request.json().catch(()=>null):{};
  if(!body)return reply({},400);
  if(body.action==='disconnect'){
-  await db.prepare('DELETE FROM family_calendar_links WHERE household_id=? AND revision=?').bind(family,body.revision||0).run();
-  return reply({ok:true});
+  const result=await db.prepare('DELETE FROM family_calendar_links WHERE household_id=? AND revision=?').bind(family,body.revision||0).run();
+  return result.meta.changes?reply({ok:true}):reply({error:'Reopen the calendar to check the current link.'},409);
  }
  const record=await db.prepare("SELECT data,updated_at FROM records WHERE household_id=? AND kind='profile' AND id='main' AND deleted=0").bind(match?link.household_id:family).first();
  const zone=match?link.zone:body.zone||link?.zone||'UTC',year=match?link.season:body.year||link?.season||new Date().getUTCFullYear();
@@ -32,7 +32,7 @@ export async function calendarApi({request,db,path,family,verified}){
  const selected=all.filter(r=>body.selection.some(s=>s.id===r.id));
  if(!selected.length||JSON.stringify(selected)!==JSON.stringify(body.selection))return reply({error:'Plans changed. Reopen the calendar to review.'},409);
  await ics(selected,family);
- const revision=Date.now(),selection=JSON.stringify(selected.map(r=>r.id));
+ const revision=Math.max(Date.now(),Number(link?.revision||0)+1),selection=JSON.stringify(selected.map(r=>r.id));
  const token=Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,'0')).join('');
  const tokenHash=body.action==='update'?link?.token_hash:await hash(token);
  if(!tokenHash||body.revision!==(link?.revision||0))return reply({error:'Reopen the calendar to refresh the link.'},409);

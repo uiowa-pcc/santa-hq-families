@@ -1954,6 +1954,24 @@ async function addQuickIdea(e){
  try{await persistNewIdea(newIdeaGift({name,kid,category:categoryFromPlacement(placement),placement,price:price===''?null:cents(price)}));showToast('Gift added to Playground');}
  catch(err){console.error(err);showToast('Could not save this gift.');}
 }
+function scanGifts(){
+ const permitted=()=>!window.Surprises?.enabled()||window.Surprises.unlocked();
+ if(!permitted())return;
+ const initial=document.querySelector('#recipientQuickForm input[name=quickKid]:is(:checked,[type=hidden])')?.value;
+ const scope=window.SANTA_FAMILY_ID;
+ SantaScan.show({kind:'gifts',valid:permitted,existing:appState.gifts.map(g=>g.name),
+  choices:[['unassigned','Choose later'],...configuredChildren().map(c=>[String(c.id),c.name]),['both',sharedLabel()]],defaultChoice:initial,
+  async save(rows,kid,image,done){
+   if(image.length>500000)throw Error('Use a smaller image or uncheck the attachment.');
+   for(const [i,row] of rows.entries()){
+    if(!permitted()||scope!==window.SANTA_FAMILY_ID||!validRecipient(kid))throw Error('Check the recipient and unlock Surprises.');
+    const gift=newIdeaGift({name:row.name,kid,price:row.price?cents(row.price):null,link:row.link,notes:row.notes,placement:'undecided',image});
+    gift.qty=Number(row.qty)||1;
+    await persistNewIdea(gift);done(i);
+   }
+   modalClose();showToast('Gift ideas added');
+  }});
+}
 function openRecipientQuickAdd(kid='unassigned',category='undecided',compact=false,allowPaste=compact){
  if(!validRecipient(kid))kid='unassigned';
  if(!categories.includes(category)&&category!=='undecided')category='Regular gift';
@@ -1972,7 +1990,7 @@ function openRecipientQuickAdd(kid='unassigned',category='undecided',compact=fal
   <div class="field"><label for="recipientQuickNotes">Notes (optional)</label><textarea id="recipientQuickNotes" rows="2" placeholder="Size, color, or store information…"></textarea></div>
   <p class="dw-small">You can refresh supported store prices in Deal Watch.</p>
  </details>
- </form>`,`${allowPaste?`<button type="button" class="secondary" data-action="board-paste">Paste a list</button>`:''}<button type="button" class="secondary" data-action="add-detailed">Photo & details</button><button type="submit" form="recipientQuickForm" class="primary">Save idea</button>`);
+ </form>`,`${allowPaste?`<button type="button" class="secondary" data-action="scan-gifts">Scan or paste list</button>`:''}<button type="button" class="secondary" data-action="add-detailed">Photo & details</button><button type="submit" form="recipientQuickForm" class="primary">Save idea</button>`);
  bindFreeGiftPreview(document.getElementById('recipientQuickForm'),true);
  document.getElementById('recipientQuickName')?.focus();
 }
@@ -3538,6 +3556,7 @@ case 'board-add': {
  openRecipientQuickAdd(selectedBoardRecipient(),'undecided',!!recipient&&recipient!=='all',true);
  break;
 }
+case 'scan-gifts':scanGifts();break;
 case 'board-paste':openPasteGifts('',selectedBoardRecipient());break;
 case 'board-details':openBoardGift(id);break;
 case 'board-move-menu':openBoardMove(id);break;
@@ -3719,7 +3738,7 @@ function holidayShoppingPage(){
  const activitySupplies=supplies.filter(i=>['activity','tradition'].includes(i.source));
  const prepSupplies=supplies.filter(i=>!['activity','tradition'].includes(i.source));
  const priced=gifts.filter(g=>g.price!==null&&g.price!==undefined&&g.price!=='');
- return `<div class="pp-page pp-shopping"><header class="pp-title"><h1>Shopping List</h1><button class="pp-text" type="button" data-action="holiday-add-shop">Add with picture</button></header>
+ return `<div class="pp-page pp-shopping"><header class="pp-title"><h1>Shopping List</h1><button class="pp-text" type="button" data-action="holiday-scan-shop">Scan list</button><button class="pp-text" type="button" data-action="holiday-add-shop" aria-label="Add with picture">＋ Photo</button></header>
  <form id="shoppingQuickAdd" class="inline-quick-add"><label><span>Add to family shopping</span><input name="name" maxlength="100" autocomplete="off" required></label><button type="submit" class="primary">Add</button></form>
  ${locked?'<button class="pp-text" type="button" data-action="unlock-private-shopping">Unlock private shopping</button>':''}
  <div class="pp-shop-bar"><div class="pp-segments" role="group" aria-label="Purchase status"><button type="button" data-action="holiday-shopping-tab" data-tab="open" aria-pressed="${!isPurchased}">To buy <span>${outstanding}</span></button><button type="button" data-action="holiday-shopping-tab" data-tab="purchased" aria-pressed="${isPurchased}">Purchased <span>${purchased}</span></button></div>
@@ -4277,6 +4296,21 @@ function holidayAction(action,el){const kind=el.dataset.kind,id=el.dataset.id;
  if(window.Surprises?.enabled()&&['holiday-reset','holiday-shop-delete','holiday-delete'].includes(action)&&!window.Surprises.adult()){window.Surprises.request('admin');return}
  if(action==='holiday-reset'){if(!confirm('Uncheck all Christmas Eve and morning items? Your custom checklist will stay.'))return;const plan=holidayPlan();plan.eve.forEach(t=>t.done=false);plan.year=new Date().getFullYear();holidayWrite(plan);showToast('Checklist reset');return}
  if(action==='unlock-private-shopping'){window.Surprises?.request();return}
+ if(action==='holiday-scan-shop'){
+  const current=holidayPlan();
+  const tasks=(current.todos||[]).filter(t=>t.visibility==='family'&&!t.done);
+  SantaScan.show({kind:'shopping',choices:[['','General shopping'],...tasks.map(t=>[String(t.id),t.name])],existing:current.shoppingItems.map(i=>i.name),
+   save(rows,target){
+    const plan=holidayPlan();
+    if(target&&!plan.todos.some(t=>String(t.id)===target&&t.visibility==='family'))throw Error('Choose a current list.');
+    const names=new Set(plan.shoppingItems.map(i=>normalizeHolidaySupply(i.name)));
+    const additions=rows.filter(r=>{const n=normalizeHolidaySupply(r.name);if(names.has(n))return false;names.add(n);return true});
+    if(!additions.length)throw Error('Already on your list.');
+    for(const r of additions)plan.shoppingItems.push({id:makeId(),name:r.name,taskId:target,taskKind:target?'todos':'',done:false,createdAt:new Date().toISOString(),visibility:'family'});
+    appState.shoppingTab='open';appState.shoppingRecipient='all';holidayWrite(plan);showToast(additions.length+' added');
+   }});
+  return;
+ }
  if(action==='holiday-add-shop'){openHolidaySupplyEditor(kind,id);return}
  if(action==='holiday-shop-edit'){const plan=holidayPlan(),item=plan.shoppingItems.find(i=>i.id===id);if(item)openHolidaySupplyEditor(item.taskKind,item.taskId,item.id);return}
  if(action==='holiday-shop-toggle'||action==='holiday-shop-delete'){
@@ -4302,7 +4336,7 @@ function holidayAction(action,el){const kind=el.dataset.kind,id=el.dataset.id;
 </script>
 <script src="./hybrid-home.js"></script>
 <script>boot();</script>
-<link rel="stylesheet" href="./christmas-memories.css" data-christmas-memories><script src="./family-media-drafts.js"></script><script src="./christmas-memory-capture.js"></script><script src="./christmas-memory-exports.js"></script><script src="./christmas-memories.js"></script><script src="./near-planner.js"></script><script src="./tradition-tools.js"></script><script src="./tradition-catalog.js"></script><script src="./tradition-planners.js"></script><script src="./calendar-core.js"></script><script src="./calendar-ui.js"></script><script src="./christmas-plans.js"></script>
+<link rel="stylesheet" href="./christmas-memories.css" data-christmas-memories><script src="./family-media-drafts.js"></script><script src="./christmas-memory-capture.js"></script><script src="./christmas-memory-exports.js"></script><script src="./christmas-memories.js"></script><script src="./near-planner.js"></script><script src="./tradition-tools.js"></script><script src="./tradition-catalog.js"></script><script src="./tradition-planners.js"></script><script src="./calendar-core.js"></script><script src="./scan-list.js"></script><script src="./calendar-ui.js"></script><script src="./christmas-plans.js"></script>
 <link rel="stylesheet" href="./surprise-workshop.css">
 <script src="./family-sync.js"></script>
 <script type="module" src="./family-hq.js"></script>

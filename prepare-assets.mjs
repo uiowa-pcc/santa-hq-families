@@ -11,7 +11,7 @@ if (['lights-hunt-play-preview', 'santa-hq-usability-fixes', 'memories-stables-v
   throw new Error('Review branches are intentionally excluded from Worker deployment.');
 }
 
-const websiteFiles = ['calendar-core.js','calendar-ui.js',
+const websiteFiles = ['scan-list.js','calendar-core.js','calendar-ui.js',
   'index.html', 'parent-finish.css', 'santa-hq-design.css', 'santa-hq-details.css', 'gift-studio.css', 'hunt-stickers.css', 'sticker-art/mega-album.webp', 'sticker-art/neighborhood.webp', 'sticker-art/animals.webp',
   'peppermint-art/cartoon-shop-windows.webp',
   ...['calendar-and-cocoa', 'christmas-lantern', 'north-pole-doorway', 'peppermint-and-candy-canes', 'peppermint-pinwheel', 'santa-hq-wordmark', 'santa-with-peppermint-cocoa', 'shopping-bag', 'snowy-north-pole-landscape', 'wrapped-gifts'].map(name => `peppermint-art/${name}.webp`), 'santa-home.webp', 'kid-santa-new.webp', 'kid-view-recording-fix.js', 'north-pole-adventure.js', 'family.html', 'family-hq.js', 'family-sync.js', 'sw.js', 'hunt.html', 'hunt.js', 'hunt-photos.webp', 'elf-avatars.webp'
@@ -102,3 +102,12 @@ await writeFile('public/hunt-images/manifest.json', JSON.stringify(imageMap, nul
 console.log(`Santa HQ hunt photos ready: ${Object.keys(imageMap).length} optional images.`);
 
 console.log('Santa HQ website assets prepared. Ready for Wrangler deployment.');
+
+// Serve the OCR engine locally, never a remote worker or language model.
+await mkdir('public/scan',{recursive:true});
+for(const source of ['tesseract.js/dist/tesseract.min.js','tesseract.js/dist/worker.min.js',
+ 'tesseract.js/dist/tesseract.min.js.LICENSE.txt','tesseract.js/dist/worker.min.js.LICENSE.txt',
+ 'tesseract.js/LICENSE.md','tesseract.js-core/LICENSE','tesseract.js-core/tesseract-core-lstm.wasm.js',
+ '@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz']){
+ await copyFile(join(process.env.HQ_REVIEW_MODULES||'node_modules',source),'public/scan/'+source.split('/').pop());
+}

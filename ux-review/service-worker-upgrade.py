@@ -8,7 +8,7 @@ from playwright.sync_api import sync_playwright
 
 root = Path.cwd()
 current = (root / 'public/sw.js').read_bytes()
-previous = check_output(['git', 'show', 'daff42e:sw.js'])
+previous = check_output(['git', 'show', '91d6ec3:sw.js'])
 
 
 class PreviewHandler(SimpleHTTPRequestHandler):
@@ -41,11 +41,15 @@ with ThreadingHTTPServer(('127.0.0.1', 0), partial(PreviewHandler, directory=roo
         context.route('**/*', lambda route: route.continue_() if route.request.url.startswith('http://127.0.0.1:') else route.abort())
         page = context.new_page()
         page.goto(f'http://127.0.0.1:{server.server_port}/')
-        page.wait_for_function("navigator.serviceWorker.controller && caches.has('santa-hq-v144-hunt-print')")
+        page.wait_for_function("navigator.serviceWorker.ready.then(()=>caches.has('santa-hq-v174-hunt-print-friends'))")
         page.evaluate("localStorage.setItem('santa_hq_upgrade_test', 'fictional pending edit marker')")
         PreviewHandler.worker = current
         page.evaluate("navigator.serviceWorker.getRegistration().then(reg => reg.update())")
-        page.wait_for_function("async () => (await caches.has('santa-hq-v145-usability')) && !(await caches.has('santa-hq-v144-hunt-print'))")
+        page.wait_for_function("async () => !!(await navigator.serviceWorker.getRegistration()).waiting")
+        page.close()
+        page=context.new_page()
+        page.goto(f'http://127.0.0.1:{server.server_port}/')
+        page.wait_for_function("async () => (await caches.has('santa-hq-v175-simplicity-review')) && !(await caches.has('santa-hq-v174-hunt-print-friends'))")
         assert page.evaluate("localStorage.getItem('santa_hq_upgrade_test')") == 'fictional pending edit marker'
         assert page.evaluate("async () => !(await caches.match('/api/auth/me'))")
         context.set_offline(True)

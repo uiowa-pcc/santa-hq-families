@@ -67,10 +67,11 @@ with sync_playwright() as runtime:
         return page
 
     parent = mobile()
+    parent.locator("#familyAuthForm summary").click()
     parent.get_by_label('Family name (optional)').fill('Snowdrop Family')
     parent.get_by_label('Email address').fill(email)
     parent.get_by_label('Password', exact=True).fill(password)
-    press(parent, 'Create my family HQ')
+    press(parent, 'Create account')
     expect(parent.locator('#mobileNav')).to_be_visible()
     password_setup(parent)
     unlocked = api(parent, '/api/private/state')
@@ -206,7 +207,7 @@ with sync_playwright() as runtime:
     expect(album.get_by_text('We read a story together',exact=False)).to_be_visible()
     press(other,'Back to album')
     shot(other,'06-annual-christmas-memories')
-    press(other,'Look back at our Christmas!')
+    press(other,'View Memory Book')
     expect(album.get_by_role('heading',name='Christmas Memory Book ·',exact=False)).to_be_visible()
     expect(album.locator('.christmas-book-preview img')).to_have_count(2)
     shot(other,'07-christmas-memory-book')

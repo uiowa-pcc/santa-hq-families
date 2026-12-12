@@ -161,7 +161,7 @@ body.family-authenticated #content:is([data-page="gifts"],[data-page="dashboard"
   border: 0;
   border-radius: 10px;
   background: transparent;
-  color: var(--studio-muted);
+  color: #244d43;
   font-size: 14px;
   font-weight: 750;
 }

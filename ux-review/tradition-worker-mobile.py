@@ -111,10 +111,11 @@ with sync_playwright() as runtime:
     def register(name):
         page=mobile()
         email='traditions-'+uuid4().hex[:12]+'@example.invalid'
+        page.locator("#familyAuthForm summary").click()
         page.get_by_label('Family name (optional)').fill(name)
         page.get_by_label('Email address').fill(email)
         page.get_by_label('Password',exact=True).fill(PASSWORD)
-        button(page,'Create my family HQ')
+        button(page,'Create account')
         expect(page.locator('#mobileNav').get_by_role('button',name='Plans')).to_be_visible()
         return page,email
 
@@ -237,7 +238,7 @@ with sync_playwright() as runtime:
     hit(a,'Close')
     template(a,'December Memory Maker','A December to Remember',close=False)
     dlg(a).locator('[data-tradition-action="entry"]').first.click()
-    hit(a,'Save a memory')
+    hit(a,'Save a note or photo')
     dlg(a).get_by_label('What would you like to remember?').fill('We read by the tree with cocoa and warm blankets.')
     dlg(a).get_by_label('Private photo (optional)').set_input_files({
         'name':'cocoa-memory.jpg','mimeType':'image/jpeg','buffer':jpeg})
@@ -262,7 +263,7 @@ with sync_playwright() as runtime:
     hit(a,'Close')
     template(a,'Build Your Own Advent','24 Days of Christmas Magic',close=False)
     dlg(a).locator('[data-tradition-action="entry"]').first.click()
-    hit(a,'Choose something different today')
+    hit(a,'Swap activity')
     hit(a,'More activity choices')
     hit(a,'Link a planned tradition')
     dlg(a).locator('[data-tradition-action="reference"]').first.click()
@@ -326,10 +327,12 @@ with sync_playwright() as runtime:
     ideas(a)
     card(a,'December Memory Maker')
     hit(a,'Annual keepsake')
+    button(a,'View Memory Book')
     with a.expect_popup() as printable:
-        hit(a,'Open printable keepsake')
+        button(a,'Print preview')
     popup=printable.value
-    expect(popup.get_by_text(record['note'],exact=True)).to_be_visible()
+    expect(popup.get_by_role('img',name=record['note'],exact=False)).to_be_visible()
+    button(a,'Close Christmas Memories')
     hit(a,'Close')
     button(a,'Lock Surprises')
     sync(a)
@@ -337,7 +340,7 @@ with sync_playwright() as runtime:
     a.evaluate("navigator.serviceWorker.ready")
     assert a.evaluate('''async ()=> {
       const names=await caches.keys();
-      return names.some(n=>n.includes('v167-inline-review'))&&
+      return names.some(n=>n.includes('v175-simplicity-review'))&&
         (await Promise.all(names.map(async name=>(await (await caches.open(name)).keys())
         .every(r=>!new URL(r.url).pathname.startsWith('/api/'))))).every(Boolean);
     }''')
@@ -414,13 +417,14 @@ with sync_playwright() as runtime:
     button(c,'Calendar')
     button(c,'Day')
     c.locator('[data-detail="legacy-before-memory"]').first.click()
-    hit(c,'Save to Christmas Keepsake')
-    dlg(c).get_by_label('What would you like to remember?').fill('The first cup of cocoa warmed us up.')
-    hit(c,'Save memory')
-    expect(dlg(c).get_by_text('The first cup of cocoa warmed us up.',exact=True)).to_be_visible()
-    sync(c)
-    independent=editorial(state(c)[1])
-    assert independent['seriesMemories'][0]['activityKey']=='legacy-before-memory'
-    assert next(row for row in independent['series'] if row['kind']=='memory')['entries']==[]
+    hit(c,'Add a memory')
+    album=c.locator('.christmas-memory-dialog')
+    album.locator('#memory-pick-library').set_input_files({'name':'cocoa.jpg','mimeType':'image/jpeg','buffer':jpeg})
+    album.get_by_label('Caption (optional)').fill('The first cup of cocoa warmed us up.')
+    button(c,'Save to Christmas Memories')
+    expect(album.get_by_role('button',name='Cocoa after the light walk',exact=False).first).to_be_visible()
+    record=next(m for m in api(c,'/api/private/memory-entry').json()['memories'] if m['entryId']=='legacy-before-memory')
+    assert record['note']=='The first cup of cocoa warmed us up.' and record['photoId']
+    assert not any(t.get('entries') for t in editorial(state(c)[1]).get('series',[]) if t['kind']=='memory')
     print('A completed Calendar activity saved directly to the private Memory Book without a recurring plan.',flush=True)
     assert not errors, errors

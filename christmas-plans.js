@@ -1629,12 +1629,19 @@ function showProposals(elf){
 root.addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b)return;
  const d=b.dataset;
- if(d.toCalendar!==undefined){
+ if(d.scanEvents!==undefined){
+  SantaScan.show({kind:'events',existing:publicItems().map(it=>lookup(it.key).name+' '+it.date),
+   save(rows){
+    if(!root.host.isConnected)throw Error('Reopen Plans before saving.');
+    for(const row of rows)writeEvent(row);
+    date=rows[0].date;period='Day';modal.close();change(rows.length+' added to family calendar');
+   }});
+ }else if(d.toCalendar!==undefined){
   window.openFamilyCalendar({...bridge.calendarData(),names:Object.fromEntries(CATALOG.filter(c=>c.art!=='elf').map(c=>[c.key,c.name])),open,modal,safe,focus:d.toCalendar});
  }else if(d.eventNew!==undefined||d.eventEdit){
   const it=saved(d.eventEdit)||{};
   open(it.key?'Edit event':'Add event',`<form id="familyEvent" class="form" data-key="${safe(it.key)}">
-  <label>Event name<input name="name" maxlength="80" required value="${safe(it.name)}" placeholder="School concert"></label>
+  ${it.key?'':'<button type="button" class="quiet" data-scan-events>Scan or paste events</button>'}<label>Event name<input name="name" maxlength="80" required value="${safe(it.name)}" placeholder="School concert"></label>
   <label>Date<input type="date" name="date" required value="${safe(it.date||date)}"></label>
   <label>Time (optional)<input name="time" type="time" value="${safe(it.time)}"></label>
   <label>Location (optional)<input name="location" maxlength="200" value="${safe(it.location)}"></label>
@@ -1871,7 +1878,7 @@ function calendarCenter(){
   ${weeklyPrep()}
   <section class="quick-plans" aria-label="Quick suggestions">${[['Today',today,'cocoa','date'],['Tomorrow',add(today,1),'crafts','date'],['This weekend',weekend,'ginger','weekend']].map(([label,d,img,range])=>`<button data-plan-date="${d}" data-range="${range}">${art(img)}<span><b>${label}</b><small>Find an idea</small></span></button>`).join('')}</section>
   ${upcoming.length?`<section class="upcoming"><h2>Coming up</h2><div class="upcoming-grid">${upcoming.map(it=>entry(it,short(it.date))).join('')}</div></section>`:''}
-  <section class="section"><div class="heading"><h2>Ideas for your family</h2><button class="quiet" data-page="discover">Explore ideas</button></div><div class="grid four">${picks.map(a=>imageCard(a)).join('')}</div></section>
+  <section class="section"><div class="heading"><h2>Ideas for your family</h2><button class="quiet" data-page="discover">Explore ideas</button></div><details><summary>Show suggestions</summary><div class="grid four">${picks.map(a=>imageCard(a)).join('')}</div></details></section>
   <section class="section"><div class="heading"><h2>On your bucket list</h2><button class="quiet" data-page="bucket">View bucket list</button></div><div class="upcoming-grid">${publicItems().filter(x=>x.bucket&&(x.must||!x.date)&&!x.done).slice(0,3).map(it=>entry(it,it.date?short(it.date):'Ready to schedule')).join('')}</div></section>`;
 }
 function availableMaterials(){

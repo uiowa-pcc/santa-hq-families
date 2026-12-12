@@ -70,9 +70,11 @@ window.openFamilyCalendar=({profile,names,scope,open,modal,safe,focus})=>{
     if(!live()||!panel.isConnected)return;
     revision=result.revision||0;
     draw();
-    if(result.url){
+    if(result.url&&window.Surprises?.adult()&&!document.hidden){
      const box=modal.querySelector('[data-result]');
      box.innerHTML='<label>Private link · copy now<input readonly></label><details><summary>How to connect</summary><p>Skylight → My Skylight → Synced Calendars → Sync new calendar → Calendar URL. Paste and tap Done.</p><p>Apple Calendar → Calendars → Add Subscription Calendar. Google Calendar on desktop → Other calendars → From URL. Outlook → Add calendar → Subscribe from web.</p></details>';
+     const clear=()=>{box.replaceChildren();document.removeEventListener('visibilitychange',clear);modal.removeEventListener('close',clear)};
+     document.addEventListener('visibilitychange',clear);modal.addEventListener('close',clear);
      box.querySelector('input').value=result.url;box.querySelector('input').focus();box.querySelector('input').select();
     }else status(revision?'Subscription updated.':'Link disconnected.');
    }catch(err){status(err.message||'Try again when connected.')}finally{panel.inert=false}
