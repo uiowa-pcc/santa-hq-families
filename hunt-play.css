@@ -144,6 +144,9 @@ body.hunt-quick[data-mega-view="play"] #huntRecentActivity { margin: 8px auto; }
  .hunt-print-grid.is-compact{grid-template-columns:repeat(4,minmax(0,1fr))}
  .hunt-print-grid li{font-size:10pt;line-height:1.13;min-height:1.35in}
  .hunt-print-grid img{height:.64in}
+ .hunt-print-grid.is-spacious{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .hunt-print-grid.is-spacious li{font-size:14pt;padding:.1in}
+ .hunt-print-grid.is-spacious .hunt-print-circle{width:.3in;height:.3in}
  .hunt-print-grid.is-spacious img{height:1.5in}
  .hunt-print-grid li small{font-size:8pt}
  .hunt-print-circle{width:.19in;height:.19in}

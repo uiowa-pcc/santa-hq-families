@@ -28,7 +28,7 @@ for asset in public.rglob('*'):
         if len(buf.getvalue()) < len(content):
             content, mime = buf.getvalue(), 'image/webp'
     assets[rel] = 'data:'+mime+';base64,'+base64.b64encode(content).decode()
-assets['hunt-images/manifest.json'] = 'data:application/json;base64,e30='
+assets['hunt-images/manifest.json'] = 'data:application/json;base64,'+base64.b64encode((public/'hunt-images/manifest.json').read_bytes()).decode()
 
 def content(name, current=False):
     if current and name in ('hunt.html', 'hunt.js', 'hunt-moments.js'):

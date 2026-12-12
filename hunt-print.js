@@ -66,6 +66,12 @@ const escapeHTML=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 function printLink(theme='festive-decor'){const u=new URL('./hunt-print.html',document.baseURI);u.searchParams.set('theme',NAMES[theme]?theme:'festive-decor');return u;}
 function showSheet(url){window.location.assign(url.href)}
 function openTheme(theme){if(theme==='random'){alert('Create the Surprise Me hunt first, then use Print matching hunt inside it so every clue matches.');return}showSheet(printLink(theme))}
+function symbolArt(c){
+ const drawing=SantaHQIllustrations.forName(c.name);
+ const initials=c.name.split(/\s+/).slice(0,3).map(word=>word[0]).join('').toUpperCase();
+ const svg=drawing||`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 120"><circle cx="70" cy="60" r="52" fill="#fff4ed" stroke="#ae2c49" stroke-dasharray="8 4" stroke-width="5"/><text x="70" y="74" font-size="40" font-family="sans-serif" text-anchor="middle" fill="#882139">${escapeHTML(c.symbol||initials)}</text></svg>`;
+ return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
+}
 let printDialog;
 async function openLiveSheet(mode){
  if(!printDialog){
@@ -82,7 +88,7 @@ async function openLiveSheet(mode){
  if(!request.isConnected||!printDialog.open)return;
  if(!job){request.textContent='The hunt clues are unavailable. Reopen your hunt and try again.';return}
  printDialog.innerHTML=`<div class="hunt-print-controls"><form method="dialog"><button type="submit" aria-label="Close print preview">Close</button></form><h2 id="huntPrintTitle">Print your hunt</h2>
-  ${job.cached?'<p>Using progress saved on this device.</p>':''}
+  ${job.cached?'<p>Using progress on this device. Recent finds on other devices may be missing.</p>':''}
   <fieldset><legend>Include</legend><label><input name="hunt-print-mode" type="radio" value="all" ${mode==='all'?'checked':''}> All clues</label><label><input name="hunt-print-mode" type="radio" value="remaining" ${mode==='remaining'?'checked':''}> Only uncollected clues</label></fieldset>
   <fieldset><legend>Categories</legend><div class="hunt-print-select"><button type="button" data-print-select="all">Select all</button><button type="button" data-print-select="none">Deselect all</button></div><div class="hunt-print-categories"></div></fieldset>
   <label><input type="checkbox" data-print-ink> Ink-friendly</label>
@@ -118,14 +124,18 @@ async function openLiveSheet(mode){
   const complete=remaining&&!eligible.length;
   printDialog.querySelector('.hunt-print-summary').textContent=complete?'🎄 You found every clue in this hunt!':pageCount?`${items.length} clues · ${pageCount} estimated ${pageCount===1?'page':'pages'}`:'Select a category to preview its clues.';
   const run=printDialog.querySelector('[data-print-run]');run.disabled=true;
-  const found=job.clues.filter(c=>c.found).length,goal=job.goal!==job.clues.length?' · Goal: '+job.goal:'';
+  const found=job.clues.filter(c=>c.found).length,goal=job.goal!==job.clues.length?' · Hunt goal: '+job.goal+' finds'+(found>=job.goal?' ✓':''):'';
   pages.innerHTML=Array.from({length:pageCount},(_,i)=>{
    const tiles=items.slice(i*pageSize,(i+1)*pageSize);
-   return `<section class="hunt-print-page"><header><h3>${remaining?'Our Remaining Christmas Finds':'Our Christmas Lights Hunt'}</h3><p>${escapeHTML([job.title,job.team].filter(Boolean).join(' · '))}</p><small>${items.length} on this sheet · ${found} of ${job.clues.length} found${goal} · Page ${i+1} of ${pageCount}</small></header>
-   <ul class="hunt-print-grid ${tiles.length<=6?'is-spacious':tiles.length<=15?'is-standard':'is-compact'}">${tiles.map(c=>`<li><img src="${escapeHTML(c.art)}" alt=""><span class="hunt-print-circle" aria-hidden="true"></span><strong>${escapeHTML(c.name)}</strong><small>${escapeHTML(c.category+[c.rarity].filter(Boolean).map(r=>' · '+r).join(''))}</small></li>`).join('')}</ul></section>`;
+   return `<section class="hunt-print-page"><header><h3>${remaining?'Our Remaining Christmas Finds':'Our Christmas Lights Hunt'}</h3><p>${escapeHTML([job.title,job.team].filter(Boolean).join(' · '))}</p><small>${items.length} selected · ${found} of ${job.clues.length} found${goal} · Page ${i+1} of ${pageCount}${job.cached?' · Local progress':''}</small></header>
+   <ul class="hunt-print-grid ${tiles.length<=6?'is-spacious':tiles.length<=15?'is-standard':'is-compact'}">${tiles.map(c=>`<li><img src="${escapeHTML(c.art||symbolArt(c))}" alt=""><span class="hunt-print-circle" aria-hidden="true"></span><strong>${escapeHTML(c.name)}</strong><small>${escapeHTML(c.category+[c.rarity].filter(Boolean).map(r=>' · '+r).join(''))}</small></li>`).join('')}</ul></section>`;
   }).join('');
   const art=[...pages.querySelectorAll('img')];
-  Promise.allSettled(art.map(img=>img.decode())).then(()=>{if(items.length&&art[0]?.isConnected&&printDialog.open)run.disabled=false});
+  Promise.allSettled(art.map(async(img,i)=>{
+   try{await img.decode()}catch{
+    img.src=symbolArt(items[i]);await img.decode();
+   }
+  })).then(()=>{if(items.length&&art[0]?.isConnected&&printDialog.open)run.disabled=false});
  }
  render();
 }

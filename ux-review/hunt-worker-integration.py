@@ -171,6 +171,10 @@ if args.chromium:
             expect(dialog.get_by_role('status')).to_contain_text(str(total-found)+' clues')
             expect(pages.locator('li')).to_have_count(total-found)
             expect(pages.first).to_contain_text(f'{found} of {total} found')
+            expect(dialog.locator('[data-print-run]')).to_be_enabled(timeout=20000)
+            illustrations=pages.locator('img').evaluate_all('(imgs)=>imgs.map(img=>img.getAttribute("src"))')
+            assert all(src.startswith(('./hunt-images/','./village-art/find-')) for src in illustrations)
+            assert len(set(illustrations))==len(illustrations)
             assert not pages.locator('img[src^="/api/"],[src^="blob:"]').count()
             dialog.get_by_role('button',name='Close print preview').click()
 
