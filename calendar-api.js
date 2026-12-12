@@ -1,0 +1,45 @@
+import './calendar-core.js';
+import names from './calendar-names.js';
+import {projectFamilyProfile} from './family-access.js';
+const {rows,ics,hash}=globalThis.HQCalendar;
+export async function calendarApi({request,db,path,family,verified}){
+ const headers={'Cache-Control':'private, no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff','X-Robots-Tag':'noindex, nofollow'};
+ const reply=(body,status=200)=>Response.json(body,{status,headers});
+ const match=path.match(/^\/api\/calendar\/([0-9a-f]{64})\.ics$/);
+ if(!match&&!verified)return reply({error:'Verify your grown-up account in Surprises first.'},403);
+ if(match&&request.method!=='GET')return reply({},405);
+ const link=match?await db.prepare('SELECT * FROM family_calendar_links WHERE token_hash=?').bind(await hash(match[1])).first():
+  await db.prepare('SELECT * FROM family_calendar_links WHERE household_id=?').bind(family).first();
+ if(match&&!link)return reply({},404);
+ const body=request.method==='POST'?await request.json().catch(()=>null):{};
+ if(!body)return reply({},400);
+ if(body.action==='disconnect'){
+  await db.prepare('DELETE FROM family_calendar_links WHERE household_id=? AND revision=?').bind(family,body.revision||0).run();
+  return reply({ok:true});
+ }
+ const record=await db.prepare("SELECT data,updated_at FROM records WHERE household_id=? AND kind='profile' AND id='main' AND deleted=0").bind(match?link.household_id:family).first();
+ const zone=match?link.zone:body.zone||link?.zone||'UTC',year=match?link.season:body.year||link?.season||new Date().getUTCFullYear();
+ if(!Number.isInteger(year)||year<2000||year>2200)return reply({},400);
+ try{new Intl.DateTimeFormat('en',{timeZone:zone})}catch{return reply({},400)}
+ const all=rows(projectFamilyProfile(JSON.parse(record?.data||'{}'),false),names,zone,year);
+ const ids=JSON.parse(link?.selection||'[]');
+ if(match){
+  const selected=all.filter(r=>ids.includes(r.id));
+  return new Response(await ics(selected,link.household_id,Math.max(record?.updated_at||0,link.revision)),{headers:{...headers,'Content-Type':'text/calendar; charset=utf-8'}});
+ }
+ if(body.action==='preview')return reply({all,ids,revision:link?.revision||0});
+ if(!['connect','update'].includes(body.action)||!Array.isArray(body.selection))return reply({},400);
+ const selected=all.filter(r=>body.selection.some(s=>s.id===r.id));
+ if(!selected.length||JSON.stringify(selected)!==JSON.stringify(body.selection))return reply({error:'Plans changed. Reopen the calendar to review.'},409);
+ await ics(selected,family);
+ const revision=Date.now(),selection=JSON.stringify(selected.map(r=>r.id));
+ const token=Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,'0')).join('');
+ const tokenHash=body.action==='update'?link?.token_hash:await hash(token);
+ if(!tokenHash||body.revision!==(link?.revision||0))return reply({error:'Reopen the calendar to refresh the link.'},409);
+ const result=await db.prepare(`INSERT INTO family_calendar_links(household_id,token_hash,selection,zone,season,revision)
+  SELECT ?,?,?,?,?,? WHERE ?=0 OR EXISTS(SELECT 1 FROM family_calendar_links WHERE household_id=? AND revision=?)
+  ON CONFLICT(household_id) DO UPDATE SET token_hash=excluded.token_hash,selection=excluded.selection,zone=excluded.zone,season=excluded.season,revision=excluded.revision
+  WHERE family_calendar_links.revision=?`).bind(family,tokenHash,selection,zone,year,revision,body.revision,family,body.revision,body.revision).run();
+ if(!result.meta.changes)return reply({error:'Calendar changed. Reopen to review.'},409);
+ return reply({revision,url:body.action==='connect'?new URL(request.url).origin+'/api/calendar/'+token+'.ics':''});
+}

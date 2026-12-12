@@ -1572,6 +1572,7 @@ function detail(key){
  '')+
  '<div class="row gap"><button data-inspire="'+safe(key)+'">'+(inspired?'Remove saved idea':elf?'Save favorite':'Save inspiration')+'</button>'+
  (!elf&&!key.startsWith('legacy-')?'<button data-bucket-add="'+safe(key)+'">'+(it.bucket?'Remove from bucket list':'Add to bucket list')+'</button>':'')+
+ (it.date&&!elf&&it.visibility==='family'?'<button data-to-calendar="'+safe(key.startsWith('legacy-')?'custom:'+key.slice(7):'plan:'+key)+'">Add to my calendar</button>':'')+
  (it.date||it.bucket?'<button data-done="'+safe(key)+'">'+(it.done?'Mark incomplete':'Mark complete')+'</button>':'')+
  (!elf&&it.done&&it.visibility!=='private'?'<button type="button" data-tradition-action="activityMemory" data-series="'+safe(key)+'">Add a memory</button>':'')+'</div>'+
  (it.bucket?'<form class="form gap" id="memory" data-key="'+safe(key)+'"><label class="check"><input type="checkbox" name="must" '+(it.must?'checked':'')+'> Must-do this season</label><label class="check"><input type="checkbox" name="carry" '+(it.carry?'checked':'')+'> Carry forward next Christmas</label><label>Memory or note<textarea name="note" maxlength="400">'+safe(it.note)+'</textarea></label><label>Private photo<input name="photo" type="file" accept="image/*"></label><label class="check"><input name="saveToMemories" type="checkbox"> Save to Christmas Memories</label>'+(it.photo?'<img class="memory" src="'+safe(it.photo)+'" alt="Saved activity memory"><label class="check"><input name="removePhoto" type="checkbox"> Remove this photo</label>':'')+'<button>Save bucket-list details</button></form>':''));
@@ -1628,7 +1629,9 @@ function showProposals(elf){
 root.addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b)return;
  const d=b.dataset;
- if(d.eventNew!==undefined||d.eventEdit){
+ if(d.toCalendar!==undefined){
+  window.openFamilyCalendar({...bridge.calendarData(),names:Object.fromEntries(CATALOG.filter(c=>c.art!=='elf').map(c=>[c.key,c.name])),open,modal,safe,focus:d.toCalendar});
+ }else if(d.eventNew!==undefined||d.eventEdit){
   const it=saved(d.eventEdit)||{};
   open(it.key?'Edit event':'Add event',`<form id="familyEvent" class="form" data-key="${safe(it.key)}">
   <label>Event name<input name="name" maxlength="80" required value="${safe(it.name)}" placeholder="School concert"></label>
@@ -1859,7 +1862,7 @@ function calendarCenter(){
  const picks=candidateList({age:bridge.age,prep:'5'},false).slice(0,4);
  const weekend=add(today,(6-asDate(today).getUTCDay()+7)%7);
  return `<header class="editorial-heading"><div><h1>Christmas Plans</h1></div><button class="primary pill" data-event-new>＋ Add event</button></header>
-  <div class="row plan-actions"><button class="quiet" data-assistant>✦ Help me plan</button></div>
+  <div class="row plan-actions"><button class="quiet" data-assistant>✦ Help me plan</button><button class="quiet" data-to-calendar="">My calendar</button></div>
   ${date===today&&period==='Week'&&items.length?'<section class="upcoming"><h2>Today</h2>'+items.map(it=>entry(it,it.time||it.attendance?.time||'Today')).join('')+'</section>':''}
   <button class="tr-cover christmas-memory-launch" type="button" data-tradition-action="annualAlbum"><img src="./peppermint-art/wrapped-gifts.webp" alt=""><span><b>Christmas Memories</b><small>Photos &amp; Memory Book</small></span><span aria-hidden="true">›</span></button>
   <section class="calendar-feature" aria-label="Christmas calendar"><div class="calendar-header"><div class="row"><button class="quiet" data-shift="-1" aria-label="Previous ${period.toLowerCase()}">‹</button><h2>${safe(dateMonth(date))}</h2><button class="quiet" data-shift="1" aria-label="Next ${period.toLowerCase()}">›</button><button class="today-jump" data-today>Today</button></div><div class="segments" aria-label="Calendar view">${['Day','Week','Month'].map(p=>`<button data-period="${p}" aria-pressed="${period===p}">${p}</button>`).join('')}</div></div>
