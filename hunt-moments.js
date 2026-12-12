@@ -287,7 +287,7 @@ window.mountHuntMoments=({$,state,room,safe,slugFor,coordinatedFinds,teamIcon,ph
    ownShares.delete(post.id);for(const photo of post.photos)ownShares.delete(photo.id);
   }
   host.innerHTML=`<header class="moments-heading"><img src="./peppermint-art/peppermint-pinwheel.webp" alt=""><h2>Friends &amp; Photos</h2>${['mega','standalone'].includes(state.hunt.mode)?'<button type="button" class="moments-text" data-mom-hunt>‹ Hunt</button>':''}</header>
-   <p class="moments-purpose">See what your friends are finding, share photos and cheer each other on. Only photos shared with this hunt appear here.</p>
+   <p class="moments-purpose">Only photos shared with this hunt appear here.</p>
    <nav aria-label="Browse Friends &amp; Photos">${[['feed','Activity'],['albums','Albums'],['teams','Teams']].map(([id,title])=>`<button type="button" data-mom-tab="${id}" aria-current="${tab===id?'page':'false'}">${title}</button>`).join('')}</nav>
    ${tab==='feed'?`${data.closed?'':`<div class="moments-compose">${teamIcon(team(state.playerId).avatar)}<button type="button" data-mom-compose>${icon('camera')} Share a Christmas moment</button></div>`}
     ${state.photoMode&&!data.closed&&!state.hunt.ended?`<button class="btn secondary moments-find-action" type="button" data-mom-find-photo>${icon('camera')} Use Snap to share a find</button>`:''}<div class="moments-activity" aria-label="Team scrapbooks">${latestTeams(posts).map(id=>`<button type="button" data-mom-team="${safe(id)}">${teamIcon(team(id).avatar)||'<img src="./kid-art/star.webp" alt="">'}<span>${safe(team(id).nickname)}</span></button>`).join('')}</div>

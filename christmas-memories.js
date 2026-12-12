@@ -73,7 +73,7 @@
   const items=selected(),count=sorted().length;
   screen('Christmas Memories','<div class="christmas-memory-cover"><div><small>OUR FAMILY ALBUM</small><h3>Christmas '+safe(year)+'</h3><p>'+count+(count===1?' saved memory':' saved memories')+'</p></div><img src="./peppermint-art/wrapped-gifts.webp" alt=""></div>'+
    '<div class="christmas-memory-filters"><label>Year<select id="memory-year">'+options(years,year)+'</select></label><label>Show<select id="memory-filter">'+options(['',...types],filter)+'</select></label></div>'+
-   '<div class="christmas-memory-actions"><button type="button" class="primary" data-memory-add>Add a memory</button><button type="button" data-memory-book '+(!sorted().length?'disabled':'')+'>Look back at our Christmas!</button></div>'+
+   '<div class="christmas-memory-actions"><button type="button" class="primary" data-memory-add>Add a memory</button><button type="button" data-memory-book '+(!sorted().length?'disabled':'')+'>View Memory Book</button></div>'+
    (items.length?'<section class="christmas-memory-grid" aria-label="Saved memories">'+items.map(card).join('')+'</section>':'<p class="christmas-memory-empty">Your Christmas story starts with one little memory.</p>')+
    '<p role="status">'+safe(status)+'</p>');
   dialog.querySelector('#memory-year').onchange=e=>{year=e.target.value;filter='';render();dialog.querySelector('#memory-year').focus();};

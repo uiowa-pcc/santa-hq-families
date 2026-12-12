@@ -32,13 +32,13 @@ function gate(){
   let fields='',title='',lede='',footer='';
   if(mode==='register'||mode==='signin'){
     title=signing?'Welcome back!':'Make Christmas magic.';
-    lede=invite?'You have been invited to plan Christmas together. Sign in or create your account to join this family.':'One beautiful planner for gifts, stockings, traditions and all the little moments.';
+    lede=invite?'You have been invited to plan Christmas together. Sign in or create your account to join this family.':'Plan gifts, activities and Christmas traditions together.';
     fields=`<form id="familyAuthForm" class="fa-form">
-      ${!signing&&!invite?`<label>Family name (optional)<input name="familyName" maxlength="70" placeholder="Our North Pole"></label><label>Where would you like to start? (optional)<select name="startingView"><option value="">Choose later</option><option value="gifts">Organize gifts</option><option value="plans">Plan Christmas fun</option><option value="shopping">Start a shopping list</option><option value="home">Explore with my family</option></select></label>`:''}
+      ${!signing&&!invite?`<details><summary>Personalize later or set up now</summary><label>Family name (optional)<input name="familyName" maxlength="70" placeholder="Our North Pole"></label><label>Where would you like to start? (optional)<select name="startingView"><option value="">Choose later</option><option value="gifts">Organize gifts</option><option value="plans">Plan Christmas fun</option><option value="shopping">Start a shopping list</option><option value="home">Explore with my family</option></select></label></details>`:''}
       <label>Email address<input name="email" type="email" autocomplete="email" required placeholder="you@example.com" value="${E(ui.pendingEmail)}"></label>
       <label>Password<input name="password" type="password" autocomplete="${signing?'current-password':'new-password'}" required minlength="${signing?1:12}" placeholder="${signing?'Your password':'At least 12 characters'}"></label>
       ${!signing?`<p class="fa-help">Use a unique password of at least 12 characters. ${E(emailNote)}</p>`:''}
-      <p id="familyError" class="fa-error" role="alert" hidden></p><button class="primary fa-submit" type="submit">${signing?'Sign in':'Create my family HQ'}</button></form>`;
+      <p id="familyError" class="fa-error" role="alert" hidden></p><button class="primary fa-submit" type="submit">${signing?'Sign in':'Create account'}</button></form>`;
     footer=`<div class="fa-bottom">${signing?'New to Santa HQ?':'Already have an account?'} <button type="button" data-fa="toggle">${signing?'Create an account':'Sign in'}</button></div>${signing?'<div class="fa-bottom"><button data-fa="forgot" type="button">Forgot password?</button> · <button data-fa="recover" type="button">Use recovery code</button></div>':''}`;
   }else if(mode==='forgot'){
     title='Reset your password';lede=ui.emailEnabled?'Enter your email to receive a secure reset link.':'Email resets are not yet enabled by the site owner. If you saved a recovery code, use that instead.';

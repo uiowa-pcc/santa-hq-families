@@ -3719,7 +3719,7 @@ function holidayShoppingPage(){
  const activitySupplies=supplies.filter(i=>['activity','tradition'].includes(i.source));
  const prepSupplies=supplies.filter(i=>!['activity','tradition'].includes(i.source));
  const priced=gifts.filter(g=>g.price!==null&&g.price!==undefined&&g.price!=='');
- return `<div class="pp-page pp-shopping"><header class="pp-title"><h1>Shopping List</h1><button class="pp-text" type="button" data-action="holiday-add-shop">Add item</button></header>
+ return `<div class="pp-page pp-shopping"><header class="pp-title"><h1>Shopping List</h1><button class="pp-text" type="button" data-action="holiday-add-shop">Add with picture</button></header>
  <form id="shoppingQuickAdd" class="inline-quick-add"><label><span>Add to family shopping</span><input name="name" maxlength="100" autocomplete="off" required></label><button type="submit" class="primary">Add</button></form>
  ${locked?'<button class="pp-text" type="button" data-action="unlock-private-shopping">Unlock private shopping</button>':''}
  <div class="pp-shop-bar"><div class="pp-segments" role="group" aria-label="Purchase status"><button type="button" data-action="holiday-shopping-tab" data-tab="open" aria-pressed="${!isPurchased}">To buy <span>${outstanding}</span></button><button type="button" data-action="holiday-shopping-tab" data-tab="purchased" aria-pressed="${isPurchased}">Purchased <span>${purchased}</span></button></div>
@@ -4016,14 +4016,14 @@ function mountFamilyChristmasPlans(host){
   load(){
    const plan=holidayPlan(),saved=structuredClone(plan.editorial||{});
    const traditions=(Array.isArray(settings.traditions)?settings.traditions:[]).filter(t=>t&&t.id!=null);
-   const items=[...(Array.isArray(saved.items)?saved.items:[]),...traditions.map(t=>({key:'legacy-'+t.id,bucket:true,date:t.date||'',done:!!t.done,must:Number(t.priority)===0,note:t.plannerMemory||'',photo:t.plannerPhoto||'',visibility:t.visibility,carry:!!t.plannerCarry,prep:!!t.plannerPrep}))];
+   const items=[...(Array.isArray(saved.items)?saved.items:[]),...traditions.map(t=>({key:'legacy-'+t.id,...(t.event?{event:true,time:t.time,location:t.location,zone:t.zone,name:t.name,notes:t.notes}:{}),bucket:true,date:t.date||'',done:!!t.done,must:Number(t.priority)===0,note:t.plannerMemory||'',photo:t.plannerPhoto||'',visibility:t.visibility,carry:!!t.plannerCarry,prep:!!t.plannerPrep}))];
    for(const item of items)baseline.set(item.key,structuredClone(item));
    for(const row of plan.shoppingItems)shoppingBaseline.set(row.id,structuredClone(row));
    for(const key of ['series','seriesBooks','seriesCatalog','seriesMemories'])seriesBaseline[key]=new Map((saved[key]||[]).map(row=>[row.key,structuredClone(row)]));
    return {
     items,series:saved.series||[],seriesBooks:saved.seriesBooks||[],seriesCatalog:saved.seriesCatalog||[],seriesMemories:saved.seriesMemories||[],
     nearZip:typeof saved.nearZip==='string'?saved.nearZip:'',
-    custom:[...(Array.isArray(saved.nearEvents)?saved.nearEvents:[]),...traditions.map(t=>({key:'legacy-'+t.id,name:t.name,steps:t.notes||'A family tradition.',art:'crafts',category:'Family traditions',age:0,duration:20,prep:t.plannerPrep?5:0,cost:0,place:'Indoor',supplies:[]}))],
+    custom:[...(Array.isArray(saved.nearEvents)?saved.nearEvents:[]),...traditions.map(t=>({key:'legacy-'+t.id,name:t.name,event:t.event,time:t.time,location:t.location,zone:t.zone,steps:t.notes||'A family tradition.',art:'crafts',category:'Family traditions',age:0,duration:20,prep:t.plannerPrep?5:0,cost:0,place:'Indoor',supplies:[]}))],
     inspiration:Array.isArray(saved.inspiration)?saved.inspiration:[],
     pantry:Array.isArray(saved.pantry)?saved.pantry:[],
     shopping:structuredClone(plan.shoppingItems)
@@ -4041,6 +4041,7 @@ function mountFamilyChristmasPlans(host){
     if(!draft||before&&!original)continue;
     const next={...(original||{id,name:draft.name,notes:draft.steps,priority:1})};
     const update=(source,target,value)=>{if(!before||before[source]!==item[source])next[target]=value};
+    if(draft.event)for(const field of ['event','name','notes','time','location','zone'])update(field,field,item[field]??next[field]??'');
     if(item.visibility)update('visibility','visibility',item.visibility);
     update('date','date',item.date||'');update('done','done',!!item.done);
     update('must','priority',item.must?0:Number(original?.priority)===0?1:original?.priority??1);

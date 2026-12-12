@@ -130,7 +130,7 @@ const pick=(value,keys)=>Object.fromEntries(keys.filter(key=>Object.hasOwn(objec
 const sharedFields={
  todos:['id','name','done','date','owner','phase','illustration','createdAt','visibility'],eve:['id','name','done','phase','illustration','createdAt','visibility'],
  shoppingItems:['id','name','done','source','taskId','taskKind','activityKey','illustration','createdAt','visibility','ingredientKey','ingredientUnit','ingredientRefs','seriesRefs','seriesEntryId'],
- traditions:['id','name','notes','date','done','priority','plannerMemory','plannerPhoto','plannerCarry','plannerPrep','visibility'],
+ traditions:['id','name','notes','event','time','location','zone','date','done','priority','plannerMemory','plannerPhoto','plannerCarry','plannerPrep','visibility'],
  items:['key','date','done','bucket','must','prep','note','photo','carry','time','endTime','attendance','travel','travelMinutes','prepMinutes','attendanceDate','attendanceTime','visibility'],
  series:['key','kind','start','visibility','surprise','wrap','number','reveal','effort','cost','favorites','custom','entries','name','lifecycle','previousLifecycle','preferences','countdown','age','category'],seriesBooks:[],seriesCatalog:['key','kind','catalog','title','source','sourceName','year','minutes','rating','mood','age','favorite','must','yieldCount','yieldUnit','notes','steps','prep','ingredients','visibility'],seriesMemories:[],
  nearEvents:['key','name','steps','category','art','age','duration','prep','cost','place','supplies','image','local','event','visibility']

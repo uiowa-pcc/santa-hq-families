@@ -654,7 +654,7 @@ function mount({state,bridge,root,modal,open,change,today,add,short,long,safe,ar
    (e.prepText||item?.prep?'<p><b>Prepare:</b> '+safe(e.prepText||item.prep)+'</p>':'')+
    (bakery&&item?.sourceName?'<small>'+safe(item.sourceName)+'</small>':'')+(item?.source&&safeLink(item.source)?'<p><a href="'+safe(safeLink(item.source))+'" target="_blank" rel="noopener noreferrer">'+(bakery?'Open recipe source':'Source information')+'</a></p>':'')+
    '<div class="tr-daily-actions">'+participation(row,e,'detailStatus')+
-   (canChange(row,e)?label('Choose something different today','different',row.key,e.id,'class="quiet tr-different"'):'')+
+   (canChange(row,e)?label('Swap activity','different',row.key,e.id,'class="quiet tr-different"'):'')+
    (e.status==='done'&&!e.private&&!e.projected?label('Add a memory','captureMemory',row.key,e.id,'class="quiet tr-different"'):'')+'</div>'+
    (row.kind==='memory'&&unlocked()?label('Save a note or photo','memory',row.key,e.id):'')+
    (row.kind==='kindness'&&e.status==='done'?
