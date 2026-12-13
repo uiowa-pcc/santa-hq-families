@@ -148,7 +148,7 @@ with sync_playwright() as runtime:
         expect(planner.locator('#selected-plans')).to_contain_text('December 20')
         expect(recipe_entry).to_be_visible()
         choose_day(19)
-        expect(recipe_entry).to_have_count(0)
+        expect(recipe_entry).to_contain_text('Preparation')
         choose_day(17)
         expect(recipe_entry).to_be_visible()
 
