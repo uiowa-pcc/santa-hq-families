@@ -54,6 +54,8 @@ with sync_playwright() as runtime:
         planner.get_by_role('button', name='Confirm event date').click()
         expect(planner.locator('.day-panel').get_by_role('button', name='Sample lantern walk')).to_be_visible()
         expect(planner.locator('#selected-plans')).to_be_focused()
+        planner.evaluate('host => host.ownerDocument.defaultView.render()')
+        expect(planner.locator('#selected-plans')).to_be_focused()
 
         choose_day(16)
         choose_plan('Find an Event')
