@@ -78,7 +78,7 @@ function enqueue(kind,key,data,deleted=false){
 }
 function rebaseProfile(base,draft,remote){
  const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
- const keyed=new Map([['traditions','id'],['todos','id'],['eve','id'],['shoppingItems','id'],['items','key'],['nearEvents','key'],['series','key'],['seriesBooks','key'],['seriesCatalog','key'],['seriesMemories','key'],['seriesRefs','entryId'],['ingredientRefs','entryId'],['entries','id']]);
+ const keyed=new Map([['adults','id'],['traditions','id'],['todos','id'],['eve','id'],['shoppingItems','id'],['items','key'],['nearEvents','key'],['series','key'],['seriesBooks','key'],['seriesCatalog','key'],['seriesMemories','key'],['seriesRefs','entryId'],['ingredientRefs','entryId'],['entries','id']]);
  const record=value=>value&&typeof value==='object'&&!Array.isArray(value);
  function rebase(was,wanted,now,field){
   if(same(was,wanted))return now;
@@ -544,7 +544,7 @@ G.addEventListener('submit',async e=>{
       if(adults.length>12||children.length>6||[...adults,...children.map(child=>child.name)].some(name=>name.length>50)){
         feedback('Use up to 12 adults and 6 children, with names of 50 characters or fewer.');return;
       }
-      const payload={...credentials,...(ui.invite?{invite:ui.invite}:{}),...(isNewHousehold?{adults,children}:{}),...(!signing?{deferSurprisesSetup:true}:{})};
+      const payload={...credentials,...(ui.invite?{invite:ui.invite}:{}),...(isNewHousehold?{adults:adults.map(name=>({id:makeAdultId(),name})),children}:{}),...(!signing?{deferSurprisesSetup:true}:{})};
       const result=await api(signing?'/api/auth/login':'/api/auth/register',payload);
       if(result.verificationPending){ui.invite='';ui.pendingEmail=result.email;G.dataset.mode='pending';gate();return;}
       if(!signing&&ui.invite)ui.invite='';

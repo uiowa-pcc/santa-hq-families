@@ -26,11 +26,12 @@ async function api(route,body,token,origin=BASE,ip){
  return {status:r.status,data,token:ck};
 }
 for(const [name,adults,children] of [
- ['solo',[],[]],['adults',['Avery','Jordan'],[]],['family',['Avery'],[{id:'1',name:'Sam',icon:'star',budget:0}]]
+ ['solo',[],[]],['adults',[{id:'adult-avery',name:'Avery'},{id:'adult-jordan',name:'Jordan'}],[]],['family',['Avery'],[{id:'1',name:'Sam',icon:'star',budget:0}]]
 ]){
  const signup=await api('/api/auth/register',{email:name+'-onboarding@example.org',password:'welcome-test-password',deferSurprisesSetup:true,adults,children},null,BASE,'198.51.100.32');
  assert.equal(signup.status,201,JSON.stringify(signup.data));
- assert.deepEqual(signup.data.profile.adults,adults);
+ assert.deepEqual(signup.data.profile.adults.map(person=>person.name),adults.map(person=>person.name??person));
+ assert.equal(new Set(signup.data.profile.adults.map(person=>person.id)).size,adults.length);
  assert.deepEqual(signup.data.profile.children,children);
  assert.equal(signup.data.profile.child1,children[0]?.name||'');
  assert.equal(signup.data.profile.budget1,0);
