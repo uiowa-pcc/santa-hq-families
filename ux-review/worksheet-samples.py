@@ -33,6 +33,25 @@ for count in [1,6,12,24,37,125,0]:
             printer.pdf(path=out/(name+'-browser.pdf'),prefer_css_page_size=True,print_background=False)
             printer.close()
             if count==6 and not ink:
+                page.evaluate('''()=>{
+                  Object.defineProperty(navigator,'canShare',{configurable:true,value:({files})=>files.length===1});
+                  Object.defineProperty(navigator,'share',{configurable:true,value:async({files})=>{
+                    const [file]=files;
+                    const bytes=new Uint8Array(await file.arrayBuffer());
+                    window.sharedWorksheet={name:file.name,type:file.type,bytes:Array.from(bytes)};
+                  }});
+                }''')
+                d.locator('[data-print-share]').click()
+                page.wait_for_function('window.sharedWorksheet')
+                shared=page.evaluate('window.sharedWorksheet')
+                assert shared['name']=='Santa-HQ-Lights-Hunt.pdf' and shared['type']=='application/pdf'
+                assert bytes(shared['bytes'])==(out/(name+'.pdf')).read_bytes()
+                page.evaluate("delete navigator.canShare; delete navigator.share")
+                page.evaluate("Object.defineProperty(navigator,'canShare',{configurable:true,value:()=>false})")
+                with page.expect_download() as fallback:
+                    d.locator('[data-print-share]').click()
+                assert fallback.value.suggested_filename=='Santa-HQ-Lights-Hunt.pdf'
+                page.evaluate("delete navigator.canShare")
                 page.evaluate("""()=>{const f=document.querySelector('iframe[title="Printable Christmas clues"]');f.contentWindow.print=()=>window.didPrint=true}""")
                 d.locator('[data-print-run]').click()
                 assert page.evaluate("window.didPrint")

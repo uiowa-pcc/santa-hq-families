@@ -70,18 +70,39 @@ window.HuntWorksheet=(()=>{
   }
   return canvas.toDataURL('image/jpeg',.94);
  }
- function controller(print,save,status){
-  let version=0,frame,images=[],download;
+ function controller(print,save,share,status){
+  let version=0,frame,file,download;
+  const filename='Santa-HQ-Lights-Hunt.pdf';
   function clear(){
-   version++;print.disabled=save.disabled=true;frame?.remove();frame=null;images=[];
+   version++;print.disabled=save.disabled=share.disabled=true;frame?.remove();frame=null;file=null;
    if(download)URL.revokeObjectURL(download);download=null;
   }
-  save.onclick=()=>{
-   if(!images.length)return;
-   const a=document.createElement('a');a.download='Santa-HQ-Lights-Hunt.pdf';
-   a.href=download??=URL.createObjectURL(pdf(images));document.body.append(a);a.click();a.remove();
+  function saveFile(){
+   if(!file)return;
+   const a=document.createElement('a');a.download=filename;
+   a.href=download??=URL.createObjectURL(file);document.body.append(a);a.click();a.remove();
+  }
+  save.onclick=saveFile;
+  share.onclick=async()=>{
+   if(!file)return;
+   const current=version,data={files:[file]};
+   try{
+    if(typeof navigator.share==='function'&&navigator.canShare?.(data)){
+     share.disabled=true;
+     await navigator.share(data);
+     return;
+    }
+    saveFile();
+    status.textContent='Open the saved PDF to share it.';
+   }catch(error){
+    if(current===version&&error?.name!=='AbortError'){
+     status.textContent='Use Save PDF, then open the file to share it.';
+    }
+   }finally{
+    if(current===version)share.disabled=false;
+   }
   };
-  print.onclick=()=>{if(frame&&images.length){frame.contentWindow.focus();frame.contentWindow.print()}};
+  print.onclick=()=>{if(frame&&file){frame.contentWindow.focus();frame.contentWindow.print()}};
   async function prepare(groups,ink,preview){
    clear();const current=version;
    if(!groups.length)return;
@@ -102,7 +123,8 @@ window.HuntWorksheet=(()=>{
      }
     }finally{canvas.width=canvas.height=1}
     if(current!==version)return;
-    preview?.(urls);images=urls;save.disabled=false;
+    file=new File([pdf(urls)],filename,{type:'application/pdf'});
+    preview?.(urls);save.disabled=share.disabled=false;
     const f=document.createElement('iframe');frame=f;f.title='Printable Christmas clues';f.setAttribute('aria-hidden','true');f.tabIndex=-1;
     f.style.cssText='position:fixed;left:-10000px;top:0;width:816px;height:1056px;border:none;pointer-events:none';
     document.body.append(f);
@@ -117,9 +139,9 @@ window.HuntWorksheet=(()=>{
     status.textContent=message;print.disabled=false;
    }catch{
     if(current!==version)return;
-    if(images.length){
+    if(file){
      frame?.remove();frame=null;
-     status.textContent='Save PDF to print this worksheet.';
+     status.textContent='Share or save the PDF to print it from another app.';
     }else{
      clear();status.textContent='A picture could not load. Reconnect and reopen the worksheet.';
     }

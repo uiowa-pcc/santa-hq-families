@@ -96,8 +96,8 @@ async function openLiveSheet(mode){
   <fieldset><legend>Include</legend><label><input name="hunt-print-mode" type="radio" value="all" ${mode==='all'?'checked':''}> All clues</label><label><input name="hunt-print-mode" type="radio" value="remaining" ${mode==='remaining'?'checked':''}> Only uncollected clues</label></fieldset>
   <fieldset><legend>Categories</legend><div class="hunt-print-select"><button type="button" data-print-select="all">Select all</button><button type="button" data-print-select="none">Deselect all</button></div><div class="hunt-print-categories"></div></fieldset>
   <label><input type="checkbox" data-print-ink> Ink-friendly</label>
-  <p class="hunt-print-summary" role="status"></p><button class="btn primary" type="button" data-print-run disabled>Print</button> <button class="btn white" type="button" data-print-save disabled>Save PDF</button></div><div class="hunt-print-pages" aria-label="Print preview"></div>`;
- worksheet=HuntWorksheet.controller(...['[data-print-run]','[data-print-save]','.hunt-print-summary'].map(s=>printDialog.querySelector(s)));
+  <p class="hunt-print-summary" role="status"></p><button class="btn primary" type="button" data-print-share disabled>Share PDF</button> <button class="btn white" type="button" data-print-run disabled>Print</button> <button class="btn white" type="button" data-print-save disabled>Save PDF</button></div><div class="hunt-print-pages" aria-label="Print preview"></div>`;
+ worksheet=HuntWorksheet.controller(...['[data-print-run]','[data-print-save]','[data-print-share]','.hunt-print-summary'].map(s=>printDialog.querySelector(s)));
  const categories=[...new Set(job.clues.map(c=>c.category))],selected=new Set(categories);
  const list=printDialog.querySelector('.hunt-print-categories');
  list.innerHTML=categories.map((name,i)=>`<label><input type="checkbox" checked data-print-category="${i}"><span>${escapeHTML(name)} <small></small></span></label>`).join('');
