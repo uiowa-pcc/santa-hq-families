@@ -116,6 +116,7 @@ with sync_playwright() as runtime:
         planner.get_by_label('Plan name').fill('Family cookie swap')
         planner.get_by_role('button', name='Save plan', exact=True).click()
         expect(planner.locator('.day-panel').get_by_role('button', name='Family cookie swap')).to_be_visible()
+        page.wait_for_function("() => window.santaReview.session.profile?.traditions.some(row => row.name === 'Family cookie swap' && row.date === '2026-12-17' && row.id)")
 
         choose_plan('Add My Own Plan')
         planner.get_by_role('button', name='Scan or paste').click()

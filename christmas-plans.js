@@ -1844,7 +1844,7 @@ root.addEventListener('submit',async e=>{
  if(id==='familyEvent'){
   if(!data.name.trim()){notify('Enter a plan name.');return}
   if(data.visibility==='private'&&!bridge.surprisesUnlocked?.()){bridge.unlockSurprises?.();return}
-  writeEvent(data,f.dataset.key);modal.close();showSavedDay(data.date);change('Plan saved');return;
+  writeEvent(data,f.dataset.key||undefined);modal.close();showSavedDay(data.date);change('Plan saved');return;
  }
  if(id==='pantry'||id==='elf-stock'){
   const picks=fields.getAll('stock');
