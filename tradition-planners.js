@@ -217,10 +217,22 @@ const booksBase=[
  ['How the Grinch Stole Christmas!','Dr. Seuss','Animals & kindness',4,9,12,classics],
  ['Mr. Willowby’s Christmas Tree','Robert Barry','Family traditions',3,8,10,'https://www.penguinrandomhouse.com/books/9144/mr-willowbys-christmas-tree-by-robert-barry-illustrated-by-robert-barry/']
 ].map(([title,author,theme,min,max,minutes,source],i)=>({id:'book-'+i,title,author,theme,min,max,minutes,source}));
-const T=window.SantaTraditionTools;
-const books=booksBase.concat(window.SantaTraditionCatalog.books);
-const {films}=window.SantaTraditionCatalog;
+const T=globalThis.SantaTraditionTools;
+const books=booksBase.concat(globalThis.SantaTraditionCatalog.books);
+const {films}=globalThis.SantaTraditionCatalog;
 const {recipes,prompts,fold,day:validDate,dateList,inYear}=T;
+// Standalone ideas use the public suggestions only, never assignments in a family countdown.
+const activitySources=[
+ [acts,'Kindness','gift',a=>({place:a.location==='Out and about'?'Outdoor':'Indoor',cost:a.cost})],
+ [books,'Christmas Reading','books',a=>({age:a.min,steps:'Read aloud together. '+a.title+' by '+a.author+'. Borrow a copy or read one you already have.',supplies:['Book'],prep:5})],
+ [films,'Christmas Movies','cocoa',a=>({steps:[a.rating,a.notes,'Check where to watch before movie night.'].filter(Boolean).join(' '),prep:5})],
+ [recipes,'Christmas Baking','ginger',a=>({ingredients:a.ingredients,supplies:a.ingredients.map(i=>i.name),variation:a.prep,prep:15})],
+ [prompts.map((title,i)=>({title,id:'prompt-'+i})),'Memory-Making','present',a=>({steps:'Talk about this moment together. Save a note or photo in Christmas Memories if you’d like.',cost:0})]
+];
+const standalone=activitySources.flatMap(([items,category,art,details])=>items.map(a=>({
+ key:'tradition-idea-'+a.id,name:a.title,category,art,age:a.age||3,duration:a.minutes||(art==='ginger'?45:10),
+ prep:0,place:'Indoor',cost:null,supplies:a.supplies||[],steps:a.steps||'',source:a.source,...details(a)
+})));
 const acquisition={owned:'Already own',borrowed:'Borrowed',borrow:'Plan to borrow',buy:'Plan to buy',other:'Other arrangement'};
 const libraryTitle={storybook:'My Christmas Books',movie:'My Christmas Watchlist',baking:'My Family Recipes'};
 const kindLabel={kindness:'Kindness',storybook:'Storybook',movie:'Movie night',baking:'Baking',memory:'Memory',advent:'Advent'};
@@ -1553,5 +1565,5 @@ function mount({state,bridge,root,modal,open,change,today,add,short,long,safe,ar
  });
  return {ideas,bucket,dated,day,prep,openEntry,artwork};
 }
-window.SantaTraditions={mount,home};
+globalThis.SantaTraditions={mount,home,standalone};
 })();

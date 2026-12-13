@@ -42,7 +42,7 @@ window.christmasNearPlanner=function({root,app,modal,state,view,today,add,safe,o
  function cardsMarkup(){
   if(chosenDate()&&chosenDate()<today)return '<p>Choose today or a future date to find events.</p>';
   if(busy&&!results)return '<p role="status">Checking local sources…</p>';
-  if(!results)return '<p class="muted">'+safe(notice||'Enter a ZIP to see what’s coming up near you.')+'</p>';
+  if(!results)return '<p class="muted">'+safe(notice||'Enter a ZIP to see local events.')+'</p><button class="quiet" data-near-action="ideas">At-home ideas</button>';
   const types=[...new Set(results.events.map(x=>x.type))].sort();
   const eligible=results.events.filter(x=>!['cancelled','postponed'].includes(x.status)&&!finished(x)&&(!query.type||x.type===query.type)&&(!query.free||isFree(x))&&(!query.age||x.minAge==null||x.minAge<=Number(query.age))).sort(rank);
   const featured=query.when==='week'?eligible.filter(weekend).slice(0,3):[];
@@ -50,16 +50,23 @@ window.christmasNearPlanner=function({root,app,modal,state,view,today,add,safe,o
   const coverageNote={unsupported:'We haven’t found a verified calendar for this area yet.',temporary_failure:'Some local calendars couldn’t load. Available results may include recently checked listings.',checked:''}[results.coverage];
   const leads=results.leads||[];
   const checked=results.sources.filter(x=>x.checked).map(x=>x.checked).sort()[0];
-  return '<div class="near-controls row" aria-label="Event filters">'+[['today','Today'],['weekend','This weekend'],['week','Next 7 days'],['free','Free']].map(([value,label])=>'<button type="button" data-near-action="filter" data-value="'+value+'" aria-pressed="'+(value==='free'?query.free:query.when===value)+'">'+label+'</button>').join('')+'</div>'+
+  const selected=chosenDate()||today;
+  const nearby=[...new Set(eligible.map(e=>e.date))].filter(day=>day>=today&&day!==selected)
+   .sort((a,b)=>Math.abs(Date.parse(a)-Date.parse(selected))-Math.abs(Date.parse(b)-Date.parse(selected))).slice(0,2).sort();
+  const otherDays=nearby.length?nearby:[add(selected,1)];
+  const empty=!busy&&!featured.length&&!list.length?
+   '<div class="near-empty"><strong>No listings for these filters</strong><div class="row">'+otherDays.map(day=>'<button data-near-action="nearby-date" data-value="'+safe(day)+'">'+safe(long(day))+'</button>').join('')+
+   '<button data-near-action="ideas">At-home ideas</button></div></div>':'';
+  return (featured.length?'<h3 class="near-list-heading">This weekend near you</h3><div class="grid near-grid">'+featured.map(eventCard).join('')+'</div>':'')+
+   (list.length?'<h3 class="near-list-heading">'+(chosenDate()?safe(long(chosenDate())):query.when==='weekend'?'This weekend near you':query.when==='today'?'Today near you':featured.length?'More nearby':'Upcoming near you')+'</h3><div class="grid near-grid">'+list.slice(0,24).map(eventCard).join('')+'</div>':'')+
+   empty+
+   '<div class="near-controls row" aria-label="Event filters">'+[['today','Today'],['weekend','This weekend'],['week','Next 7 days'],['free','Free']].map(([value,label])=>'<button type="button" data-near-action="filter" data-value="'+value+'" aria-pressed="'+(value==='free'?query.free:query.when===value)+'">'+label+'</button>').join('')+'</div>'+
    '<details class="near-more-filters"><summary>Filters &amp; sources</summary><div class="near-filters"><label>Activity <select data-near-filter="type"><option value="">All types</option>'+types.map(x=>'<option '+(x===query.type?'selected':'')+'>'+safe(x)+'</option>').join('')+
    '</select></label><label>Child age <select data-near-filter="age"><option value="">Any age</option>'+[3,5,8,12,16].map(n=>'<option value="'+n+'" '+(Number(query.age)===n?'selected':'')+'>'+n+'</option>').join('')+'</select></label><button type="button" data-near-action="import">Add event from a link</button></div>'+
    '<p class="small muted">'+safe(results.sources.map(s=>s.name).join(' · '))+(checked?' · Checked '+safe(new Date(checked).toLocaleString()):'')+' · Distance is straight-line. ZIP data from <a href="https://www.geonames.org/">GeoNames</a>.</p></details>'+
    (busy?'<p class="small" role="status">Refreshing listings…</p>':'')+
-   (notice||coverageNote&&!leads.length?'<p class="small muted">'+safe(notice||coverageNote)+'</p>':'')+
-   (featured.length?'<h3 class="near-list-heading">This weekend near you</h3><div class="grid near-grid">'+featured.map(eventCard).join('')+'</div>':'')+
-   (list.length?'<h3 class="near-list-heading">'+(chosenDate()?safe(long(chosenDate())):query.when==='weekend'?'This weekend near you':query.when==='today'?'Today near you':featured.length?'More nearby':'Upcoming near you')+'</h3><div class="grid near-grid">'+list.slice(0,24).map(eventCard).join('')+'</div>':'')+
-   (!featured.length&&!list.length&&!leads.length?'<div class="near-empty"><strong>'+safe(results.coverage==='unsupported'?'Coverage is limited here':results.coverage==='temporary_failure'?'Local results are temporarily incomplete':'No matches in the calendars we checked')+'</strong><p>Try a wider radius or choose a Christmas idea you can do anytime.</p><div class="row"><button data-near-action="widen">Try 50 miles</button><button data-near-action="import">Add an event link</button><button data-near-action="ideas">Browse Christmas ideas</button></div></div>':'')+
-   (leads.length?'<details class="near-more-filters" open><summary>Local listings to check</summary><p class="small muted">Review &amp; add looks up available details for you to confirm.</p><ul>'+leads.map((x,i)=>'<li><div class="row">'+external(x.url,safe(x.title))+'<button type="button" data-near-action="review-lead" data-index="'+i+'" aria-label="Review and add '+safe(x.title)+'">Review &amp; add</button></div></li>').join('')+'</ul></details>':'');
+   (notice||coverageNote?'<p class="small muted">'+safe(notice||coverageNote)+'</p>':'')+
+   (leads.length?'<details class="near-more-filters"><summary>Local listings to check</summary><p class="small muted">Review &amp; add looks up available details for you to confirm.</p><ul>'+leads.map((x,i)=>'<li><div class="row">'+external(x.url,safe(x.title))+'<button type="button" data-near-action="review-lead" data-index="'+i+'" aria-label="Review and add '+safe(x.title)+'">Review &amp; add</button></div></li>').join('')+'</ul></details>':'');
  }
  function markup(){
   const form='<form id="near-search" class="row near-filters"><label>US ZIP <input name="zip" required pattern="[0-9]{5}" inputmode="numeric" autocomplete="postal-code" value="'+safe(query.zip)+'"></label><label class="check"><input name="remember" type="checkbox" '+(state.nearZip?'checked':'')+'> Remember ZIP</label><button class="primary">Find events</button>'+(query.zip?'<button type="button" data-near-action="location">Cancel</button>':'')+'</form>';
@@ -288,6 +295,7 @@ window.christmasNearPlanner=function({root,app,modal,state,view,today,add,safe,o
   const {nearAction:action,index,key:k}=button.dataset;
   const item=results?.events[+index];
   if(action==='filter'){const v=button.dataset.value;if(v==='free'){query.free=!query.free;refreshCards()}else{query.when=v;refreshDate()}app.querySelector('[data-value="'+v+'"]')?.focus();}
+  if(action==='nearby-date'){useDate(button.dataset.value);refreshDate();app.querySelector('[data-near-filter="date"]')?.focus()}
   if(action==='location'){editing=!editing;app.querySelector('.near-section').outerHTML=markup();if(editing)app.querySelector('[name=zip]')?.focus()}
   if(action==='detail'&&item)detail(item,+index);
   if(action==='widen'){const radius=app.querySelector('#near-search [name=radius]');if(radius)radius.value='50';search(query.zip,'50')}

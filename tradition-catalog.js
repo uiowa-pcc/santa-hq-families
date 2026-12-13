@@ -144,5 +144,5 @@ const filmRows=[
  ["Last Christmas",2019,103,"PG-13",14,"Grown-ups","https://www.commonsensemedia.org/movie-reviews/last-christmas","Bereavement, drinking and adult relationships."],
  ["The Holiday",2006,136,"PG-13",14,"Grown-ups","https://www.sonypictures.com/movies/theholiday","Adult relationships and some strong language."]
 ];
-window.SantaTraditionCatalog={books:bookRows.map(([title,author,theme,min,max,minutes,source])=>({id:'extra-book-'+(title+'-'+author).toLowerCase().replace(/[^a-z0-9]+/g,'-'),title,author,theme,min,max,minutes,source})),films:filmRows.map(([title,year,minutes,rating,age,mood,source,notes])=>({id:'film-'+year+'-'+title.toLowerCase().replace(/[^a-z0-9]+/g,'-'),title,year,minutes,rating,age,mood,source,notes}))};
+globalThis.SantaTraditionCatalog={books:bookRows.map(([title,author,theme,min,max,minutes,source])=>({id:'extra-book-'+(title+'-'+author).toLowerCase().replace(/[^a-z0-9]+/g,'-'),title,author,theme,min,max,minutes,source})),films:filmRows.map(([title,year,minutes,rating,age,mood,source,notes])=>({id:'film-'+year+'-'+title.toLowerCase().replace(/[^a-z0-9]+/g,'-'),title,year,minutes,rating,age,mood,source,notes}))};
 })();

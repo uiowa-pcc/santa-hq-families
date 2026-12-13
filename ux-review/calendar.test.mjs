@@ -31,10 +31,18 @@ assert.equal((await read(a)).status,404);
 await call({action:'disconnect',revision:b.revision});assert.equal((await read(b)).status,404);
 const c=await (await call({action:'connect',selection:[],follow:['events'],revision:0,zone:'America/Chicago'})).json();
 assert(c.url);
+p.holidayPlans.editorial.items.push(
+ {key:'tradition-idea-recipe-sugar-cookies',visibility:'family',date:'2026-12-20'},
+ {key:'tradition-idea-prompt-0',visibility:'family',date:'2026-12-20'},
+ {key:'tradition-idea-book-0',visibility:'private',date:'2026-12-20'}
+);
 p.traditions.push({id:'later',name:'New family event',date:'2026-12-22',time:'18:30',visibility:'family'});
 store.prepare("UPDATE records SET data=?,updated_at=?").run(JSON.stringify(p),Date.now()+6000);
 const future=await (await read(c)).text();
 assert.match(future,/SUMMARY:New family event/);
+assert.match(future,/SUMMARY:Decorated sugar cookies/);
+assert(!future.includes('Our funniest Christmas moment'));
+assert(!future.includes('The Snowy Day'));
 assert.match(future,/DTSTART:20261223T003000Z/);
 assert(!future.includes('secret'));
 const preview=await (await call({action:'preview',zone:'America/Los_Angeles'})).json();

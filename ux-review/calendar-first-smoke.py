@@ -13,7 +13,7 @@ with sync_playwright() as runtime:
             is_mobile=True, has_touch=True, reduced_motion='reduce',
             timezone_id='America/Chicago',
         )
-        page.set_default_timeout(12000)
+        page.set_default_timeout(25000)
         errors = []
         page.on('pageerror', lambda error: errors.append(str(error)))
         page.goto(Path(argv[1]).resolve().as_uri(), wait_until='domcontentloaded')
@@ -56,8 +56,30 @@ with sync_playwright() as runtime:
         expect(planner.locator('#selected-plans')).to_be_focused()
 
         choose_day(16)
-        choose_plan('Find an Activity')
+        choose_plan('Find an Event')
+        expect(planner.get_by_role('button', name='At-home ideas')).to_be_visible()
+        expect(planner.get_by_role('button', name='Monday, December 14')).to_be_visible()
+        planner.get_by_role('button', name='At-home ideas').click()
+        expect(planner.get_by_label('Activity filters').get_by_role('button', name='At Home')).to_have_attribute('aria-pressed', 'true')
         expect(planner.get_by_text('Wednesday, December 16', exact=True)).to_be_visible()
+        planner.get_by_role('button', name='At Home', exact=True).click()
+        expect(planner.get_by_text('Wednesday, December 16', exact=True)).to_be_visible()
+        expect(planner.locator('.activity-picks article')).to_have_count(4)
+        planner.get_by_role('button', name='Show Me More Ideas').click()
+        expect(planner.locator('.activity-picks article')).to_have_count(8)
+        planner.get_by_role('button', name='Browse all activities').click()
+        expect(planner.get_by_role('heading', name='Activity catalog')).to_be_visible()
+        names = planner.locator('.activity-picks .text-title').all_text_contents()
+        assert len(names) > 100
+        assert len(names) == len({re.sub(r'[^a-z0-9]+', ' ', n.lower()).strip() for n in names})
+        assert 'A secret skating surprise' not in names and 'Private stocking surprise' not in names
+        planner.get_by_role('button', name='Back to suggestions').click()
+        for idea in ['A place for everyone', 'A Charlie Brown Christmas', 'The Snowy Day',
+                     'Decorated sugar cookies', 'Our funniest Christmas moment']:
+            planner.get_by_label('Search ideas').fill(idea)
+            planner.get_by_role('button', name='Search', exact=True).click()
+            expect(planner.locator('.activity-picks .text-title').filter(has_text=re.compile('^'+re.escape(idea)+'$'))).to_be_visible()
+        planner.get_by_role('button', name='Clear', exact=True).click()
         planner.get_by_role('button', name='No Supplies Needed').click()
         planner.evaluate('host => host.ownerDocument.defaultView.render()')
         expect(planner.get_by_role('button', name='No Supplies Needed')).to_have_attribute('aria-pressed', 'true')
@@ -75,6 +97,19 @@ with sync_playwright() as runtime:
         planner.get_by_role('button', name='Mark complete', exact=True).click()
         planner.get_by_role('button', name='Close', exact=True).click()
         expect(planner.locator('.day-panel').locator('button.entry').filter(has_text=name)).to_contain_text('Completed')
+
+        choose_plan('Find an Activity')
+        planner.get_by_role('button', name='No Supplies Needed').click()
+        planner.get_by_label('Search ideas').fill('Decorated sugar cookies')
+        planner.get_by_role('button', name='Search', exact=True).click()
+        planner.get_by_role('button', name='Decorated sugar cookies details').click()
+        expect(planner.locator('#modal')).to_contain_text('All-purpose flour')
+        expect(planner.locator('#modal')).to_contain_text('Chill 45 minutes')
+        expect(planner.locator('#schedule input[name=day]')).to_have_value('2026-12-17')
+        planner.locator('#schedule input[name=prep]').check()
+        planner.locator('#schedule input[value="All-purpose flour"]').check()
+        planner.get_by_role('button', name='Schedule activity').click()
+        expect(planner.locator('.day-panel').get_by_role('button', name='Decorated sugar cookies')).to_be_visible()
 
         choose_plan('Add My Own Plan')
         expect(planner.locator('#familyEvent input[name=date]')).to_have_value('2026-12-17')

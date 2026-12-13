@@ -1,6 +1,11 @@
 import './calendar-core.js';
 import names from './calendar-names.js';
+import './tradition-tools.js';
+import './tradition-catalog.js';
+import './tradition-planners.js';
 import {projectFamilyProfile} from './family-access.js';
+const activityNames={...names,...Object.fromEntries(globalThis.SantaTraditions.standalone
+ .filter(a=>a.category!=='Memory-Making').map(a=>[a.key,a.name]))};
 const {rows,ics,hash,categories,category}=globalThis.HQCalendar;
 export async function calendarApi({request,db,path,family,verified}){
  const headers={'Cache-Control':'private, no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff','X-Robots-Tag':'noindex, nofollow'};
@@ -21,7 +26,7 @@ export async function calendarApi({request,db,path,family,verified}){
  const zone=match?link.zone:link?.zone||body.zone||'UTC',year=match?link.season:body.year||link?.season||new Date().getUTCFullYear();
  if(!Number.isInteger(year)||year<2000||year>2200)return reply({},400);
  try{new Intl.DateTimeFormat('en',{timeZone:zone})}catch{return reply({},400)}
- const all=rows(projectFamilyProfile(JSON.parse(record?.data||'{}'),false),names,zone,year);
+ const all=rows(projectFamilyProfile(JSON.parse(record?.data||'{}'),false),activityNames,zone,year);
  const saved=JSON.parse(link?.selection||'[]');
  const {ids,follow,exclude=[]}=Array.isArray(saved)?{ids:saved,follow:[]} : saved;
  if(match){
