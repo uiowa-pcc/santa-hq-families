@@ -7,7 +7,7 @@
 import { access, copyFile, mkdir, writeFile, readdir } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
-if (['lights-hunt-play-preview', 'santa-hq-usability-fixes', 'memories-stables-voice-preview', 'reindeer-care-preview', 'hunt-worksheet-review','hunt-print-friends-preview','plans-device-review','smart-import-release','family-reliability-review','calendar-release','calendar-production-candidate','simplicity-final-review','calendar-first-review'].includes(process.env.WORKERS_CI_BRANCH)) {
+if (['lights-hunt-play-preview', 'santa-hq-usability-fixes', 'memories-stables-voice-preview', 'reindeer-care-preview', 'hunt-worksheet-review','hunt-print-friends-preview','plans-device-review','smart-import-release','family-reliability-review','calendar-release','calendar-production-candidate','simplicity-final-review','calendar-first-review','day-and-other-gifts-review','planning-gifts-device-review'].includes(process.env.WORKERS_CI_BRANCH)) {
   throw new Error('Review branches are intentionally excluded from Worker deployment.');
 }
 
@@ -28,7 +28,7 @@ const exists = async path => { try { await access(path); return true; } catch { 
 await mkdir('public', { recursive: true });
 websiteFiles.push('kid-view-recording-fix.js', 'north-pole-adventure.js');
 websiteFiles.push('hunt-village.css', ...((await readdir('village-art')).filter(name => /^[a-z0-9-]+\.webp$/.test(name)).map(name => 'village-art/' + name)));
-websiteFiles.push('christmas-planner.css','hybrid-home.css','hybrid-home.js', ...['gingerbread','lights','skates','eve','morning','present'].map(name => 'planner-art/' + name + '.webp'));
+websiteFiles.push('christmas-planner.css','hybrid-home.css','hybrid-home.js','other-gifts.js', ...['gingerbread','lights','skates','eve','morning','present'].map(name => 'planner-art/' + name + '.webp'));
 websiteFiles.push('item-thumbnails.js', ...(await readdir('thumbnail-art')).filter(name => /^[a-z-]+\.webp$/.test(name)).map(name => 'thumbnail-art/' + name));
 websiteFiles.push('family-guide-data.js', 'family-guide-view.js', 'family-guide.css', 'guide-fonts/outfit-latin-wght-normal.woff2', 'guide-fonts/dm-sans-latin-wght-normal.woff2');
 websiteFiles.push('kids.html','kid-playsets.js','kid-village.js','family-media-drafts.js','christmas-memory-capture.js','christmas-memory-exports.js','christmas-memories.js','christmas-memories.css','kid-village.css','kid-tracker.js','tracker-destinations.js','kid-tracker.css',...(await readdir('kid-art')).filter(name=>/^[a-z-]+\.(?:webp|svg)$/.test(name)).map(name=>'kid-art/'+name));

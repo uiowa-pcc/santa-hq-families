@@ -259,3 +259,13 @@ summary.tr-review-row{cursor:pointer}
 @media(max-width:720px){
  .planner-main{padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}
 }
+
+.day-workspace-heading{display:grid;grid-template-columns:1fr auto;align-items:center;gap:8px;margin-block:8px}
+.day-workspace-heading h1{margin:0;font-size:clamp(1.7rem,6vw,2.5rem)}
+.day-workspace-heading label{grid-column:1/-1}
+.day-workspace-heading input{max-width:100%}
+.day-workspace-controls{position:sticky;top:0;background:#fffaf5;z-index:2}
+.day-workspace-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px 0}
+.day-workspace-tabs button{min-height:44px;padding-inline:4px}
+.day-workspace-tabs [aria-current=page]{background:var(--rose);color:#77233c;border-color:#bd6e86}
+.day-workspace-agenda{padding:9px;background:#fffdf8;border:1px solid #ecddd0;border-radius:12px;margin-block:6px 12px}

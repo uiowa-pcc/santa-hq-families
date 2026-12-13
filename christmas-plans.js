@@ -1607,7 +1607,13 @@ function open(title,contents){
 }
 function upsert(key){let it=saved(key);if(!it){it={key,...(bridge.accessEnabled?.()?{visibility:lookup(key)?.art==='elf'?'private':'family'}:{})};state.items.push(it)}return it}
 function change(msg){persist();render();if(msg)notify(msg)}
-function showSavedDay(day){date=day;page='plan';focusSavedDay=true}
+function showSavedDay(day){
+ if(page==='day'){
+  if(day!==date){date=day;near?.useDate(date)}
+  return;
+ }
+ date=day;page='plan';focusSavedDay=true;
+}
 let focusSavedDay=false;
 function entry(it,sub=''){
  const a=lookup(it.key);return '<button class="entry" data-detail="'+safe(it.key)+'">'+picture(a)+'<span><b>'+safe(a.name)+'</b><small>'+safe(a.local&&!['Preparation','Completed'].includes(sub)?near.summary(a.local):sub||a.duration+' min')+'</small></span><span aria-hidden="true">'+(it.done?'✓':'›')+'</span></button>';
@@ -1634,7 +1640,7 @@ function shopping(){return '<h1>Planning supplies</h1><p>Supplies added from an 
 function render(){
  Object.assign(bridge.view,{page,date,period,bucketFilter,filters,quick,discoverQuery,ideaLimit,browseAll,ideasTab});
  root.querySelectorAll('.plans-nav [data-page]').forEach(b=>b.setAttribute('aria-current',b.dataset.page===(page==='plan'?'plan':'make')?'page':'false'));
- app.innerHTML=({plan:calendarCenter,make:makePlans,traditions:planTraditions,discover:()=>editorialDiscovery(),elf:()=>editorialDiscovery(true),bucket:scrapbook,shopping})[page]();
+ app.innerHTML=({plan:calendarCenter,make:makePlans,traditions:planTraditions,day:planDay,discover:()=>editorialDiscovery(),elf:()=>editorialDiscovery(true),bucket:scrapbook,shopping})[page]();
  near?.attach();
  if(focusSavedDay){focusSavedDay=false;app.querySelector('#selected-plans')?.focus()}
 }
@@ -1731,24 +1737,22 @@ root.addEventListener('click',e=>{
      if(existing.has(signature))continue;
      writeEvent(row,'legacy-'+row.importId);existing.add(signature);added++;
     }
-    showSavedDay(rows.some(row=>row.date===date)?date:rows[0].date);modal.close();change(added?added+' added to family calendar':'Already on your calendar');
+    showSavedDay(page==='day'||rows.some(row=>row.date===date)?date:rows[0].date);modal.close();change(added?added+' added to family calendar':'Already on your calendar');
    }});
  }else if(d.toCalendar!==undefined){
   window.openFamilyCalendar({...bridge.calendarData(),names:Object.fromEntries(builtIn.filter(c=>c.art!=='elf'&&c.category!=='Memory-Making').map(c=>[c.key,c.name])),open,modal,safe,focus:d.toCalendar});
  }else if(d.eventNew!==undefined||d.eventEdit){
   const it=saved(d.eventEdit)||{};
-  open(it.key?'Edit plan':'Add my own plan',`<form id="familyEvent" class="form" data-key="${safe(it.key)}">
-  ${it.key?'':'<button type="button" class="quiet" data-scan-events>Scan or paste</button>'}<label>Plan name<input name="name" maxlength="80" required value="${safe(it.name)}" placeholder="School concert"></label>
-  <label>Date<input type="date" name="date" required value="${safe(it.date||date)}"></label>
-  <label>Time (optional)<input name="time" type="time" value="${safe(it.time)}"></label>
-  <label>Location (optional)<input name="location" maxlength="200" value="${safe(it.location)}"></label>
-  <details ${it.notes?'open':''}><summary>Notes</summary><label>Notes<textarea name="notes" maxlength="1000">${safe(it.notes)}</textarea></label></details>
-  ${bridge.visibilityField?.(it.visibility||'family')||''}<button class="primary">Save plan</button></form>`);
+  open(it.key?'Edit plan':'Add my own plan',eventForm(it));
+ }else if(d.dayTab){
+  ideasTab=d.dayTab;
+  if(ideasTab==='near')near?.useDate(date);
+  render();app.querySelector('[data-day-tab][aria-current=page]')?.focus();
  }else if(d.native){bridge.navigate(d.native,d.phase)}
  else if(d.page==='shopping'){bridge.navigate('shopping')}
  else if(d.page==='elf'&&bridge.accessEnabled?.()&&!bridge.surprisesUnlocked?.()){bridge.unlockSurprises?.()}
  else if(d.page){
-  clearNotice();page=d.page;
+  clearNotice();if(d.page==='bucket')bridge.view.fromDayBucket=page==='day';page=d.page;if(page==='day')near?.useDate(date);
   if(d.planSource==='home'){ideaLimit=4;browseAll=false;filters={...filters,category:''}}
   if(d.planSource){
    ideasTab=bridge.view.ideasTab=d.planSource;
@@ -1799,7 +1803,7 @@ root.addEventListener('click',e=>{
   app.querySelector(period==='Month'?'[data-date="'+date+'"]':'#selected-plans')?.focus({preventScroll:period==='Month'});
  }
  else if(d.shift){const n=+d.shift;if(period==='Month'){const dt=asDate(date);date=iso(new Date(Date.UTC(dt.getUTCFullYear(),dt.getUTCMonth()+n,1,12)))}else date=add(date,n*(period==='Day'?1:7));render();app.querySelector('[data-shift="'+n+'"]')?.focus()}
- else if(d.discover!==undefined){page='discover';ideasTab='home';render();window.scrollTo(0,0)}
+ else if(d.discover!==undefined){page=bridge.view.fromDayBucket?'day':'discover';ideasTab='home';render();window.scrollTo(0,0)}
  else if(d.detail)detail(d.detail,d.addOccurrence!==undefined);
  else if(d.collection){
   filters={...filters,category:filters.category===d.collection?'':d.collection};
@@ -1836,6 +1840,9 @@ root.addEventListener('toggle',e=>{
 root.addEventListener('change',e=>{
  const el=e.target;
  if(el.id==='jumpDate'&&el.value){date=el.value;render()}
+ if(el.id==='planningDate'&&el.value){
+  date=el.value;near?.useDate(date);render();app.querySelector('#planningDate')?.focus();
+ }
  if(el.dataset.weekStock!==undefined){
   const name=el.dataset.weekStock;
   state.pantry=(state.pantry||[]).filter(s=>supplyKey(s)!==supplyKey(name));
@@ -1846,12 +1853,21 @@ root.addEventListener('change',e=>{
  if(el.dataset.shopping!==undefined){state.shopping[+el.dataset.shopping].done=el.checked;persist()}
  if(el.dataset.proposalDate!==undefined&&el.value)proposals[+el.dataset.proposalDate].day=el.value;
 });
+root.addEventListener('input',e=>{
+ const f=e.target.form;
+ if(f?.id==='discover-search')bridge.view.discoverQuery=discoverQuery=e.target.value;
+ if(f?.hasAttribute('data-day-entry'))bridge.view.dayDraft=Object.fromEntries(new FormData(f));
+});
 root.addEventListener('submit',async e=>{
  const f=e.target,id=f.id;if(!id)return;
  e.preventDefault();const fields=new FormData(f),data=Object.fromEntries(fields);
  if(id==='familyEvent'){
   if(!data.name.trim()){notify('Enter a plan name.');return}
   if(data.visibility==='private'&&!bridge.surprisesUnlocked?.()){bridge.unlockSurprises?.();return}
+  if(f.hasAttribute('data-day-entry')){
+   data.date=date;
+   delete bridge.view.dayDraft;
+  }
   writeEvent(data,f.dataset.key||undefined);modal.close();showSavedDay(data.date);change('Plan saved');return;
  }
  if(id==='pantry'||id==='elf-stock'){
@@ -2029,12 +2045,32 @@ function holidayShortcut(day){
  const phase=day.endsWith('-12-24')?'eve':day.endsWith('-12-25')?'morning':'';
  return phase?'<button class="quiet" data-native="eve" data-phase="'+phase+'">Christmas '+(phase==='eve'?'Eve':'Morning')+' plans</button>':'';
 }
+function eventForm(it={},inline=false){
+ return `<form id="familyEvent" class="form" data-key="${safe(it.key)}" ${inline?'data-day-entry':''}>
+ <label>Plan name<input name="name" maxlength="80" required value="${safe(it.name)}" placeholder="School concert"></label>
+ ${inline?'':`<label>Date<input type="date" name="date" required value="${safe(it.date||date)}"></label>`}
+ <label>Time (optional)<input name="time" type="time" value="${safe(it.time)}"></label>
+ <details ${it.notes||it.location?'open':''}><summary>Location &amp; notes</summary><label>Location<input name="location" maxlength="200" value="${safe(it.location)}"></label>
+ <label>Notes<textarea name="notes" maxlength="1000">${safe(it.notes)}</textarea></label></details>
+ ${bridge.visibilityField?.(it.visibility||'family')||''}<button class="primary">Save plan</button>
+ ${it.key||inline?'':'<button type="button" class="quiet" data-scan-events>Scan or paste</button>'}</form>`;
+}
+function planDay(){
+ const tabs=[['near','Events'],['home','Activities'],['own','My Own']];
+ const selected=tabs.some(([key])=>key===ideasTab)?ideasTab:'near';
+ const entries=dayItems(date).map(it=>entry(it,it.done?'Completed':it.time||'Scheduled')).join('')+traditions.day(date)+previousPrep(date).map(it=>entry(it,'Preparation')).join('');
+ const panel=selected==='near'?(near?.markup()||''):selected==='home'?editorialDiscovery(false,true):
+  '<button type="button" class="quiet" data-scan-events>Scan or paste plans</button>'+eventForm(bridge.view.dayDraft||{},true);
+ return `<div class="day-workspace-controls"><header class="day-workspace-heading"><h1 tabindex="-1">Plan a Day</h1><button class="quiet" data-page="plan">Done</button>
+  <label>Planning date<input type="date" id="planningDate" value="${safe(date)}"></label></header>
+  <nav class="day-workspace-tabs" aria-label="Plan a Day options">${tabs.map(([key,label])=>`<button type="button" data-day-tab="${key}" aria-current="${selected===key?'page':'false'}">${label}</button>`).join('')}</nav></div>
+  <section class="day-panel day-workspace-agenda" aria-labelledby="dayAgenda"><h2 id="dayAgenda">Already planned</h2>${entries||'<p>No plans yet.</p>'}</section>
+  <section aria-label="${tabs.find(([key])=>key===selected)[1]}">${panel}</section>`;
+}
 function makePlans(){
  const choices=[
   ['Plan a Tradition','books','data-page="traditions"'],
-  ['Find an Event','lights','data-page="discover" data-plan-source="near"'],
-  ['Find an Activity','crafts','data-page="discover" data-plan-source="home"'],
-  ['Add My Own Plan','cocoa','data-event-new']
+  ['Plan a Day','cocoa','data-page="day"']
  ];
  return `<header class="editorial-heading"><div><h1 tabindex="-1">Make Plans</h1><p>${safe(long(date))}</p></div></header>
   <div class="plan-choices">${choices.map(([label,icon,action])=>`<button ${action}>${art(icon)}<b>${label}</b><span aria-hidden="true">›</span></button>`).join('')}</div>
@@ -2064,7 +2100,7 @@ const popularCollections={
  Outings:['Christmas outings','Lights & outdoors'],
  'Memory-Making':['Memory-Making']
 };
-function editorialDiscovery(elf=false){
+function editorialDiscovery(elf=false,inline=false){
  const f=elf?elfFilters:filters;
  const collection=!elf&&Object.hasOwn(popularCollections,f.category)?popularCollections[f.category]:null;
  const searchFilters=collection?{...f,category:''}:f;
@@ -2080,7 +2116,7 @@ function editorialDiscovery(elf=false){
  `<header class="editorial-heading"><div><h1 tabindex="-1">${ideasTab==='near'?'Find an Event':'Find an Activity'}</h1>${ideasTab==='home'?'<p>'+safe(long(date))+'</p>':''}</div></header>`;
  const back='<button class="quiet" data-page="make">‹ Make Plans</button>';
  if(!elf&&ideasTab==='near')return back+header+(near?.markup()||'');
- if(!elf)return back+header+activityDiscovery(list,categories,f);
+ if(!elf)return (inline?'':back+header)+activityDiscovery(list,categories,f);
  return header+`<section class="collection-covers" aria-label="Elf ideas">${categories.map(c=>{
  const a=all().find(a=>a.art==='elf'&&groupOf(a)===c);
  return `<button data-elf-group="${safe(c)}" aria-pressed="${elfGroup===c}">${picture(a)}<span>${safe(c)}</span></button>`;
@@ -2160,7 +2196,7 @@ function suppliesTracker(){
 }
 
 let ideasTab=bridge.initialTarget?.event?'near':bridge.view.ideasTab||'home';
-const near=window.christmasNearPlanner?.({root,app,modal,state,view:bridge.view,today,add,safe,open,notify,change,persist,lookup,saved,upsert,dayItems,art,long,onScheduled:showSavedDay,showAtHome:day=>{if(day)date=day;quick='rain';filters={};discoverQuery='';browseAll=false;ideaLimit=4;ideasTab='home';bridge.view.ideasTab=ideasTab;render();app.querySelector('#activity-results')?.focus();}});
+const near=window.christmasNearPlanner?.({root,app,modal,state,view:bridge.view,today,add,safe,open,notify,change,persist,lookup,saved,upsert,dayItems,art,long,onScheduled:showSavedDay,inDay:()=>page==='day',onDay:day=>{date=day;near?.useDate(date);render();app.querySelector('#planningDate')?.focus()},showAtHome:day=>{if(day)date=day;if(page!=='day'){quick='rain';filters={};discoverQuery='';browseAll=false;ideaLimit=4;}ideasTab='home';bridge.view.ideasTab=ideasTab;render();app.querySelector('#activity-results')?.focus();}});
 async function readMemoryPhoto(file,maxSide=340){
  const image=await createImageBitmap(file),canvas=document.createElement('canvas'),scale=Math.min(1,maxSide/Math.max(image.width,image.height));
  canvas.width=Math.max(1,Math.round(image.width*scale));canvas.height=Math.max(1,Math.round(image.height*scale));

@@ -78,3 +78,25 @@ The review branch is based directly on deployed `d6c365f`. It keeps the original
 
 - Kaitlyn reported “Pass deploy” for the physical iPhone Safari checks on the repeatable-plans device preview and explicitly authorized production deployment of the verified candidate at `6d3cba7`.
 - The release has no migrations or binding changes. The recoverable prior production version is `54b9ef36` at `eeaf65a`. Verify that Cloudflare moves production traffic to the release after advancing `main`.
+- Cloudflare build `a9835826` completed successfully for production commit `3d1e80f` on December 13, 2026. Worker `04ac33e0` was verified at 100% traffic, and the public Santa HQ landing page loaded. No family data was written during the production smoke check. Keep this post-release note on the review branch to avoid a docs-only production redeployment.
+
+## Plan a Day and Other Gifts review
+
+- Production baseline remains `3d1e80f` / Worker `04ac33e0`. Branch `day-and-other-gifts-review` is for preview only and is excluded from the Worker deployment build. This candidate has no migrations or new bindings.
+- Make Plans offers Plan a Tradition and Plan a Day. Plan a Day keeps Events, Activities and My Own on the same date, shows that day's agenda, and stays open as items are added. Done returns to the selected calendar date.
+- Other Gifts stores recipients and gifts in existing private gift records. The family Board and Compare remain separate. Confirmed unpurchased gifts appear in Shopping and update the same record when purchased. Other Gifts remain excluded from family gift-guide sharing.
+- Build the interactive fixture with `npm run build` and `python ux-review/package-preview.py ../Santa-HQ-Plans-and-Other-Gifts-Preview.html --enhancements --simple --calendar-first`. It uses a fictional family, demo PIN 1234, and fixtures for local listings and calendar providers. Keep this candidate out of production until preview review and device verification.
+- The 320px and 390px mobile Chromium checks passed for both flows. Worker, calendar feed, Smart Import parser, and date-window checks passed. A physical iPhone check for these refinements remains open.
+
+### Approved refinement awaiting physical iPhone check
+
+- Candidate branch `planning-gifts-device-review` follows the approved Plan a Day and Other Gifts preview at `5002ed4`. December 13 production baseline remains `3d1e80f` / Worker `04ac33e0`. Keep the existing rollback version and Assets, D1, private R2, and KV bindings. No migration is required.
+- Other Gifts defaults to Still Needed and shows recipients who need a gift, confirmed gifts to buy, and purchased gifts. Existing gift and recipient editors contain removal controls. Removals require the existing grown-up verification when PIN protection is enabled. Removing a recipient tombstones their associated gifts in one Worker transaction and clears those gifts from Shopping.
+- Build the device fixture with `npm run build` and `python ux-review/package-preview.py ../Santa-HQ-Planning-and-Gifts-iPhone-Check.html --enhancements --simple --calendar-first`. On iPhone Safari, use fictional PIN 1234. Verify the selected date, activity filters, search and unfinished custom plan survive switching tabs. Then verify the Other Gifts counts, toggles, confirmation, and removal from Shopping.
+- Worker, calendar feed, import parser, and event date-window tests passed. The production-config dry run resolved the existing bindings. Physical iPhone verification is required before promoting this candidate to production. The user has approved deployment once that check passes.
+- Automated mobile browser checks passed at 320px and 390px, including tab state, gift counts, both filters, canceled removal, and recipient removal from Shopping.
+
+### December 13 production authorization
+
+- Kaitlyn reported **Pass** for both physical iPhone checks, covering Plan a Day state and Other Gifts. This satisfies the device gate for the approved candidate `f675ca2`.
+- Before promotion, Cloudflare showed Worker `04ac33e0` at 100% on `3d1e80f`. Preserve that Worker as the rollback point. The release requires no migration or binding changes.

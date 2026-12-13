@@ -164,6 +164,11 @@
    }else{
     if(!unlocked)return response({error:'Surprises are locked'},403);
     const slot=records.findIndex(x=>x.kind===data.kind&&x.id===data.id);
+    if(data.kind==='gift'&&data.deleted&&records[slot]?.data?.otherGiftKind==='recipient'){
+     for(const gift of records.filter(row=>row.kind==='gift'&&row.data?.otherRecipientId===data.id)){
+      gift.deleted=true;gift.data=null;
+     }
+    }
     if(slot>=0)records[slot]=data;else records.push(data);
    }
    remember();return response({ok:true,revision:++rev});

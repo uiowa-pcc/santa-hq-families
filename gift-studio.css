@@ -149,7 +149,7 @@ body.family-authenticated #content:is([data-page="gifts"],[data-page="dashboard"
 .studio-add svg { width: 17px; height: 17px; }
 .studio-switch {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   max-width: 520px;
   padding: 4px;
   border-radius: 13px;
@@ -694,3 +694,19 @@ body.kid-open #studioShell { display: none; }
 .inline-quick-add label:has(select) {flex:1 1 105px}
 .inline-quick-add :is(input,select) {width:100%;min-width:0;min-height:44px;padding:8px 10px;border:1px solid #8baba0;border-radius:12px;background:#fffdf8;color:#173e34;font-size:16px}
 .inline-quick-add button {min-height:44px}
+
+.other-gifts{display:grid;gap:10px;margin-block:12px 32px}
+.other-recipient{background:#fffdf9;border:1px solid #e8d8db;border-radius:16px;padding:12px;min-width:0}
+.other-recipient header,.other-gift-actions,.other-gift-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.other-recipient header,.other-gift-row{justify-content:space-between}
+.other-recipient h2{font-size:1.08rem;margin:0;overflow-wrap:anywhere}
+.other-recipient small{display:block;color:#654750}
+.other-recipient ul{list-style:none;padding:0;margin:6px 0}
+.other-gift-row{border-top:1px solid #ebdfe1;padding:6px 0}
+.other-gift-row>div,.other-recipient header>div{flex:1 1 126px;min-width:0}
+.other-gift-row .other-gift-title{padding-inline:0;text-align:left;overflow-wrap:anywhere}
+.other-gifts button{min-height:44px}
+.other-gift-thumb{width:44px;height:44px;object-fit:cover;border-radius:8px}
+
+.other-gifts-summary{display:flex;flex-wrap:wrap;gap:4px 14px;color:#654750;font-size:.88rem}
+.other-gifts-filter{justify-self:start}
