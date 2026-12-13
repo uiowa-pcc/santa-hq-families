@@ -95,3 +95,8 @@ The review branch is based directly on deployed `d6c365f`. It keeps the original
 - Build the device fixture with `npm run build` and `python ux-review/package-preview.py ../Santa-HQ-Planning-and-Gifts-iPhone-Check.html --enhancements --simple --calendar-first`. On iPhone Safari, use fictional PIN 1234. Verify the selected date, activity filters, search and unfinished custom plan survive switching tabs. Then verify the Other Gifts counts, toggles, confirmation, and removal from Shopping.
 - Worker, calendar feed, import parser, and event date-window tests passed. The production-config dry run resolved the existing bindings. Physical iPhone verification is required before promoting this candidate to production. The user has approved deployment once that check passes.
 - Automated mobile browser checks passed at 320px and 390px, including tab state, gift counts, both filters, canceled removal, and recipient removal from Shopping.
+
+### December 13 production authorization
+
+- Kaitlyn reported **Pass** for both physical iPhone checks, covering Plan a Day state and Other Gifts. This satisfies the device gate for the approved candidate `f675ca2`.
+- Before promotion, Cloudflare showed Worker `04ac33e0` at 100% on `3d1e80f`. Preserve that Worker as the rollback point. The release requires no migration or binding changes.
