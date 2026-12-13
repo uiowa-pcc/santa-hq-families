@@ -2,6 +2,11 @@
 
 Updated December 12, 2026 (Central Time).
 
+## Production release — December 12, 2026 CT
+
+- Kaitlyn approved production deployment. GitHub main was fast-forwarded to `0cb372349e2de6d089b5c5a920d8ada322a04c72`. Cloudflare Workers Builds marked version `453f531a` Ready and serving 100% of production traffic. Live worksheet assets were verified against the candidate. No Worker source, migrations or bindings changed.
+- Rollback target is Cloudflare Worker version `dce737e0`, built from `91d6ec38139eaaba6ee662efb3088553ebe6f22a`. Restore traffic there if necessary and reconcile GitHub main. Leave D1 and private R2 data intact.
+
 ## Recovered baselines
 
 - Production Worker `santa-hq-families` serves the hunt page, hunt scripts and service worker byte-for-byte identical to GitHub `main` at `91d6ec38139eaaba6ee662efb3088553ebe6f22a`. This verifies the affected asset, not the Cloudflare version ID or deployment history. Wrangler deployment history requires authenticated Cloudflare access. GitHub returned no push workflow runs for that commit.
@@ -35,4 +40,4 @@ Modern Peppermint artwork and North Pole environments. Keep the direct virtual p
 
 ## Deployment and rollback
 
-Production deployment is pending verification and explicit approval per track. Before deployment, identify the current Cloudflare version and rollback target, confirm backup and D1 migration state, and verify the configured private media, D1 and KV bindings. Keep the current Worker version and existing data. Use an additive migration only where required and verify the specific production workflow after release.
+Track A is deployed as recorded above. Tracks B–D remain pending verification and explicit approval. Before deployment, identify the current Cloudflare version and rollback target, confirm backup and D1 migration state, and verify the configured private media, D1 and KV bindings. Keep the current Worker version and existing data. Use an additive migration only where required and verify the specific production workflow after release.
