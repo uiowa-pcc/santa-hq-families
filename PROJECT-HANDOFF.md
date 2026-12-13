@@ -2,6 +2,10 @@
 
 Updated December 13, 2026 (Central Time).
 
+## Current production — December 13, 2026
+
+PR #4 released as ab6b50d1731d9150b8dd345a4ce9a82ae8bc14dd. Cloudflare Worker 9c1ea402 confirmed 100% Ready. Live root HTML, family-sync.js and hybrid-home.js matched the verified build byte for byte. User-reported iPhone pass recorded. No migrations or binding changes. Rollback to 43e02054 if needed. Onboarding and adult recipients are complete. Earlier statuses below are historical.
+
 ## Recovered baselines
 
 - Production Worker `santa-hq-families` serves the hunt page, hunt scripts and service worker byte-for-byte identical to GitHub `main` at `91d6ec38139eaaba6ee662efb3088553ebe6f22a`. This verifies the affected asset, not the Cloudflare version ID or deployment history. Wrangler deployment history requires authenticated Cloudflare access. GitHub returned no push workflow runs for that commit.
