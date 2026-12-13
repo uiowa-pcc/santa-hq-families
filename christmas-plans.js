@@ -1582,8 +1582,11 @@ const safe=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&l
 const publicTraditionIdeas=window.SantaTraditions.standalone||[];
 const builtIn=CATALOG.concat(MAGIC_OUTINGS,publicTraditionIdeas);
 const all=()=>builtIn.concat(state.custom);
-const lookup=key=>all().find(a=>a.key===key);
 const saved=key=>state.items.find(x=>x.key===key);
+const sourceKey=key=>saved(key)?.activityKey||key;
+const lookup=key=>all().find(a=>a.key===sourceKey(key));
+const repeatable=a=>a&&!a.event&&!a.local&&a.art!=='elf';
+const occurrences=key=>state.items.filter(it=>it.date&&(it.activityKey||it.key)===key);
 const publicItems=()=>state.items.filter(it=>lookup(it.key)&&lookup(it.key).art!=='elf');
 const privateItems=()=>state.items.filter(it=>lookup(it.key)?.art==='elf');
 const persist=()=>bridge.save(state);
@@ -1641,24 +1644,25 @@ function writeEvent(data,key='legacy-'+bridge.id()){
  Object.assign(it,{event:true,name:data.name.trim(),date:data.date,time:data.time||'',notes:data.notes||'',location:data.location||'',zone:it.zone||Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC',visibility:data.visibility||'family',bucket:true});
  Object.assign(a,{event:true,name:it.name,time:it.time,steps:it.notes,location:it.location,zone:it.zone});
 }
-function detail(key){
+function detail(key,fromDiscovery=false){
  if(lookup(key)?.local&&near)return near.detail(lookup(key).local);
  const a=lookup(key),it=saved(key)||{},elf=a.art==='elf',inspired=state.inspiration.includes(key);
+ const adding=fromDiscovery&&repeatable(a), editing=it.date&&!adding;
  open(a.name,(a.event?'<p>'+safe([it.date&&long(it.date),it.time,it.location].filter(Boolean).join(' · '))+'</p><p>'+safe(it.notes)+'</p>'+(it.date&&it.visibility==='family'?'<button data-to-calendar="custom:'+safe(key.slice(7))+'">Add to my calendar</button>':'')+'<button class="primary" data-event-edit="'+safe(key)+'">Edit plan</button><button data-done="'+safe(key)+'">'+(it.done?'Mark incomplete':'Mark complete')+'</button><button data-unschedule="'+safe(key)+'">Remove from calendar</button>':picture(a,'detail-art')+'<div class="meta"><span>Ages '+a.age+'+</span><span>'+a.duration+' min</span><span>'+ (a.prep?a.prep+' min prep':'No prep')+'</span><span>'+(a.cost===null?'':a.cost?'About $'+a.cost:'Free')+'</span><span>'+a.place+'</span></div>'+
  '<h3>'+ (elf?'Set up the surprise':'What to do')+'</h3><p>'+safe(a.steps)+'</p>'+(a.variation?'<h3>'+ (a.ingredients?'Get ready':'Try it another way')+'</h3><p>'+safe(a.variation)+'</p>':'')+
  (a.ingredients?'<h3>Ingredients</h3><ul>'+a.ingredients.map(i=>'<li>'+safe(i.name+' · '+window.SantaTraditionTools.displayAmount(i.unit,i.amount))+'</li>').join('')+'</ul>':'')+
  (a.art==='lights'?'<button data-hunt class="quiet">Open Lights &amp; Hunts</button>':'')+
- (it.date&&!elf&&a.category!=='Memory-Making'&&it.visibility==='family'?'<button data-to-calendar="'+safe(key.startsWith('legacy-')?'custom:'+key.slice(7):'plan:'+key)+'">Add to my calendar</button>':'')+
+ (editing&&!elf&&a.category!=='Memory-Making'&&it.visibility==='family'?'<button data-to-calendar="'+safe(key.startsWith('legacy-')?'custom:'+key.slice(7):'plan:'+key)+'">Add to my calendar</button>':'')+
  (key.startsWith('legacy-')?'<button data-edit-tradition="'+safe(key.slice(7))+'" class="quiet">Edit tradition details</button>':'')+
  (a.supplies.length?'<form id="supplies" data-key="'+safe(key)+'" class="form gap"><h3>Supplies</h3>'+a.supplies.map(s=>'<label class="check"><input name="supply" value="'+safe(s)+'" type="checkbox"> '+safe(s)+'</label>').join('')+'<button>Add selected to Shopping</button></form>':a.supplies.length?'<p><b>Supplies</b> '+a.supplies.map(safe).join(', ')+'</p>':'')+
- '<form id="schedule" data-key="'+safe(key)+'" class="form surface gap"><label>'+(elf?'Surprise date':'Activity date')+'<input name="day" type="date" required value="'+safe(it.date||date)+'"></label>'+
+ '<form id="schedule" data-key="'+safe(key)+'" '+(adding?'data-add-occurrence':'')+' class="form surface gap"><label>'+(elf?'Surprise date':'Activity date')+'<input name="day" type="date" required value="'+safe(adding?date:it.date||date)+'"></label>'+
  '<label class="check"><input type="checkbox" name="prep" '+((it.prep??elf)?'checked':'')+'> '+(elf?'Remind me the evening before':'Add preparation the day before')+'</label>'+
  (elf?'':bridge.visibilityField?.(it.visibility||(saved(key)?'private':'family'))||'')+scheduleSupplies(a)+
- '<div class="row"><button class="primary">'+(it.date?'Move activity':'Schedule activity')+'</button>'+(it.date?'<button type="button" data-unschedule="'+safe(key)+'">Remove from calendar</button>':'')+'</div></form>'+
+ '<div class="row"><button class="primary">'+(editing?'Move activity':'Schedule activity')+'</button>'+(editing?'<button type="button" data-unschedule="'+safe(key)+'">Remove from calendar</button>':'')+'</div></form>'+
  '')+
- '<div class="row gap"><button data-inspire="'+safe(key)+'">'+(inspired?'Remove saved idea':elf?'Save favorite':'Save inspiration')+'</button>'+
- (!elf&&!key.startsWith('legacy-')?'<button data-bucket-add="'+safe(key)+'">'+(it.bucket?'Remove from bucket list':'Add to bucket list')+'</button>':'')+
- (it.date||it.bucket?'<button data-done="'+safe(key)+'">'+(it.done?'Mark incomplete':'Mark complete')+'</button>':'')+
+ '<div class="row gap">'+(it.activityKey?'':'<button data-inspire="'+safe(key)+'">'+(inspired?'Remove saved idea':elf?'Save favorite':'Save inspiration')+'</button>')+
+ (!elf&&!it.activityKey&&!key.startsWith('legacy-')?'<button data-bucket-add="'+safe(key)+'">'+(it.bucket?'Remove from bucket list':'Add to bucket list')+'</button>':'')+
+ (!adding&&(it.date||it.bucket)?'<button data-done="'+safe(key)+'">'+(it.done?'Mark incomplete':'Mark complete')+'</button>':'')+
  (!elf&&it.done&&it.visibility!=='private'?'<button type="button" data-tradition-action="activityMemory" data-series="'+safe(key)+'">Add a memory</button>':'')+'</div>'+
  (it.bucket?'<form class="form gap" id="memory" data-key="'+safe(key)+'"><label class="check"><input type="checkbox" name="must" '+(it.must?'checked':'')+'> Must-do this season</label><label class="check"><input type="checkbox" name="carry" '+(it.carry?'checked':'')+'> Carry forward next Christmas</label><label>Memory or note<textarea name="note" maxlength="400">'+safe(it.note)+'</textarea></label><label>Private photo<input name="photo" type="file" accept="image/*"></label><label class="check"><input name="saveToMemories" type="checkbox"> Save to Christmas Memories</label>'+(it.photo?'<img class="memory" src="'+safe(it.photo)+'" alt="Saved activity memory"><label class="check"><input name="removePhoto" type="checkbox"> Remove this photo</label>':'')+'<button>Save bucket-list details</button></form>':''));
 }
@@ -1735,7 +1739,7 @@ root.addEventListener('click',e=>{
   const it=saved(d.eventEdit)||{};
   open(it.key?'Edit plan':'Add my own plan',`<form id="familyEvent" class="form" data-key="${safe(it.key)}">
   ${it.key?'':'<button type="button" class="quiet" data-scan-events>Scan or paste</button>'}<label>Plan name<input name="name" maxlength="80" required value="${safe(it.name)}" placeholder="School concert"></label>
-  <label>Date<input type="date" name="date" required value="${safe(it.date||date)}"></label>
+  <label>Date<input type="date" name="date" required value="${safe(adding?date:it.date||date)}"></label>
   <label>Time (optional)<input name="time" type="time" value="${safe(it.time)}"></label>
   <label>Location (optional)<input name="location" maxlength="200" value="${safe(it.location)}"></label>
   <details ${it.notes?'open':''}><summary>Notes</summary><label>Notes<textarea name="notes" maxlength="1000">${safe(it.notes)}</textarea></label></details>
@@ -1775,7 +1779,7 @@ root.addEventListener('click',e=>{
  else if(d.moreIdeas!==undefined){const previous=ideaLimit;ideaLimit+=4;render();app.querySelectorAll('.activity-picks .picture-cover')[previous]?.focus()}
  else if(d.fullCatalog!==undefined){browseAll=!browseAll;ideaLimit=4;filters={...filters,category:''};render();app.querySelector('[data-full-catalog]')?.focus()}
  else if(d.quick){ideaLimit=4;quick=quick===d.quick?'':d.quick;render();app.querySelector('[data-quick="'+d.quick+'"]')?.focus()}
- else if(d.scheduleKey){quickSchedule(d.scheduleKey)}
+ else if(d.scheduleKey){quickSchedule(d.scheduleKey,undefined,d.addOccurrence!==undefined)}
  else if(d.inspireCard){const key=d.inspireCard,active=state.inspiration.includes(key);state.inspiration=active?state.inspiration.filter(k=>k!==key):state.inspiration.concat(key);persist();b.textContent=active?'♡ Save':'♥ Saved';b.setAttribute('aria-pressed',String(!active));b.closest('.picture-card').querySelector('[data-card-context]').textContent=active?'':'Saved inspiration';notify(active?'Removed from saved ideas':'Idea saved');}
  else if(d.mood){b.form.elements.mood.value=d.mood;b.form.querySelectorAll('[data-mood]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)))}
  else if(d.today!==undefined){date=today;render();app.querySelector('[data-today]')?.focus()}
@@ -1796,8 +1800,12 @@ root.addEventListener('click',e=>{
  }
  else if(d.shift){const n=+d.shift;if(period==='Month'){const dt=asDate(date);date=iso(new Date(Date.UTC(dt.getUTCFullYear(),dt.getUTCMonth()+n,1,12)))}else date=add(date,n*(period==='Day'?1:7));render();app.querySelector('[data-shift="'+n+'"]')?.focus()}
  else if(d.discover!==undefined){page='discover';ideasTab='home';render();window.scrollTo(0,0)}
- else if(d.detail)detail(d.detail);
- else if(d.collection){filters={...filters,category:filters.category===d.collection?'':d.collection};render()}
+ else if(d.detail)detail(d.detail,d.addOccurrence!==undefined);
+ else if(d.collection){
+  filters={...filters,category:filters.category===d.collection?'':d.collection};
+  browseAll=!!filters.category;ideaLimit=4;render();
+  Array.from(app.querySelectorAll('[data-collection]')).find(b=>b.dataset.collection===d.collection)?.focus();
+ }
  else if(d.clearFilters!==undefined){if(page==='elf'){elfFilters={};elfGroup='';elfOnHand=false}else{filters={};quick='';discoverQuery=''}render()}
  else if(d.bucketFilter){bucketFilter=d.bucketFilter;render()}
  else if(d.assistant!==undefined||d.elfPlan!==undefined){assistant(d.elfPlan!==undefined)}
@@ -1869,14 +1877,24 @@ root.addEventListener('submit',async e=>{
  }
  if(id==='schedule'){
   const selected=fields.getAll('scheduleSupply');
-  const existing=saved(f.dataset.key),isElf=lookup(f.dataset.key).art==='elf';
-  if(isElf&&dayItems(data.day,true).some(it=>it.key!==f.dataset.key)){notify('There is already an elf surprise on that date.');return}
-  if((isElf||data.visibility==='private')&&bridge.accessEnabled?.()&&!bridge.surprisesUnlocked?.()){bridge.unlockSurprises?.();return}
-  const it=upsert(f.dataset.key);const was=existing?.date;
+  const key=f.dataset.key,activity=lookup(key);
+  if(!activity)return;
+  const existing=saved(key),isElf=activity.art==='elf';
+  const adding=f.hasAttribute('data-add-occurrence')&&repeatable(activity);
+  const visibility=isElf?'private':data.visibility||existing?.visibility||'family';
+  if(isElf&&dayItems(data.day,true).some(it=>it.key!==key)){notify('There is already an elf surprise on that date.');return}
+  if(visibility==='private'&&bridge.accessEnabled?.()&&!bridge.surprisesUnlocked?.()){bridge.unlockSurprises?.();return}
+  if(repeatable(activity)&&occurrences(activity.key).some(it=>it.date===data.day&&(adding||it.key!==key))){
+   notify('That activity is already planned for this date. Choose another date.');return;
+  }
+  const newOccurrence=adding&&(existing?.date||existing?.done||occurrences(activity.key).length);
+  const it=upsert(newOccurrence?'occurrence-'+bridge.id():key);
+  const was=it.date;
+  if(newOccurrence)it.activityKey=activity.key;
   if(isElf)elfDate=data.day;
-  Object.assign(it,{date:data.day,prep:!!data.prep},bridge.accessEnabled?.()?{visibility:isElf?'private':data.visibility||it.visibility||'family'}:{});modal.close();
+  Object.assign(it,{date:data.day,prep:!!data.prep},bridge.accessEnabled?.()?{visibility}:{});modal.close();
   if(!isElf)showSavedDay(data.day);
-  const count=collectShopping(selected,f.dataset.key);
+  const count=collectShopping(selected,it.key);
   change((was?'Activity moved':'Activity scheduled')+(count?' · '+count+' added to Shopping':''));
  }
  if(id==='memory'){
@@ -1908,12 +1926,15 @@ const tone=['#f4e0e1','#e8eee1','#f4e5d6','#ebebf4','#f5e6d7'];
 function picture(a,cls='art'){return art(a.image||a.art,cls+(a.image?.startsWith('scene-')?' scene':''))}
 function quickSuggest(d,range='date'){date=d;assistant(false,range)}
 function imageCard(a,caption){
- const it=saved(a.key),favorite=state.inspiration.includes(a.key);
- const context=it?.done?'Completed':it?.date?'Scheduled · '+short(it.date):it?.bucket?'On your bucket list':favorite?'Saved inspiration':'';
- const actions=it?.done?'':(`<button data-schedule-key="${safe(a.key)}">${it?.date?'Change date':'Schedule'}</button>`);
+ const it=saved(a.key),favorite=state.inspiration.includes(a.key),repeat=repeatable(a);
+ const plans=repeat?occurrences(a.key):[];
+ const onDay=plans.some(item=>item.date===date);
+ const context=onDay?'On this day':plans.length>1?plans.length+' dates planned':it?.done?'Completed':it?.date?'Scheduled · '+short(it.date):plans.length?'Scheduled · '+short(plans[0].date):it?.bucket?'On your bucket list':favorite?'Saved inspiration':'';
+ const mode=repeat?' data-add-occurrence':'';
+ const actions=it?.done&&!repeat?'':`<button data-schedule-key="${safe(a.key)}"${mode}>${plans.length?'Schedule again':it?.date?'Change date':'Schedule'}</button>`;
  return `<article class="picture-card" style="--tone:${tone[all().indexOf(a)%tone.length]}">
-  <button class="picture-cover" type="button" aria-label="${safe(a.name)} details" data-detail="${safe(a.key)}">${picture(a)}${it?.done?'<span class="completed-mark">✓ Complete</span>':''}</button>
-  <div class="picture-info"><button data-detail="${safe(a.key)}" class="text-title">${safe(a.name)}</button>
+  <button class="picture-cover" type="button" aria-label="${safe(a.name)} details" data-detail="${safe(a.key)}"${mode}>${picture(a)}${it?.done?'<span class="completed-mark">✓ Complete</span>':''}</button>
+  <div class="picture-info"><button data-detail="${safe(a.key)}"${mode} class="text-title">${safe(a.name)}</button>
   <p>${safe(caption||[a.category,a.duration+' min',a.cost===null?'':a.cost?'About $'+a.cost:'Free'].filter(Boolean).join(' · '))}</p>
   <div class="card-context" data-card-context>${safe(context)}</div>
   <div class="card-actions">${it?.bucket||it?.date||it?.done?'':`<button data-inspire-card="${safe(a.key)}" aria-pressed="${favorite}">${favorite?'♥ Saved':'♡ Save'}</button>`}${actions}</div>
@@ -2034,13 +2055,24 @@ function elfCalendar(){
  return `<button data-elf-date="${d}" aria-pressed="${d===elfDate}" aria-label="${safe(long(d)+(it?', '+lookup(it.key).name:'')+(prep?', evening setup due':''))}"><b>${i+1}</b>${it?picture(lookup(it.key)):''}${prep?'<span class="prep-dot" aria-hidden="true">Prep</span>':''}</button>`;
  }).join('')}</div><div class="day-panel"><h3>${safe(long(elfDate))}</h3>${dayItems(elfDate,true).map(it=>entry(it,'Surprise')).join('')}${previousPrep(elfDate,true).map(it=>entry(it,'Set up tonight')).join('')}<button data-elf-plan>Plan several nights</button></div></section>`;
 }
+const popularCollections={
+ Movies:['Christmas Movies','Movie & pajama nights'],
+ Baking:['Christmas Baking','Baking & cookies','Gingerbread decorating'],
+ Books:['Christmas Reading','Books & bedtime'],
+ Kindness:['Kindness','Kindness & giving'],
+ Crafts:['Crafts & ornaments'],
+ Outings:['Christmas outings','Lights & outdoors'],
+ 'Memory-Making':['Memory-Making']
+};
 function editorialDiscovery(elf=false){
  const f=elf?elfFilters:filters;
+ const collection=!elf&&Object.hasOwn(popularCollections,f.category)?popularCollections[f.category]:null;
+ const searchFilters=collection?{...f,category:''}:f;
  const categories=elf?elfGroups:[...new Set(all().filter(a=>!a.event&&!a.local&&a.art!=='elf').map(a=>a.category))];
  const groupOf=a=>elf?(a.group||'Quick setups'):a.category;
  const stock=new Set((state.pantry||[]).map(supplyKey));
  const query=discoverQuery.trim().toLowerCase();
- const eligible=all().filter(a=>!a.local&&!a.event&&(a.art==='elf')===elf&&matches(a,f)&&
+ const eligible=all().filter(a=>!a.local&&!a.event&&(a.art==='elf')===elf&&matches(a,searchFilters)&&(!collection||collection.includes(a.category))&&
  (elf||saved(a.key)?.visibility!=='private'&&a.visibility!=='private'&&(!query||[a.name,a.category,a.steps,...a.supplies].some(text=>String(text||'').toLowerCase().includes(query))))&&
  (elf?(!elfGroup||groupOf(a)===elfGroup)&&(!elfOnHand||a.supplies.every(s=>stock.has(supplyKey(s)))):(!quick||quickRules[quick]?.(a))));
  const list=!elf&&quick==='surprise'&&eligible.length?[eligible[(Number(date.replace(/-/g,''))||0)%eligible.length]]:eligible;
@@ -2081,10 +2113,13 @@ function activityDiscovery(list,categories,f){
   Number(fitsEffort(b,plannedEffort))-Number(fitsEffort(a,plannedEffort))||
   (bridge.age?Number(a.age>bridge.age)-Number(b.age>bridge.age):0));
  const visible=browseAll?unique:suggested.slice(0,ideaLimit);
- const covers=browseAll?`<div class="row" aria-label="Activity collections">${categories.map(c=>`<button class="pill" data-collection="${safe(c)}" aria-pressed="${f.category===c}">${safe(c)}</button>`).join('')}</div>`:'';
+ const collectionButton=c=>`<button class="pill" data-collection="${safe(c)}" aria-pressed="${f.category===c}">${safe(c)}</button>`;
+ const popular=Object.keys(popularCollections);
+ const other=categories.filter(c=>!Object.values(popularCollections).flat().includes(c));
+ const covers=browseAll&&other.length?`<details ${other.includes(f.category)?'open':''}><summary>More categories</summary><div class="row">${other.map(collectionButton).join('')}</div></details>`:'';
  return `<div class="row quick-filters" aria-label="Activity filters">${quickModes.map(([id,label])=>`<button class="pill" data-quick="${id}" aria-pressed="${quick===id}">${label}</button>`).join('')}</div>
   <form id="discover-search" class="discover-search"><label>Search ideas<input name="query" type="search" placeholder="Try cookies, paper, or lights" value="${safe(discoverQuery)}"></label><button class="pill">Search</button>${discoverQuery?'<button type="button" class="quiet" data-reset-search>Clear</button>':''}</form>
-  ${covers}<section class="section" aria-labelledby="activity-results"><h2 id="activity-results" tabindex="-1">${browseAll?'Activity catalog':discoverQuery?'Search results':'Ideas for '+safe(short(date))}</h2>
+  <div class="row activity-categories" role="group" aria-label="Popular activity categories">${popular.map(collectionButton).join('')}</div>${covers}<section class="section" aria-labelledby="activity-results"><h2 id="activity-results" tabindex="-1">${browseAll?safe(f.category||'Activity catalog'):discoverQuery?'Search results':'Ideas for '+safe(short(date))}</h2>
   ${visible.length?`<div class="grid four gap activity-picks">${visible.map(a=>imageCard(a)).join('')}</div>`:'<p>No matching ideas. Try another filter.</p>'}
   </section><div class="row">${!browseAll&&suggested.length>ideaLimit?'<button class="primary" data-more-ideas>Show Me More Ideas</button>':''}
   <button class="quiet" data-full-catalog>${browseAll?'Back to suggestions':'Browse all activities'}</button><button class="quiet" data-page="bucket">Bucket List</button></div>${discoveryFilters(f)}`;
@@ -2092,10 +2127,11 @@ function activityDiscovery(list,categories,f){
 
 function scrapCard(it){
  const a=lookup(it.key),status=it.done?'completed':it.date?'scheduled':'unscheduled';
+ const repeat=repeatable(a);
  return `<button class="picture-cover" data-detail="${it.key}" aria-label="${safe(a.name)} details">${picture(a)}${it.done?'<span class="completed-mark">✓ A Christmas memory</span>':''}</button>
  <div class="picture-info"><button class="text-title" data-detail="${it.key}">${safe(a.name)}</button><div class="scrap-status">${it.must?'<span class="badge-must">★ Must-do</span>':''}
  <span class="badge-${status}">${it.done?'Completed':it.date?'Scheduled · '+short(it.date):'Unscheduled'}</span></div>${a.local?'<p class="small">'+safe(near.summary(a.local))+'</p>':''}
- ${!it.date&&!it.done?`<div class="card-actions"><button data-schedule-key="${it.key}">Schedule</button></div>`:''}</div>`;
+ ${repeat||!it.date&&!it.done?`<div class="card-actions"><button data-schedule-key="${safe(it.key)}" ${repeat?'data-add-occurrence':''}>${it.date||it.done?'Schedule again':'Schedule'}</button></div>`:''}</div>`;
 }
 function scrapbook(){
  const status=it=>it.done?'Completed':it.date?'Scheduled':'Unscheduled';
@@ -2111,10 +2147,11 @@ function scheduleSupplies(activity){
  const missing=activity.supplies.filter(name=>!stock.has(supplyKey(name)));
  return missing.length?`<fieldset><legend>Add supplies to Shopping (optional)</legend>${missing.map(name=>`<label class="check"><input type="checkbox" name="scheduleSupply" value="${safe(name)}"> ${safe(name)}</label>`).join('')}</fieldset>`:'';
 }
-function quickSchedule(key,targetDate){
+function quickSchedule(key,targetDate,fromDiscovery=false){
  if(lookup(key)?.local&&near)return near.detail(lookup(key).local);
- const a=lookup(key),it=saved(key),elf=a.art==='elf';
- open((it?.date?'Move ':'Schedule ')+a.name,`<form id="schedule" data-key="${safe(key)}" class="form"><label>${elf?'Surprise date':'Activity date'}<input required name="day" type="date" value="${targetDate||it?.date||(elf?elfDate:date)}"></label><label class="check"><input name="prep" type="checkbox" ${(targetDate||it?.prep||(!it&&elf))?'checked':''}> ${elf?'Set up the preceding evening':'Add preparation the day before'}</label>${elf?'':bridge.visibilityField?.(it?.visibility||(it?'private':'family'))||''}${scheduleSupplies(a)}<button class="primary">${it?.date?'Move activity':'Save to calendar'}</button></form>`);
+ const a=lookup(key),it=saved(key),elf=a.art==='elf',adding=fromDiscovery&&repeatable(a);
+ const editing=it?.date&&!adding;
+ open((editing?'Move ':'Schedule ')+a.name,`<form id="schedule" data-key="${safe(key)}" ${adding?'data-add-occurrence':''} class="form"><label>${elf?'Surprise date':'Activity date'}<input required name="day" type="date" value="${targetDate||(editing?it.date:elf?elfDate:date)}"></label><label class="check"><input name="prep" type="checkbox" ${(targetDate||it?.prep||(!it&&elf))?'checked':''}> ${elf?'Set up the preceding evening':'Add preparation the day before'}</label>${elf?'':bridge.visibilityField?.(it?.visibility||(it?'private':'family'))||''}${scheduleSupplies(a)}<button class="primary">${editing?'Move activity':'Save to calendar'}</button></form>`);
 }
 function suppliesTracker(){
  const stock=new Set((state.pantry||[]).map(supplyKey));

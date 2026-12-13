@@ -123,7 +123,7 @@ export async function handleFamilyAccess(request,env,path,device,state,h){
 
 const planLists=['todos','eve','shoppingItems'], editorialLists=['items','nearEvents','series','seriesBooks','seriesCatalog','seriesMemories'];
 const seriesKinds=['kindness','storybook','movie','baking','memory','advent'];
-const fixedPrivate=item=>item?.private===true||item?.kind==='gift'||item?.source==='gift'||item?.source==='elf'||item?.source==='storybook'||item?.kind==='storybook'&&item?.surprise!==false||item?.kind==='memory'||item?.privateElf===true||item?.art==='elf'||/^(?:elf[-_:])/i.test(String(item?.key||item?.activityKey||''));
+const fixedPrivate=item=>item?.private===true||item?.kind==='gift'||item?.source==='gift'||item?.source==='elf'||item?.source==='storybook'||item?.kind==='storybook'&&item?.surprise!==false||item?.kind==='memory'||item?.privateElf===true||item?.art==='elf'||[item?.key,item?.activityKey].some(key=>/^elf[-_:]/i.test(String(key||'')));
 const shared=item=>item?.visibility==='family'&&!fixedPrivate(item);
 const itemId=(item,key)=>String(item?.[key]??'');
 const pick=(value,keys)=>Object.fromEntries(keys.filter(key=>Object.hasOwn(object(value),key)).map(key=>[key,value[key]]));
@@ -131,7 +131,7 @@ const sharedFields={
  todos:['id','name','done','date','owner','phase','illustration','createdAt','visibility'],eve:['id','name','done','phase','illustration','createdAt','visibility'],
  shoppingItems:['id','name','done','source','taskId','taskKind','activityKey','illustration','createdAt','visibility','ingredientKey','ingredientUnit','ingredientRefs','seriesRefs','seriesEntryId'],
  traditions:['id','name','notes','event','time','location','zone','date','done','priority','plannerMemory','plannerPhoto','plannerCarry','plannerPrep','visibility'],
- items:['key','date','done','bucket','must','prep','note','photo','carry','time','endTime','attendance','travel','travelMinutes','prepMinutes','attendanceDate','attendanceTime','visibility'],
+ items:['key','activityKey','date','done','bucket','must','prep','note','photo','carry','time','endTime','attendance','travel','travelMinutes','prepMinutes','attendanceDate','attendanceTime','visibility'],
  series:['key','kind','start','visibility','surprise','wrap','number','reveal','effort','cost','favorites','custom','entries','name','lifecycle','previousLifecycle','preferences','countdown','age','category'],seriesBooks:[],seriesCatalog:['key','kind','catalog','title','source','sourceName','year','minutes','rating','mood','age','favorite','must','yieldCount','yieldUnit','notes','steps','prep','ingredients','visibility'],seriesMemories:[],
  nearEvents:['key','name','steps','category','art','age','duration','prep','cost','place','supplies','image','local','event','visibility']
 };
@@ -221,7 +221,7 @@ function sharedPlanLists(profile){
  const todos=array(plans.todos).filter(shared),eve=array(plans.eve).filter(shared);
  const nearEvents=array(ed.nearEvents).filter(shared);
  const blockedActivity=new Set([...array(ed.nearEvents).filter(item=>!shared(item)).map(item=>item.key),...array(profile.traditions).filter(item=>!shared(item)).map(item=>'legacy-'+item.id)]);
- const items=array(ed.items).filter(item=>shared(item)&&!blockedActivity.has(item.key));
+ const items=array(ed.items).filter(item=>shared(item)&&!blockedActivity.has(item.key)&&!blockedActivity.has(item.activityKey));
  const fullSeries=array(ed.series).filter(seriesShared),series=[...fullSeries,...array(ed.series).filter(seriesGeneric)];
  const seriesCatalog=array(ed.seriesCatalog).filter(item=>shared(item)&&['movie','baking'].includes(item.kind));
  const visibleParents={series:new Set(fullSeries.map(item=>item.key)),todos:new Set(todos.map(item=>item.id)),eve:new Set(eve.map(item=>item.id)),activity:new Set([...items.map(item=>item.key),...traditions.map(item=>'legacy-'+item.id)])};

@@ -63,3 +63,9 @@ The review branch is based directly on deployed `d6c365f`. It keeps the original
 - Confirmed live Assets, D1, R2 and KV bindings and a seven-day D1 Time Travel window in the Cloudflare dashboard. The Worker dry run, regression suite, calendar subscription privacy, Smart Import parser and event date-window checks passed. The interactive fixture is `Santa-HQ-Activity-Discovery-Preview.html`.
 - The discovery smoke test now covers persistence of manual plans through profile sync as well as recipe details, supplies, date-specific events and settings after a refresh. Manual plans use the same record keys as existing family calendar entries.
 - Final mobile Chromium smoke passed at 320px and 390px using the staged artifact. The runs cover the empty-event fallback, selected dates, catalog search and deduplication, recipe details and scheduling, manual plan persistence through family sync, Smart Import, and calendar options after refresh. Await the physical iPhone Safari check, then promote to `main` and confirm the Worker rollout.
+
+### Repeatable activities and category shortcuts
+
+- Find an Activity still starts with daily ideas. Movies, Baking, Books, Kindness, Crafts, Outings and Memory-Making are visible category shortcuts.
+- Schedule Again creates a separate calendar occurrence. Move Activity edits the selected occurrence. Occurrences retain recipe details and use their own dates, reminders, Shopping List links and calendar feed IDs. Existing Tradition Planner schedules keep their records. Shared feeds exclude protected items and memory prompts.
+- No database migration is needed. Release rollback is Worker `54b9ef36` at `eeaf65a`. Preserve the production Assets, D1, R2 and KV bindings.

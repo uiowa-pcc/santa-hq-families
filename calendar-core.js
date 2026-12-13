@@ -14,7 +14,9 @@
    add('custom:'+t.id,'Events',t.name,t.date,t.time,t.location,t.notes,t.zone);
   for(const it of ed.items||[])if(visible(it)){
    const card=ed.nearEvents?.find(c=>c.key===it.key&&visible(c)),local=card?.local;
-   const title=card?.name||(Object.hasOwn(names,it.key)?names[it.key]:'');
+   const activityKey=it.activityKey||it.key;
+   const familyActivity=typeof it.activityKey==='string'&&it.activityKey.startsWith('legacy-')&&(profile.traditions||[]).find(t=>'legacy-'+t.id===activityKey&&visible(t)&&!t.event);
+   const title=card?.name||familyActivity?.name||(Object.hasOwn(names,activityKey)?names[activityKey]:'');
    add('plan:'+it.key,'Events',title,it.date,it.attendance?.time||it.time||local?.start,
     [local?.venue,local?.address].filter(Boolean).join(', '),local?.description,local?.zone);
   }

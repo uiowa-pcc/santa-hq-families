@@ -33,6 +33,10 @@ const c=await (await call({action:'connect',selection:[],follow:['events'],revis
 assert(c.url);
 p.holidayPlans.editorial.items.push(
  {key:'tradition-idea-recipe-sugar-cookies',visibility:'family',date:'2026-12-20'},
+ {key:'occurrence-recipe',activityKey:'tradition-idea-recipe-sugar-cookies',visibility:'family',date:'2026-12-21'},
+ {key:'occurrence-recipe-private',activityKey:'tradition-idea-recipe-sugar-cookies',visibility:'private',date:'2026-12-24'},
+ {key:'occurrence-prompt',activityKey:'tradition-idea-prompt-0',visibility:'family',date:'2026-12-20'},
+ {key:'occurrence-private-family-activity',activityKey:'legacy-b',visibility:'family',date:'2026-12-20'},
  {key:'tradition-idea-prompt-0',visibility:'family',date:'2026-12-20'},
  {key:'tradition-idea-book-0',visibility:'private',date:'2026-12-20'}
 );
@@ -40,7 +44,19 @@ p.traditions.push({id:'later',name:'New family event',date:'2026-12-22',time:'18
 store.prepare("UPDATE records SET data=?,updated_at=?").run(JSON.stringify(p),Date.now()+6000);
 const future=await (await read(c)).text();
 assert.match(future,/SUMMARY:New family event/);
-assert.match(future,/SUMMARY:Decorated sugar cookies/);
+const recipes=ics=>ics.split('BEGIN:VEVENT').filter(event=>event.includes('SUMMARY:Decorated sugar cookies'));
+const originalRecipes=recipes(future);
+assert.equal(originalRecipes.length,2);
+assert.match(originalRecipes[0],/DTSTART;VALUE=DATE:20261220/);
+assert.match(originalRecipes[1],/DTSTART;VALUE=DATE:20261221/);
+assert.notEqual(originalRecipes[0].match(/UID:.*/)[0],originalRecipes[1].match(/UID:.*/)[0]);
+p.holidayPlans.editorial.items.find(item=>item.key==='occurrence-recipe').date='2026-12-26';
+store.prepare("UPDATE records SET data=?,updated_at=?").run(JSON.stringify(p),Date.now()+6250);
+const afterMove=recipes(await (await read(c)).text());
+assert.equal(afterMove.length,2);
+assert.match(afterMove[0],/DTSTART;VALUE=DATE:20261220/);
+assert.match(afterMove[1],/DTSTART;VALUE=DATE:20261226/);
+assert.equal(afterMove[1].match(/UID:.*/)[0],originalRecipes[1].match(/UID:.*/)[0]);
 assert(!future.includes('Our funniest Christmas moment'));
 assert(!future.includes('The Snowy Day'));
 assert.match(future,/DTSTART:20261223T003000Z/);

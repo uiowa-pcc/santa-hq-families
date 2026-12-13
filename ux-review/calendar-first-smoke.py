@@ -65,6 +65,13 @@ with sync_playwright() as runtime:
         planner.get_by_role('button', name='At Home', exact=True).click()
         expect(planner.get_by_text('Wednesday, December 16', exact=True)).to_be_visible()
         expect(planner.locator('.activity-picks article')).to_have_count(4)
+        categories = planner.get_by_role('group', name='Popular activity categories')
+        expect(categories.get_by_role('button')).to_have_count(7)
+        categories.get_by_role('button', name='Movies', exact=True).click()
+        expect(planner.get_by_role('heading', name='Movies', exact=True)).to_be_visible()
+        expect(planner.locator('.activity-picks').get_by_role('button', name='A Charlie Brown Christmas', exact=True)).to_be_visible()
+        categories.get_by_role('button', name='Movies', exact=True).click()
+        expect(planner.locator('.activity-picks article')).to_have_count(4)
         planner.get_by_role('button', name='Show Me More Ideas').click()
         expect(planner.locator('.activity-picks article')).to_have_count(8)
         planner.get_by_role('button', name='Browse all activities').click()
@@ -110,6 +117,38 @@ with sync_playwright() as runtime:
         planner.locator('#schedule input[value="All-purpose flour"]').check()
         planner.get_by_role('button', name='Schedule activity').click()
         expect(planner.locator('.day-panel').get_by_role('button', name='Decorated sugar cookies')).to_be_visible()
+
+        prior_series = page.evaluate("() => JSON.stringify(santaReview.session.profile?.holidayPlans.editorial.series)")
+        choose_day(19)
+        choose_plan('Find an Activity')
+        recipe = planner.locator('.picture-card').filter(has_text='Decorated sugar cookies')
+        recipe.get_by_role('button', name='Schedule again', exact=True).click()
+        expect(planner.locator('#schedule input[name=day]')).to_have_value('2026-12-19')
+        planner.locator('#schedule input[name=prep]').check()
+        planner.locator('#schedule input[value="Powdered sugar"]').check()
+        planner.get_by_role('button', name='Save to calendar', exact=True).click()
+        recipe_entry = planner.locator('.day-panel').get_by_role('button', name='Decorated sugar cookies')
+        expect(recipe_entry).to_be_visible()
+        page.wait_for_function(
+            """() => {
+              const plans = santaReview.session.profile?.holidayPlans;
+              const items = plans?.editorial.items || [];
+              const repeat = items.find(row => row.activityKey === 'tradition-idea-recipe-sugar-cookies' && row.date === '2026-12-19');
+              return repeat?.prep && items.some(row => row.key === repeat.activityKey && row.date === '2026-12-17') &&
+                     plans.shoppingItems.some(row => row.activityKey === repeat.key && row.name === 'Powdered sugar');
+            }"""
+        )
+        assert page.evaluate("() => JSON.stringify(santaReview.session.profile.holidayPlans.editorial.series)") == prior_series
+        recipe_entry.click()
+        expect(planner.locator('#modal')).to_contain_text('All-purpose flour')
+        planner.locator('#schedule input[name=day]').fill('2026-12-20')
+        planner.get_by_role('button', name='Move activity', exact=True).click()
+        expect(planner.locator('#selected-plans')).to_contain_text('December 20')
+        expect(recipe_entry).to_be_visible()
+        choose_day(19)
+        expect(recipe_entry).to_have_count(0)
+        choose_day(17)
+        expect(recipe_entry).to_be_visible()
 
         choose_plan('Add My Own Plan')
         expect(planner.locator('#familyEvent input[name=date]')).to_have_value('2026-12-17')
