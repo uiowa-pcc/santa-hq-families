@@ -3994,6 +3994,7 @@ function mountFamilyChristmasPlans(host){
   unlockSurprises:()=>window.Surprises?.request(),
   giftAlreadyPlanned:name=>(!window.Surprises?.enabled()||window.Surprises.unlocked())&&appState.gifts.some(gift=>(bought(gift)||gift.status==='To buy')&&normalizeHolidaySupply(gift.name)===normalizeHolidaySupply(name)),
   visibilityField:(value)=>window.Surprises?.enabled()?window.santaVisibility(value,!window.Surprises.unlocked()):'',
+  calendarData:()=>({profile:{traditions:settings.traditions,holidayPlans:holidayPlan()},scope:familyId}),
   clearNotice:clearSectionToast,
   async uploadMemoryPhoto(key,jpeg){
    let blob;
@@ -4300,7 +4301,7 @@ function holidayAction(action,el){const kind=el.dataset.kind,id=el.dataset.id;
 </script>
 <script src="./hybrid-home.js"></script>
 <script>boot();</script>
-<link rel="stylesheet" href="./christmas-memories.css" data-christmas-memories><script src="./family-media-drafts.js"></script><script src="./christmas-memory-capture.js"></script><script src="./christmas-memory-exports.js"></script><script src="./christmas-memories.js"></script><script src="./near-planner.js"></script><script src="./tradition-tools.js"></script><script src="./tradition-catalog.js"></script><script src="./tradition-planners.js"></script><script src="./christmas-plans.js"></script>
+<link rel="stylesheet" href="./christmas-memories.css" data-christmas-memories><script src="./calendar-core.js"></script><script src="./calendar-ui.js"></script><script src="./family-media-drafts.js"></script><script src="./christmas-memory-capture.js"></script><script src="./christmas-memory-exports.js"></script><script src="./christmas-memories.js"></script><script src="./near-planner.js"></script><script src="./tradition-tools.js"></script><script src="./tradition-catalog.js"></script><script src="./tradition-planners.js"></script><script src="./christmas-plans.js"></script>
 <link rel="stylesheet" href="./surprise-workshop.css">
 <script src="./family-sync.js"></script>
 <script type="module" src="./family-hq.js"></script>

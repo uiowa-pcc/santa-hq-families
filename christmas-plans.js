@@ -1557,6 +1557,7 @@ function detail(key){
  open(a.name,picture(a,'detail-art')+'<div class="meta"><span>Ages '+a.age+'+</span><span>'+a.duration+' min</span><span>'+ (a.prep?a.prep+' min prep':'No prep')+'</span><span>'+(a.cost?'About $'+a.cost:'Free')+'</span><span>'+a.place+'</span></div>'+
  '<h3>'+ (elf?'Set up the surprise':'What to do')+'</h3><p>'+safe(a.steps)+'</p>'+(a.variation?'<h3>Try it another way</h3><p>'+safe(a.variation)+'</p>':'')+
  (a.art==='lights'?'<button data-hunt class="quiet">Open Lights &amp; Hunts</button>':'')+
+ (it.date&&!elf&&it.visibility==='family'?'<button data-to-calendar="'+safe(key.startsWith('legacy-')?'custom:'+key.slice(7):'plan:'+key)+'">Add to my calendar</button>':'')+
  (key.startsWith('legacy-')?'<button data-edit-tradition="'+safe(key.slice(7))+'" class="quiet">Edit tradition details</button>':'')+
  (a.supplies.length?'<form id="supplies" data-key="'+safe(key)+'" class="form gap"><h3>Supplies</h3>'+a.supplies.map(s=>'<label class="check"><input name="supply" value="'+safe(s)+'" type="checkbox"> '+safe(s)+'</label>').join('')+'<button>Add selected to Shopping</button></form>':a.supplies.length?'<p><b>Supplies</b> '+a.supplies.map(safe).join(', ')+'</p>':'')+
  '<form id="schedule" data-key="'+safe(key)+'" class="form surface gap"><label>'+(elf?'Surprise date':'Activity date')+'<input name="day" type="date" required value="'+safe(it.date||date)+'"></label>'+
@@ -1621,7 +1622,9 @@ function showProposals(elf){
 root.addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b)return;
  const d=b.dataset;
- if(d.native){bridge.navigate(d.native)}
+ if(d.toCalendar!==undefined){
+  window.openFamilyCalendar({...bridge.calendarData(),names:Object.fromEntries(CATALOG.filter(c=>c.art!=='elf').map(c=>[c.key,c.name])),open,modal,safe,focus:d.toCalendar});
+ }else if(d.native){bridge.navigate(d.native)}
  else if(d.page==='shopping'){bridge.navigate('shopping')}
  else if(d.page==='elf'&&bridge.accessEnabled?.()&&!bridge.surprisesUnlocked?.()){bridge.unlockSurprises?.()}
  else if(d.page){
@@ -1842,6 +1845,7 @@ function calendarCenter(){
  const picks=candidateList({age:bridge.age,prep:'5'},false).slice(0,4);
  const weekend=add(today,(6-asDate(today).getUTCDay()+7)%7);
  return `<header class="editorial-heading"><div><p class="eyebrow">THE FAMILY CHRISTMAS EDIT</p><h1>Christmas Plans</h1></div><button class="primary pill" data-assistant>✦ Help me plan</button></header>
+  <div class="row plan-actions"><button class="quiet" data-to-calendar="">My calendar</button></div>
   ${upcoming.length?`<section class="upcoming"><h2>Coming up</h2><div class="upcoming-grid">${upcoming.map(it=>entry(it,short(it.date))).join('')}</div></section>`:''}
   <section class="calendar-feature" aria-label="Christmas calendar"><div class="calendar-header"><div class="row"><button class="quiet" data-shift="-1" aria-label="Previous ${period.toLowerCase()}">‹</button><h2>${safe(dateMonth(date))}</h2><button class="quiet" data-shift="1" aria-label="Next ${period.toLowerCase()}">›</button><button class="today-jump" data-today>Today</button></div><div class="segments" aria-label="Calendar view">${['Day','Week','Month'].map(p=>`<button data-period="${p}" aria-pressed="${period===p}">${p}</button>`).join('')}</div></div>
   ${period==='Week'?weekPlanner():period==='Month'?calendar():`<label class="date-input">Choose a date<input id="jumpDate" type="date" value="${date}"></label>`}

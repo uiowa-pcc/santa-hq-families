@@ -7,11 +7,11 @@
 import { access, copyFile, mkdir, writeFile, readdir } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
-if (['lights-hunt-play-preview', 'santa-hq-usability-fixes', 'memories-stables-voice-preview', 'reindeer-care-preview', 'hunt-worksheet-review','hunt-print-friends-preview','plans-device-review'].includes(process.env.WORKERS_CI_BRANCH)) {
+if (['lights-hunt-play-preview', 'santa-hq-usability-fixes', 'memories-stables-voice-preview', 'reindeer-care-preview', 'hunt-worksheet-review','hunt-print-friends-preview','plans-device-review','smart-import-release','calendar-release'].includes(process.env.WORKERS_CI_BRANCH)) {
   throw new Error('Review branches are intentionally excluded from Worker deployment.');
 }
 
-const websiteFiles = [
+const websiteFiles = ['calendar-core.js','calendar-ui.js',
   'index.html', 'parent-finish.css', 'santa-hq-design.css', 'santa-hq-details.css', 'gift-studio.css', 'hunt-stickers.css', 'sticker-art/mega-album.webp', 'sticker-art/neighborhood.webp', 'sticker-art/animals.webp',
   'peppermint-art/cartoon-shop-windows.webp',
   ...['calendar-and-cocoa', 'christmas-lantern', 'north-pole-doorway', 'peppermint-and-candy-canes', 'peppermint-pinwheel', 'santa-hq-wordmark', 'santa-with-peppermint-cocoa', 'shopping-bag', 'snowy-north-pole-landscape', 'wrapped-gifts'].map(name => `peppermint-art/${name}.webp`), 'santa-home.webp', 'kid-santa-new.webp', 'kid-view-recording-fix.js', 'north-pole-adventure.js', 'family.html', 'family-hq.js', 'family-sync.js', 'sw.js', 'hunt.html', 'hunt.js', 'hunt-photos.webp', 'elf-avatars.webp'
@@ -49,7 +49,7 @@ for (const file of websiteFiles) {
 }
 
 // The SQL file was uploaded to the root; put a copy where Wrangler expects it.
-for (const migration of ['0001_multifamily.sql', '0002_account_security.sql', '0003_shared_hunts.sql', '0004_hunt_photos.sql', '0005_hunt_hq.sql', '0006_hunt_collections.sql', '0007_kid_sessions.sql','0008_christmas_moments.sql','0009_hunt_captures.sql','0010_family_access.sql','0011_hunt_capture_captions.sql','0012_hunt_legacy_photo_social.sql']) {
+for (const migration of ['0001_multifamily.sql', '0002_account_security.sql', '0003_shared_hunts.sql', '0004_hunt_photos.sql', '0005_hunt_hq.sql', '0006_hunt_collections.sql', '0007_kid_sessions.sql','0008_christmas_moments.sql','0009_hunt_captures.sql','0010_family_access.sql','0011_hunt_capture_captions.sql','0012_hunt_legacy_photo_social.sql','0013_calendar_links.sql']) {
   if (await exists(migration)) {
     await mkdir('migrations', { recursive: true });
     await copyFile(migration, join('migrations', migration));

@@ -1,3 +1,4 @@
+import {calendarApi} from './calendar-api.js';
 import { memories, memoryDate, validMemoryDate, changeAlbum } from './memory-album-api.js';
 import { familyAccessEnabled, familyDevice, accessState, handleFamilyAccess, issueFamilyDevice, clearAccessCookies, revokeAccess, projectFamilyProfile, mergeFamilyProfile } from './family-access.js';
 import { handleNearEvents } from './near-events.js';
@@ -362,6 +363,7 @@ async function handleApi(request,env,url){
     if(path!=='/api/private/media'&&path!==memoryPhotoPath&&path!=='/api/private/memory-entry'&&!['/api/kids/media-message','/api/kids/voice-message'].includes(path)&&!/^\/api\/hunts\/[a-f0-9]{32}\/photos\/upload$/.test(path)&&!/^\/api\/hunts\/[a-f0-9]{32}\/moments\/create$/.test(path)&&!(request.headers.get('Content-Type')||'').startsWith('application/json'))return error('JSON required.',415);
   }
   const ip=request.headers.get('CF-Connecting-IP')||'local';
+  if(path.startsWith('/api/calendar/'))return calendarApi({request,db,path,verified:false});
   const accessEnabled=familyAccessEnabled(env), kids=!!kidToken(request);
   const device=accessEnabled?await familyDevice(request,db,digest):null;
   const grant=device?await accessState(request,db,device,digest,kids):null;
@@ -1354,6 +1356,7 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
   }
   if(!me)return error('Please sign in to your family.',401);
   const family=me.household_id;
+  if(path==="/api/calendar"&&method==="POST")return calendarApi({request,db,path,family,verified:accessEnabled&&adult&&!kids});
   if(accessEnabled){
     const protectedPath=(path.startsWith('/api/private/')&&!['/api/private/state','/api/private/write'].includes(path))||path.startsWith('/api/family/');
     if(protectedPath&&!unlocked)return error('Unlock Santa’s Secret Workshop first.',403);
@@ -1679,7 +1682,7 @@ export default {
       try{return await handleNearEvents(request,env,url)}catch{return json({error:'Local event discovery is temporarily unavailable.'},503)}
     }
     if(url.pathname.startsWith('/api/')){
-      try{return await handleApi(request,env,url)}catch(e){console.error('Santa HQ API:',request.method,url.pathname,e);if(e instanceof SyntaxError)return error('Invalid JSON.',400);if(['Request is too large.','Invalid request body.'].includes(e?.message))return error(e.message,400);return error('An unexpected server error occurred.',500)}
+      try{return await handleApi(request,env,url)}catch(e){console.error('Santa HQ API:',request.method,url.pathname.startsWith('/api/calendar/')?'calendar':url.pathname,e);if(e instanceof SyntaxError)return error('Invalid JSON.',400);if(['Request is too large.','Invalid request body.'].includes(e?.message))return error(e.message,400);return error('An unexpected server error occurred.',500)}
     }
     const response=await env.ASSETS.fetch(request);
     const headers=new Headers(response.headers);
