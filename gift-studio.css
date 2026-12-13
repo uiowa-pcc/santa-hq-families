@@ -707,3 +707,6 @@ body.kid-open #studioShell { display: none; }
 .other-gift-row .other-gift-title{padding-inline:0;text-align:left;overflow-wrap:anywhere}
 .other-gifts button{min-height:44px}
 .other-gift-thumb{width:44px;height:44px;object-fit:cover;border-radius:8px}
+
+.other-gifts-summary{display:flex;flex-wrap:wrap;gap:4px 14px;color:#654750;font-size:.88rem}
+.other-gifts-filter{justify-self:start}

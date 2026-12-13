@@ -1,7 +1,11 @@
 /* Other Gifts uses the same private gift records and purchase states as the Gift Board. */
 function otherGiftRecords(){return appState.otherGiftRecords||[]}
 function otherRecipients(){return otherGiftRecords().filter(row=>row.otherGiftKind==='recipient')}
-function otherGiftItems(){return otherGiftRecords().filter(row=>row.otherGiftKind==='gift')}
+function otherGiftItems(){
+ const recipients=new Set(otherRecipients().map(row=>row.id));
+ return otherGiftRecords().filter(row=>row.otherGiftKind==='gift'&&recipients.has(row.otherRecipientId));
+}
+let otherGiftFilter='needed';
 function otherRecipient(id){return otherRecipients().find(row=>row.id===id)}
 function canOpenOtherGifts(){return !window.Surprises?.enabled()||window.Surprises.unlocked()}
 function otherGiftName(name){return String(name||'').trim().replace(/\s+/g,' ').toLocaleLowerCase()}
@@ -11,12 +15,22 @@ function otherGiftsPage(){
  if(!canOpenOtherGifts())return '';
  const recipients=otherRecipients();
  const gifts=otherGiftItems();
+ const chosen=new Set(gifts.filter(planned).map(gift=>gift.otherRecipientId));
+ const toBuy=gifts.filter(gift=>gift.status==='To buy');
+ const toBuyFor=new Set(toBuy.map(gift=>gift.otherRecipientId));
+ const visible=otherGiftFilter==='all'?recipients:recipients.filter(row=>!chosen.has(row.id)||toBuyFor.has(row.id));
  return `<section class="other-gifts" aria-label="Other Gifts">
  <form id="otherRecipientQuickAdd" class="inline-quick-add"><label>Recipient<input name="name" maxlength="80" required autocomplete="off" placeholder="e.g. A teacher or neighbor"></label><button class="primary">Add recipient</button></form>
- ${recipients.length?'':'<p>Add someone now and choose their gift later.</p>'}
- ${recipients.map(recipient=>{
+ <div class="other-gifts-summary" aria-label="Gift summary">
+ <span><strong>${recipients.length-chosen.size}</strong> need a gift</span>
+ <span><strong>${toBuy.length}</strong> to buy</span>
+ <span><strong>${gifts.filter(bought).length}</strong> purchased</span></div>
+ <div class="pp-segments other-gifts-filter" role="group" aria-label="Show gifts">${[['needed','Still Needed'],['all','All Gifts']].map(([value,label])=>`<button type="button" data-other-action="filter" data-id="${value}" aria-pressed="${otherGiftFilter===value}">${label}</button>`).join('')}</div>
+ ${!recipients.length?'<p>Add someone now and choose their gift later.</p>':!visible.length?'<p>You’re caught up. See All Gifts for past purchases.</p>':''}
+ ${visible.map(recipient=>{
   const id=escapeHTML(recipient.id),name=escapeHTML(recipient.name);
   const items=gifts.filter(gift=>gift.otherRecipientId===recipient.id);
+  const listed=otherGiftFilter==='all'?items:items.filter(gift=>!bought(gift));
   const due=items.filter(gift=>gift.status==='To buy').length;
   const confirmed=items.filter(gift=>gift.status!=='Idea').reduce((sum,gift)=>sum+giftTotal(gift),0);
   const summary=[items.some(g=>g.status!=='Idea')?'':'Gift still to choose',due?due+' to buy':'',
@@ -24,7 +38,7 @@ function otherGiftsPage(){
   return `<section class="other-recipient" data-other-recipient="${id}">
    <header><div><h2>${name}</h2>${summary?`<small>${escapeHTML(summary)}</small>`:''}</div>
    <button type="button" class="quiet" data-other-action="recipient" data-id="${id}" aria-label="Edit recipient ${name}">Edit</button></header>
-   ${items.length?`<ul>${items.map(otherGiftRow).join('')}</ul>`:''}
+   ${listed.length?`<ul>${listed.map(otherGiftRow).join('')}</ul>`:''}
    <div class="other-gift-actions"><button type="button" data-other-action="add" data-id="${id}">Add gift</button><button type="button" class="quiet" data-other-action="scan" data-id="${id}">Scan or paste</button></div>
   </section>`;
  }).join('')}</section>`;
@@ -42,7 +56,7 @@ function openOtherRecipient(id){
  modalOpen('Edit recipient',`<form class="form" id="otherRecipientForm" data-id="${escapeHTML(id)}">
  <div class="field"><label>Recipient<input name="name" value="${escapeHTML(row.name)}" maxlength="80" required></label></div>
  <div class="field"><label>Budget ($, optional)<input name="budget" type="number" min="0" step=".01" value="${escapeHTML(row.budget??'')}"></label></div></form>`,
- '<button type="submit" form="otherRecipientForm" class="primary">Save recipient</button>');
+ `<button type="button" class="quiet" data-other-action="remove-recipient" data-id="${escapeHTML(id)}">Remove recipient</button><button type="submit" form="otherRecipientForm" class="primary">Save recipient</button>`);
  document.querySelector('#otherRecipientForm input')?.focus();
 }
 function openOtherGift(recipientId,giftId){
@@ -60,11 +74,41 @@ function openOtherGift(recipientId,giftId){
  <div class="field"><label>Photo<input type="file" name="photo" accept="image/*"></label></div>
  ${gift?.image?'<label><input type="checkbox" name="removePhoto"> Remove current photo</label>':''}
  <div class="field"><label>Notes<textarea name="notes" maxlength="1000">${escapeHTML(gift?.notes||'')}</textarea></label></div></details></form>`,
- '<button type="submit" form="otherGiftForm" class="primary">Save gift</button>');
+ `${gift?`<button type="button" class="quiet" data-other-action="remove-gift" data-id="${escapeHTML(gift.id)}">Remove gift</button>`:''}<button type="submit" form="otherGiftForm" class="primary">Save gift</button>`);
  document.querySelector('#otherGiftForm input')?.focus();
+}
+function confirmOtherGiftRemoval(id,recipient){
+ const row=recipient?otherRecipient(id):otherGiftItems().find(item=>item.id===id);
+ if(!row)return;
+ if(window.Surprises?.enabled()&&!window.Surprises.adult()){window.Surprises.request('admin');return}
+ const count=recipient?otherGiftItems().filter(item=>item.otherRecipientId===id).length:0;
+ const detail=recipient
+  ? count?'This also removes all gifts for this recipient from Other Gifts and Shopping.':'This removes the recipient from Other Gifts.'
+  : 'This also removes the gift from Shopping.';
+ modalOpen(recipient?'Remove recipient?':'Remove gift?',
+  `<p><strong>${escapeHTML(row.name)}</strong></p><p>${detail}</p>`,
+  `<button type="button" data-action="close">Cancel</button><button type="button" class="wb-delete-option" data-other-action="confirm-removal" data-id="${escapeHTML(id)}" data-recipient="${recipient}">${recipient?'Remove recipient':'Remove gift'}</button>`);
+ document.querySelector('#modalFooter [data-action="close"]')?.focus();
+}
+async function removeOtherGift(button,id,recipient){
+ if(window.Surprises?.enabled()&&!window.Surprises.adult()){window.Surprises.request('admin');return}
+ const row=recipient?otherRecipient(id):otherGiftItems().find(item=>item.id===id);
+ if(!row)return;
+ const children=recipient?otherGiftItems().filter(item=>item.otherRecipientId===id):[];
+ const ids=new Set([id,...children.map(item=>item.id)]);
+ const scope=window.SANTA_FAMILY_ID;
+ button.disabled=true;
+ try{
+  await removeGift(id,[...ids]);
+  if(scope!==window.SANTA_FAMILY_ID||!canOpenOtherGifts())return;
+  appState.otherGiftRecords=otherGiftRecords().filter(item=>!ids.has(item.id));
+  modalClose();render();showToast(recipient?'Recipient removed':'Gift removed');
+ }catch(error){showToast(error.message||'Could not remove this item.')}
+ finally{button.disabled=false}
 }
 async function putOtherGift(row,scope){
  if(!canOpenOtherGifts()||scope!==window.SANTA_FAMILY_ID)throw Error('Unlock Surprises to save.');
+ if(row.otherGiftKind==='gift'&&!otherRecipient(row.otherRecipientId))throw Error('This recipient has been removed.');
  await putGift(row);
  if(!canOpenOtherGifts()||scope!==window.SANTA_FAMILY_ID)throw Error('Unlock Surprises to view this gift.');
  appState.otherGiftRecords=otherGiftRecords().filter(g=>g.id!==row.id).concat(row);
@@ -99,6 +143,12 @@ document.addEventListener('click',event=>{
  if(!button)return;
  if(!canOpenOtherGifts()){window.Surprises?.request();return}
  const {id,otherAction:action,status}=button.dataset;
+ if(action==='filter'){
+  otherGiftFilter=id;
+  render();document.querySelector('.other-gifts-filter [aria-pressed="true"]')?.focus();
+ }
+ if(action==='remove-gift'||action==='remove-recipient')confirmOtherGiftRemoval(id,action==='remove-recipient');
+ if(action==='confirm-removal')void removeOtherGift(button,id,button.dataset.recipient==='true');
  if(action==='recipient')openOtherRecipient(id);
  if(action==='add')openOtherGift(id);
  if(action==='scan')scanOtherGifts(id);

@@ -194,7 +194,7 @@ async function refresh(){
 }
 const rawPutGift=putGift,rawRemoveGift=removeGift,rawReplaceGifts=replaceGifts,rawReplaceMail=replaceMail,rawPutMail=putMail,rawSaveSettings=saveSettingsLocal;
 putGift=async g=>{const result=access?undefined:await rawPutGift(g);enqueue('gift',g.id,g);return result};
-removeGift=async id=>{const result=access?undefined:await rawRemoveGift(id);enqueue('gift',id,null,true);return result};
+removeGift=async (id,ids)=>{const result=access?undefined:await rawRemoveGift(id,ids);enqueue('gift',id,null,true);return result};
 putMail=async m=>{if(!access)await rawPutMail(m);enqueue('mail',m.id,m)};
 saveSettingsLocal=function(){if(!access)rawSaveSettings();enqueue('profile','main',Object.fromEntries(profileFields.map(k=>[k,settings[k]])))};
 function adapter(){return {

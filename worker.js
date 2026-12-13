@@ -1644,9 +1644,28 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
       return json({ok:true});
     }
     if(payload&&payload.length>740000)return error('This photo or voice message is too large.');
-    await db.prepare(`INSERT INTO records(household_id,kind,id,data,deleted,updated_at) VALUES(?,?,?,?,?,?)
+    const now=Date.now();
+    if(kind==='gift'&&b.deleted){
+      await db.batch([
+        db.prepare(`UPDATE records SET data=NULL,deleted=1,updated_at=?
+          WHERE household_id=? AND kind='gift' AND deleted=0
+            AND json_extract(data,'$.otherGiftKind')='gift' AND json_extract(data,'$.otherRecipientId')=?
+            AND EXISTS (SELECT 1 FROM records AS recipient WHERE recipient.household_id=? AND recipient.kind='gift'
+              AND recipient.id=? AND recipient.deleted=0 AND json_extract(recipient.data,'$.otherGiftKind')='recipient')`)
+          .bind(now,family,recordId,family,recordId),
+        db.prepare(`INSERT INTO records(household_id,kind,id,data,deleted,updated_at) VALUES(?,'gift',?,NULL,1,?)
+          ON CONFLICT(household_id,kind,id) DO UPDATE SET data=NULL,deleted=1,updated_at=excluded.updated_at`)
+          .bind(family,recordId,now)
+      ]);
+      return json({ok:true});
+    }
+    const otherParent=kind==='gift'&&b.data?.otherGiftKind==='gift'?String(b.data.otherRecipientId||''):null;
+    await db.prepare(`INSERT INTO records(household_id,kind,id,data,deleted,updated_at)
+      SELECT ?,?,?,?,?,? WHERE ? IS NULL OR EXISTS (
+        SELECT 1 FROM records WHERE household_id=? AND kind='gift' AND id=? AND deleted=0
+          AND json_extract(data,'$.otherGiftKind')='recipient')
       ON CONFLICT(household_id,kind,id) DO UPDATE SET data=excluded.data,deleted=excluded.deleted,updated_at=excluded.updated_at`)
-      .bind(family,kind,recordId,payload,b.deleted?1:0,Date.now()).run();
+      .bind(family,kind,recordId,payload,b.deleted?1:0,now,otherParent,family,otherParent).run();
     if(kind==='profile'&&!b.deleted){const nm=String(b.data.familyName||'').trim().slice(0,70);if(nm)await db.prepare('UPDATE households SET name=? WHERE id=?').bind(nm,family).run();}
     return json({ok:true});
   }

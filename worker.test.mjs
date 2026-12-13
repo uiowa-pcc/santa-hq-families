@@ -73,10 +73,24 @@ let snapshot=(await api('/api/public/list?share='+p.data.shareId)).data.list;
 assert(!snapshot.profiles.length);
 assert(!snapshot.ideas.some(g=>g.id===guideGift.id));
 assert.equal((await api('/api/public/claim',{share:p.data.shareId,giftId:guideGift.id,name:'Test Relative'})).status,404);
+const outsideRecipient={id:'teacher-test',name:'Teacher',otherGiftKind:'recipient'};
+const giftWrite=(gift,token=a.token)=>api('/api/private/write',{kind:'gift',id:gift.id,data:gift},token);
+assert.equal((await giftWrite(outsideRecipient)).status,200);
+assert.equal((await giftWrite(outsideRecipient,b.token)).status,200);
 const outsideGift={...guideGift,id:'other-gift-test',name:'Private teacher gift',otherGiftKind:'gift',otherRecipientId:'teacher-test'};
 assert.equal((await api('/api/private/write',{kind:'gift',id:outsideGift.id,data:outsideGift,deleted:false},a.token)).status,200);
 const published=await api('/api/family/publish',{ideas:[guideGift.id,outsideGift.id],includePrices:true,includeProductPhotos:true},a.token);
 assert(!published.data.list.ideas.some(gift=>gift.id===outsideGift.id));
+const activeGifts=async token=>(await api('/api/private/state',undefined,token)).data.records.filter(row=>row.kind==='gift'&&!row.deleted);
+assert((await activeGifts(a.token)).some(row=>row.id===outsideGift.id));
+assert.equal((await giftWrite(outsideGift,b.token)).status,200);
+assert.equal((await api('/api/private/write',{kind:'gift',id:outsideRecipient.id,deleted:true},a.token)).status,200);
+assert.equal((await giftWrite(outsideGift)).status,200); // a queued edit after removal cannot resurrect the gift
+const afterRemoval=await activeGifts(a.token);
+assert(!afterRemoval.some(row=>[outsideGift.id,outsideRecipient.id].includes(row.id)));
+assert(afterRemoval.some(row=>row.id===guideGift.id));
+assert((await activeGifts(b.token)).some(row=>row.id===outsideGift.id));
+
 assert.equal(published.data.shareId,p.data.shareId);
 snapshot=(await api('/api/public/list?share='+p.data.shareId)).data.list;
 assert.deepEqual(snapshot,published.data.list);

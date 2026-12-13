@@ -1855,7 +1855,7 @@ root.addEventListener('change',e=>{
 });
 root.addEventListener('input',e=>{
  const f=e.target.form;
- if(f?.id==='discover-search')discoverQuery=e.target.value;
+ if(f?.id==='discover-search')bridge.view.discoverQuery=discoverQuery=e.target.value;
  if(f?.hasAttribute('data-day-entry'))bridge.view.dayDraft=Object.fromEntries(new FormData(f));
 });
 root.addEventListener('submit',async e=>{
