@@ -1680,7 +1680,7 @@ function assistant(elf=false,range){
  <h3>${elf?'How much setup feels right?':'What sounds good?'}</h3>${elf?'':'<label class="check"><input type="checkbox" name="nearby" checked> Include Christmas Near You outings</label>'}<input type="hidden" name="mood" value="${safe(mood)}"><div class="mood-grid">${moods.map(([id,label,img])=>`<button type="button" data-mood="${id}" aria-pressed="${mood===id}">${art(elf?'elf':img)}${safe(label)}</button>`).join('')}</div>
  <details class="assistant-option"><summary>Fine-tune suggestions</summary><div class="filter">${select('Prep','prep',any.concat([[0,'No prep'],[5,'Up to 5 min']]),f.prep)}${select('Cost','cost',any.concat([[0,'Free'],[5,'Up to $5']]),f.cost)}
  ${elf?'<label class="check"><input type="checkbox" name="onHand"> Only supplies I have</label>':select('Interest','category',catOptions.filter(([c])=>c!=='Elf adventures'),f.category)}
- <label>Youngest child’s age<input name="age" type="number" min="1" max="17" value="${safe(f.age||bridge.age||'')}"></label></div></details>
+ <label>Child age (optional)<input name="age" type="number" min="1" max="17" value="${safe(f.age||bridge.age||'')}"></label></div></details>
  <button class="primary">Show ideas</button></form>`);
 }
 function candidateList(f,elf){

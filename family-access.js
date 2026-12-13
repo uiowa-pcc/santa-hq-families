@@ -273,6 +273,17 @@ function coalesceTraditionShopping(previous,rows){
  }
  return merged;
 }
+export function normalizeAdultProfiles(value){
+ if(!Array.isArray(value)||value.length>12)throw Error('Enter up to twelve adult names.');
+ const ids=new Set();
+ return value.map((row,index)=>{
+  const adult=typeof row==='string'?{id:'adult-legacy-'+(index+1),name:row}:row;
+  if(!adult||typeof adult.name!=='string'||!adult.name.trim()||adult.name.trim().length>50||
+     !/^adult-[a-z0-9-]{1,64}$/.test(adult.id)||ids.has(adult.id))throw Error('Enter a name of 50 characters or fewer for each adult.');
+  ids.add(adult.id);
+  return {id:adult.id,name:adult.name.trim()};
+ });
+}
 export function mergeFamilyProfile(current,incoming,{unlocked,adult,preserveMissing=false}){
  const previous=object(current), next=object(incoming), before=object(previous.holidayPlans), proposed=object(next.holidayPlans);
  const oldEd=object(before.editorial), newEd=object(proposed.editorial);
@@ -280,6 +291,7 @@ export function mergeFamilyProfile(current,incoming,{unlocked,adult,preserveMiss
  const results={...previous,holidayPlans:{...before,editorial:{...oldEd}}};
  delete results.grownupPin;
  if(unlocked&&adult)for(const field of ['familyName','child1','child2','children','budget1','budget2'])if(Object.hasOwn(next,field))results[field]=next[field];
+ if(unlocked&&adult&&Object.hasOwn(next,'adults'))results.adults=normalizeAdultProfiles(next.adults);
  const changes=[];
  function patchList(key,oldRows,newRows,idKey){
   const original=array(oldRows), rows=new Map(original.map(row=>[itemId(row,idKey),row]));

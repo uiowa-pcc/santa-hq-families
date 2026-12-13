@@ -1,6 +1,6 @@
 import {calendarApi} from './calendar-api.js';
 import { memories, memoryDate, validMemoryDate, changeAlbum } from './memory-album-api.js';
-import { familyAccessEnabled, familyDevice, accessState, handleFamilyAccess, issueFamilyDevice, clearAccessCookies, revokeAccess, projectFamilyProfile, mergeFamilyProfile } from './family-access.js';
+import { familyAccessEnabled, familyDevice, accessState, handleFamilyAccess, issueFamilyDevice, clearAccessCookies, revokeAccess, projectFamilyProfile, mergeFamilyProfile, normalizeAdultProfiles } from './family-access.js';
 import { handleNearEvents } from './near-events.js';
 import { handleMoments } from "./hunt-moments-api.js";
 import { handleKids, retireKidsSession, kidToken } from "./kid-api.js";
@@ -1013,7 +1013,8 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
     if(!emailOK(email)||password.length<12||password.length>128)return error('Use a valid email and a password of 12–128 characters.');
     const invitation=inviteToken?await validInvitation(db,inviteToken):null;
     if(inviteToken&&!invitation)return error('This invitation is invalid, expired, or already used.');
-    const familyName=String(b.familyName||'Our North Pole').trim().slice(0,70)||'Our North Pole';
+    const defaultName=b.deferSurprisesSetup===true?'Our Christmas':'Our North Pole';
+    const familyName=String(b.familyName||defaultName).trim().slice(0,70)||defaultName;
     const userId=id(),houseId=invitation?.household_id||id(),salt=hex(bytes(16)),now=Date.now();
     const mustVerify=emailReady(env)?1:0;
     const passHash=await hashPassword(password,salt,env.PASSWORD_PEPPER);
@@ -1024,10 +1025,13 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
       calls.push(db.prepare("INSERT INTO memberships(user_id,household_id,role) VALUES(?,?,'owner')").bind(userId,houseId));
       const allowedIcons=['star','heart','flower','moon','sparkle','snow','elf-purple-girl','elf-pink-girl','elf-red-girl','elf-lilac-girl','elf-green-boy','elf-blue-boy','elf-teal-boy','elf-navy-boy','elf-gold','elf-mint','elf-coral','elf-classic'] ;
       const submitted=Array.isArray(b.children)?b.children:null;
-      const chosen=submitted||[{id:'1',name:b.child1||'Child 1',budget:b.budget1??250,icon:'star'},{id:'2',name:b.child2||'Child 2',budget:b.budget2??250,icon:'heart'}];
-      if((!chosen.length&&b.deferSurprisesSetup!==true)||chosen.length>6||chosen.some((c,i)=>!c||String(c.id)!==String(i+1)||typeof c.name!=='string'||!c.name.trim()||c.name.length>50||!allowedIcons.includes(c.icon)||!Number.isFinite(Number(c.budget))||Number(c.budget)<0||Number(c.budget)>1000000))return error('Enter up to six children with names, icons and valid budgets.');
+      const legacyChildren=b.child1||b.child2||b.budget1!=null||b.budget2!=null;
+      const chosen=submitted||(legacyChildren?[{id:'1',name:b.child1||'Child 1',budget:b.budget1??250,icon:'star'},{id:'2',name:b.child2||'Child 2',budget:b.budget2??250,icon:'heart'}]:[]);
+      if(chosen.length>6||chosen.some((c,i)=>!c||String(c.id)!==String(i+1)||typeof c.name!=='string'||!c.name.trim()||c.name.length>50||!allowedIcons.includes(c.icon)||!Number.isFinite(Number(c.budget))||Number(c.budget)<0||Number(c.budget)>1000000))return error('Enter up to six children with names, icons and valid budgets.');
       const children=chosen.map(c=>({id:String(c.id),name:c.name.trim().slice(0,50),icon:c.icon,budget:Number(c.budget)}));
-      const p={familyName,child1:children.length?(children[0]?.name||'Child 1'):'',child2:children.length?(children[1]?.name||'Child 2'):'',budget1:children[0]?.budget||0,budget2:children[1]?.budget||0,children,traditions:[]};
+      let adults;
+      try{adults=normalizeAdultProfiles(b.adults??[])}catch(err){return error(err.message)}
+      const p={familyName,child1:children[0]?.name||'',child2:children[1]?.name||'',budget1:children[0]?.budget||0,budget2:children[1]?.budget||0,children,adults,traditions:[]};
       calls.push(db.prepare("INSERT INTO records(household_id,kind,id,data,deleted,updated_at) VALUES(?,'profile','main',?,0,?)").bind(houseId,JSON.stringify(p),now));
     } else calls.push(db.prepare("INSERT INTO memberships(user_id,household_id,role) VALUES(?,?,'parent')").bind(userId,houseId));
     try{await db.batch(calls)}catch(e){if(/UNIQUE/i.test(String(e)))return error('Account already exists.',409);throw e}

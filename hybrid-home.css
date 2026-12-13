@@ -122,3 +122,6 @@
  .hv-gate .hv-door{height:clamp(125px,36vw,172px)}
  .hv-notice{margin-block:10px}
 }
+
+.hv-street.hv-street-two{grid-template-columns:repeat(2,minmax(0,1fr));max-width:590px}
+.hv-tagline{margin:.35rem 0 0;font-weight:600}

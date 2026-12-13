@@ -1,6 +1,6 @@
 # Santa HQ release handoff
 
-Updated December 12, 2026 (Central Time).
+Updated December 13, 2026 (Central Time).
 
 ## Recovered baselines
 
@@ -100,3 +100,22 @@ The review branch is based directly on deployed `d6c365f`. It keeps the original
 
 - Kaitlyn reported **Pass** for both physical iPhone checks, covering Plan a Day state and Other Gifts. This satisfies the device gate for the approved candidate `f675ca2`.
 - Before promotion, Cloudflare showed Worker `04ac33e0` at 100% on `3d1e80f`. Preserve that Worker as the rollback point. The release requires no migration or binding changes.
+
+### December 13 verified production rollout
+
+- Pull request #3 promoted commit `858aa9d`. Cloudflare reports Worker `43e02054` Ready at 100% in production. The public home returned successfully, and the live Plan a Day and Other Gifts scripts matched the approved candidate byte for byte.
+- No migration, binding change, or production test records were created. The prior Worker `04ac33e0` at `3d1e80f` remains the rollback point. This post-release record stays on the review branch to avoid a documentation-only production build.
+
+## Welcoming onboarding preview
+
+- Production baseline is commit `858aa9d` / Worker `43e02054`. This candidate is preview-only and requires no migration or binding changes.
+- Sign-up requires email and password. Optional adult names and child profiles are independent. New accounts open Home. Settings supports optional household names and roster changes, with the existing account and Surprise PIN protections. Adult names do not grant sign-in access. Invitations remain separate.
+- Home keeps the Modern Peppermint artwork and features Christmas Plans and Lights & Hunts. The Kids View doorway appears when children have profiles. Gift Board works with an unassigned idea and Other Gifts keeps separate recipients.
+- Build the device fixture with `npm run build` and `python ux-review/package-preview.py ../Santa-HQ-Welcoming-Onboarding-Preview.html --enhancements --simple --calendar-first --onboarding`. Use fictional credentials and demo PIN 1234. No external account, family records, email or event feeds are used in the demo.
+- Worker tests passed for solo, adult-only and child-profile registration. Mobile Chromium first-use checks passed at 320px and 390px for all three household types, including Calendar, traditions, local events, activities, Christmas Memories, Gifts, Other Gifts, Shopping, Lights & Hunts and Settings. The test also verifies adding adults and children later. Physical iPhone verification remains open.
+
+### Adult gift recipients and iPhone release check
+
+- The approved onboarding candidate now gives adult household members stable gift recipient IDs. Adult profiles are editable in Settings and selectable on the Gift Board, in details, and in list imports. Editing a name preserves gift assignments. Kids View remains a separate child-profile experience.
+- Worker tests and mobile Chromium first-use checks passed for solo, adult-only, and child-profile households. The checks include assigning a gift to an adult, seeing it in Shopping, and retaining the assignment after renaming. The production-config dry run resolved existing bindings. No migration or binding changes are required.
+- Device fixture: `Santa-HQ-Adult-Recipients-iPhone-Check.html`. December 13, 2026 — User reported Pass on the iPhone check for adult-only signup, adult gift and Shopping, then adding a child through Settings and accessing Kids View. Approved for release. Maintain the current production rollback point `43e02054` until promotion. This review branch is excluded from deployment builds.

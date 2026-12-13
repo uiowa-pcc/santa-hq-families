@@ -42,7 +42,7 @@
   year=config.year||year||date().slice(0,4);filter='';
   if(config.rows)rows=config.rows.filter(row=>!row.removed);
   const attempt=++phase;
-  screen('Christmas Memories','<p role="status">Opening your family album…</p>');
+  screen('Christmas Memories','<p role="status">Opening your Christmas album…</p>');
   try{
    await api.retry();
    const result=await api.list();
@@ -71,7 +71,7 @@
   const years=[...new Set([year,date().slice(0,4),...rows.map(row=>row.date?.slice(0,4)).filter(y=>/^\d{4}$/.test(y))])].sort().reverse();
   const types=[...new Set(sorted().map(named))].sort();
   const items=selected(),count=sorted().length;
-  screen('Christmas Memories','<div class="christmas-memory-cover"><div><small>OUR FAMILY ALBUM</small><h3>Christmas '+safe(year)+'</h3><p>'+count+(count===1?' saved memory':' saved memories')+'</p></div><img src="./peppermint-art/wrapped-gifts.webp" alt=""></div>'+
+  screen('Christmas Memories','<div class="christmas-memory-cover"><div><small>CHRISTMAS ALBUM</small><h3>Christmas '+safe(year)+'</h3><p>'+count+(count===1?' saved memory':' saved memories')+'</p></div><img src="./peppermint-art/wrapped-gifts.webp" alt=""></div>'+
    '<div class="christmas-memory-filters"><label>Year<select id="memory-year">'+options(years,year)+'</select></label><label>Show<select id="memory-filter">'+options(['',...types],filter)+'</select></label></div>'+
    '<div class="christmas-memory-actions"><button type="button" class="primary" data-memory-add>Add a memory</button><button type="button" data-memory-book '+(!sorted().length?'disabled':'')+'>Look back at our Christmas!</button></div>'+
    (items.length?'<section class="christmas-memory-grid" aria-label="Saved memories">'+items.map(card).join('')+'</section>':'<p class="christmas-memory-empty">Your Christmas story starts with one little memory.</p>')+
