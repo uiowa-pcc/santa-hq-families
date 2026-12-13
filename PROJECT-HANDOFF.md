@@ -17,6 +17,7 @@ Modern Peppermint artwork and North Pole environments. Keep the direct virtual p
 
 ## Track A — illustrated worksheets
 
+- Kaitlyn reported “Passed” in response to the Share PDF candidate (`5bf0947`). Record this as a user-reported pass for the latest worksheet sharing change. Device mode, paper output and printer details were not specified. Production approval remains pending.
 - Share PDF is the primary worksheet action. It passes the same prepared PDF as Save PDF to the native file share sheet. Unsupported browsers download the PDF. If native sharing rejects the file, the status message points to Save PDF. Include native Share PDF, cancellation and sharing from the installed Home Screen app in physical iPhone checks.
 
 - The live implementation prints the active modal with top-level app print styles. That is the observed code path behind the reported failure. The precise iOS compositor failure has not been reproduced on a physical device.
