@@ -97,6 +97,7 @@ data = json.dumps(pages,ensure_ascii=False)
 encoded=base64.b64encode(gzip.compress(data.encode(),mtime=0)).decode()
 shell=Path('ux-review/'+('usability-preview-shell.html' if focused else 'hunt-play-preview-shell.html')).read_text()
 if print_review:
+    shell=shell.replace("allow-modals","allow-modals allow-downloads")
     shell = shell.replace("Santa HQ preview · Fictional family and hunts","Santa HQ · Hunt printing and Friends &amp; Photos preview")
     shell = shell.replace("document.querySelector('#incoming').onclick", "document.querySelector('[data-room=hunt]').click();\n document.querySelector('#incoming').onclick")
 Path(sys.argv[1]).write_text(shell.replace('PACKED_PREVIEW',encoded))

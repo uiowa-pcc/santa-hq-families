@@ -72,15 +72,19 @@ function symbolArt(c){
  const svg=drawing||`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 120"><circle cx="70" cy="60" r="52" fill="#fff4ed" stroke="#ae2c49" stroke-dasharray="8 4" stroke-width="5"/><text x="70" y="74" font-size="40" font-family="sans-serif" text-anchor="middle" fill="#882139">${escapeHTML(c.symbol||initials)}</text></svg>`;
  return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
 }
-let printDialog;
+let printDialog,worksheet;
 async function openLiveSheet(mode){
  if(!printDialog){
   printDialog=document.createElement('dialog');printDialog.id='huntPrintDialog';
   printDialog.setAttribute('aria-labelledby','huntPrintTitle');
   document.body.append(printDialog);
-  printDialog.addEventListener('close',()=>document.body.classList.remove('hunt-printing'));
+  printDialog.addEventListener('close',()=>{
+   if(printDialog.open)return;
+   worksheet?.clear();printDialog.replaceChildren();
+  });
  }
  if(printDialog.open)return;
+ worksheet?.clear();worksheet=null;
  printDialog.innerHTML='<h2 id="huntPrintTitle">Print your hunt</h2><p role="status">Checking your saved finds…</p><form method="dialog"><button>Close</button></form>';
  printDialog.showModal();
  const request=printDialog.querySelector('[role=status]');
@@ -92,7 +96,8 @@ async function openLiveSheet(mode){
   <fieldset><legend>Include</legend><label><input name="hunt-print-mode" type="radio" value="all" ${mode==='all'?'checked':''}> All clues</label><label><input name="hunt-print-mode" type="radio" value="remaining" ${mode==='remaining'?'checked':''}> Only uncollected clues</label></fieldset>
   <fieldset><legend>Categories</legend><div class="hunt-print-select"><button type="button" data-print-select="all">Select all</button><button type="button" data-print-select="none">Deselect all</button></div><div class="hunt-print-categories"></div></fieldset>
   <label><input type="checkbox" data-print-ink> Ink-friendly</label>
-  <p class="hunt-print-summary" role="status"></p><button class="btn primary" type="button" data-print-run>Print / Save as PDF</button></div><div class="hunt-print-pages" aria-label="Print preview"></div>`;
+  <p class="hunt-print-summary" role="status"></p><button class="btn primary" type="button" data-print-run disabled>Print</button> <button class="btn white" type="button" data-print-save disabled>Save PDF</button></div><div class="hunt-print-pages" aria-label="Print preview"></div>`;
+ worksheet=HuntWorksheet.controller(...['[data-print-run]','[data-print-save]','.hunt-print-summary'].map(s=>printDialog.querySelector(s)));
  const categories=[...new Set(job.clues.map(c=>c.category))],selected=new Set(categories);
  const list=printDialog.querySelector('.hunt-print-categories');
  list.innerHTML=categories.map((name,i)=>`<label><input type="checkbox" checked data-print-category="${i}"><span>${escapeHTML(name)} <small></small></span></label>`).join('');
@@ -108,7 +113,6 @@ async function openLiveSheet(mode){
    list.querySelectorAll('input:not(:disabled)').forEach(box=>{const name=categories[Number(box.dataset.printCategory)];box.checked?selected.add(name):selected.delete(name)});
    render();
   }
-  if(button?.hasAttribute('data-print-run')&&!button.disabled){document.body.classList.add('hunt-printing');window.print();}
  };
  function render(){
   const remaining=printDialog.querySelector('[name=hunt-print-mode]:checked').value==='remaining';
@@ -122,7 +126,7 @@ async function openLiveSheet(mode){
   const pages=printDialog.querySelector('.hunt-print-pages');
   pages.classList.toggle('ink-friendly',printDialog.querySelector('[data-print-ink]').checked);
   const complete=remaining&&!eligible.length;
-  printDialog.querySelector('.hunt-print-summary').textContent=complete?'🎄 You found every clue in this hunt!':pageCount?`${items.length} clues · ${pageCount} estimated ${pageCount===1?'page':'pages'}`:'Select a category to preview its clues.';
+  printDialog.querySelector('.hunt-print-summary').textContent=complete?'🎄 You found every clue in this hunt!':pageCount?`${items.length} clues · ${pageCount} ${pageCount===1?'page':'pages'}`:'Select a category to preview its clues.';
   const run=printDialog.querySelector('[data-print-run]');run.disabled=true;
   const found=job.clues.filter(c=>c.found).length,goal=job.goal!==job.clues.length?' · Hunt goal: '+job.goal+' finds'+(found>=job.goal?' ✓':''):'';
   pages.innerHTML=Array.from({length:pageCount},(_,i)=>{
@@ -130,12 +134,18 @@ async function openLiveSheet(mode){
    return `<section class="hunt-print-page"><header><h3>${remaining?'Our Remaining Christmas Finds':'Our Christmas Lights Hunt'}</h3><p>${escapeHTML([job.title,job.team].filter(Boolean).join(' · '))}</p><small>${items.length} selected · ${found} of ${job.clues.length} found${goal} · Page ${i+1} of ${pageCount}${job.cached?' · Local progress':''}</small></header>
    <ul class="hunt-print-grid ${tiles.length<=6?'is-spacious':tiles.length<=15?'is-standard':'is-compact'}">${tiles.map(c=>`<li><img src="${escapeHTML(c.art||symbolArt(c))}" alt=""><span class="hunt-print-circle" aria-hidden="true"></span><strong>${escapeHTML(c.name)}</strong><small>${escapeHTML(c.category+[c.rarity].filter(Boolean).map(r=>' · '+r).join(''))}</small></li>`).join('')}</ul></section>`;
   }).join('');
-  const art=[...pages.querySelectorAll('img')];
-  Promise.allSettled(art.map(async(img,i)=>{
-   try{await img.decode()}catch{
-    img.src=symbolArt(items[i]);await img.decode();
-   }
-  })).then(()=>{if(items.length&&art[0]?.isConnected&&printDialog.open)run.disabled=false});
+  const sections=[...pages.children];
+  worksheet.prepare(sections.map(section=>({
+   title:section.querySelector('h3').textContent,subtitle:section.querySelector('p').textContent,
+   info:section.querySelector('header small').textContent.replace(/ · Page .*? of [0-9]+/,''),
+   tiles:[...section.querySelectorAll('li')].map(li=>({image:li.querySelector('img'),name:li.querySelector('strong').textContent,category:li.querySelector('small').textContent}))
+  })),pages.classList.contains('ink-friendly'),urls=>urls.forEach((url,i)=>{
+   const section=sections[i],picture=new Image();picture.src=url;picture.alt='';
+   picture.style.cssText='display:block;width:100%;height:auto;filter:none';
+   section.style.cssText='position:relative;padding:0;border:none';
+   for(const node of section.children)node.style.cssText='position:absolute;clip-path:inset(50%);height:1px;width:1px;overflow:hidden';
+   section.append(picture);
+  }));
  }
  render();
 }

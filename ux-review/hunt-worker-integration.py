@@ -172,13 +172,16 @@ if args.chromium:
             expect(pages.locator('li')).to_have_count(total-found)
             expect(pages.first).to_contain_text(f'{found} of {total} found')
             expect(dialog.locator('[data-print-run]')).to_be_enabled(timeout=20000)
-            illustrations=pages.locator('img').evaluate_all('(imgs)=>imgs.map(img=>img.getAttribute("src"))')
+            illustrations=pages.locator('li img').evaluate_all('(imgs)=>imgs.map(img=>img.getAttribute("src"))')
             assert all(src.startswith(('./hunt-images/','./village-art/find-')) for src in illustrations)
             assert len(set(illustrations))==len(illustrations)
             assert not pages.locator('img[src^="/api/"],[src^="blob:"]').count()
             dialog.get_by_role('button',name='Close print preview').click()
 
         check_print(page, 3, main['clueCount'])
+        if __import__("os").getenv("WORKSHEET_OUTPUT"):
+            exec(open("ux-review/worksheet-samples.py").read())
+            raise SystemExit(0)
         assert score(route, second)=={0,1,3}
         page.locator('#quickAll').click()
         tile = page.locator('[data-quick-find="5"]')
