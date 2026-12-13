@@ -1,6 +1,6 @@
 # Santa HQ release handoff
 
-Updated December 12, 2026 (Central Time).
+Updated December 13, 2026 (Central Time).
 
 ## Recovered baselines
 
@@ -118,4 +118,4 @@ The review branch is based directly on deployed `d6c365f`. It keeps the original
 
 - The approved onboarding candidate now gives adult household members stable gift recipient IDs. Adult profiles are editable in Settings and selectable on the Gift Board, in details, and in list imports. Editing a name preserves gift assignments. Kids View remains a separate child-profile experience.
 - Worker tests and mobile Chromium first-use checks passed for solo, adult-only, and child-profile households. The checks include assigning a gift to an adult, seeing it in Shopping, and retaining the assignment after renaming. The production-config dry run resolved existing bindings. No migration or binding changes are required.
-- Device fixture: `Santa-HQ-Adult-Recipients-iPhone-Check.html`. Physical iPhone Safari verification remains the release gate. Maintain the current production rollback point `43e02054` until promotion. This review branch is excluded from deployment builds.
+- Device fixture: `Santa-HQ-Adult-Recipients-iPhone-Check.html`. December 13, 2026 — User reported Pass on the iPhone check for adult-only signup, adult gift and Shopping, then adding a child through Settings and accessing Kids View. Approved for release. Maintain the current production rollback point `43e02054` until promotion. This review branch is excluded from deployment builds.
