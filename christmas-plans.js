@@ -1568,13 +1568,12 @@ const CATALOG=[
 ];
 window.mountChristmasPlanner=function(host,bridge){
 const root=host.attachShadow({mode:'open'});
-const showElfShortcut=new Date().getMonth()===11&&bridge.surprisesUnlocked?.();
-root.innerHTML=`<link rel="stylesheet" href="./christmas-plans.css"><div class="planner-shell"><header class="header"><div class="bar"><nav aria-label="Planner tools"><button data-page="plan">Calendar</button><button data-page="discover" data-plan-source="home">Traditions</button><button data-page="discover" data-plan-source="near">Christmas Near You</button><button data-native="traditional">Christmas To-Dos</button><button data-tradition-action="annualAlbum">Christmas Memories</button></nav><details class="planner-extras"><summary>Preparations &amp; more</summary><div>${showElfShortcut?'':'<button data-page="elf">Private Elf Ideas</button>'}<button data-native="eve">Christmas Eve &amp; Morning</button></div></details></div>${showElfShortcut?'<button type="button" class="planner-elf-shortcut" data-page="elf">Private Elf Ideas</button>':''}</header><main class="planner-main" id="app"></main><dialog id="modal" aria-labelledby="modalTitle"></dialog><div id="status" class="toast" role="status"></div></div>`;
+root.innerHTML=`<link rel="stylesheet" href="./christmas-plans.css"><div class="planner-shell"><header class="header"><div class="bar"><nav class="plans-nav" aria-label="Christmas Plans"><button data-page="plan">Our Calendar</button><button data-page="make">Make Plans</button></nav></div></header><main class="planner-main" id="app"></main><dialog id="modal" aria-labelledby="modalTitle"></dialog><div id="status" class="toast" role="status"></div></div>`;
 const localDate=new Date();
 const today=[localDate.getFullYear(),String(localDate.getMonth()+1).padStart(2,'0'),String(localDate.getDate()).padStart(2,'0')].join('-');
 const december=localDate.getFullYear()+'-12';
 const stages=['All','Unscheduled','Scheduled','Completed'],state=bridge.load();
-let {page='plan',date=today,period='Week'}=bridge.view;
+let {page='plan',date=today,period='Month'}=bridge.view;
 let bucketFilter='All',filters={},elfFilters={},proposals=[],assistantPrefs={},toastTimer;
 const app=root.getElementById('app'),modal=root.getElementById('modal');
 function clearNotice(){clearTimeout(toastTimer);root.getElementById('status').textContent='';bridge.clearNotice()}
@@ -1602,8 +1601,10 @@ function open(title,contents){
 }
 function upsert(key){let it=saved(key);if(!it){it={key,...(bridge.accessEnabled?.()?{visibility:lookup(key)?.art==='elf'?'private':'family'}:{})};state.items.push(it)}return it}
 function change(msg){persist();render();if(msg)notify(msg)}
+function showSavedDay(day){date=day;page='plan';focusSavedDay=true}
+let focusSavedDay=false;
 function entry(it,sub=''){
- const a=lookup(it.key);return '<button class="entry" data-detail="'+safe(it.key)+'">'+picture(a)+'<span><b>'+safe(a.name)+'</b><small>'+safe(a.local&&sub!=='Preparation'?near.summary(a.local):sub||a.duration+' min')+'</small></span><span aria-hidden="true">'+(it.done?'✓':'›')+'</span></button>';
+ const a=lookup(it.key);return '<button class="entry" data-detail="'+safe(it.key)+'">'+picture(a)+'<span><b>'+safe(a.name)+'</b><small>'+safe(a.local&&!['Preparation','Completed'].includes(sub)?near.summary(a.local):sub||a.duration+' min')+'</small></span><span aria-hidden="true">'+(it.done?'✓':'›')+'</span></button>';
 }
 function calendar(){
  const month=period==='Month',d=asDate(date),first=month?iso(new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),1,12))):weekStart(date);
@@ -1611,8 +1612,9 @@ function calendar(){
  const weekdays=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
  const items=publicItems();
  return '<div class="calendar">'+weekdays.map(w=>'<span class="cal-day">'+w+'</span>').join('')+(month?'<span></span>'.repeat(offset):'')+Array.from({length:days},(_,i)=>{
-  const day=add(first,i),activity=items.filter(x=>x.date===day),icons=activity.map(it=>lookup(it.key).art).concat(traditions.dated(day,day<today).map(({row})=>traditions.artwork[row.kind])),label=long(day)+(icons.length?', '+icons.length+' planned':'');
-  return '<button aria-pressed="'+(day===date)+'" aria-label="'+safe(label)+'" data-date="'+day+'"><b>'+asDate(day).getUTCDate()+'</b>'+icons.slice(0,2).map(icon=>art(icon)).join('')+(icons.length>2?'<span class="empty-day">+'+(icons.length-2)+'</span>':'')+'</button>';
+  const day=add(first,i),count=items.filter(x=>x.date===day).length+traditions.dated(day,true).length;
+  const label=long(day)+(count?', '+count+' planned':'');
+  return '<button aria-pressed="'+(day===date)+'" '+(day===today?'aria-current="date" ':'')+'aria-label="'+safe(label)+'" data-date="'+day+'"><b>'+asDate(day).getUTCDate()+'</b>'+(count?'<span class="cal-count" aria-hidden="true">'+(count===1?'•':count)+'</span>':'')+'</button>';
  }).join('')+'</div>';
 }
 const collections=[...new Set(CATALOG.concat(MAGIC_OUTINGS).map(a=>a.category))];
@@ -1625,9 +1627,10 @@ function matches(a,f){return (!f.category||a.category===f.category)&&(!f.time||a
 function shopping(){return '<h1>Planning supplies</h1><p>Supplies added from an activity appear here. Try checking something off.</p><section class="surface schedule">'+(state.shopping.map((s,i)=>'<label class="check"><input type="checkbox" data-shopping="'+i+'" '+(s.done?'checked':'')+'> '+safe(s.name)+'</label>').join('')||'<p>No supplies added yet.</p>')+'</section>'}
 function render(){
  Object.assign(bridge.view,{page,date,period});
- root.querySelectorAll('header nav [data-page]').forEach(b=>b.setAttribute('aria-current',b.dataset.page===page&&(!b.dataset.planSource||b.dataset.planSource===ideasTab)?'page':'false'));
- app.innerHTML=({plan:calendarCenter,discover:()=>editorialDiscovery(),elf:()=>editorialDiscovery(true),bucket:scrapbook,shopping})[page]();
+ root.querySelectorAll('.plans-nav [data-page]').forEach(b=>b.setAttribute('aria-current',b.dataset.page===(page==='plan'?'plan':'make')?'page':'false'));
+ app.innerHTML=({plan:calendarCenter,make:makePlans,traditions:planTraditions,discover:()=>editorialDiscovery(),elf:()=>editorialDiscovery(true),bucket:scrapbook,shopping})[page]();
  near?.attach();
+ if(focusSavedDay){focusSavedDay=false;app.querySelector('#selected-plans')?.focus()}
 }
 function writeEvent(data,key='legacy-'+bridge.id()){
  const it=upsert(key),a=lookup(key)||{key,category:'Family events',art:'crafts',supplies:[]};
@@ -1638,7 +1641,7 @@ function writeEvent(data,key='legacy-'+bridge.id()){
 function detail(key){
  if(lookup(key)?.local&&near)return near.detail(lookup(key).local);
  const a=lookup(key),it=saved(key)||{},elf=a.art==='elf',inspired=state.inspiration.includes(key);
- open(a.name,(a.event?'<p>'+safe([it.date&&long(it.date),it.time,it.location].filter(Boolean).join(' · '))+'</p><p>'+safe(it.notes)+'</p><button class="primary" data-event-edit="'+safe(key)+'">Edit event</button><button data-unschedule="'+safe(key)+'">Remove from calendar</button>':picture(a,'detail-art')+'<div class="meta"><span>Ages '+a.age+'+</span><span>'+a.duration+' min</span><span>'+ (a.prep?a.prep+' min prep':'No prep')+'</span><span>'+(a.cost?'About $'+a.cost:'Free')+'</span><span>'+a.place+'</span></div>'+
+ open(a.name,(a.event?'<p>'+safe([it.date&&long(it.date),it.time,it.location].filter(Boolean).join(' · '))+'</p><p>'+safe(it.notes)+'</p>'+(it.date&&it.visibility==='family'?'<button data-to-calendar="custom:'+safe(key.slice(7))+'">Add to my calendar</button>':'')+'<button class="primary" data-event-edit="'+safe(key)+'">Edit plan</button><button data-done="'+safe(key)+'">'+(it.done?'Mark incomplete':'Mark complete')+'</button><button data-unschedule="'+safe(key)+'">Remove from calendar</button>':picture(a,'detail-art')+'<div class="meta"><span>Ages '+a.age+'+</span><span>'+a.duration+' min</span><span>'+ (a.prep?a.prep+' min prep':'No prep')+'</span><span>'+(a.cost?'About $'+a.cost:'Free')+'</span><span>'+a.place+'</span></div>'+
  '<h3>'+ (elf?'Set up the surprise':'What to do')+'</h3><p>'+safe(a.steps)+'</p>'+(a.variation?'<h3>Try it another way</h3><p>'+safe(a.variation)+'</p>':'')+
  (a.art==='lights'?'<button data-hunt class="quiet">Open Lights &amp; Hunts</button>':'')+
  (it.date&&!elf&&it.visibility==='family'?'<button data-to-calendar="'+safe(key.startsWith('legacy-')?'custom:'+key.slice(7):'plan:'+key)+'">Add to my calendar</button>':'')+
@@ -1708,7 +1711,7 @@ root.addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b)return;
  const d=b.dataset;
  if(d.scanEvents!==undefined){
-  SantaScan.show({kind:'events',existing:publicItems().map(it=>lookup(it.key).name+' '+it.date),
+  SantaScan.show({kind:'events',defaultDate:date,existing:publicItems().map(it=>lookup(it.key).name+' '+it.date),
    save(rows){
     if(!root.host.isConnected)throw Error('Reopen Plans before saving.');
     const key=row=>row.name.trim().toLowerCase().replace(/\s+/g,' ')+' '+row.date+' '+(row.time||'');
@@ -1719,32 +1722,35 @@ root.addEventListener('click',e=>{
      if(existing.has(signature))continue;
      writeEvent(row,'legacy-'+row.importId);existing.add(signature);added++;
     }
-    date=rows[0].date;period='Day';modal.close();change(added?added+' added to family calendar':'Already on your calendar');
+    showSavedDay(rows.some(row=>row.date===date)?date:rows[0].date);modal.close();change(added?added+' added to family calendar':'Already on your calendar');
    }});
  }else if(d.toCalendar!==undefined){
   window.openFamilyCalendar({...bridge.calendarData(),names:Object.fromEntries(CATALOG.filter(c=>c.art!=='elf').map(c=>[c.key,c.name])),open,modal,safe,focus:d.toCalendar});
  }else if(d.eventNew!==undefined||d.eventEdit){
   const it=saved(d.eventEdit)||{};
-  open(it.key?'Edit event':'Add event',`<form id="familyEvent" class="form" data-key="${safe(it.key)}">
-  ${it.key?'':'<button type="button" class="quiet" data-scan-events>Scan or paste events</button>'}<label>Event name<input name="name" maxlength="80" required value="${safe(it.name)}" placeholder="School concert"></label>
+  open(it.key?'Edit plan':'Add my own plan',`<form id="familyEvent" class="form" data-key="${safe(it.key)}">
+  ${it.key?'':'<button type="button" class="quiet" data-scan-events>Scan or paste</button>'}<label>Plan name<input name="name" maxlength="80" required value="${safe(it.name)}" placeholder="School concert"></label>
   <label>Date<input type="date" name="date" required value="${safe(it.date||date)}"></label>
   <label>Time (optional)<input name="time" type="time" value="${safe(it.time)}"></label>
   <label>Location (optional)<input name="location" maxlength="200" value="${safe(it.location)}"></label>
-  <details ${it.notes?'open':''}><summary>Notes</summary><label>Event notes<textarea name="notes" maxlength="1000">${safe(it.notes)}</textarea></label></details>
-  ${bridge.visibilityField?.(it.visibility||'family')||''}<button class="primary">Save event</button></form>`);
- }else if(d.native){bridge.navigate(d.native)}
+  <details ${it.notes?'open':''}><summary>Notes</summary><label>Notes<textarea name="notes" maxlength="1000">${safe(it.notes)}</textarea></label></details>
+  ${bridge.visibilityField?.(it.visibility||'family')||''}<button class="primary">Save plan</button></form>`);
+ }else if(d.native){bridge.navigate(d.native,d.phase)}
  else if(d.page==='shopping'){bridge.navigate('shopping')}
  else if(d.page==='elf'&&bridge.accessEnabled?.()&&!bridge.surprisesUnlocked?.()){bridge.unlockSurprises?.()}
  else if(d.page){
   clearNotice();page=d.page;
-  if(d.planSource)ideasTab=bridge.view.ideasTab=d.planSource;
+  if(d.planSource){
+   ideasTab=bridge.view.ideasTab=d.planSource;
+   if(ideasTab==='near')near?.useDate(date);
+  }
   if(d.browseOutings!==undefined){
    filters={category:'Christmas outings'};
    quick='';
    discoverQuery='';
   }
   render();window.scrollTo(0,0);
-  if(d.browseOutings!==undefined)app.querySelector('[data-collection="Christmas outings"]')?.focus();
+  (d.browseOutings!==undefined?app.querySelector('[data-collection="Christmas outings"]'):app.querySelector('h1'))?.focus({preventScroll:true});
  }
  else if(d.planDate){quickSuggest(d.planDate,d.range||'date')}
  else if(d.elfDate){elfDate=d.elfDate;render()}
@@ -1764,17 +1770,24 @@ root.addEventListener('click',e=>{
  else if(d.scheduleKey){quickSchedule(d.scheduleKey)}
  else if(d.inspireCard){const key=d.inspireCard,active=state.inspiration.includes(key);state.inspiration=active?state.inspiration.filter(k=>k!==key):state.inspiration.concat(key);persist();b.textContent=active?'♡ Save':'♥ Saved';b.setAttribute('aria-pressed',String(!active));b.closest('.picture-card').querySelector('[data-card-context]').textContent=active?'':'Saved inspiration';notify(active?'Removed from saved ideas':'Idea saved');}
  else if(d.mood){b.form.elements.mood.value=d.mood;b.form.querySelectorAll('[data-mood]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)))}
- else if(d.today!==undefined){date=today;render()}
+ else if(d.today!==undefined){date=today;render();app.querySelector('[data-today]')?.focus()}
  else if(d.weekShopping!==undefined){addShopping(weekPrepData().missing)}
  else if(d.elfTonight){elfTonightMode=d.elfTonight;render()}
  else if(d.setupTonight){quickSchedule(d.setupTonight,add(today,1))}
  else if(d.elfRescue!==undefined){const rescue=tonightRescues[Number(d.elfRescue)];if(rescue)open(rescue.name,'<p>'+safe(rescue.steps)+'</p>')}
  else if(d.openPantry!==undefined){open('Supplies on hand',availableMaterials().replace('<details class="pantry">','<details class="pantry" open>'))}
  else if(d.resetSearch!==undefined){discoverQuery='';render()}
- else if(d.period){period=d.period;render()}
- else if(d.date){date=d.date;period='Day';render()}
- else if(d.shift){const n=+d.shift;if(period==='Month'){const dt=asDate(date);date=iso(new Date(Date.UTC(dt.getUTCFullYear(),dt.getUTCMonth()+n,1,12)))}else date=add(date,n*(period==='Day'?1:7));render()}
- else if(d.discover!==undefined){page='discover';render();window.scrollTo(0,0)}
+ else if(d.period){
+  period=d.period;render();
+  const viewButton=app.querySelector('[data-period="'+period+'"]');
+  if(viewButton){viewButton.closest('details').open=true;viewButton.focus()}
+ }
+ else if(d.date){
+  date=d.date;render();
+  app.querySelector(period==='Month'?'[data-date="'+date+'"]':'#selected-plans')?.focus({preventScroll:period==='Month'});
+ }
+ else if(d.shift){const n=+d.shift;if(period==='Month'){const dt=asDate(date);date=iso(new Date(Date.UTC(dt.getUTCFullYear(),dt.getUTCMonth()+n,1,12)))}else date=add(date,n*(period==='Day'?1:7));render();app.querySelector('[data-shift="'+n+'"]')?.focus()}
+ else if(d.discover!==undefined){page='discover';ideasTab='home';render();window.scrollTo(0,0)}
  else if(d.detail)detail(d.detail);
  else if(d.collection){filters={...filters,category:filters.category===d.collection?'':d.collection};render()}
  else if(d.clearFilters!==undefined){if(page==='elf'){elfFilters={};elfGroup='';elfOnHand=false}else{filters={};quick='';discoverQuery=''}render()}
@@ -1817,9 +1830,9 @@ root.addEventListener('submit',async e=>{
  const f=e.target,id=f.id;if(!id)return;
  e.preventDefault();const fields=new FormData(f),data=Object.fromEntries(fields);
  if(id==='familyEvent'){
-  if(!data.name.trim()){notify('Enter an event name.');return}
+  if(!data.name.trim()){notify('Enter a plan name.');return}
   if(data.visibility==='private'&&!bridge.surprisesUnlocked?.()){bridge.unlockSurprises?.();return}
-  writeEvent(data,f.dataset.key);date=data.date;period='Day';modal.close();change('Event saved');return;
+  writeEvent(data,f.dataset.key);modal.close();showSavedDay(data.date);change('Plan saved');return;
  }
  if(id==='pantry'||id==='elf-stock'){
   const picks=fields.getAll('stock');
@@ -1850,7 +1863,7 @@ root.addEventListener('submit',async e=>{
   const it=upsert(f.dataset.key);const was=existing?.date;
   if(isElf)elfDate=data.day;
   Object.assign(it,{date:data.day,prep:!!data.prep},bridge.accessEnabled?.()?{visibility:isElf?'private':data.visibility||it.visibility||'family'}:{});modal.close();
-  if(page==='plan')date=data.day;
+  if(!isElf)showSavedDay(data.day);
   const count=collectShopping(selected,f.dataset.key);
   change((was?'Activity moved':'Activity scheduled')+(count?' · '+count+' added to Shopping':''));
  }
@@ -1871,8 +1884,8 @@ root.addEventListener('submit',async e=>{
  }
 });
 const moods=[['simple','Keep it simple','books'],['magic','A little Christmas magic','cocoa'],['special','Make it extra special','ginger']];
-const quickModes=[['ten','Something easy'],['rain','Cozy night in'],['out','Get outside'],['free','Something free'],['make','Make something'],['surprise','Surprise me']];
-const quickRules={ten:a=>a.duration<=20&&a.prep<=5,rain:a=>a.place==='Indoor',out:a=>a.place==='Outdoor',free:a=>a.cost===0,make:a=>['crafts','baking'].includes(a.art),surprise:()=>true};
+const quickModes=[['rain','At Home'],['out','Going Out'],['ten','Quick & Easy'],['supplies','No Supplies Needed'],['free','Free']];
+const quickRules={ten:a=>a.duration<=20&&a.prep<=5,rain:a=>a.place==='Indoor'&&a.category!=='Christmas outings',out:a=>['Outdoor','Outing'].includes(a.place)||a.category==='Christmas outings',supplies:a=>!a.supplies.length,free:a=>a.cost===0,make:a=>['crafts','baking'].includes(a.art),surprise:()=>true};
 const elfGroups=['Quick setups','Funny surprises','Interactive challenges','Elaborate scenes','Last-minute rescue'];
 let quick='',elfGroup='',elfDate=today.startsWith(december)?today:december+'-01',elfOnHand=false,elfTonightMode='quick',discoverQuery='';
 state.pantry??=[];
@@ -1959,26 +1972,43 @@ function weekPlanner(){
  }).join('')+'</div>';
 }
 function calendarCenter(){
- const items=dayItems(date),prep=previousPrep(date);
- const upcoming=publicItems().filter(it=>it.date>date&&!it.done).sort((a,b)=>a.date.localeCompare(b.date)).slice(0,3);
- const dayNumber=Math.floor(asDate(today).getTime()/86400000);
- const start=dayNumber%MAGIC_OUTINGS.length;
- const picks=MAGIC_OUTINGS.slice(start).concat(MAGIC_OUTINGS.slice(0,start))
-  .filter(a=>!saved(a.key)?.done&&!saved(a.key)?.date).slice(0,3);
- const weekend=add(today,(6-asDate(today).getUTCDay()+7)%7);
- return `<header class="editorial-heading"><div><h1>Christmas Plans</h1></div><button class="primary pill" data-event-new>＋ Add event</button></header>
-  <div class="row plan-actions"><button class="quiet" data-assistant>✦ Help me plan</button><button class="quiet" data-to-calendar="">My calendar</button></div>
-  ${date===today&&period==='Week'&&items.length?'<section class="upcoming"><h2>Today</h2>'+items.map(it=>entry(it,it.time||it.attendance?.time||'Today')).join('')+'</section>':''}
-
-  <section class="section"><div class="heading"><h2>Christmas magic today</h2><button class="quiet" data-page="discover" data-plan-source="home" data-browse-outings>Browse outings</button></div><div class="grid four">${picks.map(a=>imageCard(a)).join('')||''}</div></section>
-  ${upcoming.length?`<section class="upcoming"><h2>Coming up</h2><div class="upcoming-grid">${upcoming.map(it=>entry(it,short(it.date))).join('')}</div></section>`:''}
-  <section class="calendar-feature" aria-label="Christmas calendar"><div class="calendar-header"><div class="row"><button class="quiet" data-shift="-1" aria-label="Previous ${period.toLowerCase()}">‹</button><h2>${safe(dateMonth(date))}</h2><button class="quiet" data-shift="1" aria-label="Next ${period.toLowerCase()}">›</button><button class="today-jump" data-today>Today</button></div><div class="segments" aria-label="Calendar view">${['Day','Week','Month'].map(p=>`<button data-period="${p}" aria-pressed="${period===p}">${p}</button>`).join('')}</div></div>
+ const items=dayItems(date),prep=previousPrep(date),dayTraditions=traditions.day(date),holiday=holidayShortcut(date);
+ const recent=publicItems().filter(it=>it.date>date&&!it.done).map(it=>({day:it.date,it}));
+ for(let offset=1;offset<=31;offset++){
+  const day=add(date,offset);
+  if(traditions.dated(day).length)recent.push({day});
+ }
+ const upcoming=recent.sort((a,b)=>a.day.localeCompare(b.day)).slice(0,3);
+ return `<section class="calendar-feature" aria-label="Our Calendar"><div class="calendar-header">
+  <div class="row"><button class="quiet" data-shift="-1" aria-label="Previous ${period.toLowerCase()}">‹</button><h1>${safe(dateMonth(date))}</h1><button class="quiet" data-shift="1" aria-label="Next ${period.toLowerCase()}">›</button><button class="today-jump" data-today>Today</button></div></div>
   ${period==='Week'?weekPlanner():period==='Month'?calendar():`<label class="date-input">Choose a date<input id="jumpDate" type="date" value="${date}"></label>`}
-  ${period!=='Week'?`<div class="day-panel"><h3>${safe(long(date))}</h3>${items.map(it=>`${entry(it,it.done?'Completed':it.time||'Scheduled')}`).join('')}${prep.map(it=>entry(it,'Preparation')).join('')}${traditions.day(date)}<button data-plan-date="${date}">${items.length?'Find an idea':'Find an idea for this date'}</button></div>`:''}</section>
-  ${weeklyPrep()}
-  <section class="quick-plans" aria-label="Quick suggestions">${[['Today',today,'cocoa','date'],['Tomorrow',add(today,1),'crafts','date'],['This weekend',weekend,'ginger','weekend']].map(([label,d,img,range])=>`<button data-plan-date="${d}" data-range="${range}">${art(img)}<span><b>${label}</b><small>Find an idea</small></span></button>`).join('')}</section>
-
-  <section class="section"><div class="heading"><h2>On your bucket list</h2><button class="quiet" data-page="bucket">View bucket list</button></div><div class="upcoming-grid">${publicItems().filter(x=>x.bucket&&(x.must||!x.date)&&!x.done).slice(0,3).map(it=>entry(it,it.date?short(it.date):'Ready to schedule')).join('')}</div></section>`;
+  <section class="day-panel" aria-labelledby="selected-plans"><div class="heading"><h2 id="selected-plans" tabindex="-1">${date===today?'Today · ':''}${safe(long(date))}</h2><button class="primary" data-page="make">Make Plans</button></div>
+  ${!items.length&&!prep.length&&!dayTraditions?'<p>No plans for this day yet.</p>':''}
+  ${items.map(it=>entry(it,it.done?'Completed':it.time||'Scheduled')).join('')}${prep.map(it=>entry(it,'Preparation')).join('')}${dayTraditions}${holiday}</section></section>
+  ${upcoming.length?`<section class="upcoming"><h2>Coming up</h2><div class="upcoming-grid">${upcoming.map(({day,it})=>it?entry(it,short(day)):`<button class="entry" data-date="${day}">${art('books')}<span><b>Traditions</b><small>${safe(short(day))}</small></span><span aria-hidden="true">›</span></button>`).join('')}</div></section>`:''}
+  <div class="plan-secondary">
+   <button data-tradition-action="annualAlbum">Christmas Memories</button>
+   <details><summary>Preparations &amp; to-dos</summary><button data-native="traditional">Christmas To-Dos</button>${weeklyPrep()}</details>
+   <details><summary>Calendar options</summary><div class="row segments" aria-label="Calendar view">${['Month','Week','Day'].map(p=>`<button data-period="${p}" aria-pressed="${period===p}">${p}</button>`).join('')}</div><button data-to-calendar="">Connect My Calendar</button></details>
+  </div>`;
+}
+function holidayShortcut(day){
+ const phase=day.endsWith('-12-24')?'eve':day.endsWith('-12-25')?'morning':'';
+ return phase?'<button class="quiet" data-native="eve" data-phase="'+phase+'">Christmas '+(phase==='eve'?'Eve':'Morning')+' plans</button>':'';
+}
+function makePlans(){
+ const choices=[
+  ['Plan a Tradition','books','data-page="traditions"'],
+  ['Find an Event','lights','data-page="discover" data-plan-source="near"'],
+  ['Find an Activity','crafts','data-page="discover" data-plan-source="home"'],
+  ['Add My Own Plan','cocoa','data-event-new']
+ ];
+ return `<header class="editorial-heading"><div><h1 tabindex="-1">Make Plans</h1><p>${safe(long(date))}</p></div></header>
+  <div class="plan-choices">${choices.map(([label,icon,action])=>`<button ${action}>${art(icon)}<b>${label}</b><span aria-hidden="true">›</span></button>`).join('')}</div>
+  <div class="row plan-secondary"><button class="quiet" data-native="eve">Christmas Eve &amp; Morning</button><button class="quiet" data-page="elf">Private Elf Ideas</button></div>`;
+}
+function planTraditions(){
+ return '<header class="editorial-heading"><h1 tabindex="-1">Plan a Tradition</h1></header>'+traditions.ideas();
 }
 function availableMaterials(){
  return `<details class="pantry"><summary>What do I already have?</summary><form id="pantry" class="row">${['Paper','Socks','Book','Mug','Cushions','Markers','Blanket','Paper cups','Mittens','Empty box','Napkin','Flashlight','Ribbon','Tape','Spoons','Cardboard box'].map(s=>`<label class="check"><input type="checkbox" name="stock" value="${s}" ${(state.pantry||[]).some(name=>supplyKey(name)===supplyKey(s))?'checked':''}>${s}</label>`).join('')}<button class="primary" name="mode" value="filter">Show ideas I can set up</button><button name="mode" value="all">See all elf ideas</button></form></details>`;
@@ -1998,14 +2028,14 @@ function editorialDiscovery(elf=false){
  const groupOf=a=>elf?(a.group||'Quick setups'):a.category;
  const stock=new Set((state.pantry||[]).map(supplyKey));
  const query=discoverQuery.trim().toLowerCase();
- const eligible=all().filter(a=>!a.local&&(a.art==='elf')===elf&&matches(a,f)&&
+ const eligible=all().filter(a=>!a.local&&!a.event&&(a.art==='elf')===elf&&matches(a,f)&&
  (elf||!query||[a.name,a.category,...a.supplies].some(text=>text.toLowerCase().includes(query)))&&
  (elf?(!elfGroup||groupOf(a)===elfGroup)&&(!elfOnHand||a.supplies.every(s=>stock.has(supplyKey(s)))):(!quick||quickRules[quick]?.(a))));
  const list=!elf&&quick==='surprise'&&eligible.length?[eligible[(Number(date.replace(/-/g,''))||0)%eligible.length]]:eligible;
  const header=elf?`<header class="editorial-heading"><div><p class="eyebrow">PRIVATE · GROWN-UPS ONLY</p><h1>Elf Ideas</h1></div><button class="primary pill" data-elf-plan>Plan elf nights</button></header>${tonightElf()}${elfCalendar()}${availableMaterials()}`:
- `<header class="editorial-heading"><h1>${ideasTab==='near'?'Christmas Near You':'Traditions'}</h1>${ideasTab==='home'?'<button class="quiet" data-page="bucket">Bucket List</button>':''}</header>`;
+ `<header class="editorial-heading"><div><h1 tabindex="-1">${ideasTab==='near'?'Find an Event':'Find an Activity'}</h1>${ideasTab==='home'?'<p>'+safe(long(date))+'</p>':''}</div>${ideasTab==='home'?'<button class="quiet" data-page="bucket">Bucket List</button>':''}</header>`;
  if(!elf&&ideasTab==='near')return header+(near?.markup()||'');
- return header+(!elf?traditions.ideas():'')+(!elf?`<div class="row quick-filters">${quickModes.map(([id,label])=>`<button class="pill" data-quick="${id}" aria-pressed="${quick===id}">${label}</button>`).join('')}</div>`:'')+(!elf?`<form id="discover-search" class="discover-search"><label>Search ideas<input name="query" type="search" placeholder="Try cookies, paper, or lights" value="${safe(discoverQuery)}"></label><button class="pill">Search</button>${discoverQuery?'<button type="button" class="quiet" data-reset-search>Clear</button>':''}</form>`:'')+`<section class="collection-covers" aria-label="Activity collections">${categories.map(c=>{
+ return header+(!elf?`<div class="row quick-filters">${quickModes.map(([id,label])=>`<button class="pill" data-quick="${id}" aria-pressed="${quick===id}">${label}</button>`).join('')}</div>`:'')+(!elf?`<form id="discover-search" class="discover-search"><label>Search ideas<input name="query" type="search" placeholder="Try cookies, paper, or lights" value="${safe(discoverQuery)}"></label><button class="pill">Search</button>${discoverQuery?'<button type="button" class="quiet" data-reset-search>Clear</button>':''}</form>`:'')+`<section class="collection-covers" aria-label="Activity collections">${categories.map(c=>{
  const a=all().find(a=>(a.art==='elf')===elf&&groupOf(a)===c);
  return `<button style="--tone:${tone[categories.indexOf(c)%tone.length]}" ${elf?'data-elf-group':'data-collection'}="${safe(c)}" aria-pressed="${(elf?elfGroup:f.category)===c}">${picture(a)}<span>${safe(c)}</span></button>`;
  }).join('')}</section>`+
@@ -2015,7 +2045,7 @@ function editorialDiscovery(elf=false){
  ${select('Age','age',any.concat([[3,'3'],[4,'4'],[5,'5'],[7,'7+']]),f.age)}
  ${select('Cost','cost',any.concat([[0,'Free'],[5,'Up to $5']]),f.cost)}
  ${select('Setting','place',any.concat([['Indoor','Indoor'],['Outdoor','Outdoor']]),f.place)}
- <label>Materials<input name="material" value="${safe(f.material)}"></label><button class="primary">Apply filters</button><button type="button" data-clear-filters>Clear filters</button></form></details>`+
+ <label>Materials<input name="material" value="${safe(f.material)}"></label><button class="primary">Apply filters</button><button type="button" data-clear-filters>Clear filters</button></form>${elf?'':`<div class="row"><button class="quiet" data-quick="make">Make something</button><button class="quiet" data-quick="surprise">Surprise me</button><button class="quiet" data-plan-date="${date}">Help me plan</button></div>`}</details>`+
  (elf?`<section class="section"><div class="heading"><h2>Saved elf ideas</h2><button data-elf-supplies>Supply tracker</button></div><div class="grid">${state.inspiration.filter(k=>lookup(k)?.art==='elf').map(k=>imageCard(lookup(k),'Favorite')).join('')||'<p>Save a favorite to find it again quickly.</p>'}</div></section>`:'')+
  (list.length?categories.map(c=>{const group=list.filter(a=>groupOf(a)===c);return group.length?`<section class="section"><h2>${safe(c)}</h2><div class="grid four gap">${group.map(a=>imageCard(a,elf?a.prep+' min evening setup':null)).join('')}</div></section>`:''}).join(''):'<p class="empty">No matching ideas. Try another filter or add more supplies you have.</p>');
 }
@@ -2052,7 +2082,7 @@ function suppliesTracker(){
 }
 
 let ideasTab=bridge.initialTarget?.event?'near':bridge.view.ideasTab||'home';
-const near=window.christmasNearPlanner?.({root,app,modal,state,today,add,safe,open,notify,change,persist,lookup,saved,upsert,dayItems,art,long,showAtHome:()=>{ideasTab='home';bridge.view.ideasTab=ideasTab;render();app.querySelector('#discover-search input')?.focus();}});
+const near=window.christmasNearPlanner?.({root,app,modal,state,today,add,safe,open,notify,change,persist,lookup,saved,upsert,dayItems,art,long,onScheduled:showSavedDay,showAtHome:day=>{if(day)date=day;ideasTab='home';bridge.view.ideasTab=ideasTab;render();app.querySelector('#discover-search input')?.focus();}});
 async function readMemoryPhoto(file,maxSide=340){
  const image=await createImageBitmap(file),canvas=document.createElement('canvas'),scale=Math.min(1,maxSide/Math.max(image.width,image.height));
  canvas.width=Math.max(1,Math.round(image.width*scale));canvas.height=Math.max(1,Math.round(image.height*scale));

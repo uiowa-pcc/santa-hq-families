@@ -3256,7 +3256,7 @@ function openHolidaySection(view){navigate('traditions',view)}
 function navigate(p,holidayView){
  const legacy={planning:'ideas',wrapping:'list'};
  if(p==='shopping'){holidayView='shopping';p='traditions';}
- if(p==='traditions'){if(!holidayView)christmasPlanView.page='plan';appState.holidayView=holidayView||'overview';}
+ if(p==='traditions'){if(!holidayView){christmasPlanView.page='plan';christmasPlanView.period='Month';delete christmasPlanView.date;}appState.holidayView=holidayView||'overview';}
  if(Object.hasOwn(legacy,p)){appState.giftView=legacy[p];p='gifts';}
  appState.page=p;appState.search='';appState.filterKid='all';appState.filterStatus='all';appState.filterCat='all';render();window.scrollTo({top:0,behavior:'smooth'});
 }
@@ -4057,7 +4057,10 @@ function mountFamilyChristmasPlans(host){
   },
   view:christmasPlanView,initialTarget:target,
   age:ages.length?Math.min(...ages):'',
-  navigate(view){openHolidaySection(view)},
+  navigate(view,phase){
+   openHolidaySection(view);
+   if(phase)requestAnimationFrame(()=>document.getElementById('pp-phase-'+phase)?.scrollIntoView({block:'start'}));
+  },
   editTradition(id){const item=(settings.traditions||[]).find(t=>String(t.id)===id);if(item)openTradition(item)},
   load(){
    const plan=holidayPlan(),saved=structuredClone(plan.editorial||{});

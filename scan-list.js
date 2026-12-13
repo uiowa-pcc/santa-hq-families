@@ -89,7 +89,7 @@
    }catch{}
   }
  }
- function show({kind,save,choices=[],existing=[],valid=()=>true,defaultChoice}){
+ function show({kind,save,choices=[],existing=[],valid=()=>true,defaultChoice,defaultDate}){
   if(document.querySelector('#scanReview'))return;
   const scope=window.SANTA_FAMILY_ID,account=window.SANTA_SCAN_ACCOUNT;
   const allowed=()=>scope&&scope===window.SANTA_FAMILY_ID&&account===window.SANTA_SCAN_ACCOUNT&&document.body.classList.contains('family-authenticated')&&valid();
@@ -228,7 +228,7 @@
    for(const {fields,duplicate,include,id} of draft.rows)add(fields,duplicate,include,id);
    status('Draft restored.');
   }
-  $('[data-line]').onclick=()=>{const row=add({});row.expanded(true);row.updateLabel();remember()};
+  $('[data-line]').onclick=()=>{const row=add(defaultDate?{date:defaultDate}:{});row.expanded(true);row.updateLabel();remember()};
   form.onsubmit=async e=>{
    e.preventDefault();if(busy||!allowed())return;
    const selected=[...form.querySelectorAll('article')].filter(a=>a.querySelector('input').checked);

@@ -2,8 +2,8 @@
 (() => {
  const {assets, scenario, room}=parent.santaReview;
  const populated=scenario!=='empty';
- if(scenario==='late'){
-  const Clock=window.Date,preview=new Clock(2026,11,22,12).getTime(),since=Clock.now();
+ if(['late','calendar-first'].includes(scenario)){
+  const Clock=window.Date,preview=new Clock(2026,11,scenario==='late'?22:13,12).getTime(),since=Clock.now();
   window.Date=class extends Clock{
    constructor(...args){super(...(args.length?args:[preview+Clock.now()-since]));}
    static now(){return preview+Clock.now()-since;}
@@ -24,7 +24,7 @@
   traditions:populated?[{id:'cocoa',name:'Cocoa and Christmas stories',date:iso(today),visibility:'family'},{id:'ornaments',name:'Make paper ornaments',date:tomorrow,plannerPrep:true,visibility:'family'},{id:'secret',name:'Private stocking surprise',date:tomorrow,plannerPrep:true,visibility:'private'}]:[],
   holidayPlans:{todos:[],eve:[],hunts:populated?[hunt]:[],shoppingItems:populated?[{id:'icing',name:'Cookie icing',visibility:'family',done:false},{id:'ribbon',name:'Elf ribbon',visibility:'private',done:false}]:[],editorial:{items:[],nearZip:populated?'52240':''}}
  };
- if(['collection','enhancements'].includes(scenario)){
+ if(['collection','enhancements','calendar-first'].includes(scenario)){
   const editorial=profile.holidayPlans.editorial,day=iso(today),year=today.getFullYear();
   const entry=(id,title,date=day,extra={})=>({id,title,date,status:'',...extra});
   const collection=(kind,entries,extra={})=>({key:'demo-'+kind,kind,start:year+'-12-01',visibility:'family',favorites:[],custom:[],entries,...extra});
@@ -180,7 +180,9 @@
   if(path.endsWith('/progress')){found=data.found||found;return response({ok:true});}
   if(path==='api/near/events')return response({city:'Iowa City',state:'IA',coverage:'checked',sources:[],leads:[],events:populated?[{
    id:'preview-library',name:'Sample library ornament workshop',date:tomorrow,start:'15:00',end:'16:00',zone:'America/Chicago',venue:'Fictional community library',cost:'Free',distance:3,type:'Library',status:'listed',description:'A fictional listing to demonstrate the Near You layout.'
-  }]:[]});
+  },...(scenario==='calendar-first'?[{
+   id:'preview-lights',name:'Sample lantern walk',date:iso(new Date(today.getFullYear(),today.getMonth(),today.getDate()+2)),start:'17:00',end:'19:00',zone:'America/Chicago',venue:'Fictional town square',cost:'Free',distance:5,type:'Lights',status:'listed'
+  }]:[])]:[]});
   if(path==='api/kids/view')return response({familyExit:true,children,traditions:window.santaReviewAccess.projectKidsTraditions(profile),selected:children.find(c=>String(input).endsWith('='+c.id))?.id||children[0]?.id||'',letters:[],scope:'preview',preferences:{}});
   if(path.startsWith('api/'))return response({});
   if(assets[path])return parent.santaReview.readAsset(assets[path]);

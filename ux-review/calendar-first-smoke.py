@@ -1,0 +1,114 @@
+"""Exercise the calendar-first flow in the mobile review build."""
+import re
+from pathlib import Path
+from sys import argv
+
+from playwright.sync_api import expect, sync_playwright
+
+with sync_playwright() as runtime:
+    browser = runtime.chromium.launch(executable_path=argv[2], args=['--no-sandbox'])
+    for width in [320, 390]:
+        page = browser.new_page(
+            viewport={'width': width, 'height': 820},
+            is_mobile=True, has_touch=True, reduced_motion='reduce',
+            timezone_id='America/Chicago',
+        )
+        page.set_default_timeout(12000)
+        errors = []
+        page.on('pageerror', lambda error: errors.append(str(error)))
+        page.goto(Path(argv[1]).resolve().as_uri(), wait_until='domcontentloaded')
+        app = page.frame_locator('#app')
+        app.locator('#mobileNav').get_by_role('button', name='Plans', exact=True).click()
+        planner = app.locator('#family-planner-host')
+        nav = planner.get_by_role('navigation', name='Christmas Plans')
+        expect(nav.get_by_role('button')).to_have_count(2)
+        expect(nav.get_by_role('button', name='Our Calendar')).to_have_attribute('aria-current', 'page')
+        expect(planner.locator('.calendar [aria-current=date]')).to_have_attribute('data-date', '2026-12-13')
+        expect(planner.get_by_role('heading', name='Today · Sunday, December 13')).to_be_visible()
+        expect(planner.locator('.calendar [data-date="2026-12-14"]')).to_have_attribute('aria-label', re.compile(r'Monday, December 14, [1-9][0-9]* planned'))
+        assert planner.locator('.calendar').evaluate('(el) => el.scrollWidth <= el.clientWidth + 1')
+
+        def choose_day(day):
+            planner.locator(f'.calendar [data-date="2026-12-{day:02}"]').click()
+
+        def choose_plan(name):
+            planner.locator('.day-panel').get_by_role('button', name='Make Plans').click()
+            expect(planner.locator('.plan-choices button')).to_have_count(4)
+            planner.get_by_role('button', name=name, exact=True).click()
+
+        choose_day(14)
+        expect(planner.locator('[data-date="2026-12-14"]')).to_be_focused()
+        choose_plan('Find an Event')
+        expect(planner.get_by_label('Event date')).to_have_value('2026-12-14')
+        expect(planner.get_by_role('button', name='Sample library ornament workshop')).to_be_visible()
+        expect(planner.get_by_role('button', name='Sample lantern walk')).to_have_count(0)
+        planner.get_by_role('button', name='Free', exact=True).click()
+        planner.get_by_label('Event date').fill('2026-12-15')
+        expect(planner.get_by_role('button', name='Sample lantern walk')).to_be_visible()
+        expect(planner.get_by_role('button', name='Free', exact=True)).to_have_attribute('aria-pressed', 'true')
+        expect(planner.get_by_role('button', name='Sample library ornament workshop')).to_have_count(0)
+        planner.get_by_role('button', name='Add to calendar', exact=True).click()
+        expect(planner.locator('#near-occurrence option:checked')).to_contain_text('December 15')
+        planner.get_by_role('button', name='Confirm event date').click()
+        expect(planner.locator('.day-panel').get_by_role('button', name='Sample lantern walk')).to_be_visible()
+        expect(planner.locator('#selected-plans')).to_be_focused()
+
+        choose_day(16)
+        choose_plan('Find an Activity')
+        expect(planner.get_by_text('Wednesday, December 16', exact=True)).to_be_visible()
+        planner.get_by_role('button', name='No Supplies Needed').click()
+        expect(planner.get_by_role('button', name='No Supplies Needed')).to_have_attribute('aria-pressed', 'true')
+        activity = planner.locator('.picture-card').filter(has=app.get_by_role('button', name='Schedule', exact=True)).first
+        name = activity.locator('.text-title').inner_text()
+        activity.get_by_role('button', name='Schedule', exact=True).click()
+        expect(planner.locator('#schedule input[name=day]')).to_have_value('2026-12-16')
+        planner.get_by_role('button', name='Save to calendar', exact=True).click()
+        planner.locator('.day-panel').locator('button.entry').filter(has_text=name).click()
+        expect(planner.locator('#schedule')).to_be_visible()
+        planner.locator('#schedule input[name=day]').fill('2026-12-17')
+        planner.get_by_role('button', name='Move activity', exact=True).click()
+        planner.locator('.day-panel').locator('button.entry').filter(has_text=name).click()
+        planner.get_by_role('button', name='Mark complete', exact=True).click()
+        planner.get_by_role('button', name='Close', exact=True).click()
+        expect(planner.locator('.day-panel').locator('button.entry').filter(has_text=name)).to_contain_text('Completed')
+
+        choose_plan('Add My Own Plan')
+        expect(planner.locator('#familyEvent input[name=date]')).to_have_value('2026-12-17')
+        planner.get_by_label('Plan name').fill('Family cookie swap')
+        planner.get_by_role('button', name='Save plan', exact=True).click()
+        expect(planner.locator('.day-panel').get_by_role('button', name='Family cookie swap')).to_be_visible()
+
+        choose_plan('Add My Own Plan')
+        planner.get_by_role('button', name='Scan or paste').click()
+        scan = app.locator('#scanReview')
+        expect(scan.get_by_role('button', name='Take photo')).to_be_visible()
+        scan.locator('textarea').fill('Dec 17 2026: Craft fair\nDec 18 2026: Choir concert')
+        scan.get_by_role('button', name='Review list').click()
+        expect(scan.locator('article')).to_have_count(2)
+        scan.get_by_role('button', name='Add line').click()
+        expect(scan.locator('article').last.locator('input[type=date]')).to_have_value('2026-12-17')
+        scan.locator('article').last.locator('input[type=checkbox]').uncheck()
+        scan.get_by_role('button', name='Save selected').click()
+        expect(scan).to_be_hidden()
+        expect(planner.locator('.day-panel').get_by_role('button', name='Craft fair')).to_be_visible()
+        choose_day(18)
+        expect(planner.locator('.day-panel').get_by_role('button', name='Choir concert')).to_be_visible()
+
+        choose_plan('Plan a Tradition')
+        expect(planner.locator('.tr-cover')).to_have_count(6)
+        planner.locator('.tr-cover').filter(has_text='Kindness').click()
+        expect(planner.locator('dialog[open]')).to_be_visible()
+        planner.get_by_role('button', name='Close', exact=True).click()
+
+        nav.get_by_role('button', name='Our Calendar').click()
+        planner.get_by_text('Calendar options', exact=True).click()
+        planner.get_by_role('button', name='Connect My Calendar').click()
+        expect(planner.get_by_role('button', name='Keep my calendar updated')).to_be_visible()
+        planner.get_by_role('button', name='Close', exact=True).click()
+        choose_day(25)
+        expect(planner.get_by_role('button', name='Christmas Morning plans')).to_be_visible()
+        expect(planner.locator('button[data-tradition-action=annualAlbum]')).to_be_visible()
+        assert not errors, errors
+        page.close()
+        print(f'PASS {width}px calendar, event dates/filters, schedule/move/complete, manual plan, Smart Import, traditions and calendar options')
+    browser.close()

@@ -230,3 +230,28 @@ summary.tr-review-row{cursor:pointer}
 @media(max-width:720px){
  .planner-shell .header nav{flex-basis:100%;order:0}
 }
+
+/* The calendar and planning choices are the two main Christmas Plans views. */
+.planner-shell .header nav.plans-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;max-width:32rem;margin-bottom:7px}
+.planner-shell .header .plans-nav button{font-size:1rem;min-height:44px;border:1px solid #dec7c6}
+.planner-shell .header .plans-nav button[aria-current="page"]{border-color:#bd6e86}
+.calendar-feature .calendar-header h1{font-size:clamp(1.2rem,5vw,1.65rem);margin:0 3px;font-family:Outfit,system-ui,sans-serif}
+.calendar-feature .calendar-header button{min-height:44px;min-width:34px}
+.calendar-feature .calendar{gap:3px}
+.calendar-feature .calendar button{min-height:44px;line-height:1;align-content:center}
+.calendar-feature .calendar button[aria-current="date"] b{text-decoration:underline;text-underline-offset:3px}
+.calendar-feature .calendar button[aria-pressed="true"]{border-color:#a43857}
+.cal-count{font-size:.68rem;min-width:13px;font-weight:700;color:#782940}
+.day-panel .heading{margin:0;align-items:center}
+.day-panel h2{font-size:1.14rem;margin:0}
+.day-panel .heading button,.plan-secondary button,.plan-secondary summary{min-height:44px}
+.plan-secondary{margin-top:12px;display:flex;align-items:start;gap:8px;flex-wrap:wrap}
+.plan-secondary details{max-width:100%;min-width:0}
+.plan-secondary details[open]{flex-basis:100%}
+.plan-secondary summary{align-content:center;padding-inline:8px}
+.plan-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.plan-choices button{display:grid;grid-template-columns:46px minmax(0,1fr) auto;align-items:center;gap:8px;text-align:left;background:#fffdf8;font-size:1rem;min-height:64px}
+.plan-choices img{width:46px;height:46px;object-fit:contain}
+.near-heading label{font-size:.87rem;display:flex;align-items:center;flex-wrap:wrap;gap:5px}
+.near-heading input{min-width:0;max-width:100%;min-height:44px}
+@media(max-width:520px){.plan-choices{grid-template-columns:1fr}}

@@ -350,7 +350,7 @@ function mount({state,bridge,root,modal,open,change,today,add,short,long,safe,ar
    .map(e=>({row,e})));
  }
  function day(date){
-  const entries=dated(date,date<today),preparations=preparationsFor(date);
+  const entries=dated(date,true),preparations=preparationsFor(date);
   if(!entries.length&&!preparations.length)return '';
   const activityCount=entries.filter(({e})=>!e.status).length+(state.items||[]).filter(it=>it.date===date&&!it.done).length;
   const prepare=preparations.length?label('Prep for tomorrow · '+(preparations.length>1?'Traditions':kindLabel[preparations[0].row.kind]),

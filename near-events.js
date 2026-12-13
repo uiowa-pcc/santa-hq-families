@@ -346,8 +346,8 @@ function importOrganizer(env,link){
  }catch{}
  return null;
 }
-function communityListing(origin,s){
- const from=tzDate(s.zone),to=plus(from,14);
+function communityListing(origin,s,offset=0){
+ const from=plus(tzDate(s.zone),offset),to=plus(from,14);
  return shared(origin,'pilot:'+s.id+':'+from,()=>community(s,from,to));
 }
 async function listingFromFeed(origin,link){
@@ -390,8 +390,14 @@ export async function handleNearEvents(req,env={},url=new URL(req.url)){
  if(!Object.hasOwn(postal,zip))return json({error:'This ZIP is missing from the current US postal lookup. Try a nearby ZIP or add a listing from a link.'},422);
  const [city,state,lat,lon]=postal[zip],origin=[lat,lon];
  const eligible=sources.filter(s=>miles(origin,s.center)<=radius+s.reach);
- const loads=eligible.map(s=>({name:s.name,load:communityListing(url.origin,s)}));
- const civicFrom=tzDate('UTC');
+ const utcToday=tzDate('UTC'),requested=params.date;
+ const distanceInDays=(Date.parse(requested+'T12:00:00Z')-Date.parse(utcToday+'T12:00:00Z'))/86400000;
+ if(requested!==undefined&&(typeof requested!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(requested)||!Number.isFinite(distanceInDays)||Math.abs(distanceInDays)>366||
+  plus(utcToday,distanceInDays)!==requested))return json({error:'Choose a date within the next year.'},400);
+ // Keep a few days of overlap for users near UTC date boundaries and multi-day listings.
+ const offset=requested?Math.max(0,Math.floor((distanceInDays-2)/11)*11):0;
+ const loads=eligible.map(s=>({name:s.name,load:communityListing(url.origin,s,offset)}));
+ const civicFrom=plus(utcToday,offset);
  if(!eligible.length)loads.push({name:'Public civic calendar lookup',load:shared(url.origin,'civic:'+state+':'+city+':'+civicFrom,()=>civicCatalog(city,state,civicFrom,plus(civicFrom,14)))});
  const [responses,pilot]=await Promise.all([Promise.allSettled(loads.map(s=>s.load)),discoverArea({env,city,state,from:civicFrom,to:plus(civicFrom,14)}).catch(()=>({status:'temporary_failure',leads:[]}))]);
  const verified=await verifyDiscovered(pilot.leads,env,url.origin,city,state);

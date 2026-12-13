@@ -151,6 +151,8 @@ function villageMore(){
 }
 function villageOpenPlanner(page,key='',date='',event='',series=''){
  if(date)christmasPlanView.date=date;
+ else if(page==='plan')delete christmasPlanView.date;
+ if(page==='plan')christmasPlanView.period='Month';
  christmasPlanView.page=page;
  villagePlannerTarget={key,event,series,date};
  openHolidaySection('overview');

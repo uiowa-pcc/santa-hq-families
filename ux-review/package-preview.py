@@ -146,5 +146,10 @@ if '--audit' in sys.argv:
     shell=shell.replace('Santa HQ · Family preview','Santa HQ · Simplicity review')
     shell=shell.replace('Fictional family · PIN 1234','Fictional family · PIN 1234 · Calendar links simulated')
     shell=shell.replace('<button data-view="kids">Kids View</button>', '<button data-view="kids">Kids View</button><button data-view="hunt">Lights &amp; Hunts</button><button data-scenario="empty">First use</button><button data-scenario="enhancements">Demo family</button>')
+if '--calendar-first' in sys.argv:
+    shell=shell.replace('Santa HQ · Family preview','Santa HQ · Christmas Plans')
+    shell=shell.replace('Fictional family · PIN 1234','Demo starts December 13 · Sample events · PIN 1234')
+    shell=shell.replace("scenario:'enhancements'", "scenario:'calendar-first'")
+    shell=shell.replace('<button data-view="index">Family Home</button><button data-view="kids">Kids View</button>','')
 compressed=base64.b64encode(gzip.compress(payload({'assets':assets,'pages':pages}).encode(),mtime=0)).decode()
 Path(sys.argv[1]).write_text(shell.replace('PAYLOAD',compressed,1))
