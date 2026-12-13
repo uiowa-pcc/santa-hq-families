@@ -100,3 +100,8 @@ The review branch is based directly on deployed `d6c365f`. It keeps the original
 
 - Kaitlyn reported **Pass** for both physical iPhone checks, covering Plan a Day state and Other Gifts. This satisfies the device gate for the approved candidate `f675ca2`.
 - Before promotion, Cloudflare showed Worker `04ac33e0` at 100% on `3d1e80f`. Preserve that Worker as the rollback point. The release requires no migration or binding changes.
+
+### December 13 verified production rollout
+
+- Pull request #3 promoted commit `858aa9d`. Cloudflare reports Worker `43e02054` Ready at 100% in production. The public home returned successfully, and the live Plan a Day and Other Gifts scripts matched the approved candidate byte for byte.
+- No migration, binding change, or production test records were created. The prior Worker `04ac33e0` at `3d1e80f` remains the rollback point. This post-release record stays on the review branch to avoid a documentation-only production build.
