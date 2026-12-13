@@ -32,13 +32,13 @@ function gate(){
   let fields='',title='',lede='',footer='';
   if(mode==='register'||mode==='signin'){
     title=signing?'Welcome back!':'Make Christmas magic.';
-    lede=invite?'You have been invited to plan Christmas together. Sign in or create your account to join this family.':'One beautiful planner for gifts, stockings, traditions and all the little moments.';
+    lede=invite?'You have been invited to plan Christmas together. Sign in or create your account to join this family.':'Plan gifts, activities and Christmas traditions together.';
     fields=`<form id="familyAuthForm" class="fa-form">
-      ${!signing&&!invite?`<label>Family name (optional)<input name="familyName" maxlength="70" placeholder="Our North Pole"></label><label>Where would you like to start? (optional)<select name="startingView"><option value="">Choose later</option><option value="gifts">Organize gifts</option><option value="plans">Plan Christmas fun</option><option value="shopping">Start a shopping list</option><option value="home">Explore with my family</option></select></label>`:''}
+      ${!signing&&!invite?`<details><summary>Personalize later or set up now</summary><label>Family name (optional)<input name="familyName" maxlength="70" placeholder="Our North Pole"></label><label>Where would you like to start? (optional)<select name="startingView"><option value="">Choose later</option><option value="gifts">Organize gifts</option><option value="plans">Plan Christmas fun</option><option value="shopping">Start a shopping list</option><option value="home">Explore with my family</option></select></label></details>`:''}
       <label>Email address<input name="email" type="email" autocomplete="email" required placeholder="you@example.com" value="${E(ui.pendingEmail)}"></label>
       <label>Password<input name="password" type="password" autocomplete="${signing?'current-password':'new-password'}" required minlength="${signing?1:12}" placeholder="${signing?'Your password':'At least 12 characters'}"></label>
       ${!signing?`<p class="fa-help">Use a unique password of at least 12 characters. ${E(emailNote)}</p>`:''}
-      <p id="familyError" class="fa-error" role="alert" hidden></p><button class="primary fa-submit" type="submit">${signing?'Sign in':'Create my family HQ'}</button></form>`;
+      <p id="familyError" class="fa-error" role="alert" hidden></p><button class="primary fa-submit" type="submit">${signing?'Sign in':'Create account'}</button></form>`;
     footer=`<div class="fa-bottom">${signing?'New to Santa HQ?':'Already have an account?'} <button type="button" data-fa="toggle">${signing?'Create an account':'Sign in'}</button></div>${signing?'<div class="fa-bottom"><button data-fa="forgot" type="button">Forgot password?</button> · <button data-fa="recover" type="button">Use recovery code</button></div>':''}`;
   }else if(mode==='forgot'){
     title='Reset your password';lede=ui.emailEnabled?'Enter your email to receive a secure reset link.':'Email resets are not yet enabled by the site owner. If you saved a recovery code, use that instead.';
@@ -214,6 +214,7 @@ async function activate(data,startingView){
   // This part is intentionally family-scoped: a second family using the same browser cannot read the first family's IndexedDB.
   if(db)db.close();
   ui.user=data.user;ui.family=data.family;ui.connected=false;ui.signature='';window.SANTA_FAMILY_ID=data.family.id;
+  window.SANTA_SCAN_ACCOUNT=data.draftScope||null;
   access=data.access?.enabled?data.access:null;lockPending=!!access&&sessionStorage.getItem('santa-lock-pending')==='1';
   try{ui.queue=access?{}:JSON.parse(localStorage.getItem(qKey())||'{}')}catch{ui.queue={}}
   db=access?null:await initDB();settings={...DEFAULT};appState.gifts=[];appState.messages=[];appState.kidActive=false;
@@ -518,7 +519,8 @@ async function signout(){
   try{await api('/api/auth/logout',{});}catch(err){showToast('Unable to sign out: '+err.message);return}
   ui.connected=false;appState.online=false;appState.cloud=null;ui.started=false;
   const oldId=ui.family?.id;
-  if(db)db.close();db=null;window.SANTA_FAMILY_ID='';
+  window.SantaScan?.clearDrafts(window.SANTA_SCAN_ACCOUNT);
+  if(db)db.close();db=null;window.SANTA_FAMILY_ID='';window.SANTA_SCAN_ACCOUNT=null;
   document.body.classList.remove('family-authenticated','kid-open');
   document.getElementById('kidPortal').hidden=true;
   appState.gifts=[];appState.messages=[];ui.user=null;ui.family=null;
@@ -632,7 +634,7 @@ async function switchToKids(options={}){
   if(options.kindness)sessionStorage.setItem('santa-kindness-post',JSON.stringify(options.kindness));
   if(access){notifyOtherTabs();location.replace('./kids.html');return}
   const oldId=ui.family.id;
-  ui.connected=false;ui.started=false;window.SANTA_FAMILY_ID='';appState.online=false;appState.cloud=null;
+  ui.connected=false;ui.started=false;window.SANTA_FAMILY_ID='';window.SANTA_SCAN_ACCOUNT=null;appState.online=false;appState.cloud=null;
   lockParentDisplay();
   if(db)db.close();db=null;appState.gifts=[];appState.messages=[];settings={...DEFAULT};
   try{
@@ -648,7 +650,20 @@ function kindnessReported(seriesKey,entryId){
  const key=seriesKey+'|'+entryId;
  return kindnessReports.has(key)||appState.messages.some(m=>m.kindnessReport===key)||sessionStorage.getItem('santa-kindness-sent:'+key)==='1';
 }
-window.SantaFamilies={api,switchToKids,kindnessReported,isConnected:()=>ui.connected,family:()=>ui.family,refresh,queueCount:countQueue};
+async function confirmImportedGifts(ids){
+ const scope=ui.family?.id;
+ if(!ui.connected||!scope)return new Set();
+ try{
+  await flush();
+  if(scope!==ui.family?.id)return new Set();
+  const state=await api('/api/private/state');
+  if(scope!==ui.family?.id||access&&!state.access?.unlocked)return new Set();
+  return new Set(state.records.filter(row=>row.kind==='gift'&&!row.deleted&&ids.includes(row.id)).map(row=>row.id));
+ }catch{
+  return new Set();
+ }
+}
+window.SantaFamilies={api,confirmImportedGifts,switchToKids,kindnessReported,isConnected:()=>ui.connected,family:()=>ui.family,refresh,queueCount:countQueue};
 window.Surprises={enabled:()=>!!access,unlocked:()=>!!access?.unlocked,adult:()=>!!access?.adult,request:showWorkshop};
 window.SantaCloudSync={isConnected:()=>ui.connected,refresh};
 (async()=>{for(let i=0;i<80;i++){if(db&&document.querySelector('#desktopNav .nav-btn'))break;await new Promise(r=>setTimeout(r,80))}await check()})();

@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+globalThis.window={};
+await import('../scan-list.js');
+const {parse}=window.SantaScan;
+const events=parse('Concert\nDecember 18, 2026 6 pm @ Hall\nLights\n12/23/2026 20:30\nHoliday party December 20','events');
+assert.equal(events.length,3);
+assert.deepEqual(events.map(r=>[r.date,r.time,r.location]),[['2026-12-18','18:00','Hall'],['2026-12-23','20:30',''],['','','']]);
+assert.equal(parse('Party 02/30/2026','events')[0].date,'');
+const gifts=parse('2x Puzzle $4.99\nSnow boots size 3','gifts');
+assert.deepEqual(gifts.map(r=>[r.qty,r.price,r.notes,r.link]),[['2','4.99','',''],['','','size 3','']]);
+assert.equal(parse('1 ½ cups flour','shopping')[0].name,'1 ½ cups flour');
+console.log('PASS list parsing, incomplete dates, prices, sizes and quantities');

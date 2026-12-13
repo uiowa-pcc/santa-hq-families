@@ -328,7 +328,7 @@ function mount({state,bridge,root,modal,open,change,today,add,short,long,safe,ar
    const row=series().find(r=>r.kind===kind&&running(r)&&r.start.slice(0,4)===today.slice(0,4));
    return {kind,key:row?.key,title:names[kind],subtitle:row?'Open your tradition':templates[kind].name};
   });
-  return '<section class="section tr-ideas"><h2>Tradition Planners</h2>'+covers(cards)+'</section>';
+  return '<section class="section tr-ideas"><div class="heading"><h2>Tradition Planners</h2><button class="quiet" data-tradition-action="scanActivities">Import list</button></div>'+covers(cards)+'</section>';
  }
  function covers(rows){
   return '<div class="tr-collection">'+rows.map(({title,subtitle,kind,key})=>'<button type="button" class="tr-cover" data-tradition-action="'+(key?'view':'start')+'" data-series="'+safe(key||kind)+'">'+art(artwork[kind])+'<span><b>'+safe(title)+'</b><small>'+safe(subtitle)+'</small></span><span aria-hidden="true">›</span></button>').join('')+'</div>';
@@ -654,7 +654,7 @@ function mount({state,bridge,root,modal,open,change,today,add,short,long,safe,ar
    (e.prepText||item?.prep?'<p><b>Prepare:</b> '+safe(e.prepText||item.prep)+'</p>':'')+
    (bakery&&item?.sourceName?'<small>'+safe(item.sourceName)+'</small>':'')+(item?.source&&safeLink(item.source)?'<p><a href="'+safe(safeLink(item.source))+'" target="_blank" rel="noopener noreferrer">'+(bakery?'Open recipe source':'Source information')+'</a></p>':'')+
    '<div class="tr-daily-actions">'+participation(row,e,'detailStatus')+
-   (canChange(row,e)?label('Choose something different today','different',row.key,e.id,'class="quiet tr-different"'):'')+
+   (canChange(row,e)?label('Swap activity','different',row.key,e.id,'class="quiet tr-different"'):'')+
    (e.status==='done'&&!e.private&&!e.projected?label('Add a memory','captureMemory',row.key,e.id,'class="quiet tr-different"'):'')+'</div>'+
    (row.kind==='memory'&&unlocked()?label('Save a note or photo','memory',row.key,e.id):'')+
    (row.kind==='kindness'&&e.status==='done'?
@@ -1210,6 +1210,32 @@ function mount({state,bridge,root,modal,open,change,today,add,short,long,safe,ar
   if(action==='annualAlbum'){
    if(!unlocked())return requireUnlock();
    return window.ChristmasMemories?.open({rows:state.seriesMemories,family:bridge.familyName?.()||'',source:id=>get(id)?title(get(id)):''});
+  }
+  if(action==='scanActivities'){
+   const offered=series().filter(r=>running(r)&&editable(r)&&r.visibility==='family'&&!r.surprise&&!r.projected&&!r.entries.some(e=>e.private||e.projected)&&['advent','kindness','baking','movie','storybook'].includes(r.kind)&&!r.wrap);
+   SantaScan.show({kind:'traditions',choices:[['','New Advent schedule'],['new-kind','New kindness schedule'],...offered.map(r=>[r.key,title(r)])],
+    save(rows,choice){
+     if(!root.host.isConnected)throw Error('Reopen Plans before saving.');
+     const prior=offered.find(r=>r.key===choice);
+     if(prior&&!editable(prior))throw Error('Reopen your planner first.');
+     const dates=new Set(prior?.entries.map(e=>e.date)||[]);
+     for(const r of rows){
+      if(dates.has(r.date))throw Error('That date already has an activity. Choose another day.');
+      dates.add(r.date);
+     }
+     if(dates.size>31)throw Error('Choose up to 31 dates per schedule.');
+     const plan=prior?structuredClone(prior):{key:bridge.id(),kind:choice?'kindness':'advent',name:choice?'Our kindness calendar':'Our Advent calendar',
+      visibility:'family',lifecycle:'active',favorites:[],custom:[],entries:[],tz:Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC'};
+     for(const r of rows){
+      const slot=blank(bridge.id(),r.date),item={id:bridge.id(),title:r.name,steps:r.notes||'',group:'Creativity',supplies:[]};
+      if(plan.kind==='kindness')(plan.custom??=[]).push(item);
+      assign(slot,item,plan.kind);plan.entries.push(slot);
+     }
+     plan.entries=byDate(plan.entries);plan.start=plan.entries[0].date;
+     if(!prior)plan.preferences={mode:'count',count:plan.entries.length,frequency:'daily',weekdays:[]};
+     review(plan,prior?.key||'');
+    }});
+   return;
   }
   if(action==='activityMemory')return memoryFromActivity(key);
   if(action==='start')return setup(key);
