@@ -1,6 +1,16 @@
 # Santa HQ release handoff
 
-Updated December 12, 2026 (Central Time).
+## December 13, 2026 production release
+
+The final app-wide simplicity initiative is complete. Kaitlyn approved the consolidated preview and authorized production promotion after verification. GitHub main and the live application are on `4ed5f35618926c05b019b716a90f9a7d52c57ff3`. The production service worker, homepage, Home, account and Tradition Planner scripts matched the approved files. The live worksheet, Smart Import and calendar UI scripts also matched their preserved release versions.
+
+- Gift Board keeps one visible entry path. Add Gift focuses the name or link field, and scan or paste and detailed photo entry take one tap. Detailed entry carries over the current input and recipient. Compare retains its Add Gift and budgets controls.
+- Home and onboarding surface the next action and required fields first. Shopping quick entry comes before optional photo actions. Tradition Planners surface Today or Next before progress, and Settings groups less-used avatar, backup and recovery controls. The approved artwork and child-facing experiences remain in place.
+- The build, Worker unit suite, scan parser, calendar feed, connected mobile-browser import retry and calendar access/revocation tests passed. The revised pathways passed at 320 and 375 CSS pixels. Keyboard focus and targeted axe rules for accessible names, labels, ARIA values and nesting passed on the revised Gift Board actions. The connected hunt regression generated and verified illustrated Letter PDFs in color and ink-friendly modes for selections from 1 to 125 clues, including a combined-category check.
+- This release had no Worker source, migration, data, media or binding changes. Rollback target is Worker `81bed1bf` / `d6c365f5e5998d28454aa77b80f75d6924d8a254`. Preserve the existing calendar table and family records for a code-only rollback. The earlier user-reported paper and Skylight passes remain on record. This release used simulated mobile viewports and did not repeat physical iPhone or provider-specific tests.
+- The [final interaction audit](https://github.com/uiowa-pcc/santa-hq-families/blob/simplicity-final-review/ux-review/FINAL-SIMPLICITY-AUDIT.md) documents the approved changes and tap counts. Earlier notes below are historical and their pending release references are superseded by this entry.
+
+## Earlier release notes
 
 ## Recovered baselines
 
@@ -17,7 +27,7 @@ Modern Peppermint artwork and North Pole environments. Keep the direct virtual p
 
 ## Track A — illustrated worksheets
 
-- Kaitlyn reported “Passed” in response to the Share PDF candidate (`5bf0947`). Record this as a user-reported pass for the latest worksheet sharing change. Device mode, paper output and printer details were not specified. Production approval remains pending.
+- Kaitlyn reported “Passed” in response to the Share PDF candidate (`5bf0947`). Record this as a user-reported pass for the latest worksheet sharing change. Device mode, paper output and printer details were not specified. The worksheet was later approved and deployed. See the current release history.
 - Share PDF is the primary worksheet action. It passes the same prepared PDF as Save PDF to the native file share sheet. Unsupported browsers download the PDF. If native sharing rejects the file, the status message points to Save PDF. Include native Share PDF, cancellation and sharing from the installed Home Screen app in physical iPhone checks.
 
 - The live implementation prints the active modal with top-level app print styles. That is the observed code path behind the reported failure. The precise iOS compositor failure has not been reproduced on a physical device.
