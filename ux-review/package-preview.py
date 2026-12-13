@@ -13,14 +13,14 @@ public = Path('public')
 assets = {}
 for asset in public.rglob('*'):
     relative = asset.relative_to(public).as_posix()
-    if asset.is_file() and asset.suffix in {'.webp', '.png', '.svg', '.woff2', '.json'}:
-        if relative.startswith('hunt-images/') and asset.suffix != '.json':
+    if asset.is_file() and asset.suffix in {'.webp', '.png', '.jpg', '.jpeg', '.svg', '.woff2', '.json'}:
+        if relative.startswith('hunt-images/') and asset.suffix != '.json' and '--audit' not in sys.argv:
             continue
         mime = mimetypes.guess_type(asset)[0] or 'application/octet-stream'
         if asset.suffix == '.woff2':
             mime = 'font/woff2'
         data=asset.read_bytes()
-        if asset.suffix in {'.webp','.png'} and len(data)>22000:
+        if asset.suffix in {'.webp','.png','.jpg','.jpeg'} and len(data)>22000:
             im=Image.open(asset)
             im.thumbnail((1100,900))
             reduced=BytesIO()
@@ -43,7 +43,8 @@ if '--enhancements' in sys.argv:
         portrait.save(output, 'WEBP', quality=85)
         assets[f'sample-memories/{i}'] = 'data:image/webp;base64,' + base64.b64encode(output.getvalue()).decode()
 
-assets['hunt-images/manifest.json'] = 'data:application/json;base64,e30='
+if '--audit' not in sys.argv:
+    assets['hunt-images/manifest.json'] = 'data:application/json;base64,e30='
 
 def css(text, markers=False):
     def replace(match):
@@ -89,6 +90,16 @@ for name in ['index', 'hunt', 'kids', 'hunt-print']:
     html = re.sub(r'<script([^>]*)\bsrc="\./([^"?]+)(?:\?[^"]*)?"[^>]*>\s*</script>',inline_script,html)
     html = re.sub(r'(<(?:img|source)\b[^>]*\bsrc=")\./([^"?]+)(")',lambda m:m[1]+('@@'+m[2]+'@@' if m[2] in assets else './'+m[2])+m[3],html)
     security = '''<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' blob: data:; style-src 'unsafe-inline' data:; img-src data: blob:; font-src data:; media-src data: blob:; connect-src 'none'; form-action 'none'">'''
+    if '--simple' in sys.argv and name=='index':
+        security=security.replace("connect-src 'none'", "connect-src blob: data:; worker-src blob:;").replace("script-src 'unsafe-inline'", "script-src 'unsafe-inline' 'wasm-unsafe-eval'")
+        security+='''<script>
+        const urls={};
+        for(const n of ['tesseract.min.js','tesseract-core-lstm.wasm.js','worker.min.js']){
+         const prefix=n==='worker.min.js'?atob(parent.santaReview.assets['scan/tesseract-core-lstm.wasm.js'])+';self.fetch=()=>Promise.resolve(new Response(Uint8Array.from(atob("'+parent.santaReview.assets["scan/eng.traineddata.gz"]+'"),c=>c.charCodeAt(0))));':'';
+         urls[n]=URL.createObjectURL(new Blob([prefix,atob(parent.santaReview.assets["scan/"+n])],{type:'text/javascript'}));
+        }
+        window.previewOCR=urls;
+        </script>'''
     html = re.sub(r'<head>',lambda _: '<head>'+security+'<style>'+local_font+'</style><script>'+fixture+'</script>',html,count=1,flags=re.I)
     pages[name]=html
 # Embedding JSON in a script requires escaping '<' to keep HTML terminators inert.
@@ -127,5 +138,13 @@ if '--reindeer' in sys.argv:
     shell=shell.replace('Fictional data · PIN 1234','Use a care tool or pet the reindeer')
     shell=shell.replace('<button data-scenario="populated" aria-pressed="true">Populated family</button><button data-scenario="collection" aria-pressed="false">Six traditions</button><button data-scenario="late" aria-pressed="false">Late December</button><button data-scenario="empty" aria-pressed="false">New family</button>','')
     shell=shell.replace("santaReview.open('index');","santaReview.open('kids');")
+if '--simple' in sys.argv:
+    for name in ('tesseract.min.js','worker.min.js','eng.traineddata.gz','tesseract-core-lstm.wasm.js'):
+        assets['scan/'+name]=base64.b64encode((public/'scan'/name).read_bytes()).decode()
+    shell=shell.replace('Voice, stables & Christmas Memories preview','Santa HQ · Family preview').replace('Fictional family · Sample audio','Fictional family').replace('Christmas Tradition Planners','Family preview')
+if '--audit' in sys.argv:
+    shell=shell.replace('Santa HQ · Family preview','Santa HQ · Simplicity review')
+    shell=shell.replace('Fictional family · PIN 1234','Fictional family · PIN 1234 · Calendar links simulated')
+    shell=shell.replace('<button data-view="kids">Kids View</button>', '<button data-view="kids">Kids View</button><button data-view="hunt">Lights &amp; Hunts</button><button data-scenario="empty">First use</button><button data-scenario="enhancements">Demo family</button>')
 compressed=base64.b64encode(gzip.compress(payload({'assets':assets,'pages':pages}).encode(),mtime=0)).decode()
 Path(sys.argv[1]).write_text(shell.replace('PAYLOAD',compressed,1))

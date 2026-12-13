@@ -36,3 +36,12 @@ Modern Peppermint artwork and North Pole environments. Keep the direct virtual p
 ## Deployment and rollback
 
 Production deployment is pending verification and explicit approval per track. Before deployment, identify the current Cloudflare version and rollback target, confirm backup and D1 migration state, and verify the configured private media, D1 and KV bindings. Keep the current Worker version and existing data. Use an additive migration only where required and verify the specific production workflow after release.
+
+## Final app-wide simplicity review
+
+The review branch is based directly on deployed `d6c365f`. It keeps the original Worker, data schema, calendar and scanner implementations, and illustrated print code. It adds no production bindings. Production remains the approved Plans, import, calendar and worksheet release.
+
+- Board quick entry is the shared starting point for typing or pasting a link, scanning a list, or opening detailed entry. Compare retains its Add Gift and budgets controls. Shopping has a single primary navigation entry and exposes the quick field before the optional image actions.
+- Onboarding starts with the required fields and preserves optional family setup. Home retains its approved illustrated destinations. Tradition overview gives Today/Next priority over progress and advanced tools. Settings keeps core account actions visible and moves uncommon backup, recovery and avatar choices behind single labeled disclosures.
+- See `ux-review/FINAL-SIMPLICITY-AUDIT.md` for the full path audit and before/after counts. Build the consolidated fictional review with `npm run build` then `python ux-review/package-preview.py Santa-HQ-Final-Simplicity-Preview.html --enhancements --simple --audit`. Calendar responses in the preview are simulated.
+- Worker unit tests and calendar and scan checks passed. The 375px browser check covers Board, scanner rows, detailed form handoff, Compare, Shopping, Plans, calendar entry, tradition tools, Settings, Kids destinations and mail composition screens, and onboarding. No new first-use observation or physical device checks were recorded for this candidate. No deployment was authorized for this review branch.

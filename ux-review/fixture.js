@@ -92,13 +92,19 @@
  }catch{}
  const until=()=>Date.now()+15*60000;
  const access=()=>({enabled:true,unlocked,pinSet,adult:true,minutes:15,until:unlocked?until():0});
- const auth=()=>({authenticated:true,family:{id:'ux-review-'+scenario,name:profile.familyName},access:access()});
+ const auth=()=>({authenticated:true,family:{id:'ux-review-'+scenario,name:profile.familyName},draftScope:'audit-'+scenario,access:access()});
+ let subscription={revision:0,ids:[]};
  const recordList=()=>[{kind:'profile',id:'main',data:window.santaReviewAccess.projectFamilyProfile(structuredClone(profile),unlocked)},...(unlocked?records:[])];
  const response=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json'}});
  window.fetch=async(input,options={})=>{
   const requested=new URL(typeof input==='string'?input:input.url,'https://santa-preview.invalid/');
   const path=requested.pathname.replace(/^\//,'');
   const data=options.body&&typeof options.body==='string'?JSON.parse(options.body):{};
+  if(path==='api/calendar'){
+   if(data.action==='preview')return response({...subscription,all:window.HQCalendar.rows(window.santaReviewAccess.projectFamilyProfile(structuredClone(profile),false),{},data.zone||'America/Chicago',data.year||today.getFullYear())});
+   subscription=data.action==='disconnect'?{revision:0,ids:[]}:{revision:Date.now(),zone:data.zone||'America/Chicago',ids:data.selection.map(r=>r.id),follow:data.follow||[],exclude:data.exclude||[]};
+   return response({...subscription,url:data.action==='connect'?'Preview only · no live link':''});
+  }
   if(requested.hostname==='api.microlink.io'){
    await new Promise(resolve=>setTimeout(resolve,1800));
    return requested.searchParams.get('url')==='https://example.invalid/product'

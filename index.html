@@ -1957,7 +1957,7 @@ async function addQuickIdea(e){
 function scanGifts(){
  const permitted=()=>!window.Surprises?.enabled()||window.Surprises.unlocked();
  if(!permitted())return;
- const initial=document.querySelector('#recipientQuickForm input[name=quickKid]:is(:checked,[type=hidden])')?.value;
+ const initial=document.querySelector('#recipientQuickForm input[name=quickKid]:is(:checked,[type=hidden])')?.value??document.querySelector('#boardInlineAdd select[name=recipient]')?.value;
  const scope=window.SANTA_FAMILY_ID;
  SantaScan.show({kind:'gifts',valid:permitted,existing:appState.gifts.map(g=>g.name),
   choices:[['unassigned','Choose later'],...configuredChildren().map(c=>[String(c.id),c.name]),['both',sharedLabel()]],defaultChoice:initial,
@@ -2680,11 +2680,12 @@ function giftPlannerIdeas(){
    <div class="studio-recipients" role="group" aria-label="Gift recipient">
    ${['all',...recipients].map(k=>`<button type="button" data-action="board-recipient" ${k==='all'?'':`data-sq-zone="${k}"`} data-kid="${k}" aria-pressed="${k===current}">${escapeHTML(studioRecipient(k))} <span>${visiblePlacement.filter(g=>k==='all'||giftRecipientGroup(g)===k).length}</span></button>`).join('')}
    </div>
-   <details class="studio-controls-menu"><summary aria-label="Filter and gift tools">${studioIcon('filter')}${studioBoardPile!=='all'?'<i></i>':''}</summary>
+   <details class="studio-controls-menu"><summary aria-label="Gift tools">${studioIcon('filter')}${studioBoardPile!=='all'?'<i></i>':''}</summary>
     <div class="studio-popover">
-     <button type="button" data-action="home-open-plan" data-view="shopping">${ico('bag')} Shopping List</button>
-     <button type="button" data-action="board-paste">${studioIcon('list')} Paste a gift list</button>
+     <button type="button" data-action="village-budgets">Gift budgets</button>
 
+
+     <button type="button" data-action="board-paste">Paste text only</button>
      <div class="studio-menu-totals">${gifts.length} gifts · ${gifts.filter(morningConfirmed).length} confirmed · ${gifts.filter(bought).length} purchased</div>
     </div>
    </details>
@@ -2694,6 +2695,7 @@ function giftPlannerIdeas(){
    <label><span>Recipient</span><select name="recipient"><option value="unassigned">Decide later</option>${[...configuredChildren().map(k=>[k.id,k.name]),['both',sharedLabel()]].map(([id,label])=>`<option value="${escapeHTML(id)}" ${id===current?'selected':''}>${escapeHTML(label)}</option>`).join('')}</select></label>
    <button type="submit" class="primary">Save idea</button>
   </form>
+  <div class="actions-inline board-entry-options"><button type="button" class="quiet" data-action="scan-gifts">Scan or paste list</button><button type="button" class="quiet" data-action="board-inline-details">Add photo or details</button></div>
   <div class="studio-recipients studio-placement-tabs" role="group" aria-label="Gift placement">
    ${[['all','All placements'],...Object.entries(giftPileLabels)].map(([place,label])=>`<button type="button" data-action="studio-board-pile" data-place="${place}" aria-pressed="${place===studioBoardPile}">${label}</button>`).join('')}
   </div>
@@ -2868,7 +2870,7 @@ function giftsPage(){
  return `<div class="gift-studio">
  <div class="studio-content">
   <div class="studio-heading"><div class="studio-heading-title"><h1>Gifts</h1></div>
-  <div class="studio-heading-actions"><button type="button" class="studio-shopping" data-action="village-budgets">Gift budgets</button><button type="button" class="studio-shopping" data-action="home-open-plan" data-view="shopping" aria-label="Shopping List">${ico('bag')} <span>Shopping</span></button>
+  <div class="studio-heading-actions">${view==='compare'?'<button type="button" class="studio-shopping" data-action="village-budgets">Gift budgets</button>':''}
   <button type="button" class="studio-add" data-action="board-add">${ico('plus')} Add <span>Gift</span></button></div></div>
   <div class="studio-switch" role="group" aria-label="Gift planning views">${[['ideas','Board'],['compare','Compare']].map(([key,label])=>`<button type="button" aria-pressed="${view===key}" data-action="gift-view" data-view="${key}">${label}</button>`).join('')}</div>
   ${view==='ideas'?giftPlannerIdeas():giftPlannerCompare(!!appState.compareConfirmedOnly,true)}
@@ -2914,10 +2916,10 @@ function shoppingPage(){const gs=appState.gifts.filter(g=>g.status==='To buy'),t
 function wrappingPage(){const gs=appState.gifts.filter(g=>['Bought','Arrived','Ordered'].includes(g.status)),inTransit=gs.filter(g=>g.status==='Ordered'),ready=gs.filter(g=>g.status==='Arrived'||g.status==='Bought'),wrapped=appState.gifts.filter(g=>g.status==='Wrapped');return heading('The finishing touch','Wrap station','Keep track of what has arrived and what’s ready for the tree.')+`<div class="shopping-tally"><span>Ready ${ready.length} ready to wrap</span><span>Ordered ${gs.length-ready.length} still shipping</span><span>Bow ${wrapped.length} wrapped</span></div><div class="panel"><div class="sectionhead"><h2 class="sectiontitle">Ready for ribbons</h2></div>${ready.length?giftPlacementGroups(ready,(_place,label,items)=>`<section><h3>${label}</h3>${items.map(g=>listRow(g,'wrapping')).join('')}</section>`):emptyGifts('No packages ready yet','Mark an order Arrived when it gets here, then it will appear in this wrapping queue.')}</div><div class="panel" style="margin-top:15px"><h2 class="sectiontitle" style="margin-bottom:12px">Still on the way Ordered</h2>${inTransit.length?giftPlacementGroups(inTransit,(_place,label,items)=>`<section><h3>${label}</h3>${items.map(g=>`<div class="shopping-row"><div class="shopping-detail"><strong>${escapeHTML(g.name)}</strong><small>${escapeHTML(kidName(g.kid))}</small></div><button class="small-action" data-action="next" data-next="Arrived" data-id="${g.id}">Arrived Mark arrived</button></div>`).join('')}</section>`):'<div class="quiet">Nothing in transit right now.</div>'}</div>`}
 function settingsPage(){return heading('','Account Settings','Manage your family, sign-in and backups.',false)+`<div class="settings-grid"><section class="settings-card"><h3>Your family</h3><p>Use nicknames if you want to keep names private.</p><form id="familyForm"><div class="field"><label for="familyName">Family / workshop name</label><input id="familyName" maxlength="70" value="${escapeHTML(settings.familyName)}" required></div>
    <p class="helper">Add up to six children. You can change their names, icons, and budgets at any time.</p>
-   <div class="fa-child-settings" id="familyChildCards">${configuredChildren().map((c,i)=>`<div class="fa-settings-child" data-family-child="${c.id}"><div class="fa-child-title"><strong>Child ${i+1}</strong>${configuredChildren().length>1?`<button type="button" class="plain-btn" data-action="child-remove" data-kid="${c.id}">Remove</button>`:''}</div><div class="field"><label>Name</label><input name="kidName-${c.id}" maxlength="50" required value="${escapeHTML(c.name)}"></div><div class="field"><label>Gift budget ($)</label><input name="kidBudget-${c.id}" min="0" type="number" step=".01" value="${c.budget}"></div><div class="fa-icon-row fa-elf-options" role="radiogroup" aria-label="Elf avatar for ${escapeHTML(c.name)}">${Object.entries(ELF_ICONS).map(([id,label])=>`<label class="fa-icon-option" title="${label}"><input type="radio" name="kidIcon-${c.id}" aria-label="${label}" value="${id}" ${c.icon===id?'checked':''}><span class="elf-avatar" data-elf="${id}" aria-hidden="true"></span></label>`).join('')}</div><details class="fa-legacy-picker" ${ELF_ICONS[c.icon]?'':'open'}><summary>Prefer a classic symbol?</summary><div class="fa-icon-row" role="radiogroup" aria-label="Classic icons for ${escapeHTML(c.name)}">${Object.entries(CHILD_ICONS).map(([id,ic])=>`<label class="fa-icon-option" title="${ic.label}"><input type="radio" name="kidIcon-${c.id}" aria-label="${ic.label}" value="${id}" ${c.icon===id?'checked':''}><span title="${ic.label}" style="--child-accent:${ic.color};--child-tint:${ic.tint}">${ic.symbol}</span></label>`).join('')}</div></details></div>`).join('')}</div>
+   <div class="fa-child-settings" id="familyChildCards">${configuredChildren().map((c,i)=>`<div class="fa-settings-child" data-family-child="${c.id}"><div class="fa-child-title"><strong>${escapeHTML(c.name||'Child '+(i+1))}</strong>${configuredChildren().length>1?`<button type="button" class="plain-btn" data-action="child-remove" data-kid="${c.id}">Remove</button>`:''}</div><div class="field"><label>Name</label><input name="kidName-${c.id}" maxlength="50" required value="${escapeHTML(c.name)}"></div><div class="field"><label>Gift budget ($)</label><input name="kidBudget-${c.id}" min="0" type="number" step=".01" value="${c.budget}"></div><details class="fa-legacy-picker"><summary>Change avatar</summary><div class="fa-icon-row fa-elf-options" role="radiogroup" aria-label="Elf avatar for ${escapeHTML(c.name)}">${Object.entries(ELF_ICONS).map(([id,label])=>`<label class="fa-icon-option" title="${label}"><input type="radio" name="kidIcon-${c.id}" aria-label="${label}" value="${id}" ${c.icon===id?'checked':''}><span class="elf-avatar" data-elf="${id}" aria-hidden="true"></span></label>`).join('')}</div><details class="fa-legacy-picker" ${ELF_ICONS[c.icon]?'':'open'}><summary>Prefer a classic symbol?</summary><div class="fa-icon-row" role="radiogroup" aria-label="Classic icons for ${escapeHTML(c.name)}">${Object.entries(CHILD_ICONS).map(([id,ic])=>`<label class="fa-icon-option" title="${ic.label}"><input type="radio" name="kidIcon-${c.id}" aria-label="${ic.label}" value="${id}" ${c.icon===id?'checked':''}><span title="${ic.label}" style="--child-accent:${ic.color};--child-tint:${ic.tint}">${ic.symbol}</span></label>`).join('')}</div></details></details></div>`).join('')}</div>
    ${childIds().length<6?'<button type="button" class="secondary" data-action="child-add">+ Add a child profile</button>':''}
    <button class="primary" type="submit">Save family settings</button></form></section>
-<section class="settings-card"><h3>Kids View</h3><p>Children can play, send messages and read your Santa replies. ${window.Surprises?.enabled()?'Returning to family Home keeps surprises locked.':'Returning to grown-up pages requires signing in again.'}</p><button type="button" class="secondary" data-action="enter-kid">Open Kids View</button></section><section class="settings-card"><h3>Gift data</h3><p>Save a copy of your gifts, export a spreadsheet or restore a backup.</p><div class="actions-inline"><button class="secondary" data-action="export">${ico('download')} Backup gifts</button><button class="secondary" data-action="csv">${ico('download')} Export CSV</button><button class="secondary" data-action="import">${ico('upload')} Restore backup</button></div><input id="importFile" class="hidden" type="file" accept=".json,application/json"><details class="settings-advanced"><summary>Data management</summary><button class="plain-btn danger" data-action="clear">Delete gifts</button></details></section></div>`}
+<section class="settings-card"><h3>Kids View</h3><p>Children can play, send messages and read your Santa replies. ${window.Surprises?.enabled()?'Returning to family Home keeps surprises locked.':'Returning to grown-up pages requires signing in again.'}</p><button type="button" class="secondary" data-action="enter-kid">Open Kids View</button></section><section class="settings-card"><h3>Gift data</h3><details class="settings-advanced"><summary>Backup or export gifts</summary><div class="actions-inline"><button class="secondary" data-action="export">${ico('download')} Backup gifts</button><button class="secondary" data-action="csv">${ico('download')} Export CSV</button><button class="secondary" data-action="import">${ico('upload')} Restore backup</button></div><input id="importFile" class="hidden" type="file" accept=".json,application/json"></details><details class="settings-advanced"><summary>Data management</summary><button class="plain-btn danger" data-action="clear">Delete gifts</button></details></section></div>`}
 const MAIL_STORAGE='santa_hq_mail_v2';
 async function loadMail(){try{return await readLocalMail()}catch(e){console.warn('Could not load Santa mail',e);return []}}
 async function saveMailLocal(){try{await replaceMail(appState.messages)}catch(e){console.warn('Could not save Santa mail',e);showToast('Could not save this letter on this device.');throw e}}
@@ -3521,6 +3523,7 @@ function addChildSettings(){
  const next=String([1,2,3,4,5,6].find(n=>!current.some(c=>c.id===String(n))));if(next==='undefined')return;
  const name=document.getElementById('familyName')?.value||settings.familyName;
  settings={...settings,familyName:name,children:[...current,{id:next,name:'Child '+next,icon:Object.keys(ELF_ICONS)[(Number(next)-1)%Object.keys(ELF_ICONS).length],budget:0}]};render();
+ document.querySelector(`#familyChildCards input[name="kidName-${next}"]`)?.focus();
 }
 function removeChildSettings(id){
  if(appState.gifts.some(g=>g.kid===id)||appState.messages.some(m=>m.kid===id)){showToast('Reassign this child’s gifts and Santa letters before removing them.');return;}
@@ -3565,11 +3568,20 @@ case 'board-recipient':
  document.querySelector('.studio-recipients [aria-pressed="true"]')?.focus();
  break;
 case 'board-add': {
+ const quick=document.getElementById('studioQuickName');
+ if(quick){quick.focus();break;}
  const recipient=boardRecipient||localStorage.getItem('santa-board-recipient');
  openRecipientQuickAdd(selectedBoardRecipient(),'undecided',!!recipient&&recipient!=='all',true);
  break;
 }
 case 'scan-gifts':scanGifts();break;
+case 'board-inline-details': {
+ const form=document.getElementById('boardInlineAdd');
+ if(!form)break;
+ const raw=form.elements.giftName.value.trim(),link=safeLink(raw);
+ openGift(null,{name:link?'':raw,kid:form.elements.recipient.value,link,keepAsIdea:true});
+ break;
+}
 case 'board-paste':openPasteGifts('',selectedBoardRecipient());break;
 case 'board-details':openBoardGift(id);break;
 case 'board-move-menu':openBoardMove(id);break;
@@ -3751,8 +3763,9 @@ function holidayShoppingPage(){
  const activitySupplies=supplies.filter(i=>['activity','tradition'].includes(i.source));
  const prepSupplies=supplies.filter(i=>!['activity','tradition'].includes(i.source));
  const priced=gifts.filter(g=>g.price!==null&&g.price!==undefined&&g.price!=='');
- return `<div class="pp-page pp-shopping"><header class="pp-title"><h1>Shopping List</h1><button class="pp-text" type="button" data-action="holiday-scan-shop">Scan list</button><button class="pp-text" type="button" data-action="holiday-add-shop" aria-label="Add with picture">＋ Photo</button></header>
+ return `<div class="pp-page pp-shopping"><header class="pp-title"><h1>Shopping List</h1></header>
  <form id="shoppingQuickAdd" class="inline-quick-add"><label><span>Add to family shopping</span><input name="name" maxlength="100" autocomplete="off" required></label><button type="submit" class="primary">Add</button></form>
+ <div class="actions-inline"><button class="pp-text" type="button" data-action="holiday-scan-shop">Scan list</button><button class="pp-text" type="button" data-action="holiday-add-shop">Add with photo</button></div>
  ${locked?'<button class="pp-text" type="button" data-action="unlock-private-shopping">Unlock private shopping</button>':''}
  <div class="pp-shop-bar"><div class="pp-segments" role="group" aria-label="Purchase status"><button type="button" data-action="holiday-shopping-tab" data-tab="open" aria-pressed="${!isPurchased}">To buy <span>${outstanding}</span></button><button type="button" data-action="holiday-shopping-tab" data-tab="purchased" aria-pressed="${isPurchased}">Purchased <span>${purchased}</span></button></div>
  <label class="pp-recipient" ${locked?'hidden':''}><span class="sr-only">Filter by recipient</span><select id="ppRecipient"><option value="all">All recipients</option>${giftViewRecipients(all).map(id=>`<option value="${escapeHTML(id)}" ${recipient===id?'selected':''}>${escapeHTML(studioRecipient(id))}</option>`).join('')}</select></label></div>

@@ -462,11 +462,11 @@ function mount({state,bridge,root,modal,open,change,today,add,short,long,safe,ar
    '<div><h3>'+progressTitle+'</h3><p><strong>'+count+'</strong> of '+goal+' '+unit+'</p>'+
    '<progress aria-label="'+progressTitle+'" value="'+count+'" max="'+Math.max(1,goal)+'"></progress>'+
    (row.kind==='kindness'?label('Record an extra kind act','extraAct',row.key,'','class="quiet tr-extra"'):'')+'</div></section>';
-  open(title(row),progress+(stateLabel||'')+
+  open(title(row),(stateLabel||'')+
    (n&&running(row)?'<button type="button" class="tr-today-link" data-tradition-action="entry" data-series="'+safe(row.key)+'" data-entry="'+safe(n.id)+'"><span><small>'+(n.date===today?'Today’s activity':'Next activity')+'</small>'+safe(display(row,n))+'</span><span aria-hidden="true">›</span></button>':'')+
-   '<div class="tr-schedule-tools">'+label('Print Calendar','printOptions',row.key,'','class="quiet"')+
+   progress+'<div class="tr-schedule-tools">'+label('Print Calendar','printOptions',row.key,'','class="quiet"')+
    (!row.projected?label('Settings & options',editable(row)?'edit':'unlock',row.key,'','class="quiet"'):'')+
-   (tools?'<div class="tr-schedule-other-tools">'+tools+'</div>':'')+'</div>'+
+   (tools?'<details><summary>More tradition tools</summary><div class="tr-schedule-other-tools">'+tools+'</div></details>':'')+'</div>'+
    '<ol class="tr-list tr-compact-schedule">'+byDate(row.entries).map(e=>{
     const status=locked(row,e)?'Surprise':dateState(row,e);
     const note=e.date===today?'Today':e.status==='done'?'':status==='Upcoming'?'':status;
