@@ -1972,7 +1972,7 @@ function openRecipientQuickAdd(kid='unassigned',category='undecided',compact=fal
   <div class="field"><label for="recipientQuickNotes">Notes (optional)</label><textarea id="recipientQuickNotes" rows="2" placeholder="Size, color, or store information…"></textarea></div>
   <p class="dw-small">You can refresh supported store prices in Deal Watch.</p>
  </details>
- </form>`,`${allowPaste?`<button type="button" class="secondary" data-action="board-paste">Paste a list</button>`:''}<button type="button" class="secondary" data-action="add-detailed">Photo & details</button><button type="submit" form="recipientQuickForm" class="primary">Save idea</button>`);
+ </form>`,`${allowPaste?`<button type="button" class="secondary" data-action="board-paste">Paste a list</button>`:''}<button type="button" class="secondary" data-action="add-detailed">Add photo or details</button><button type="submit" form="recipientQuickForm" class="primary">Save idea</button>`);
  bindFreeGiftPreview(document.getElementById('recipientQuickForm'),true);
  document.getElementById('recipientQuickName')?.focus();
 }
