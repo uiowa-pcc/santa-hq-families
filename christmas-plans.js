@@ -1574,7 +1574,8 @@ const today=[localDate.getFullYear(),String(localDate.getMonth()+1).padStart(2,'
 const december=localDate.getFullYear()+'-12';
 const stages=['All','Unscheduled','Scheduled','Completed'],state=bridge.load();
 let {page='plan',date=today,period='Month'}=bridge.view;
-let bucketFilter='All',filters={},elfFilters={},proposals=[],assistantPrefs={},toastTimer;
+let {bucketFilter='All',filters={},quick='',discoverQuery=''}=bridge.view;
+let elfFilters={},proposals=[],assistantPrefs={},toastTimer;
 const app=root.getElementById('app'),modal=root.getElementById('modal');
 function clearNotice(){clearTimeout(toastTimer);root.getElementById('status').textContent='';bridge.clearNotice()}
 const safe=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
@@ -1626,7 +1627,7 @@ const catOptions=any.concat(collections.map(c=>[c,c]));
 function matches(a,f){return (!f.category||a.category===f.category)&&(!f.time||a.duration<=+f.time)&&(!f.prep||a.prep<=+f.prep)&&(!f.age||a.age<=+f.age)&&(!f.cost||a.cost<=+f.cost)&&(!f.place||a.place===f.place)&&(!f.material||a.supplies.some(s=>s.toLowerCase().includes(f.material.trim().toLowerCase())))}
 function shopping(){return '<h1>Planning supplies</h1><p>Supplies added from an activity appear here. Try checking something off.</p><section class="surface schedule">'+(state.shopping.map((s,i)=>'<label class="check"><input type="checkbox" data-shopping="'+i+'" '+(s.done?'checked':'')+'> '+safe(s.name)+'</label>').join('')||'<p>No supplies added yet.</p>')+'</section>'}
 function render(){
- Object.assign(bridge.view,{page,date,period});
+ Object.assign(bridge.view,{page,date,period,bucketFilter,filters,quick,discoverQuery});
  root.querySelectorAll('.plans-nav [data-page]').forEach(b=>b.setAttribute('aria-current',b.dataset.page===(page==='plan'?'plan':'make')?'page':'false'));
  app.innerHTML=({plan:calendarCenter,make:makePlans,traditions:planTraditions,discover:()=>editorialDiscovery(),elf:()=>editorialDiscovery(true),bucket:scrapbook,shopping})[page]();
  near?.attach();
@@ -1887,7 +1888,7 @@ const moods=[['simple','Keep it simple','books'],['magic','A little Christmas ma
 const quickModes=[['rain','At Home'],['out','Going Out'],['ten','Quick & Easy'],['supplies','No Supplies Needed'],['free','Free']];
 const quickRules={ten:a=>a.duration<=20&&a.prep<=5,rain:a=>a.place==='Indoor'&&a.category!=='Christmas outings',out:a=>['Outdoor','Outing'].includes(a.place)||a.category==='Christmas outings',supplies:a=>!a.supplies.length,free:a=>a.cost===0,make:a=>['crafts','baking'].includes(a.art),surprise:()=>true};
 const elfGroups=['Quick setups','Funny surprises','Interactive challenges','Elaborate scenes','Last-minute rescue'];
-let quick='',elfGroup='',elfDate=today.startsWith(december)?today:december+'-01',elfOnHand=false,elfTonightMode='quick',discoverQuery='';
+let elfGroup='',elfDate=today.startsWith(december)?today:december+'-01',elfOnHand=false,elfTonightMode='quick';
 state.pantry??=[];
 const dayItems=(d,elf=false)=>(elf?privateItems():publicItems()).filter(x=>x.date===d);
 const previousPrep=(d,elf=false)=>(elf?privateItems():publicItems()).filter(x=>x.prep&&x.date&&add(x.date,-1)===d&&!x.done);
@@ -2082,7 +2083,7 @@ function suppliesTracker(){
 }
 
 let ideasTab=bridge.initialTarget?.event?'near':bridge.view.ideasTab||'home';
-const near=window.christmasNearPlanner?.({root,app,modal,state,today,add,safe,open,notify,change,persist,lookup,saved,upsert,dayItems,art,long,onScheduled:showSavedDay,showAtHome:day=>{if(day)date=day;ideasTab='home';bridge.view.ideasTab=ideasTab;render();app.querySelector('#discover-search input')?.focus();}});
+const near=window.christmasNearPlanner?.({root,app,modal,state,view:bridge.view,today,add,safe,open,notify,change,persist,lookup,saved,upsert,dayItems,art,long,onScheduled:showSavedDay,showAtHome:day=>{if(day)date=day;ideasTab='home';bridge.view.ideasTab=ideasTab;render();app.querySelector('#discover-search input')?.focus();}});
 async function readMemoryPhoto(file,maxSide=340){
  const image=await createImageBitmap(file),canvas=document.createElement('canvas'),scale=Math.min(1,maxSide/Math.max(image.width,image.height));
  canvas.width=Math.max(1,Math.round(image.width*scale));canvas.height=Math.max(1,Math.round(image.height*scale));

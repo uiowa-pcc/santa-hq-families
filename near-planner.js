@@ -1,5 +1,6 @@
-window.christmasNearPlanner=function({root,app,modal,state,today,add,safe,open,notify,change,persist,lookup,saved,upsert,dayItems,art,long,onScheduled,showAtHome}){
- let query={zip:state.nearZip||'',radius:'25',date:today,when:'week',type:'',free:false,age:''}, results=null,busy=false,sequence=0,loadedAt=0,loadedRange='',pendingRange='',draft=null,notice='',editing=false,homeEvent='',attendanceOptions=[];
+window.christmasNearPlanner=function({root,app,modal,state,view,today,add,safe,open,notify,change,persist,lookup,saved,upsert,dayItems,art,long,onScheduled,showAtHome}){
+ const query=view.nearQuery??={zip:state.nearZip||'',radius:'25',date:today,when:'week',type:'',free:false,age:''};
+ let results=null,busy=false,sequence=0,loadedAt=0,loadedRange='',pendingRange='',draft=null,notice='',editing=false,homeEvent='',attendanceOptions=[];
  const api=async(path,params)=>{
   const response=await fetch('/api/near/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(params),credentials:'same-origin',cache:'no-store'});
   const body=await response.json();
@@ -70,7 +71,7 @@ window.christmasNearPlanner=function({root,app,modal,state,today,add,safe,open,n
  async function search(zip,radius){
   const requestRange=range();
   if(zip!==query.zip||radius!==query.radius||loadedRange!==requestRange)results=null;
-  const ticket=++sequence;query={...query,zip,radius};busy=true;pendingRange=requestRange;notice='';refreshCards();
+  const ticket=++sequence;Object.assign(query,{zip,radius});busy=true;pendingRange=requestRange;notice='';refreshCards();
   try{const response=await api('events',{zip,radius,...(requestRange?{date:requestRange}:{})});if(ticket===sequence){results=response;loadedRange=requestRange;loadedAt=Date.now()}}
   catch(e){if(ticket===sequence){notice=e.message}}
   finally{
