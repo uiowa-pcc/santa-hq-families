@@ -79,3 +79,11 @@ The review branch is based directly on deployed `d6c365f`. It keeps the original
 - Kaitlyn reported “Pass deploy” for the physical iPhone Safari checks on the repeatable-plans device preview and explicitly authorized production deployment of the verified candidate at `6d3cba7`.
 - The release has no migrations or binding changes. The recoverable prior production version is `54b9ef36` at `eeaf65a`. Verify that Cloudflare moves production traffic to the release after advancing `main`.
 - Cloudflare build `a9835826` completed successfully for production commit `3d1e80f` on December 13, 2026. Worker `04ac33e0` was verified at 100% traffic, and the public Santa HQ landing page loaded. No family data was written during the production smoke check. Keep this post-release note on the review branch to avoid a docs-only production redeployment.
+
+## Plan a Day and Other Gifts review
+
+- Production baseline remains `3d1e80f` / Worker `04ac33e0`. Branch `day-and-other-gifts-review` is for preview only and is excluded from the Worker deployment build. This candidate has no migrations or new bindings.
+- Make Plans offers Plan a Tradition and Plan a Day. Plan a Day keeps Events, Activities and My Own on the same date, shows that day's agenda, and stays open as items are added. Done returns to the selected calendar date.
+- Other Gifts stores recipients and gifts in existing private gift records. The family Board and Compare remain separate. Confirmed unpurchased gifts appear in Shopping and update the same record when purchased. Other Gifts remain excluded from family gift-guide sharing.
+- Build the interactive fixture with `npm run build` and `python ux-review/package-preview.py ../Santa-HQ-Plans-and-Other-Gifts-Preview.html --enhancements --simple --calendar-first`. It uses a fictional family, demo PIN 1234, and fixtures for local listings and calendar providers. Keep this candidate out of production until preview review and device verification.
+- The 320px and 390px mobile Chromium checks passed for both flows. Worker, calendar feed, Smart Import parser, and date-window checks passed. A physical iPhone check for these refinements remains open.

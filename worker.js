@@ -1659,7 +1659,7 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
     const b=await bodyJSON(request),ideas=Array.isArray(b.ideas)?b.ideas:[],bag=Array.isArray(b.bag)?b.bag:[];
     if(ideas.length+bag.length>250)return error('Too many gifts.');
     const current=await db.prepare("SELECT id,data FROM records WHERE household_id=? AND kind='gift' AND deleted=0").bind(family).all();
-    const gifts=new Map((current.results||[]).map(r=>[r.id,JSON.parse(r.data)]));
+    const gifts=new Map((current.results||[]).map(r=>[r.id,JSON.parse(r.data)]).filter(([,gift])=>!gift.otherGiftKind));
     const p=await profile(db,family);
     const data={...projectGuide(p,gifts,{...b,ideas,bag}),updatedAt:new Date().toISOString()};
     const existing=await db.prepare('SELECT share_id FROM public_lists WHERE household_id=?').bind(family).first();

@@ -1,4 +1,4 @@
-window.christmasNearPlanner=function({root,app,modal,state,view,today,add,safe,open,notify,change,persist,lookup,saved,upsert,dayItems,art,long,onScheduled,showAtHome}){
+window.christmasNearPlanner=function({root,app,modal,state,view,today,add,safe,open,notify,change,persist,lookup,saved,upsert,dayItems,art,long,onScheduled,inDay,onDay,showAtHome}){
  const query=view.nearQuery??={zip:state.nearZip||'',radius:'25',date:today,when:'week',type:'',free:false,age:''};
  let results=null,busy=false,sequence=0,loadedAt=0,loadedRange='',pendingRange='',draft=null,notice='',editing=false,homeEvent='',attendanceOptions=[];
  const api=async(path,params)=>{
@@ -60,7 +60,7 @@ window.christmasNearPlanner=function({root,app,modal,state,view,today,add,safe,o
   return (featured.length?'<h3 class="near-list-heading">This weekend near you</h3><div class="grid near-grid">'+featured.map(eventCard).join('')+'</div>':'')+
    (list.length?'<h3 class="near-list-heading">'+(chosenDate()?safe(long(chosenDate())):query.when==='weekend'?'This weekend near you':query.when==='today'?'Today near you':featured.length?'More nearby':'Upcoming near you')+'</h3><div class="grid near-grid">'+list.slice(0,24).map(eventCard).join('')+'</div>':'')+
    empty+
-   '<div class="near-controls row" aria-label="Event filters">'+[['today','Today'],['weekend','This weekend'],['week','Next 7 days'],['free','Free']].map(([value,label])=>'<button type="button" data-near-action="filter" data-value="'+value+'" aria-pressed="'+(value==='free'?query.free:query.when===value)+'">'+label+'</button>').join('')+'</div>'+
+   '<div class="near-controls row" aria-label="Event filters">'+(inDay?.()?[['free','Free']]:[['today','Today'],['weekend','This weekend'],['week','Next 7 days'],['free','Free']]).map(([value,label])=>'<button type="button" data-near-action="filter" data-value="'+value+'" aria-pressed="'+(value==='free'?query.free:query.when===value)+'">'+label+'</button>').join('')+'</div>'+
    '<details class="near-more-filters"><summary>Filters &amp; sources</summary><div class="near-filters"><label>Activity <select data-near-filter="type"><option value="">All types</option>'+types.map(x=>'<option '+(x===query.type?'selected':'')+'>'+safe(x)+'</option>').join('')+
    '</select></label><label>Child age <select data-near-filter="age"><option value="">Any age</option>'+[3,5,8,12,16].map(n=>'<option value="'+n+'" '+(Number(query.age)===n?'selected':'')+'>'+n+'</option>').join('')+'</select></label><button type="button" data-near-action="import">Add event from a link</button></div>'+
    '<p class="small muted">'+safe(results.sources.map(s=>s.name).join(' · '))+(checked?' · Checked '+safe(new Date(checked).toLocaleString()):'')+' · Distance is straight-line. ZIP data from <a href="https://www.geonames.org/">GeoNames</a>.</p></details>'+
@@ -70,7 +70,7 @@ window.christmasNearPlanner=function({root,app,modal,state,view,today,add,safe,o
  }
  function markup(){
   const form='<form id="near-search" class="row near-filters"><label>US ZIP <input name="zip" required pattern="[0-9]{5}" inputmode="numeric" autocomplete="postal-code" value="'+safe(query.zip)+'"></label><label class="check"><input name="remember" type="checkbox" '+(state.nearZip?'checked':'')+'> Remember ZIP</label><button class="primary">Find events</button>'+(query.zip?'<button type="button" data-near-action="location">Cancel</button>':'')+'</form>';
-  return '<section class="section near-section" aria-labelledby="near-heading"><div class="near-heading"><div><h2 id="near-heading">Christmas Near You</h2><label>Event date <input type="date" data-near-filter="date" value="'+safe(chosenDate()||today)+'" min="'+today+'"></label></div>'+art('lights','near-hero-art')+'</div>'+
+  return '<section class="section near-section" aria-labelledby="near-heading"><div class="near-heading"><div><h2 id="near-heading">Christmas Near You</h2>'+(inDay?.()?'':'<label>Event date <input type="date" data-near-filter="date" value="'+safe(chosenDate()||today)+'" min="'+today+'"></label>')+'</div>'+art('lights','near-hero-art')+'</div>'+
    (query.zip?'<div class="near-location row"><button type="button" data-near-action="location">'+safe(results?results.city+', '+results.state:query.zip)+' · Change ZIP</button><label>Radius <select data-near-filter="radius">'+[10,25,50,125].map(r=>'<option value="'+r+'" '+(r==query.radius?'selected':'')+'>'+r+' mi</option>').join('')+'</select></label></div>':'')+
    (!query.zip||editing?form:'')+(!query.zip?'<button class="quiet" type="button" data-near-action="import">Add event from a link</button>':'')+'<div id="near-results" aria-live="polite">'+cardsMarkup()+'</div></section>';
  }
@@ -295,6 +295,7 @@ window.christmasNearPlanner=function({root,app,modal,state,view,today,add,safe,o
   const {nearAction:action,index,key:k}=button.dataset;
   const item=results?.events[+index];
   if(action==='filter'){const v=button.dataset.value;if(v==='free'){query.free=!query.free;refreshCards()}else{query.when=v;refreshDate()}app.querySelector('[data-value="'+v+'"]')?.focus();}
+  if(action==='nearby-date'&&inDay?.()){onDay?.(button.dataset.value);return}
   if(action==='nearby-date'){useDate(button.dataset.value);refreshDate();app.querySelector('[data-near-filter="date"]')?.focus()}
   if(action==='location'){editing=!editing;app.querySelector('.near-section').outerHTML=markup();if(editing)app.querySelector('[name=zip]')?.focus()}
   if(action==='detail'&&item)detail(item,+index);

@@ -165,7 +165,7 @@ async function applyRemote(rows){
   ui.applying=true;
   try{
     if(!access){await rawReplaceGifts(gifts);await rawReplaceMail(mail);}
-    appState.gifts=gifts;appState.messages=mail;
+    installGiftRecords(gifts);appState.messages=mail;
     settings={...DEFAULT,...Object.fromEntries(profileFields.filter(k=>p[k]!==undefined).map(k=>[k,p[k]]))};
     if(!access)rawSaveSettings();ui.signature=signature;
     const active=document.activeElement;
@@ -217,7 +217,7 @@ async function activate(data,startingView){
   window.SANTA_SCAN_ACCOUNT=data.draftScope||null;
   access=data.access?.enabled?data.access:null;lockPending=!!access&&sessionStorage.getItem('santa-lock-pending')==='1';
   try{ui.queue=access?{}:JSON.parse(localStorage.getItem(qKey())||'{}')}catch{ui.queue={}}
-  db=access?null:await initDB();settings={...DEFAULT};appState.gifts=[];appState.messages=[];appState.kidActive=false;
+  db=access?null:await initDB();settings={...DEFAULT};installGiftRecords([]);appState.messages=[];appState.kidActive=false;
   document.body.classList.remove('kid-open');document.getElementById('kidPortal').hidden=true;
   const initialView=new URLSearchParams(location.search).get('view');
   appState.page=({gifts:'gifts',plans:'traditions','lights-hunt':'traditions','santa-mail':'mailbox',family:'family',settings:'settings'})[initialView]||'dashboard';
@@ -292,7 +292,7 @@ function clearExpiredDisplay(){
 function dropProtected(){
  if(!access)return;
  privacyEpoch++;access={...access,unlocked:false,adult:false,until:0};
- appState.gifts=[];appState.messages=[];appState.giftImage='';appState.editingId=null;appState.priceQuotes={};
+ installGiftRecords([]);appState.messages=[];appState.giftImage='';appState.editingId=null;appState.priceQuotes={};
  giftPreviewCache.clear();
  window.dispatchEvent(new Event('santa-surprises-locked'));
  settings={...DEFAULT,children:[],budget1:0,budget2:0};
@@ -523,7 +523,7 @@ async function signout(){
   if(db)db.close();db=null;window.SANTA_FAMILY_ID='';window.SANTA_SCAN_ACCOUNT=null;
   document.body.classList.remove('family-authenticated','kid-open');
   document.getElementById('kidPortal').hidden=true;
-  appState.gifts=[];appState.messages=[];ui.user=null;ui.family=null;
+  installGiftRecords([]);appState.messages=[];ui.user=null;ui.family=null;
   ui.queue={};window.dispatchEvent(new CustomEvent('santa-family-changed',{detail:{familyId:null}}));
   // Clear local cached family records on sign-out; private server records remain intact.
   if(oldId){localStorage.removeItem(LOCAL_PREFIX+oldId);localStorage.removeItem('santa_hq_settings_'+oldId);indexedDB.deleteDatabase('santa_hq_family_'+oldId)}
@@ -636,7 +636,7 @@ async function switchToKids(options={}){
   const oldId=ui.family.id;
   ui.connected=false;ui.started=false;window.SANTA_FAMILY_ID='';window.SANTA_SCAN_ACCOUNT=null;appState.online=false;appState.cloud=null;
   lockParentDisplay();
-  if(db)db.close();db=null;appState.gifts=[];appState.messages=[];settings={...DEFAULT};
+  if(db)db.close();db=null;installGiftRecords([]);appState.messages=[];settings={...DEFAULT};
   try{
    localStorage.removeItem(LOCAL_PREFIX+oldId);localStorage.removeItem('santa_hq_settings_'+oldId);
    localStorage.setItem('santa-hq-kid-lock',crypto.randomUUID());
