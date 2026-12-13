@@ -1,8 +1,9 @@
 /* Preview-only endpoint fixture. This file is excluded from the production asset build. */
 (() => {
  const {assets, scenario, room}=parent.santaReview;
- const populated=scenario!=='empty';
- if(['late','calendar-first'].includes(scenario)){
+ const firstUse=scenario==='onboarding';
+ const populated=scenario!=='empty'&&!firstUse;
+ if(['late','calendar-first','onboarding'].includes(scenario)){
   const Clock=window.Date,preview=new Clock(2026,11,scenario==='late'?22:13,12).getTime(),since=Clock.now();
   window.Date=class extends Clock{
    constructor(...args){super(...(args.length?args:[preview+Clock.now()-since]));}
@@ -20,7 +21,7 @@
   gift('shared','Family game','both','Bought','tree',24,'thumbnail-art/games.webp')
  ]:[];
  let profile={
-  familyName:populated?'Snowdrop Family':'New Family',children,...(!populated?{child1:'',child2:'',budget1:0,budget2:0}:{}),
+  familyName:populated?'Snowdrop Family':'Our Christmas',children,...(!populated?{child1:'',child2:'',budget1:0,budget2:0}:{}),
   traditions:populated?[{id:'cocoa',name:'Cocoa and Christmas stories',date:iso(today),visibility:'family'},{id:'ornaments',name:'Make paper ornaments',date:tomorrow,plannerPrep:true,visibility:'family'},{id:'secret',name:'Private stocking surprise',date:tomorrow,plannerPrep:true,visibility:'private'}]:[],
   holidayPlans:{todos:[],eve:[],hunts:populated?[hunt]:[],shoppingItems:populated?[{id:'icing',name:'Cookie icing',visibility:'family',done:false},{id:'ribbon',name:'Elf ribbon',visibility:'private',done:false}]:[],editorial:{items:[],nearZip:populated?'52240':''}}
  };
@@ -112,8 +113,10 @@
   }
   if(path==='api/auth/me')return response(signedIn?auth():{authenticated:false});
   if(path==='api/auth/register'){
-   if(!Array.isArray(data.children)||data.children.length||data.deferSurprisesSetup!==true)return response({error:'Unexpected registration fields'},400);
-   profile.familyName=data.familyName||'Our North Pole';previewEmail=data.email.trim().toLowerCase();signedIn=true;
+   if(!Array.isArray(data.children)||!Array.isArray(data.adults)||data.deferSurprisesSetup!==true)return response({error:'Unexpected registration fields'},400);
+   profile.familyName='Our Christmas';profile.adults=data.adults;profile.children=data.children;
+   profile.child1=data.children[0]?.name||'';profile.child2=data.children[1]?.name||'';
+   previewEmail=data.email.trim().toLowerCase();signedIn=true;
    remember();return response(auth(),201);
   }
   if(path==='api/auth/capabilities')return response({emailEnabled:false});
@@ -183,12 +186,12 @@
   if(path.endsWith('/preview-photo'))return parent.santaReview.readAsset(assets['planner-art/lights.webp']);
   if(path.endsWith('/join')||path.endsWith('/resume'))return response({playerId:'review-team',playerToken:'fictional',nickname:data.nickname||'Snowdrops'});
   if(path.endsWith('/progress')){found=data.found||found;return response({ok:true});}
-  if(path==='api/near/events')return response({city:'Iowa City',state:'IA',coverage:'checked',sources:[],leads:[],events:populated?[{
+  if(path==='api/near/events')return response({city:'Iowa City',state:'IA',coverage:'checked',sources:[],leads:[],events:populated||firstUse?[{
    id:'preview-library',name:'Sample library ornament workshop',date:tomorrow,start:'15:00',end:'16:00',zone:'America/Chicago',venue:'Fictional community library',cost:'Free',distance:3,type:'Library',status:'listed',description:'A fictional listing to demonstrate the Near You layout.'
   },...(scenario==='calendar-first'?[{
    id:'preview-lights',name:'Sample lantern walk',date:iso(new Date(today.getFullYear(),today.getMonth(),today.getDate()+2)),start:'17:00',end:'19:00',zone:'America/Chicago',venue:'Fictional town square',cost:'Free',distance:5,type:'Lights',status:'listed'
   }]:[])]:[]});
-  if(path==='api/kids/view')return response({familyExit:true,children,traditions:window.santaReviewAccess.projectKidsTraditions(profile),selected:children.find(c=>String(input).endsWith('='+c.id))?.id||children[0]?.id||'',letters:[],scope:'preview',preferences:{}});
+  if(path==='api/kids/view')return response({familyExit:true,children:profile.children,traditions:window.santaReviewAccess.projectKidsTraditions(profile),selected:profile.children.find(c=>String(input).endsWith('='+c.id))?.id||profile.children[0]?.id||'',letters:[],scope:'preview',preferences:{}});
   if(path.startsWith('api/'))return response({});
   if(assets[path])return parent.santaReview.readAsset(assets[path]);
   return new Response('',{status:404});

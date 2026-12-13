@@ -17,13 +17,23 @@ const env={DB:{prepare:s=>new D1Statement(s),batch:async statements=>{
  sql.exec('BEGIN');try{const r=[];for(const s of statements)r.push(await s.run());sql.exec('COMMIT');return r}catch(e){sql.exec('ROLLBACK');throw e}
 }},PASSWORD_PEPPER:'long-test-only-secret-string',ASSETS:{fetch:async()=>new Response('ok')}};
 const BASE='https://santa.test';
-async function api(route,body,token,origin=BASE){
- const headers={};if(token)headers.Cookie=`__Host-santa_session=${token}`;
+async function api(route,body,token,origin=BASE,ip){
+ const headers=ip?{'CF-Connecting-IP':ip}:{};if(token)headers.Cookie=`__Host-santa_session=${token}`;
  if(body!==undefined){headers.Origin=origin;headers['Content-Type']='application/json'}
  const r=await worker.fetch(new Request(BASE+route,{method:body===undefined?'GET':'POST',headers,body:body===undefined?undefined:JSON.stringify(body)}),env);
  let data;try{data=await r.json()}catch{data={}}
  const ck=r.headers.get('Set-Cookie')?.match(/__Host-santa_session=([a-f0-9]{64})/)?.[1];
  return {status:r.status,data,token:ck};
+}
+for(const [name,adults,children] of [
+ ['solo',[],[]],['adults',['Avery','Jordan'],[]],['family',['Avery'],[{id:'1',name:'Sam',icon:'star',budget:0}]]
+]){
+ const signup=await api('/api/auth/register',{email:name+'-onboarding@example.org',password:'welcome-test-password',deferSurprisesSetup:true,adults,children},null,BASE,'198.51.100.32');
+ assert.equal(signup.status,201,JSON.stringify(signup.data));
+ assert.deepEqual(signup.data.profile.adults,adults);
+ assert.deepEqual(signup.data.profile.children,children);
+ assert.equal(signup.data.profile.child1,children[0]?.name||'');
+ assert.equal(signup.data.profile.budget1,0);
 }
 const a=await api('/api/auth/register',{email:'a@example.org',password:'very-secure-strong-password',familyName:'Family Alpha',child1:'Riley',child2:'Quinn',budget1:200,budget2:300});
 assert.equal(a.status,201,JSON.stringify(a));assert(a.token);

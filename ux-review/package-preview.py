@@ -151,5 +151,10 @@ if '--calendar-first' in sys.argv:
     shell=shell.replace('Fictional family · PIN 1234','Demo starts December 13 · Sample events · PIN 1234')
     shell=shell.replace("scenario:'enhancements'", "scenario:'calendar-first'")
     shell=shell.replace('<button data-view="index">Family Home</button><button data-view="kids">Kids View</button>','')
+if '--onboarding' in sys.argv:
+    shell=shell.replace('Santa HQ · Christmas Plans','Santa HQ · First-use preview')
+    shell=shell.replace('Demo starts December 13 · Sample events · PIN 1234','Fictional accounts · Use PIN 1234 for protected features')
+    shell=shell.replace("scenario:'calendar-first'", "scenario:'onboarding'")
+    shell=shell.replace('</header>','<button data-scenario="onboarding">Start over</button></header>',1)
 compressed=base64.b64encode(gzip.compress(payload({'assets':assets,'pages':pages}).encode(),mtime=0)).decode()
 Path(sys.argv[1]).write_text(shell.replace('PAYLOAD',compressed,1))

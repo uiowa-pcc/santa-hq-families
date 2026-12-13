@@ -6,9 +6,7 @@ const ui={user:null,family:null,queue:{},busy:false,reading:false,timer:null,con
 let reviewOpen=false, access=null, revision=null, privacyEpoch=0, lockPending=false, lastActivity=0, accessIntent='', gateStage='', accessBusy=false, profileOnServer=null;
 const G=document.getElementById('familyGate');
 const LOCAL_PREFIX='santa_hq_multi_queue_';
-const profileFields=['familyName','child1','child2','budget1','budget2','children','grownupPin','traditions','holidayPlans'];
-const startingViews={gifts:'gifts',plans:'traditions',shopping:'shopping',home:'dashboard'};
-const startingChoiceKey='santa-hq-starting-choice';
+const profileFields=['familyName','child1','child2','budget1','budget2','children','adults','grownupPin','traditions','holidayPlans'];
 
 function qKey(){return LOCAL_PREFIX+(ui.family?.id||'guest')}
 function saveQueue(){if(ui.family&&!access)localStorage.setItem(qKey(),JSON.stringify(ui.queue))}
@@ -31,13 +29,17 @@ function gate(){
   const emailNote=ui.emailEnabled?'Email verification and password reset links are available.':'Email delivery is not configured yet. You can still create an account and use a one-time recovery code from Settings.';
   let fields='',title='',lede='',footer='';
   if(mode==='register'||mode==='signin'){
-    title=signing?'Welcome back!':'Make Christmas magic.';
-    lede=invite?'You have been invited to plan Christmas together. Sign in or create your account to join this family.':'Plan gifts, activities and Christmas traditions together.';
+    title=signing?'Welcome back!':'Your Christmas, all in one place.';
+    lede=invite?'You have been invited to plan Christmas together. Sign in or create your account to join this family.':'Make plans, find festive things to do, and keep your traditions, memories and lists together.';
     fields=`<form id="familyAuthForm" class="fa-form">
       <label>Email address<input name="email" type="email" autocomplete="email" required placeholder="you@example.com" value="${E(ui.pendingEmail)}"></label>
       <label>Password<input name="password" type="password" autocomplete="${signing?'current-password':'new-password'}" required minlength="${signing?1:12}" placeholder="${signing?'Your password':'At least 12 characters'}"></label>
       ${!signing?`<p class="fa-help">Use a unique password of at least 12 characters. ${E(emailNote)}</p>`:''}
-      ${!signing&&!invite?`<details><summary>Family setup (optional)</summary><label>Family name (optional)<input name="familyName" maxlength="70" placeholder="Our North Pole"></label><label>Where would you like to start? (optional)<select name="startingView"><option value="">Choose later</option><option value="gifts">Organize gifts</option><option value="plans">Plan Christmas fun</option><option value="shopping">Start a shopping list</option><option value="home">Explore with my family</option></select></label></details>`:''}
+      ${!signing&&!invite?`<details><summary>Add people (optional)</summary>
+        <p class="fa-help">Plan on your own or add people now. You can change this later in Settings.</p>
+        <label>Adults<textarea name="adultNames" rows="2" maxlength="720" placeholder="One name per line"></textarea></label>
+        <label>Children<textarea name="childNames" rows="2" maxlength="360" placeholder="One name per line"></textarea></label>
+      </details>`:''}
       <p id="familyError" class="fa-error" role="alert" hidden></p><button class="primary fa-submit" type="submit">${signing?'Sign in':'Create account'}</button></form>`;
     footer=`<div class="fa-bottom">${signing?'New to Santa HQ?':'Already have an account?'} <button type="button" data-fa="toggle">${signing?'Create an account':'Sign in'}</button></div>${signing?'<div class="fa-bottom"><button data-fa="forgot" type="button">Forgot password?</button> · <button data-fa="recover" type="button">Use recovery code</button></div>':''}`;
   }else if(mode==='forgot'){
@@ -55,15 +57,15 @@ function gate(){
     fields=`<form id="familyResendForm" class="fa-form"><label>Email address<input name="email" type="email" required value="${E(ui.pendingEmail)}"></label><p id="familyError" class="fa-error" role="alert" hidden></p><button class="primary fa-submit" type="submit" ${ui.emailEnabled?'':'disabled'}>Resend verification email</button></form>`;
     footer='<div class="fa-bottom"><button type="button" data-fa="signin">Back to sign in</button></div>';
   }else if(mode==='sent'||mode==='verified'){
-    title=mode==='verified'?'Email confirmed!':'Check your email';lede=mode==='verified'?'Your email address is verified. Sign in to your family’s planner.':'If the account exists, a link is on its way. Check your inbox and spam folder.';
+    title=mode==='verified'?'Email confirmed!':'Check your email';lede=mode==='verified'?'Your email address is verified. Sign in to open Santa HQ.':'If the account exists, a link is on its way. Check your inbox and spam folder.';
     footer='<div class="fa-bottom"><button type="button" data-fa="signin">Back to sign in</button></div>';
   }
   G.innerHTML=`<div class="fa-shell"><div class="fa-art"><img src="./icon-192.png" alt="" onerror="this.style.display='none'"><span class="fa-wordmark">santa hq<span>.</span></span></div>
-    <span class="fa-kicker">YOUR FAMILY'S LITTLE NORTH POLE</span><h1>${title}</h1><p class="fa-lede">${lede}</p>${fields}${footer}<div class="fa-private">🔒 Gift lists are private to your family. Relatives only see what you choose to share.</div></div>`;
+    <span class="fa-kicker">PLAN AND CELEBRATE CHRISTMAS</span><h1>${title}</h1><p class="fa-lede">${lede}</p>${fields}${footer}<div class="fa-private">🔒 Your plans stay with your account. You choose what to share.</div></div>`;
 }
 function updateStatus(){
   const online=ui.connected&&countQueue()===0&&!ui.lastError;
-  const dot=document.getElementById('topSyncDot');if(dot){dot.classList.toggle('online',online);dot.title=online?'Family gifts synced':countQueue()?`${countQueue()} offline edits waiting`:'Waiting for connection';}
+  const dot=document.getElementById('topSyncDot');if(dot){dot.classList.toggle('online',online);dot.title=online?'Santa HQ synced':countQueue()?`${countQueue()} offline edits waiting`:'Waiting for connection';}
   const side=document.querySelector('#sideSync span');if(side)side.textContent=online?'Family HQ synced':countQueue()?`${countQueue()} edits waiting to sync`:'Sync needs attention';
 }
 function enqueue(kind,key,data,deleted=false){
@@ -210,7 +212,7 @@ function adapter(){return {
   putProfile:async p=>{enqueue('profile','main',{...Object.fromEntries(profileFields.map(k=>[k,settings[k]])),...p});return true},
   getAllGiftIds:async()=>{const r=await api('/api/private/state');return r.records.filter(x=>x.kind==='gift'&&!x.deleted).map(x=>x.id)}
 }}
-async function activate(data,startingView){
+async function activate(data,{firstUse=false}={}){
   // This part is intentionally family-scoped: a second family using the same browser cannot read the first family's IndexedDB.
   if(db)db.close();
   ui.user=data.user;ui.family=data.family;ui.connected=false;ui.signature='';window.SANTA_FAMILY_ID=data.family.id;
@@ -219,7 +221,7 @@ async function activate(data,startingView){
   try{ui.queue=access?{}:JSON.parse(localStorage.getItem(qKey())||'{}')}catch{ui.queue={}}
   db=access?null:await initDB();settings={...DEFAULT};installGiftRecords([]);appState.messages=[];appState.kidActive=false;
   document.body.classList.remove('kid-open');document.getElementById('kidPortal').hidden=true;
-  const initialView=new URLSearchParams(location.search).get('view');
+  const initialView=firstUse?null:new URLSearchParams(location.search).get('view');
   appState.page=({gifts:'gifts',plans:'traditions','lights-hunt':'traditions','santa-mail':'mailbox',family:'family',settings:'settings'})[initialView]||'dashboard';
   if(appState.page==='traditions')appState.holidayView=initialView==='lights-hunt'?'hunt':'overview';
   ui.connected=true;appState.cloud=adapter();appState.online=true;
@@ -232,9 +234,6 @@ async function activate(data,startingView){
     if(confirm('Join the family that invited you? Your current household data will stay separate.')){
       try{const joined=await api('/api/auth/accept',{invite:ui.invite});ui.invite='';history.replaceState({},'',location.pathname);await activate(joined);return}catch(e){showToast(e.message)}
     }
-  }
-  if(!ui.invite&&!initialView&&!location.hash&&Object.hasOwn(startingViews,startingView)){
-    navigate(startingViews[startingView]);
   }
   ui.invite='';history.replaceState({},'',location.pathname+location.hash);
   openPendingSharedGift();
@@ -295,7 +294,7 @@ function dropProtected(){
  installGiftRecords([]);appState.messages=[];appState.giftImage='';appState.editingId=null;appState.priceQuotes={};
  giftPreviewCache.clear();
  window.dispatchEvent(new Event('santa-surprises-locked'));
- settings={...DEFAULT,children:[],budget1:0,budget2:0};
+ settings={...DEFAULT,child1:'',child2:'',children:[],budget1:0,budget2:0};
  profileOnServer=null;ui.signature='';revision=null;
  modalClose();
  const overlay=document.getElementById('overlay');overlay?.querySelectorAll('#modalHeader,#modalBody,#modalFooter').forEach(node=>node.replaceChildren());
@@ -377,7 +376,7 @@ function classifyRows(){
 }
 function accessSettingsHTML(){
  const review=classifyRows();
- return `<section class="settings-card full"><h3>Surprises and family access</h3><label>Automatic relock <select id="sw-idle">${[2,5,15,30].map(v=>'<option value="'+v+'" '+(v===access.idleMinutes?'selected':'')+'>'+v+' minutes</option>').join('')}</select></label><p>Entering Kids View always locks surprises.</p><div class="actions-inline"><button class="secondary" type="button" data-sw="change">Change PIN</button><button class="secondary" type="button" data-fa="invite">Invite another caregiver</button><button class="secondary" type="button" data-fa="signout">Sign out</button></div><details class="settings-advanced"><summary>Account recovery</summary><div class="actions-inline"><button class="secondary" type="button" data-fa="new-recovery">Create recovery code</button><button class="secondary" type="button" data-fa="legacy">Restore original Santa HQ backup</button></div></details>${review.length?'<details id="sw-older-review" '+(reviewOpen?'open':'')+'><summary>Review older plans and supplies ('+review.length+')</summary><p>Older items are private until you review them.</p><ul class="sw-review">'+review.map((r,i)=>'<li><span>'+E(r.name)+'<small>'+E(r.label+(r.date?' · '+r.date:''))+'</small></span><span><button class="plain-btn" type="button" data-sw="classify" data-i="'+i+'" data-visibility="family">Share with family</button><button class="plain-btn" type="button" data-sw="classify" data-i="'+i+'" data-visibility="private">Keep private</button></span></li>').join('')+'</ul></details>':''}</section>`;
+ return `<section class="settings-card full"><h3>Surprises and family access</h3><label>Automatic relock <select id="sw-idle">${[2,5,15,30].map(v=>'<option value="'+v+'" '+(v===access.idleMinutes?'selected':'')+'>'+v+' minutes</option>').join('')}</select></label><p>Entering Kids View always locks surprises.</p><div class="actions-inline"><button class="secondary" type="button" data-sw="change">Change PIN</button><button class="secondary" type="button" data-fa="invite">Invite someone to plan with you</button><button class="secondary" type="button" data-fa="signout">Sign out</button></div><details class="settings-advanced"><summary>Account recovery</summary><div class="actions-inline"><button class="secondary" type="button" data-fa="new-recovery">Create recovery code</button><button class="secondary" type="button" data-fa="legacy">Restore original Santa HQ backup</button></div></details>${review.length?'<details id="sw-older-review" '+(reviewOpen?'open':'')+'><summary>Review older plans and supplies ('+review.length+')</summary><p>Older items are private until you review them.</p><ul class="sw-review">'+review.map((r,i)=>'<li><span>'+E(r.name)+'<small>'+E(r.label+(r.date?' · '+r.date:''))+'</small></span><span><button class="plain-btn" type="button" data-sw="classify" data-i="'+i+'" data-visibility="family">Share with family</button><button class="plain-btn" type="button" data-sw="classify" data-i="'+i+'" data-visibility="private">Keep private</button></span></li>').join('')+'</ul></details>':''}</section>`;
 }
 document.addEventListener('input',e=>{
  const field=e.target;if(!field.classList.contains('sw-pin-input'))return;
@@ -471,7 +470,7 @@ function accountHTML(){
   return `<section class="settings-card full fa-account"><h3>Your private family account</h3>
   <p>Signed in as <strong>${E(ui.user?.email)}</strong> · ${E(ui.family?.name)}. Other households cannot see your gifts or traditions.</p>
   <p style="margin-bottom:10px"><strong>Email:</strong> ${verified?'✓ Verified':ui.emailEnabled?'Not verified yet':'Email verification not configured by the site owner'}</p>
-  <div class="actions-inline"><button class="secondary" type="button" data-fa="invite">Invite another caregiver</button>
+  <div class="actions-inline"><button class="secondary" type="button" data-fa="invite">Invite someone to plan with you</button>
   ${ui.emailEnabled&&!verified?'<button class="secondary" type="button" data-fa="send-verification">Verify my email</button>':''}
   <button class="secondary" type="button" data-fa="new-recovery">Create recovery code</button>
   <button class="secondary" type="button" data-fa="legacy">Restore original Santa HQ backup</button><button class="secondary" type="button" data-fa="signout">Sign out</button></div>
@@ -515,7 +514,7 @@ async function importLegacy(){
 async function signout(){
   await flush();
   if(countQueue()){showToast('Some changes have not synced. Please reconnect and retry before signing out.');return}
-  if(!confirm('Sign out of this family on this device? Synced gifts will remain safe in your family account.'))return;
+  if(!confirm('Sign out of Santa HQ on this device? Your synced plans and lists will stay in your account.'))return;
   try{await api('/api/auth/logout',{});}catch(err){showToast('Unable to sign out: '+err.message);return}
   ui.connected=false;appState.online=false;appState.cloud=null;ui.started=false;
   const oldId=ui.family?.id;
@@ -538,25 +537,18 @@ G.addEventListener('submit',async e=>{
   try{
     if(id==='familyAuthForm'){
       const signing=G.dataset.mode==='signin';ui.pendingEmail=String(values.email||'');
-      const {startingView,...credentials}=values;
-      const isNewFamily=!signing&&!ui.invite;
-      const payload={...credentials,...(ui.invite?{invite:ui.invite}:{}),...(isNewFamily?{children:[]}:{}),...(!signing?{deferSurprisesSetup:true}:{})};
+      const {adultNames,childNames,...credentials}=values;
+      const isNewHousehold=!signing&&!ui.invite;
+      const names=value=>String(value||'').split(/\r?\n/).map(name=>name.trim()).filter(Boolean);
+      const adults=names(adultNames),children=names(childNames).map((name,i)=>({id:String(i+1),name,icon:i%2?'heart':'star',budget:0}));
+      if(adults.length>12||children.length>6||[...adults,...children.map(child=>child.name)].some(name=>name.length>50)){
+        feedback('Use up to 12 adults and 6 children, with names of 50 characters or fewer.');return;
+      }
+      const payload={...credentials,...(ui.invite?{invite:ui.invite}:{}),...(isNewHousehold?{adults,children}:{}),...(!signing?{deferSurprisesSetup:true}:{})};
       const result=await api(signing?'/api/auth/login':'/api/auth/register',payload);
-      if(isNewFamily&&Object.hasOwn(startingViews,startingView)){
-        try{sessionStorage.setItem(startingChoiceKey,JSON.stringify({email:ui.pendingEmail.trim().toLowerCase(),view:startingView}));}catch{}
-      }
       if(result.verificationPending){ui.invite='';ui.pendingEmail=result.email;G.dataset.mode='pending';gate();return;}
-      let nextView='';
-      if(!ui.invite){
-        try{
-          const next=JSON.parse(sessionStorage.getItem(startingChoiceKey)||'null');
-          if(next?.email===ui.pendingEmail.trim().toLowerCase()){
-            nextView=next.view;sessionStorage.removeItem(startingChoiceKey);
-          }
-        }catch{}
-      }
       if(!signing&&ui.invite)ui.invite='';
-      await activate(result,nextView);return;
+      await activate(result,{firstUse:!signing});return;
     }
     if(id==='familyForgotForm'){ui.pendingEmail=values.email;await api('/api/auth/forgot',{email:values.email});G.dataset.mode='sent';gate();return;}
     if(id==='familyResendForm'){ui.pendingEmail=values.email;await api('/api/auth/verify-request',{email:values.email});showToast('If the account exists, a verification link will be sent.');return;}
@@ -597,7 +589,7 @@ document.addEventListener('click',async e=>{
   }
   if(act==='invite'&&access&&!access.adult){showWorkshop('admin');return;}
  if(act==='invite'){
-    try{const r=await api('/api/auth/invite',{});if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(r.inviteUrl);showToast('Private caregiver invitation copied. Expires in seven days.')}else prompt('Copy this private family invitation:',r.inviteUrl)}
+    try{const r=await api('/api/auth/invite',{});if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(r.inviteUrl);showToast('Private planning invitation copied. Expires in seven days.')}else prompt('Copy this private family invitation:',r.inviteUrl)}
     catch(err){showToast(err.message)}
   }
 });

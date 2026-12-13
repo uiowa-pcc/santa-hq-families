@@ -54,7 +54,7 @@ button{transition:background .14s ease,transform .14s ease,box-shadow .14s ease}
 :where(.panel,.settings-card,.cp-panel,.dw-section,.idea-recipient-card,.gift-card,.mail-card,.kid-card,.gp-idea-capture,.tp-board,.tp-calendar,.tp-card){
   border-color:var(--hq-border)!important;box-shadow:var(--hq-shadow);border-radius:var(--hq-radius)
 }
-:where(.field input,.field select,.field textarea,.cp-modal-form input,.cp-modal-form select,.cp-modal-form textarea,.fa-form input){
+:where(.field input,.field select,.field textarea,.cp-modal-form input,.cp-modal-form select,.cp-modal-form textarea,.fa-form input,.fa-form textarea){
   background:#fff!important;border:1px solid #e6dfec!important;border-radius:12px!important;min-height:44px;color:#482b48!important
 }
 /* HOME — one hero, four large destinations and three small status links. */

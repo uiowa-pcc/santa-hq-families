@@ -75,8 +75,8 @@ function sharingPage(){
  const ideaIds=new Set(eligible('ideas').map(g=>g.id)),bagIds=new Set(eligible('bag').map(g=>g.id));
  const stale=current.ideas.some(id=>!ideaIds.has(id))||current.bag.some(id=>!bagIds.has(id));
  const selected=current.ideas.filter(id=>ideaIds.has(id)).length+current.bag.filter(id=>bagIds.has(id)).length;
- return `<div class="mf-wrap">${'<h1>Family Profiles &amp; Sharing</h1>'}
- <p>Edit profiles, preview the guide and choose what to publish.</p><button class="secondary fg-sharing-jump" data-mf="sharing">Sharing &amp; publishing ↓</button>
+ return `<div class="mf-wrap">${'<h1>Profiles &amp; Sharing</h1>'}
+ <p>${configuredChildren().length?'Edit profiles and choose what to publish.':'Choose what to share in your gift guide.'}</p><button class="secondary fg-sharing-jump" data-mf="sharing">Sharing &amp; publishing ↓</button>
  ${current.error?`<p class="mf-error" role="alert">${E(current.error)}</p>`:''}
  ${stale?'<p class="mf-notice">Some saved selections changed stage. Republish to keep the shared list accurate.</p>':''}
  ${favoritesCards()}
@@ -103,7 +103,7 @@ render=function(){
  if(appState.page!=='family')return base();
  if(privateFocus&&document.querySelector('[data-guide-editor]')&&document.activeElement?.matches('[data-profile-key],#fg-interest-input,#fg-color-label,#fg-color-value')){refreshGuide();return}
  renderNav();const content=document.getElementById('content');content.dataset.page='family';content.innerHTML=sharingPage();refreshGuide();
- document.title='Santa HQ • Family Profiles & Sharing';if(!current.loaded&&!current.loading)setTimeout(load,0);
+ document.title='Santa HQ • Profiles & Sharing';if(!current.loaded&&!current.loading)setTimeout(load,0);
 };
 const css=document.createElement('style');css.textContent=`
 .mf-wrap{max-width:920px;margin:auto}.mf-safety{display:flex;align-items:flex-start;gap:12px;border:1px solid #e8e4f5;background:#f4f0ff;border-radius:17px;padding:14px 17px;margin:6px 0 19px;color:#68618f}.mf-safety svg{height:21px;width:21px;flex:none}.mf-safety p{margin:0;font-size:12px;line-height:1.6}.mf-choice-card{margin:12px 0}.mf-choice-title{display:flex;align-items:center;justify-content:space-between;gap:8px}.mf-choice-title h3{margin:0}.mf-choice-title span{font-size:11px;color:#8784a6;font-weight:800}.mf-choice-card>p{margin:5px 0 14px}.mf-recipient-group{border-top:1px solid #eeeef5;padding:11px 0}.mf-recipient-group h4{margin:3px 0 8px;font-size:12px;color:#655bac}.mf-items{display:grid;grid-template-columns:1fr 1fr;gap:8px}.mf-item{display:flex;align-items:center;gap:10px;background:#fdfcff;border:1px solid #eceaf8;border-radius:12px;padding:11px;cursor:pointer;min-width:0}.mf-item input{width:18px;height:18px;accent-color:#6256cb;flex:none}.mf-item span{display:grid;gap:2px;min-width:0}.mf-item strong{font-size:12px;overflow-wrap:anywhere}.mf-item small{font-size:11px;color:#83849c}.mf-publish-bar{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:17px 0;margin:9px 0;border-top:1px solid #e8e8f2}.mf-publish-bar>div{display:grid;gap:3px}.mf-publish-bar small,.mf-link-row small{display:block;color:#898ca0;font-size:11px}.mf-link-row{display:flex;flex-wrap:wrap;align-items:center;gap:9px;border:1px solid #e8e7f4;border-radius:16px;background:#fff;padding:14px}.mf-link-row>div{flex:1;min-width:170px}.mf-link-row .secondary{padding:10px 12px;text-decoration:none}.mf-error,.mf-notice{padding:11px 14px;border-radius:12px;background:#fff5e6;color:#87623c;font-size:12px}.mf-claim{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 0;border-bottom:1px solid #ececf3}.mf-claims{margin-top:16px}.mf-claim .secondary{padding:8px 10px}.mf-empty{color:#9895a3}@media(max-width:660px){.mf-items{grid-template-columns:1fr}.mf-choice-card{padding:16px}.mf-publish-bar{align-items:flex-start;flex-wrap:wrap}}

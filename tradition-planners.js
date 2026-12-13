@@ -227,7 +227,7 @@ const activitySources=[
  [books,'Christmas Reading','books',a=>({age:a.min,steps:'Read aloud together. '+a.title+' by '+a.author+'. Borrow a copy or read one you already have.',supplies:['Book'],prep:5})],
  [films,'Christmas Movies','cocoa',a=>({steps:[a.rating,a.notes,'Check where to watch before movie night.'].filter(Boolean).join(' '),prep:5})],
  [recipes,'Christmas Baking','ginger',a=>({ingredients:a.ingredients,supplies:a.ingredients.map(i=>i.name),variation:a.prep,prep:15})],
- [prompts.map((title,i)=>({title,id:'prompt-'+i})),'Memory-Making','present',a=>({steps:'Talk about this moment together. Save a note or photo in Christmas Memories if you’d like.',cost:0})]
+ [prompts.map((title,i)=>({title,id:'prompt-'+i})),'Memory-Making','present',a=>({steps:'Take a moment to reflect. Save a note or photo in Christmas Memories if you’d like.',cost:0})]
 ];
 const standalone=activitySources.flatMap(([items,category,art,details])=>items.map(a=>({
  key:'tradition-idea-'+a.id,name:a.title,category,art,age:a.age||3,duration:a.minutes||(art==='ginger'?45:10),

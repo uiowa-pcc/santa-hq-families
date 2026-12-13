@@ -2,7 +2,7 @@
   "id": "./",
   "name": "Santa HQ \u2014 Christmas Planner",
   "short_name": "Santa HQ",
-  "description": "One cozy place for Christmas gifts, traditions, Santa Mail, and family plans.",
+  "description": "Your Christmas, all in one place. Make plans, find activities, and keep traditions, memories, gifts and shopping together.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

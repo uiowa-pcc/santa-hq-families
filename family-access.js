@@ -280,6 +280,10 @@ export function mergeFamilyProfile(current,incoming,{unlocked,adult,preserveMiss
  const results={...previous,holidayPlans:{...before,editorial:{...oldEd}}};
  delete results.grownupPin;
  if(unlocked&&adult)for(const field of ['familyName','child1','child2','children','budget1','budget2'])if(Object.hasOwn(next,field))results[field]=next[field];
+ if(unlocked&&adult&&Object.hasOwn(next,'adults')){
+  if(!Array.isArray(next.adults)||next.adults.length>12||next.adults.some(name=>typeof name!=='string'||!name.trim()||name.trim().length>50))throw Error('Enter up to twelve adult names of 50 characters or fewer.');
+  results.adults=next.adults.map(name=>name.trim());
+ }
  const changes=[];
  function patchList(key,oldRows,newRows,idKey){
   const original=array(oldRows), rows=new Map(original.map(row=>[itemId(row,idKey),row]));

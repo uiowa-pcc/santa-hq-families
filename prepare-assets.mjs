@@ -7,7 +7,7 @@
 import { access, copyFile, mkdir, writeFile, readdir } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
-if (['lights-hunt-play-preview', 'santa-hq-usability-fixes', 'memories-stables-voice-preview', 'reindeer-care-preview', 'hunt-worksheet-review','hunt-print-friends-preview','plans-device-review','smart-import-release','family-reliability-review','calendar-release','calendar-production-candidate','simplicity-final-review','calendar-first-review','day-and-other-gifts-review','planning-gifts-device-review'].includes(process.env.WORKERS_CI_BRANCH)) {
+if (['lights-hunt-play-preview', 'santa-hq-usability-fixes', 'memories-stables-voice-preview', 'reindeer-care-preview', 'hunt-worksheet-review','hunt-print-friends-preview','plans-device-review','smart-import-release','family-reliability-review','calendar-release','calendar-production-candidate','simplicity-final-review','calendar-first-review','day-and-other-gifts-review','planning-gifts-device-review','welcoming-onboarding-review'].includes(process.env.WORKERS_CI_BRANCH)) {
   throw new Error('Review branches are intentionally excluded from Worker deployment.');
 }
 
