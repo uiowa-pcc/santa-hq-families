@@ -78,3 +78,4 @@ The review branch is based directly on deployed `d6c365f`. It keeps the original
 
 - Kaitlyn reported “Pass deploy” for the physical iPhone Safari checks on the repeatable-plans device preview and explicitly authorized production deployment of the verified candidate at `6d3cba7`.
 - The release has no migrations or binding changes. The recoverable prior production version is `54b9ef36` at `eeaf65a`. Verify that Cloudflare moves production traffic to the release after advancing `main`.
+- Cloudflare build `a9835826` completed successfully for production commit `3d1e80f` on December 13, 2026. Worker `04ac33e0` was verified at 100% traffic, and the public Santa HQ landing page loaded. No family data was written during the production smoke check. Keep this post-release note on the review branch to avoid a docs-only production redeployment.
