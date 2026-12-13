@@ -149,12 +149,26 @@ with sync_playwright() as runtime:
     nav('Gifts')
     tap('[data-action=board-add]')
     tap('[data-action=scan-gifts]')
-    paste('2x Puzzles $4.99\nSnow boots size 3')
-    parent.wait_for_timeout(1500)
+    def fail_gift_sync(route):
+        if (route.request.post_data_json or {}).get('kind')=='gift':
+            route.fulfill(status=503,json={'error':'Fictional temporary sync outage'})
+        else:
+            route.continue_()
+    parent.route('**/api/private/write',fail_gift_sync)
+    dialog.locator('textarea').fill('2x Puzzles $4.99\nSnow boots size 3')
+    tap('#scanReview [data-review]')
+    gift_ids=dialog.locator('article').evaluate_all('(rows)=>rows.map(row=>row.dataset.rowId)')
+    tap('#scanReview button[type=submit]')
+    expect(dialog.get_by_role('status')).to_contain_text('Retry to confirm family sync')
+    expect(dialog.locator('article')).to_have_count(2)
+    parent.unroute('**/api/private/write',fail_gift_sync)
+    tap('#scanReview button[type=submit]')
+    expect(dialog).to_have_count(0)
+    print('PASS: failed cloud write preserves both draft rows, and retry confirms server sync')
     records=api(parent,'/api/private/state')['records']
     gifts=[r['data'] for r in records if r['kind']=='gift']
     print('Saved gifts',[(g['name'],g['qty'],g['price']) for g in gifts])
-    assert len(gifts)==2 and not errors,errors
+    assert len(gifts)==2 and set(gift_ids)=={g['id'] for g in gifts} and not errors,errors
     print('PASS: batch gift persistence')
 
     parent.evaluate("""()=>{

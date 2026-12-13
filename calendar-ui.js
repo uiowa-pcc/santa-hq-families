@@ -1,12 +1,13 @@
 window.openFamilyCalendar=({profile,names,scope,open,modal,safe,focus})=>{
- const {rows,ics,categories}=HQCalendar;
+ const {rows,ics,categories,category}=HQCalendar;
  let zone=Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC';
  const year=new Date().getFullYear();
- let all=rows(profile,names,zone,year),selected=new Set(focus?[focus]:[]),revision=0,sub=false,follow=new Set();
+ let all=rows(profile,names,zone,year),selected=new Set(focus?[focus]:[]),revision=0,sub=false,follow=new Set(),exclude=new Set();
+ const included=row=>!exclude.has(row.id)&&(selected.has(row.id)||sub&&follow.has(category(row)));
  const live=()=>modal.open&&modal.querySelector('[data-calendar-panel]')&&scope===window.SANTA_FAMILY_ID;
  const status=text=>{if(live())modal.querySelector('[data-cal-status]').textContent=text};
  async function api(action,selection){
-  const res=await fetch('/api/calendar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,selection,revision,follow:[...follow],zone,year}),cache:'no-store'});
+  const res=await fetch('/api/calendar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,selection,revision,follow:[...follow],exclude:[...exclude],zone,year}),cache:'no-store'});
   const data=await res.json();
   if(!res.ok)throw Error(data.error||'Calendar unavailable. Reconnect and try again.');
   return data;
@@ -22,7 +23,7 @@ window.openFamilyCalendar=({profile,names,scope,open,modal,safe,focus})=>{
   <p role="status" data-cal-status></p>
   ${sub?`<fieldset><legend>Include current and future activities</legend>${Object.entries(categories).map(([key,label])=>`<label class="check"><input type="checkbox" data-follow="${key}" ${follow.has(key)?'checked':''}> ${safe(label)}</label>`).join('')}</fieldset>`:''}
   ${all.length?'':'No eligible family plans yet.'}
-  ${groups.map((g,i)=>`<details ${i===0||all.some(r=>r.group===g&&selected.has(r.id))?'open':''}><summary>${safe(g)} (${all.filter(r=>r.group===g).length})</summary><label class="check"><input type="checkbox" data-group="${i}"> Select group</label>${all.map((r,j)=>r.group===g?`<label class="check"><input type="checkbox" data-id="${j}" ${selected.has(r.id)?'checked':''}><span>${present(r)}</span></label>`:'').join('')}</details>`).join('')}
+  ${groups.map((g,i)=>`<details ${i===0||all.some(r=>r.group===g&&included(r))?'open':''}><summary>${safe(g)} (${all.filter(r=>r.group===g).length})</summary><label class="check"><input type="checkbox" data-group="${i}"> Select group</label>${all.map((r,j)=>r.group===g?`<label class="check"><input type="checkbox" data-id="${j}" ${included(r)?'checked':''}><span>${present(r)} <small data-category-status></small></span></label>`:'').join('')}</details>`).join('')}
   <button class="primary" data-act="save"></button>
   ${sub&&revision?'<button data-act="replace">Regenerate link</button><button data-act="disconnect">Disconnect</button>':''}
   <div data-result></div></div>`);
@@ -30,10 +31,17 @@ window.openFamilyCalendar=({profile,names,scope,open,modal,safe,focus})=>{
   function count(){
    save.disabled=!selected.size&&!follow.size;
    save.textContent=(sub?revision?'Update subscription':'Connect My Calendar':'Save calendar file')+(sub&&follow.size?'':' ('+selected.size+')');
+   panel.querySelectorAll('[data-id]').forEach(input=>{
+    const row=all[+input.dataset.id];
+    input.checked=included(row);
+    const inherited=sub&&follow.has(category(row));
+    input.closest('label').querySelector('[data-category-status]').textContent=
+     inherited?(exclude.has(row.id)?'Excluded from '+categories[category(row)]:'Included through '+categories[category(row)]):'';
+   });
    panel.querySelectorAll('[data-group]').forEach(box=>{
     const group=all.filter(r=>r.group===groups[+box.dataset.group]);
-    box.checked=group.every(r=>selected.has(r.id));
-    box.indeterminate=!box.checked&&group.some(r=>selected.has(r.id));
+    box.checked=group.every(included);
+    box.indeterminate=!box.checked&&group.some(included);
    });
   }
   count();
@@ -42,8 +50,14 @@ window.openFamilyCalendar=({profile,names,scope,open,modal,safe,focus})=>{
    if(box.dataset.follow){box.checked?follow.add(box.dataset.follow):follow.delete(box.dataset.follow);count();return}
    panel.querySelectorAll('[data-id]').forEach(input=>{
     const r=all[+input.dataset.id];
-    if(r.group===groups[+box.dataset.group])input.checked=box.checked;
-    input.checked?selected.add(r.id):selected.delete(r.id);
+    if(input!==box&&r.group!==groups[+box.dataset.group])return;
+    if(box.checked){
+     exclude.delete(r.id);
+     if(!sub||!follow.has(category(r)))selected.add(r.id);
+    }else{
+     selected.delete(r.id);
+     if(sub&&follow.has(category(r)))exclude.add(r.id);
+    }
    });
    count();
   };
@@ -60,7 +74,7 @@ window.openFamilyCalendar=({profile,names,scope,open,modal,safe,focus})=>{
      if(!live()||!panel.isConnected)return;
      all=result.all;revision=result.revision;sub=true;
      if(revision)zone=result.zone;
-     follow=new Set(result.follow||[]);
+     follow=new Set(result.follow||[]);exclude=new Set(result.exclude||[]);
      selected=new Set(all.filter(r=>revision?result.ids.includes(r.id):selected.has(r.id)).map(r=>r.id));
      draw();return;
     }

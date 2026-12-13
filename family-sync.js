@@ -650,7 +650,20 @@ function kindnessReported(seriesKey,entryId){
  const key=seriesKey+'|'+entryId;
  return kindnessReports.has(key)||appState.messages.some(m=>m.kindnessReport===key)||sessionStorage.getItem('santa-kindness-sent:'+key)==='1';
 }
-window.SantaFamilies={api,switchToKids,kindnessReported,isConnected:()=>ui.connected,family:()=>ui.family,refresh,queueCount:countQueue};
+async function confirmImportedGifts(ids){
+ const scope=ui.family?.id;
+ if(!ui.connected||!scope)return new Set();
+ try{
+  await flush();
+  if(scope!==ui.family?.id)return new Set();
+  const state=await api('/api/private/state');
+  if(scope!==ui.family?.id||access&&!state.access?.unlocked)return new Set();
+  return new Set(state.records.filter(row=>row.kind==='gift'&&!row.deleted&&ids.includes(row.id)).map(row=>row.id));
+ }catch{
+  return new Set();
+ }
+}
+window.SantaFamilies={api,confirmImportedGifts,switchToKids,kindnessReported,isConnected:()=>ui.connected,family:()=>ui.family,refresh,queueCount:countQueue};
 window.Surprises={enabled:()=>!!access,unlocked:()=>!!access?.unlocked,adult:()=>!!access?.adult,request:showWorkshop};
 window.SantaCloudSync={isConnected:()=>ui.connected,refresh};
 (async()=>{for(let i=0;i<80;i++){if(db&&document.querySelector('#desktopNav .nav-btn'))break;await new Promise(r=>setTimeout(r,80))}await check()})();

@@ -1969,10 +1969,18 @@ function scanGifts(){
     gift.id=row.importId;
     gift.qty=Number(row.qty)||1;
     const prior=appState.gifts.find(item=>item.id===gift.id);
-    if(prior)await cloudPutGift(prior);else await persistNewIdea(gift);
-    done(i);
+    if(!prior)await persistNewIdea(gift);
    }
-   modalClose();showToast('Gift ideas added');
+   if(!window.SantaFamilies?.confirmImportedGifts)throw Error('Gift ideas saved on this device. Reconnect and retry to confirm family sync.');
+   const confirmed=await SantaFamilies.confirmImportedGifts(rows.map(row=>row.importId));
+   if(!permitted()||scope!==window.SANTA_FAMILY_ID)throw Error('Unlock Surprises to check gift sync.');
+   for(const [i,row] of rows.entries()){
+    if(confirmed.has(row.importId))done(i);
+   }
+   if(confirmed.size!==rows.length){
+    throw Error('Remaining gift ideas are on this device. Retry to confirm family sync.');
+   }
+   modalClose();showToast('Gift ideas synced to your family');
   }});
 }
 function openRecipientQuickAdd(kid='unassigned',category='undecided',compact=false,allowPaste=compact){
@@ -1994,7 +2002,7 @@ function openRecipientQuickAdd(kid='unassigned',category='undecided',compact=fal
   <p class="dw-small">You can refresh supported store prices in Deal Watch.</p>
  </details>
  ${allowPaste?`<button type="button" class="secondary" data-action="scan-gifts">Scan or paste list</button>`:''}
- <details class="gp-quick-more"><summary>Photo & details</summary><button type="button" class="secondary" data-action="add-detailed">Open detailed form</button></details>
+ <button type="button" class="quiet" data-action="add-detailed">Add photo or details</button>
  </form>`,`<button type="submit" form="recipientQuickForm" class="primary">Save idea</button>`);
  bindFreeGiftPreview(document.getElementById('recipientQuickForm'),true);
  document.getElementById('recipientQuickName')?.focus();

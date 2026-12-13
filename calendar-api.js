@@ -23,20 +23,23 @@ export async function calendarApi({request,db,path,family,verified}){
  try{new Intl.DateTimeFormat('en',{timeZone:zone})}catch{return reply({},400)}
  const all=rows(projectFamilyProfile(JSON.parse(record?.data||'{}'),false),names,zone,year);
  const saved=JSON.parse(link?.selection||'[]');
- const {ids,follow}=Array.isArray(saved)?{ids:saved,follow:[]} : saved;
+ const {ids,follow,exclude=[]}=Array.isArray(saved)?{ids:saved,follow:[]} : saved;
  if(match){
-  const selected=all.filter(r=>ids.includes(r.id)||follow.includes(category(r)));
+  const selected=all.filter(r=>!exclude.includes(r.id)&&(ids.includes(r.id)||follow.includes(category(r))));
   return new Response(await ics(selected,link.household_id,Math.max(record?.updated_at||0,link.revision)),{headers:{...headers,'Content-Type':'text/calendar; charset=utf-8'}});
  }
- if(body.action==='preview')return reply({all,ids,follow,zone,revision:link?.revision||0});
+ if(body.action==='preview')return reply({all,ids,follow,exclude,zone,revision:link?.revision||0});
  if(!['connect','update'].includes(body.action)||!Array.isArray(body.selection))return reply({},400);
  const requested=body.follow??[];
  if(!Array.isArray(requested)||requested.some(key=>!Object.hasOwn(categories,key)))return reply({},400);
  const nextFollow=Object.keys(categories).filter(key=>requested.includes(key));
+ const exclusions=body.exclude??[];
+ if(!Array.isArray(exclusions)||exclusions.length>2000||exclusions.some(id=>typeof id!=='string'||id.length>240))return reply({},400);
+ const nextExclude=[...new Set(exclusions.filter(id=>exclude.includes(id)||all.some(row=>row.id===id&&nextFollow.includes(category(row)))))];
  const selected=all.filter(r=>body.selection.some(s=>s?.id===r.id));
  if((!selected.length&&!nextFollow.length)||JSON.stringify(selected)!==JSON.stringify(body.selection))return reply({error:'Plans changed. Reopen the calendar to review.'},409);
- await ics(all.filter(r=>selected.includes(r)||nextFollow.includes(category(r))),family);
- const revision=Math.max(Date.now(),Number(link?.revision||0)+1),selection=JSON.stringify({ids:selected.map(r=>r.id),follow:nextFollow});
+ await ics(all.filter(r=>!nextExclude.includes(r.id)&&(selected.includes(r)||nextFollow.includes(category(r)))),family);
+ const revision=Math.max(Date.now(),Number(link?.revision||0)+1),selection=JSON.stringify({ids:selected.map(r=>r.id),follow:nextFollow,exclude:nextExclude});
  const token=Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,'0')).join('');
  const tokenHash=body.action==='update'?link?.token_hash:await hash(token);
  if(!tokenHash||body.revision!==(link?.revision||0))return reply({error:'Reopen the calendar to refresh the link.'},409);
