@@ -74,7 +74,7 @@ with sync_playwright() as runtime:
         assert len(names) == len({re.sub(r'[^a-z0-9]+', ' ', n.lower()).strip() for n in names})
         assert 'A secret skating surprise' not in names and 'Private stocking surprise' not in names
         planner.get_by_role('button', name='Back to suggestions').click()
-        for idea in ['A place for everyone', 'A Charlie Brown Christmas', 'The Snowy Day',
+        for idea in ['Make room for everyone', 'A Charlie Brown Christmas', 'The Snowy Day',
                      'Decorated sugar cookies', 'Our funniest Christmas moment']:
             planner.get_by_label('Search ideas').fill(idea)
             planner.get_by_role('button', name='Search', exact=True).click()
