@@ -73,11 +73,15 @@
    return canvas;
   }finally{URL.revokeObjectURL(src)}
  }
+ const drafts=new Map();
+ let draftFamily;
  function show({kind,save,choices=[],existing=[],valid=()=>true,defaultChoice}){
   if(document.querySelector('#scanReview'))return;
   const scope=window.SANTA_FAMILY_ID;
   const allowed=()=>scope&&scope===window.SANTA_FAMILY_ID&&document.body.classList.contains('family-authenticated')&&valid();
+  if(scope!==draftFamily){drafts.clear();draftFamily=scope}
   if(!allowed())return;
+  const draftKey=JSON.stringify([kind,defaultChoice,choices.map(([id])=>id).sort()]);
   const d=document.createElement('dialog');d.id='scanReview';d.setAttribute('aria-labelledby','scanTitle');
   const gift=kind==='gifts',timed=kind==='events'||kind==='traditions';
   const title={events:'Add events',gifts:'Add gift ideas',shopping:'Add shopping items',traditions:'Import activities'}[kind];
@@ -87,7 +91,10 @@
   #scanReview :is(input:not([type=checkbox]),select,textarea){display:block;background:white;font-size:16px;padding:9px;border:1px solid #b9c6bf;border-radius:10px;width:100%;min-width:0;min-height:44px;box-sizing:border-box}
   #scanReview label{display:block;font-weight:600;margin:5px 0;font-size:15px}
   #scanReview button,#scanReview summary,#scanReview label:has(input[type=file]){display:flex;align-items:center;justify-content:center;cursor:pointer;background:#f8e5e6;color:#93243f;border:none;border-radius:14px;padding:9px;min-height:44px;font:700 15px Outfit,system-ui}
-  #scanReview article{border-top:1px solid #eed6d1;margin:12px 0;padding-top:8px}
+  #scanReview article{border-top:1px solid #eed6d1;padding:6px 0}
+  #scanReview .scan-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:8px}
+  #scanReview .scan-row label{overflow-wrap:anywhere}
+  #scanReview .scan-row small{display:block;margin-left:32px}
   #scanReview .pair{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:center}
   #scanReview .pair>*{min-width:0}#scanReview input[type=checkbox]{width:24px;height:24px;vertical-align:middle;accent-color:#166851}
   #scanReview footer{position:sticky;bottom:0;background:#fffaf6;padding:6px 0}#scanReview button[type=submit]{background:#ab2345;color:white;width:100%}
@@ -103,9 +110,20 @@
   <p role="status"></p>`;
   document.body.append(d);d.showModal();
   const $=s=>d.querySelector(s),status=t=>{$('[role=status]').textContent=t},form=$('form'),source=$('textarea');
-  let canvas,operation,busy=false;
+  let canvas,operation,busy=false,completed=false;
   const guard=setInterval(()=>{if(!allowed())d.close()},350);
-  d.onclose=()=>{clearInterval(guard);operation?.abort();canvas=null;d.remove()};
+  d.onclose=()=>{
+   clearInterval(guard);operation?.abort();
+   if(!allowed())drafts.clear();
+   else if(completed)drafts.delete(draftKey);
+   else if(source.value.trim()||form.querySelector('article')){
+    drafts.set(draftKey,{source:source.value,reviewed:!form.hidden,choice:$('select')?.value,
+     rows:[...form.querySelectorAll('article')].map(a=>({
+      fields:readRow(a),include:a.querySelector('[type=checkbox]').checked,duplicate:a.dataset.duplicate==='true'
+     }))});
+   }else drafts.delete(draftKey);
+   canvas=null;d.remove();
+  };
   $('[data-close]').onclick=()=>{if(!busy)d.close()};
   d.oncancel=e=>{if(busy)e.preventDefault()};
   const files=d.querySelectorAll('[type=file]');
@@ -127,16 +145,37 @@
     }catch{if(!job.signal.aborted){job.abort();status('Try a clearer screenshot or paste the text below. Your current list is unchanged.');$('[data-source]').open=true}}
    };
   });
-  function add(row,duplicate=false){
+  function readRow(article){
+   return Object.fromEntries([...article.querySelectorAll('[data-field]')].map(i=>[i.dataset.field,i.value.trim()]));
+  }
+  function add(row,duplicate=false,include=!duplicate){
    const a=document.createElement('article');
    const field=(key,label,type='text',extra='')=>`<label>${label}<input data-field="${key}" type="${type}" value="${esc(row[key])}" ${extra}></label>`;
-   a.innerHTML=`<label><input type="checkbox" ${duplicate?'':'checked'}> Include ${duplicate?' · Possible duplicate':''}</label>`+
+   a.dataset.duplicate=duplicate;
+   a.innerHTML=`<div class="scan-row"><label><input type="checkbox" ${include?'checked':''}> <span data-name></span><small></small></label><button type="button" data-edit aria-expanded="false">Edit</button></div><div data-fields hidden>`+
     field('name',timed?'Title':'Item','text','required maxlength="'+(gift?160:timed?80:100)+'"')+
     (timed?'<div class="pair">'+field('date',row.date?'Date':'Date needed','date','required')+(kind==='events'?field('time','Start','time'):'')+'</div>'+(kind==='events'?field('location','Location'):'')+field('notes','Notes'):
-    gift?'<div class="pair">'+field('qty','Quantity','number','min="1" max="99"')+field('price','Price ($)','number','min="0" step="0.01"')+'</div>'+field('notes','Size or notes')+field('link','Product link','url'):'');
-   const check=a.querySelector('[type=checkbox]');
-   check.onchange=()=>{for(const el of a.querySelectorAll('[data-field]'))el.disabled=!check.checked};
-   check.onchange();$('section').append(a);
+    gift?'<div class="pair">'+field('qty','Quantity','number','min="1" max="99"')+field('price','Price ($)','number','min="0" step="0.01"')+'</div>'+field('notes','Size or notes')+field('link','Product link','url'):'')+'</div>';
+   const check=a.querySelector('[type=checkbox]'),fields=a.querySelector('[data-fields]'),edit=a.querySelector('[data-edit]');
+   function expanded(open){
+    fields.hidden=!open;edit.textContent=open?'Done':'Edit';edit.setAttribute('aria-expanded',String(open));
+   }
+   function updateLabel(){
+    const {name,date,time}=readRow(a);
+    a.querySelector('[data-name]').textContent=name||'Unnamed item';
+    a.querySelector('small').textContent=[timed?(date?[date,time].filter(Boolean).join(' · '):'Date needed'):'',duplicate?'Possible duplicate':''].filter(Boolean).join(' · ');
+    edit.setAttribute('aria-label',(fields.hidden?'Edit ':'Done editing ')+(name||'unnamed item'));
+   }
+   edit.onclick=()=>{expanded(fields.hidden);updateLabel()};
+   fields.addEventListener('input',updateLabel);
+   fields.addEventListener('invalid',()=>{expanded(true);updateLabel()},true);
+   check.onchange=()=>{
+    edit.disabled=!check.checked;
+    for(const el of a.querySelectorAll('[data-field]'))el.disabled=!check.checked;
+    if(!check.checked){expanded(false);updateLabel()}
+   };
+   check.onchange();updateLabel();$('section').append(a);
+   return {expanded,updateLabel};
   }
   function review(){
    const rows=parse(source.value,kind);if(!rows.length)return status('Enter at least one line.');
@@ -145,17 +184,24 @@
    form.hidden=false;$('[data-source]').open=false;status('');
   }
   $('[data-review]').onclick=()=>{operation?.abort();if(gift&&canvas&&source.value.trim()){canvas=null;$('[data-attach]').hidden=true}review()};
-  $('[data-line]').onclick=()=>add({});
+  const draft=drafts.get(draftKey);
+  if(draft){
+   source.value=draft.source;form.hidden=!draft.reviewed;$('[data-source]').open=!draft.reviewed;
+   if(draft.choice&&$('select'))$('select').value=draft.choice;
+   for(const {fields,duplicate,include} of draft.rows)add(fields,duplicate,include);
+   status('Draft restored.');
+  }
+  $('[data-line]').onclick=()=>{const row=add({});row.expanded(true);row.updateLabel()};
   form.onsubmit=async e=>{
    e.preventDefault();if(busy||!allowed())return;
    const selected=[...form.querySelectorAll('article')].filter(a=>a.querySelector('input').checked);
-   const rows=selected.map(a=>Object.fromEntries([...a.querySelectorAll('[data-field]')].map(i=>[i.dataset.field,i.value.trim()])));
+   const rows=selected.map(readRow);
    if(!rows.length||rows.some(r=>!r.name))return status('Choose and name the items to save.');
    if(rows.some(r=>r.link&&!/^https?:\/\//i.test(r.link)))return status('Check the product link.');
    busy=true;operation?.abort();form.inert=true;
    try{
     await save(rows,$('select')?.value,gift&&canvas&&$('[data-attach] input').checked?canvas.toDataURL('image/jpeg',.74):'',i=>selected[i].remove());
-    d.close();
+    completed=true;d.close();
    }catch(err){status(err.message||'Could not save. Try again.');$('[role=status]').scrollIntoView()}
    finally{busy=false;form.inert=false}
   };
