@@ -222,3 +222,11 @@ summary.tr-review-row{cursor:pointer}
 .tr-review-editable>input{display:none}
 .tr-review-bulk[open]+.tr-review-activities .tr-review-editable{display:grid;grid-template-columns:32px minmax(0,1fr);align-items:start}
 .tr-review-bulk[open]+.tr-review-activities .tr-review-editable>input{display:block;margin:14px auto}
+
+/* Keep each Plans destination visible at narrow widths. */
+.planner-shell .bar{flex-wrap:wrap}
+.planner-shell .header nav{flex:1 1 auto;flex-wrap:wrap;justify-content:flex-start;overflow:visible}
+.planner-shell .header nav button{min-height:44px}
+@media(max-width:720px){
+ .planner-shell .header nav{flex-basis:100%;order:0}
+}
