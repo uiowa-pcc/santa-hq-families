@@ -2,6 +2,31 @@
 
 Updated December 12, 2026 (Central Time).
 
+## Current production
+
+Production main is `d6c365f5e5998d28454aa77b80f75d6924d8a254`. Cloudflare Worker `81bed1bf` is Ready and serves 100% of production traffic. The live home page, Plans script, service worker, calendar UI, OCR script and language model, and original worksheet script matched their release assets.
+
+| Track | Recorded production release |
+|---|---|
+| Illustrated worksheet and Share PDF | Released previously and preserved through these promotions. Kaitlyn reported PASS for the printed scavenger hunt. This supersedes the earlier pending paper-check entry. |
+| Christmas Plans navigation | `7e4144fbce1be4608483598b926bb87d594b7efb`, Worker `4f1626d9`. Verified the live Plans bundle and service worker. Kaitlyn reported PASS for navigation and Christmas Memories privacy. |
+| Smart photo import | `1625c0b54ed101eafdbc9588fe12251d4d85ae1a`, Worker `83f1903f`. Kaitlyn reported PASS. The separate Worker candidate passed real browser tests for printed shopping OCR, draft recovery, partial interruption and stable IDs after a simulated cloud failure. No schema or binding change in this release. |
+| Personal calendars | `d6c365f5e5998d28454aa77b80f75d6924d8a254`, Worker `81bed1bf`. Kaitlyn reported PASS for personal calendar and Skylight. Calendar-only changes were tested on the Smart Import baseline with a connected local Worker. The feed stays grown-up controlled and revocable. Apple Calendar, Google Calendar and Outlook have no individually recorded provider pass. |
+
+All five user-reported passes were accepted for these releases. No further user test is required for the release completed here. Earlier preview tracks remain historical references. Do not promote the older combined review branch over production because it predates the live worksheet.
+
+## Migration and rollback
+
+- Confirmed the existing production D1 binding and obtained a pre-migration Time Travel bookmark around 03:45 UTC on December 13. The bookmark is available in the Cloudflare session and is omitted from the public repository.
+- Executed only the idempotent CREATE TABLE statement from `0013_calendar_links.sql` through D1 Console and verified its schema. The console application did not add a Wrangler migration-ledger entry. No existing records, database bindings, media bindings, or permissions were changed.
+- Calendar rollback target is Worker `83f1903f` / commit `1625c0b`. Smart Import rollback target is Worker `4f1626d9` / commit `7e4144f`. For a code-only rollback, leave the additive table and all existing family data intact. Use D1 Time Travel only for a confirmed database recovery need.
+
+## Historical handoff
+
+The following notes preserve earlier candidate evidence. The status above supersedes earlier pending-check and deployment references.
+
+Updated December 12, 2026 (Central Time).
+
 ## Recovered baselines
 
 - Production Worker `santa-hq-families` serves the hunt page, hunt scripts and service worker byte-for-byte identical to GitHub `main` at `91d6ec38139eaaba6ee662efb3088553ebe6f22a`. This verifies the affected asset, not the Cloudflare version ID or deployment history. Wrangler deployment history requires authenticated Cloudflare access. GitHub returned no push workflow runs for that commit.
