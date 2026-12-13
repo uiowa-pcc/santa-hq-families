@@ -1739,7 +1739,7 @@ root.addEventListener('click',e=>{
   const it=saved(d.eventEdit)||{};
   open(it.key?'Edit plan':'Add my own plan',`<form id="familyEvent" class="form" data-key="${safe(it.key)}">
   ${it.key?'':'<button type="button" class="quiet" data-scan-events>Scan or paste</button>'}<label>Plan name<input name="name" maxlength="80" required value="${safe(it.name)}" placeholder="School concert"></label>
-  <label>Date<input type="date" name="date" required value="${safe(adding?date:it.date||date)}"></label>
+  <label>Date<input type="date" name="date" required value="${safe(it.date||date)}"></label>
   <label>Time (optional)<input name="time" type="time" value="${safe(it.time)}"></label>
   <label>Location (optional)<input name="location" maxlength="200" value="${safe(it.location)}"></label>
   <details ${it.notes?'open':''}><summary>Notes</summary><label>Notes<textarea name="notes" maxlength="1000">${safe(it.notes)}</textarea></label></details>

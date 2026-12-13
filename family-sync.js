@@ -173,13 +173,10 @@ async function applyRemote(rows){
     const plannerDialog=document.getElementById('family-planner-host')?.shadowRoot?.querySelector('dialog[open]');
     if(plannerDialog&&!plannerDialog.dataset.refreshAfterClose){
       plannerDialog.dataset.refreshAfterClose='true';
-      plannerDialog.addEventListener('close',function refreshAfterClose(){
-        // A queued close can arrive after the next editor has already opened.
-        if(plannerDialog.open)return;
-        plannerDialog.removeEventListener('close',refreshAfterClose);
+      plannerDialog.addEventListener('close',()=>{
         delete plannerDialog.dataset.refreshAfterClose;
         if(plannerDialog.isConnected&&ui.started&&!appState.kidActive)render();
-      });
+      },{once:true});
     }
     if(!plannerDialog&&!typing&&ui.started&&!appState.kidActive)render();
   }finally{ui.applying=false;updateStatus()}
