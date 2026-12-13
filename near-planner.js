@@ -53,13 +53,13 @@ window.christmasNearPlanner=function({root,app,modal,state,today,add,safe,open,n
    (notice||coverageNote&&!leads.length?'<p class="small muted">'+safe(notice||coverageNote)+'</p>':'')+
    (featured.length?'<h3 class="near-list-heading">This weekend near you</h3><div class="grid near-grid">'+featured.map(eventCard).join('')+'</div>':'')+
    (list.length?'<h3 class="near-list-heading">'+(query.when==='weekend'?'This weekend near you':query.when==='today'?'Today near you':featured.length?'More nearby':'Upcoming near you')+'</h3><div class="grid near-grid">'+list.slice(0,24).map(eventCard).join('')+'</div>':'')+
-   (!featured.length&&!list.length&&!leads.length?'<div class="near-empty"><strong>'+safe(results.coverage==='unsupported'?'Coverage is limited here':results.coverage==='temporary_failure'?'Local results are temporarily incomplete':'No matches in the calendars we checked')+'</strong><p>Try a wider radius or pick an at-home activity.</p><div class="row"><button data-near-action="widen">Try 50 miles</button><button data-near-action="import">Add an event link</button><button data-near-action="ideas">Browse at-home ideas</button></div></div>':'')+
+   (!featured.length&&!list.length&&!leads.length?'<div class="near-empty"><strong>'+safe(results.coverage==='unsupported'?'Coverage is limited here':results.coverage==='temporary_failure'?'Local results are temporarily incomplete':'No matches in the calendars we checked')+'</strong><p>Try a wider radius or choose a Christmas idea you can do anytime.</p><div class="row"><button data-near-action="widen">Try 50 miles</button><button data-near-action="import">Add an event link</button><button data-near-action="ideas">Browse Christmas ideas</button></div></div>':'')+
    (leads.length?'<details class="near-more-filters" open><summary>Local listings to check</summary><p class="small muted">Review &amp; add looks up available details for you to confirm.</p><ul>'+leads.map((x,i)=>'<li><div class="row">'+external(x.url,safe(x.title))+'<button type="button" data-near-action="review-lead" data-index="'+i+'" aria-label="Review and add '+safe(x.title)+'">Review &amp; add</button></div></li>').join('')+'</ul></details>':'');
  }
  function markup(){
   const form='<form id="near-search" class="row near-filters"><label>US ZIP <input name="zip" required pattern="[0-9]{5}" inputmode="numeric" autocomplete="postal-code" value="'+safe(query.zip)+'"></label><label class="check"><input name="remember" type="checkbox" '+(state.nearZip?'checked':'')+'> Remember ZIP</label><button class="primary">Find events</button>'+(query.zip?'<button type="button" data-near-action="location">Cancel</button>':'')+'</form>';
   return '<section class="section near-section" aria-labelledby="near-heading"><div class="near-heading"><div><p class="eyebrow">OUT &amp; ABOUT</p><h2 id="near-heading">Christmas Near You</h2></div>'+art('lights','near-hero-art')+'</div>'+
-   (query.zip?'<div class="near-location row"><button type="button" data-near-action="location">'+safe(results?results.city+', '+results.state:query.zip)+' · Change ZIP</button><label>Radius <select data-near-filter="radius">'+[10,25,50].map(r=>'<option value="'+r+'" '+(r==query.radius?'selected':'')+'>'+r+' mi</option>').join('')+'</select></label></div>':'')+
+   (query.zip?'<div class="near-location row"><button type="button" data-near-action="location">'+safe(results?results.city+', '+results.state:query.zip)+' · Change ZIP</button><label>Radius <select data-near-filter="radius">'+[10,25,50,125].map(r=>'<option value="'+r+'" '+(r==query.radius?'selected':'')+'>'+r+' mi</option>').join('')+'</select></label></div>':'')+
    (!query.zip||editing?form:'')+(!query.zip?'<button class="quiet" type="button" data-near-action="import">Add event from a link</button>':'')+'<div id="near-results" aria-live="polite">'+cardsMarkup()+'</div></section>';
  }
  function refreshCards(){const region=app.querySelector('#near-results');if(region)region.innerHTML=cardsMarkup()}
@@ -164,13 +164,13 @@ window.christmasNearPlanner=function({root,app,modal,state,today,add,safe,open,n
   let match,checked;
   try{
    if(query.zip&& !String(e.id).startsWith('link:')){
-    const body=await api('events',{zip:query.zip,radius:50});match=body.events.find(x=>x.id===e.id)||body.events.find(x=>x.name===e.name&&x.venue===e.venue&&x.date===e.date);
+    const body=await api('events',{zip:query.zip,radius:125});match=body.events.find(x=>!x.curated&&x.id===e.id)||body.events.find(x=>!x.curated&&x.name===e.name&&x.venue===e.venue&&x.date===e.date);
     const source=body.sources.find(x=>x.name===match?.source);checked=source?.checked;if(source?.stale)match=null;
    }
    if(!match){
     const response=await api('import',{url:e.url});const options=response.events||[];
     checked=response.checked;
-    if(!response.stale)match=options.find(x=>x.name.toLowerCase()===e.name.toLowerCase()&&x.date===e.date&&x.start===e.start)||(options.length===1?options[0]:null);
+    if(!response.stale)match=options.find(x=>x.name.toLowerCase()===e.name.toLowerCase()&&x.date===e.date&&x.start===e.start)||(!String(e.id).startsWith('regional:')&&options.length===1?options[0]:null);
    }
   }catch{}
   const changed=match&&['date','start','end','venue'].some(f=>e[f]!==match[f]&&match[f]);

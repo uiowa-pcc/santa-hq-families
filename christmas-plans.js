@@ -96,6 +96,84 @@ const ART={
  "scene-tiny-winter-windows": "./christmas-plans-art/activity-92.webp",
  "scene-pick-the-credits-song": "./christmas-plans-art/activity-93.webp"
 };
+const MAGIC_OUTINGS=[
+ ["mystery-drive", "Mystery Christmas Road Trip", "gift", "60", "5", "10", "Indoor", "Give each kid a picture clue for a surprise stop. Try a bakery, decorated town square, or bookstore.", "Older kids can read the clues aloud."],
+ ["cocoa-crawl", "Cocoa Crawl", "cocoa", "45", "0", "12", "Indoor", "Split a cocoa or cookie at two stops and give out awards for best topping and coziest stop.", "Draw a star beside each winner."],
+ ["secret-sibling", "Secret Sibling Shopping", "gift", "30", "0", "10", "Indoor", "Split up with a grown-up and pick a small surprise for each other. Hide the wrapped gifts at home.", "For a free version, choose a book for each other at the library."],
+ ["pajama-safari", "Pajama Lights Safari", "lights", "30", "0", "0", "Indoor", "Put on pajamas and drive around to spot a star, candy cane, and snowman.", "Add a moving decoration or purple lights for bigger kids."],
+ ["windows", "Christmas Window Walk", "lights", "25", "0", "0", "Outdoor", "Walk a decorated shopping street. Let each kid choose the window an elf would most want to live in.", "Make up the elf’s name on the way back."],
+ ["ornament", "Pick the Family Ornament", "gift", "25", "0", "10", "Indoor", "Find one ornament that tells a story about your year and let the kids explain their pick.", "Take turns choosing each year."],
+ ["book-trip", "Blind Date with a Christmas Book", "books", "25", "0", "0", "Indoor", "At the library, let each kid pick a winter book for someone else and keep the cover hidden until story time.", "Ask a librarian for a snowy picture book."],
+ ["mail", "North Pole Delivery Walk", "gift", "20", "5", "0", "Outdoor", "Draw a card for someone you know and take a walk to deliver it.", "Let the kids ring the bell and say happy holidays."],
+ ["tree-tour", "Christmas Tree Tour", "lights", "30", "0", "0", "Indoor", "Find a tree in a public lobby or downtown. Count stars, find the tiniest ornament, and choose your favorite color.", "Draw your own version when you get home."],
+ ["snow-prints", "Winter Track Detectives", "lights", "25", "0", "0", "Outdoor", "Look for paw prints, boot prints, or bird tracks on a park path.", "If there’s no snow, look for pinecones and winter birds."],
+ ["bakery", "Gingerbread Bakery Hunt", "ginger", "25", "0", "8", "Indoor", "Head to a bakery and let the kids pick one festive treat to split.", "Guess the spices as you taste it."],
+ ["flashlight", "Flashlight Star Walk", "lights", "20", "0", "0", "Outdoor", "Take a familiar sidewalk loop at dusk and see who can spot the first star or a star-shaped decoration.", "Name a pretend constellation together."],
+ ["elf-errands", "Elf Errand Challenge", "gift", "20", "0", "0", "Indoor", "Make an ordinary errand festive by looking for three red things, a bow, and a jingling sound.", "Hum a carol while walking to the car."],
+ ["picnic", "Park-and-Glow Picnic", "cocoa", "30", "5", "0", "Indoor", "Pack a snack from home and park where you can see holiday lights. Let the kids choose the playlist.", "Bring a Christmas picture book to read while parked."],
+ ["choir", "Carols for the Ride", "games", "20", "0", "0", "Indoor", "Take a short holiday drive and let each person be the DJ for one carol.", "Pause before a chorus and let everyone fill in the words."],
+ ["ice", "Christmas Skate and Cocoa", "skates", "60", "0", "25", "Indoor", "Check a rink for public skating, then let the kids choose a warm drink after the ice.", "Watch the skaters together if someone is taking a break."],
+ ["kindness-stop", "Thank-You Stop", "gift", "15", "5", "0", "Outdoor", "Make a cheerful thank-you drawing for a librarian, teacher, or neighbor and deliver it on an outing.", "Let each kid sign with a picture."],
+ ["elf-map", "Elf Map Walk", "lights", "25", "5", "0", "Outdoor", "Draw a simple route to a favorite park. Mark a spot to stop and tell a tiny Christmas story.", "Have the youngest choose which way to turn first."],
+ ["thrift", "Secondhand Christmas Treasure Hunt", "gift", "30", "0", "5", "Indoor", "Look for a funny holiday mug or winter book at a thrift store within a small budget.", "Make it an I-spy hunt for free."],
+ ["winter-garden", "Find a Winter Garden", "lights", "45", "0", "0", "Indoor", "Visit a public conservatory or garden. Find the reddest plant and a leaf bigger than your hand.", "Check admission before heading out."],
+ ["postcards", "Postcards from a Christmas Day Trip", "crafts", "45", "5", "5", "Indoor", "Pick a nearby town, visit one shop or park, then mail a postcard or draw one to keep.", "Ask the kids what they would write home from the North Pole."],
+ ["breakfast", "Christmas Breakfast Adventure", "cocoa", "45", "0", "20", "Indoor", "Wear a holiday sweater to breakfast and order something to share.", "Give each other elf names for the morning."],
+ ["light-vote", "Kids Pick the Lights Route", "lights", "25", "0", "0", "Indoor", "Give each kid a turn picking the next street on a lights drive, then vote for the coziest block.", "Pick a favorite display to sketch later."],
+ ["evergreen", "Evergreen Trail", "lights", "25", "0", "0", "Outdoor", "Take a walk and look for three different evergreen shapes. Listen for birds when everyone stands still.", "Pretend you’re finding the perfect tree for Santa’s village."],
+ ["bell-walk", "Jingle Bell Walk", "lights", "15", "0", "0", "Outdoor", "Walk one block and pause three times to listen for winter sounds.", "Quietly hum Jingle Bells on the way back."],
+ ["red-green", "Red and Green Hunt", "games", "15", "0", "0", "Outdoor", "Find three red and three green things on a short walk.", "Let the youngest choose the next color."],
+ ["porch-vote", "Best Christmas Porch", "lights", "20", "0", "0", "Outdoor", "From the sidewalk, pick a porch for Santa, a porch for an elf, and a porch for a snowman.", "Tell each other why you picked them."],
+ ["snow-picnic", "Mittens and Muffins", "cocoa", "25", "5", "0", "Outdoor", "Pack a snack from home and have a short winter picnic on a park bench.", "Let each child pick a sound to listen for while you eat."],
+ ["park-story", "Christmas Story at the Park", "books", "20", "0", "0", "Outdoor", "Bring a holiday book to a park and read one story together under an evergreen.", "Give each child a line to repeat."],
+ ["snowman-spy", "Snowman Spotters", "lights", "25", "0", "0", "Outdoor", "Walk around the block looking for snowmen in yards and windows.", "Compare scarves, hats, and funny faces."],
+ ["snow-shadow", "Winter Shadow Shapes", "games", "15", "0", "0", "Outdoor", "Go to a sunny park and make shadow shapes like antlers, trees, and stars.", "Let each person invent a shape for others to guess."],
+ ["shortest-day", "Catch the Christmas Sunset", "lights", "20", "0", "0", "Outdoor", "Visit an open park near sunset and watch for the first lights or stars.", "Each child gets to name a color in the sky."],
+ ["frost-finds", "Frost Safari", "lights", "15", "0", "0", "Outdoor", "Look for frost on grass, leaves, and railings during a morning walk.", "Pick a favorite pattern to draw later."],
+ ["snowman-path", "Make a Mini Snow Family", "games", "25", "0", "0", "Outdoor", "At a park with snow, build tiny snow people beside a trail where they can stay put.", "No snow? Make faces on the ground with fallen twigs and pinecones."],
+ ["glow-hop", "Hop to the Next Streetlight", "games", "15", "0", "0", "Outdoor", "Take a short sidewalk walk and choose a silly move between each pool of light.", "Try penguin steps, slow-motion reindeer, or tiptoeing elves."],
+ ["window-story", "Tell a Story from the Lights", "books", "25", "0", "0", "Outdoor", "Pick three decorations from the sidewalk and make up a story that connects them.", "Give every person one sentence."],
+ ["playground-pole", "North Pole Playground", "games", "30", "0", "0", "Outdoor", "Visit an open playground and let the kids turn the slide into a sleigh and the playhouse into Santa’s workshop.", "Trade jobs after one trip around the park."],
+ ["winter-birds", "Winter Bird Watch", "books", "25", "0", "0", "Outdoor", "Visit a park and see how many birds you can spot from one quiet place.", "Give the birds silly holiday nicknames."],
+ ["silly-sweaters", "Silly Sweater Photo Stop", "gift", "20", "0", "0", "Outdoor", "Wear a festive sweater to a favorite local spot and take a family photo.", "Recreate the same picture next Christmas."],
+ ["train-window", "Find a Miniature Train", "games", "35", "0", "0", "Indoor", "Look for a model train display at a public library, museum, or conservatory and watch one full trip around the track.", "Count the cars or invent a name for the conductor."],
+ ["storybook-town", "Storybook Town", "books", "45", "0", "0", "Indoor", "Take a winter book to a nearby library you rarely visit. Read it there and pick a new book for home.", "Ask the kids to find a book with snow on the cover."],
+ ["cover-hunt", "Library Cover Hunt", "books", "25", "0", "0", "Indoor", "Find book covers with a star, a mitten, and a gift. Pick one to borrow.", "Pick three colors to find if holiday books are checked out."],
+ ["warm-gallery", "Winter Colors at a Gallery", "crafts", "40", "0", "0", "Indoor", "Visit a free gallery and choose a picture that feels like winter.", "Each kid picks one color they would add to the painting."],
+ ["museum-postcard", "Museum Postcard Pick", "crafts", "60", "0", "15", "Indoor", "Visit a small museum and choose one object you would draw on a Christmas postcard.", "See whether the gift shop sells a postcard of it."],
+ ["aquarium", "Find the Christmas Colors at an Aquarium", "games", "60", "0", "35", "Indoor", "Look for red, green, and silver animals at an aquarium.", "Choose a favorite fish to put in a pretend Christmas parade."],
+ ["greenhouse", "Warm Up in a Greenhouse", "lights", "30", "0", "0", "Indoor", "Visit a public conservatory or a garden center that welcomes browsing. Find a tiny leaf and a giant one.", "See how many different greens you can name."],
+ ["toy-window", "Toy Shop Wish List Walk", "gift", "25", "0", "0", "Indoor", "Browse a toy shop and have each child tell you one toy they’d love to give someone and why.", "Draw a pretend toy catalog together afterward."],
+ ["scent-stop", "Smell Like Christmas", "ginger", "25", "0", "0", "Indoor", "Visit a grocery store and find oranges, cinnamon, and fresh evergreen if it’s on display.", "Let each child vote for the smell that reminds them most of Christmas."],
+ ["card-stop", "Pick a Card for Someone", "gift", "20", "0", "5", "Indoor", "Go to a card shop or grocery aisle and choose a funny or sweet card for someone you miss.", "Mail it on the way home."],
+ ["wrapping-pick", "Wrap Shop Treasure Hunt", "gift", "20", "0", "0", "Indoor", "Browse wrapping paper and choose the pattern you would use for Santa’s biggest gift.", "Find one roll that looks like it could wrap the moon."],
+ ["donation-delivery", "Deliver a Warm Winter Gift", "gift", "25", "5", "0", "Indoor", "Choose a new or gently used item you already have and bring it to a donation site that accepts it.", "Let kids pick between two items to give."],
+ ["pantry-picks", "Food Pantry Shopping Mission", "food", "30", "5", "10", "Indoor", "Check a food pantry’s wish list, then give the kids a small budget to choose something to donate.", "Let them count the items before you drop them off."],
+ ["book-mailbox", "Leave a Story for Someone", "books", "15", "0", "0", "Outdoor", "Walk a book you already own to a Little Free Library and leave it for someone else.", "Look for a book to bring home and return another day."],
+ ["treat-friend", "Bakery Box for a Friend", "ginger", "30", "0", "10", "Indoor", "Pick out a treat for a friend and arrange a quick drop-off.", "Ask the bakery to let a child choose the ribbon or box if available."],
+ ["pet-supply", "Animal Shelter Gift Stop", "gift", "30", "5", "10", "Indoor", "Check a shelter’s current wish list and let the kids help deliver a requested supply during drop-off hours.", "Draw a picture for the shelter staff."],
+ ["kindness-lap", "Christmas Kindness Walk", "gift", "20", "0", "0", "Outdoor", "Walk around the block and find three small ways to help, like bringing in your own bins or thanking a neighbor.", "Ask each kid what someone has done to help them lately."],
+ ["pretzel-picnic", "Pretzel and Lights Stop", "food", "25", "0", "7", "Indoor", "Split a warm pretzel, then pick one decorated block to drive past before heading home.", "Vote for the best dipping sauce."],
+ ["cookie-split", "One Cookie, Two Judges", "ginger", "20", "0", "5", "Indoor", "Choose one seasonal cookie to share on a bakery outing. Rate the crunch, sprinkles, and taste.", "Make up a name for the cookie together."],
+ ["peppermint-stop", "Find a Peppermint Treat", "cocoa", "25", "0", "8", "Indoor", "Look for a peppermint cocoa, cookie, or candy to share.", "Pick a red-and-white treat if nobody likes mint."],
+ ["diner-road", "Small-Town Diner Breakfast", "food", "75", "0", "25", "Indoor", "Choose a nearby town and stop at a diner for breakfast. Walk past its main tree or decorated windows afterward.", "Let the kids choose one side dish for the table."],
+ ["warm-dessert", "Holiday Dessert Date", "ginger", "40", "0", "15", "Indoor", "Go out just for dessert and let each child pick one bite they want everyone to try.", "Draw your favorite dessert on a napkin."],
+ ["pizza-drive", "Pizza and a Christmas Playlist", "food", "45", "0", "20", "Indoor", "Pick up pizza and listen to one favorite Christmas song from each family member on the ride.", "Vote on which song Santa would play first."],
+ ["holiday-market-basket", "Christmas Picnic Grocery Run", "food", "30", "0", "12", "Indoor", "At the grocery store, let each kid pick one red or green food for a picnic.", "Eat at an indoor table or a park spot if it’s warm."],
+ ["two-town-trees", "Two Town Squares, Two Trees", "lights", "90", "0", "0", "Outdoor", "Visit the main tree in two nearby towns. Give each tree a prize for something different.", "Look for an ornament you can spot on both."],
+ ["river-day", "Winter River Lookout", "lights", "45", "0", "0", "Outdoor", "Drive to a public river overlook and look for winter birds or train cars from the path.", "Make up a story about where the river goes before Christmas."],
+ ["historic-main", "Old-Fashioned Christmas Walk", "lights", "45", "0", "0", "Outdoor", "Visit a historic main street and look for old doors, wreaths, and festive window displays.", "Pick which building would be Santa’s post office."],
+ ["covered-bridge", "Christmas Covered Bridge Drive", "lights", "60", "0", "0", "Outdoor", "Drive to a publicly accessible covered bridge and stop nearby to see it from a designated viewing area.", "Count the arches or take a family photo from the public path."],
+ ["winter-town-bingo", "Small-Town Christmas Bingo", "games", "60", "0", "0", "Outdoor", "Pick a nearby town and find a wreath, a mural, a clock, and a decorated tree on its main street.", "Let the youngest shout bingo when all four are found."],
+ ["train-platform", "Watch for a Winter Train", "games", "30", "0", "0", "Outdoor", "Find a designated train viewing area or public platform and watch from well behind the safety line.", "If no train comes, imagine where the next one would take Santa’s mail."],
+ ["holiday-matinee", "Holiday Matinee and a Lights Stop", "books", "90", "0", "30", "Indoor", "Choose a family movie at a local theater and look for one favorite decorated house on the way home.", "Pick a Christmas movie if there’s one on the schedule."],
+ ["bowling-cheer", "Christmas Sweater Bowling", "games", "60", "0", "25", "Indoor", "Wear festive colors to an open bowling session. Give every player a cheer with their elf name.", "Ask the alley for bumpers for younger players."],
+ ["indoor-walk", "Warm Christmas Walk", "lights", "30", "0", "0", "Indoor", "Walk through a decorated mall or public atrium. Find a garland, a bow, and the biggest ornament.", "Stop to watch the skaters or ride the elevator if there’s one."],
+].map(([id,name,art,duration,prep,cost,place,steps,variation])=>({
+ key:'magic-outing-'+id, name, art, duration:Number(duration), prep:Number(prep), cost:Number(cost),
+ place, steps, variation, category:'Christmas outings', location:'Out and about', age:3,
+ supplies:['mystery-drive','mail','kindness-stop','elf-map','postcards'].includes(id)?['Paper','Markers']:[]
+}));
 const CATALOG=[
  {
   "key": "elf-0",
@@ -1501,7 +1579,7 @@ let bucketFilter='All',filters={},elfFilters={},proposals=[],assistantPrefs={},t
 const app=root.getElementById('app'),modal=root.getElementById('modal');
 function clearNotice(){clearTimeout(toastTimer);root.getElementById('status').textContent='';bridge.clearNotice()}
 const safe=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
-const all=()=>CATALOG.concat(state.custom);
+const all=()=>CATALOG.concat(MAGIC_OUTINGS,state.custom);
 const lookup=key=>all().find(a=>a.key===key);
 const saved=key=>state.items.find(x=>x.key===key);
 const publicItems=()=>state.items.filter(it=>lookup(it.key)&&lookup(it.key).art!=='elf');
@@ -1537,7 +1615,7 @@ function calendar(){
   return '<button aria-pressed="'+(day===date)+'" aria-label="'+safe(label)+'" data-date="'+day+'"><b>'+asDate(day).getUTCDate()+'</b>'+icons.slice(0,2).map(icon=>art(icon)).join('')+(icons.length>2?'<span class="empty-day">+'+(icons.length-2)+'</span>':'')+'</button>';
  }).join('')+'</div>';
 }
-const collections=[...new Set(CATALOG.map(a=>a.category))];
+const collections=[...new Set(CATALOG.concat(MAGIC_OUTINGS).map(a=>a.category))];
 function select(label,name,options,active=''){
  return '<label>'+safe(label)+'<select name="'+name+'">'+options.map(([k,v])=>'<option value="'+safe(k)+'" '+(String(active)===String(k)?'selected':'')+'>'+safe(v)+'</option>').join('')+'</select></label>';
 }
@@ -1660,7 +1738,13 @@ root.addEventListener('click',e=>{
  else if(d.page){
   clearNotice();page=d.page;
   if(d.planSource)ideasTab=bridge.view.ideasTab=d.planSource;
+  if(d.browseOutings!==undefined){
+   filters={category:'Christmas outings'};
+   quick='';
+   discoverQuery='';
+  }
   render();window.scrollTo(0,0);
+  if(d.browseOutings!==undefined)app.querySelector('[data-collection="Christmas outings"]')?.focus();
  }
  else if(d.planDate){quickSuggest(d.planDate,d.range||'date')}
  else if(d.elfDate){elfDate=d.elfDate;render()}
@@ -1877,12 +1961,16 @@ function weekPlanner(){
 function calendarCenter(){
  const items=dayItems(date),prep=previousPrep(date);
  const upcoming=publicItems().filter(it=>it.date>date&&!it.done).sort((a,b)=>a.date.localeCompare(b.date)).slice(0,3);
- const picks=candidateList({age:bridge.age,prep:'5'},false).slice(0,4);
+ const dayNumber=Math.floor(asDate(today).getTime()/86400000);
+ const start=dayNumber%MAGIC_OUTINGS.length;
+ const picks=MAGIC_OUTINGS.slice(start).concat(MAGIC_OUTINGS.slice(0,start))
+  .filter(a=>!saved(a.key)?.done&&!saved(a.key)?.date).slice(0,3);
  const weekend=add(today,(6-asDate(today).getUTCDay()+7)%7);
  return `<header class="editorial-heading"><div><h1>Christmas Plans</h1></div><button class="primary pill" data-event-new>＋ Add event</button></header>
   <div class="row plan-actions"><button class="quiet" data-assistant>✦ Help me plan</button><button class="quiet" data-to-calendar="">My calendar</button></div>
   ${date===today&&period==='Week'&&items.length?'<section class="upcoming"><h2>Today</h2>'+items.map(it=>entry(it,it.time||it.attendance?.time||'Today')).join('')+'</section>':''}
 
+  <section class="section"><div class="heading"><h2>Christmas magic today</h2><button class="quiet" data-page="discover" data-plan-source="home" data-browse-outings>Browse outings</button></div><div class="grid four">${picks.map(a=>imageCard(a)).join('')||''}</div></section>
   ${upcoming.length?`<section class="upcoming"><h2>Coming up</h2><div class="upcoming-grid">${upcoming.map(it=>entry(it,short(it.date))).join('')}</div></section>`:''}
   <section class="calendar-feature" aria-label="Christmas calendar"><div class="calendar-header"><div class="row"><button class="quiet" data-shift="-1" aria-label="Previous ${period.toLowerCase()}">‹</button><h2>${safe(dateMonth(date))}</h2><button class="quiet" data-shift="1" aria-label="Next ${period.toLowerCase()}">›</button><button class="today-jump" data-today>Today</button></div><div class="segments" aria-label="Calendar view">${['Day','Week','Month'].map(p=>`<button data-period="${p}" aria-pressed="${period===p}">${p}</button>`).join('')}</div></div>
   ${period==='Week'?weekPlanner():period==='Month'?calendar():`<label class="date-input">Choose a date<input id="jumpDate" type="date" value="${date}"></label>`}
@@ -1890,7 +1978,6 @@ function calendarCenter(){
   ${weeklyPrep()}
   <section class="quick-plans" aria-label="Quick suggestions">${[['Today',today,'cocoa','date'],['Tomorrow',add(today,1),'crafts','date'],['This weekend',weekend,'ginger','weekend']].map(([label,d,img,range])=>`<button data-plan-date="${d}" data-range="${range}">${art(img)}<span><b>${label}</b><small>Find an idea</small></span></button>`).join('')}</section>
 
-  <section class="section"><div class="heading"><h2>Ideas for your family</h2><button class="quiet" data-page="discover" data-plan-source="home">Explore ideas</button></div><details><summary>Show suggestions</summary><div class="grid four">${picks.map(a=>imageCard(a)).join('')}</div></details></section>
   <section class="section"><div class="heading"><h2>On your bucket list</h2><button class="quiet" data-page="bucket">View bucket list</button></div><div class="upcoming-grid">${publicItems().filter(x=>x.bucket&&(x.must||!x.date)&&!x.done).slice(0,3).map(it=>entry(it,it.date?short(it.date):'Ready to schedule')).join('')}</div></section>`;
 }
 function availableMaterials(){
@@ -1973,7 +2060,7 @@ async function readMemoryPhoto(file,maxSide=340){
  image.close();return canvas.toDataURL('image/jpeg',.68);
 }
 const traditions=window.SantaTraditions.mount({state,bridge,root,modal,open,change,today,add,short,long,safe,art,notify,readMemoryPhoto,
- activities:()=>CATALOG.filter(item=>item.art!=='elf'),
+ activities:()=>CATALOG.filter(item=>item.art!=='elf').concat(MAGIC_OUTINGS),
  onActivity:key=>{if(!lookup(key)||lookup(key).art==='elf')return false;detail(key);return true}
 });
 render();

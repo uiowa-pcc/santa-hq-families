@@ -15,6 +15,30 @@ const sources=[
  {id:'nyc',name:'NYC Parks',center:[40.73,-73.95],reach:22,zone:'America/New_York'},
  {id:'boulder',name:'University of Colorado Boulder',center:[40.01,-105.27],reach:18,zone:'America/Denver'},
 ];
+// Published December 13 schedules checked on that date. Each row expires
+// with its occurrence and keeps a link to the organizer for live changes.
+const DECEMBER_13='2026-12-13';
+const regionalListings=[
+ ['aisle-of-lights','Aisle of Lights','17:00','21:00','Throughout Coralville','Coralville, IA',[41.676,-91.581],'Candlelit sidewalks around Coralville.','Free',CORAL],
+ ['river-landing','Christmas at Iowa River Landing','12:00','16:00','Iowa River Landing','919 E. 2nd Ave., Coralville, IA',[41.682,-91.560],'Horse-drawn carriage rides and holiday treats. Santa is listed from 1 to 3 p.m.','Free',CORAL],
+ ['hawkeye-skate','Hawkeye Skating Club Winter Show','13:00','14:00','BODYARMOR Ice Arena','1451 Coral Ridge Ave., Coralville, IA',[41.696,-91.606],'Figure skating performances with the Orchestra Iowa Youth Choirs.','Free',CORAL],
+ ['morrison','Aisle of Lights in S.T. Morrison Park','16:30','18:30','S.T. Morrison Park','1513 7th St., Coralville, IA',[41.678,-91.586],'Decorate a luminaria and enjoy cocoa by the fire.','Free',CORAL],
+ ['city-hall','Santa and Trains at Coralville City Hall','16:30','19:00','Coralville City Hall','1512 7th St., Coralville, IA',[41.678,-91.586],'See Santa in his sleigh, watch model trains, and enjoy holiday treats.','Free',CORAL],
+ ['amana','Tannenbaum Forest','11:00','16:00','Festhalle Barn','4707 220th Trail, Amana, IA',[41.800,-91.869],'Walk through decorated Christmas trees. Santa is listed from noon to 3 p.m.','Free-will donation','https://amanacolonies.com/things-to-do/festivals/tannenbaum-forest/'],
+ ['skate-with-santa','Skate with Santa','13:30','15:30','ImOn Ice','1100 Rockford Rd SW, Cedar Rapids, IA',[41.973,-91.690],'Public skating with holiday crafts and cookie decorating.','$15 per skater','https://www.creventslive.com/events/2026/skate-with-santa'],
+ ['coggon','Christmas in Coggon','14:00','16:00','Pillard Park','118 E. Main St., Coggon, IA',[42.281,-91.530],'Outdoor holiday activities and live reindeer. See the listing for updates.','','https://centralcitygo.org/event/christmas-in-coggon/'],
+ ['vander-veer','Poinsettia and Lights Display','10:00','16:00','Vander Veer Conservatory','215 W. Central Park Ave., Davenport, IA',[41.544,-90.575],'Self-guided holiday display with poinsettias and lights.','Free','https://www.davenportiowa.com/cms/One.aspx?pageId=9121391&portalId=6481456'],
+ ['winter-lights','Winter Lights at Quad City Botanical Center','17:00','21:00','Quad City Botanical Center','2525 4th Ave., Rock Island, IL',[41.509,-90.569],'Glowing gardens with cocoa and outdoor s’mores. Last entry at 8:30 p.m.','$12 adults, $8 ages 2–15','https://www.simpletix.com/e/winter-lights-2026-powered-by-midamerican-tickets-299732'],
+ ['winter-wonderscape','Winter Wonderscape','17:00','21:00','Reiman Gardens','1407 University Blvd., Ames, IA',[42.011,-93.638],'Walk through holiday lights and see miniature trains. Last entry window is 7:30 to 8 p.m.','Timed tickets','https://reimangardens.com/winter-wonderscape']
+];
+function regionalEvents(now){
+ const zone='America/Chicago',today=tzDate(zone,now);
+ if(today>DECEMBER_13||plus(today,14)<=DECEMBER_13)return [];
+ return regionalListings.map(([id,name,start,end,venue,address,position,description,cost,url])=>({
+  ...event({id:id==='aisle-of-lights'?'coral:aisle-of-lights':'regional:'+id,name,start:DECEMBER_13+'T'+start,end:DECEMBER_13+'T'+end,venue,address,position,description,cost,url,zone,source:new URL(url).hostname}),
+  rank:4,curated:true
+ }));
+}
 const TTL=4*60*60*1000, STALE=24*60*60*1000, memory=new Map();
 export function publicUrl(value){
  try{const u=new URL(value);return ['https:','http:'].includes(u.protocol)&&!u.username&&!u.password?u.href:''}catch{return ''}
@@ -362,7 +386,7 @@ export async function handleNearEvents(req,env={},url=new URL(req.url)){
   }))}catch{return json({events:[],reason:'The listing could not be read. Enter any details you can verify.'})}
  }
  const zip=typeof params.zip==='string'?params.zip:'', radius=Number(params.radius||25);
- if(!/^\d{5}$/.test(zip)||![10,25,50].includes(radius))return json({error:'Enter a five-digit US ZIP and choose 10, 25 or 50 miles.'},400);
+ if(!/^\d{5}$/.test(zip)||![10,25,50,125].includes(radius))return json({error:'Enter a five-digit US ZIP and choose 10, 25, 50 or 125 miles.'},400);
  if(!Object.hasOwn(postal,zip))return json({error:'This ZIP is missing from the current US postal lookup. Try a nearby ZIP or add a listing from a link.'},422);
  const [city,state,lat,lon]=postal[zip],origin=[lat,lon];
  const eligible=sources.filter(s=>miles(origin,s.center)<=radius+s.reach);
@@ -375,7 +399,7 @@ export async function handleNearEvents(req,env={},url=new URL(req.url)){
  if(pilot.checked||pilot.diagnostic)report.push({name:'Web discovery'+(pilot.diagnostic?' ('+pilot.diagnostic+')':''),checked:pilot.checked||null,stale:pilot.status==='temporary_failure'});
  for(const row of verified.rows)if(!report.some(src=>src.name===row.source))report.push({name:row.source,checked:row.checked,stale:verified.unavailable});
  const imageHosts=new Set(String(env.NEAR_IMAGE_HOSTS||'').split(',').map(h=>h.trim().toLowerCase()).filter(Boolean));
- const rows=dedupe([...responses.flatMap(r=>r.status==='fulfilled'?r.value.events:[]),...verified.rows.filter(e=>e.date>=civicFrom&&e.date<plus(civicFrom,14))]).flatMap(e=>{
+ const rows=dedupe([...responses.flatMap(r=>r.status==='fulfilled'?r.value.events:[]),...verified.rows.filter(e=>e.date>=civicFrom&&e.date<plus(civicFrom,14)),...regionalEvents()]).flatMap(e=>{
   const src=eligible.find(s=>s.name===e.source);
   const distance=e.position?miles(origin,e.position):null;
   if(distance!==null?distance>radius:e.organizerCity!==city&&(!src||miles(origin,src.center)>radius))return [];
