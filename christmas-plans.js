@@ -1491,7 +1491,7 @@ const CATALOG=[
 window.mountChristmasPlanner=function(host,bridge){
 const root=host.attachShadow({mode:'open'});
 const showElfShortcut=new Date().getMonth()===11&&bridge.surprisesUnlocked?.();
-root.innerHTML=`<link rel="stylesheet" href="./christmas-plans.css"><div class="planner-shell"><header class="header"><div class="bar"><nav aria-label="Planner tools"><button data-page="plan">Calendar</button><button data-page="discover">Ideas</button><button data-page="bucket">Bucket List</button></nav><details class="planner-extras"><summary>Preparations &amp; more</summary><div>${showElfShortcut?'':'<button data-page="elf">Private Elf Ideas</button>'}<button data-native="traditional">To-dos &amp; legacy traditions</button><button data-native="eve">Christmas Eve &amp; Morning</button></div></details></div>${showElfShortcut?'<button type="button" class="planner-elf-shortcut" data-page="elf">Private Elf Ideas</button>':''}</header><main class="planner-main" id="app"></main><dialog id="modal" aria-labelledby="modalTitle"></dialog><div id="status" class="toast" role="status"></div></div>`;
+root.innerHTML=`<link rel="stylesheet" href="./christmas-plans.css"><div class="planner-shell"><header class="header"><div class="bar"><nav aria-label="Planner tools"><button data-page="plan">Calendar</button><button data-page="discover" data-plan-source="home">Traditions</button><button data-page="discover" data-plan-source="near">Christmas Near You</button><button data-native="traditional">Christmas To-Dos</button><button data-tradition-action="annualAlbum">Christmas Memories</button></nav><details class="planner-extras"><summary>Preparations &amp; more</summary><div>${showElfShortcut?'':'<button data-page="elf">Private Elf Ideas</button>'}<button data-native="eve">Christmas Eve &amp; Morning</button></div></details></div>${showElfShortcut?'<button type="button" class="planner-elf-shortcut" data-page="elf">Private Elf Ideas</button>':''}</header><main class="planner-main" id="app"></main><dialog id="modal" aria-labelledby="modalTitle"></dialog><div id="status" class="toast" role="status"></div></div>`;
 const localDate=new Date();
 const today=[localDate.getFullYear(),String(localDate.getMonth()+1).padStart(2,'0'),String(localDate.getDate()).padStart(2,'0')].join('-');
 const december=localDate.getFullYear()+'-12';
@@ -1547,7 +1547,7 @@ function matches(a,f){return (!f.category||a.category===f.category)&&(!f.time||a
 function shopping(){return '<h1>Planning supplies</h1><p>Supplies added from an activity appear here. Try checking something off.</p><section class="surface schedule">'+(state.shopping.map((s,i)=>'<label class="check"><input type="checkbox" data-shopping="'+i+'" '+(s.done?'checked':'')+'> '+safe(s.name)+'</label>').join('')||'<p>No supplies added yet.</p>')+'</section>'}
 function render(){
  Object.assign(bridge.view,{page,date,period});
- root.querySelectorAll('header nav [data-page]').forEach(b=>b.setAttribute('aria-current',b.dataset.page===page?'page':'false'));
+ root.querySelectorAll('header nav [data-page]').forEach(b=>b.setAttribute('aria-current',b.dataset.page===page&&(!b.dataset.planSource||b.dataset.planSource===ideasTab)?'page':'false'));
  app.innerHTML=({plan:calendarCenter,discover:()=>editorialDiscovery(),elf:()=>editorialDiscovery(true),bucket:scrapbook,shopping})[page]();
  near?.attach();
 }
@@ -1650,7 +1650,11 @@ root.addEventListener('click',e=>{
  }else if(d.native){bridge.navigate(d.native)}
  else if(d.page==='shopping'){bridge.navigate('shopping')}
  else if(d.page==='elf'&&bridge.accessEnabled?.()&&!bridge.surprisesUnlocked?.()){bridge.unlockSurprises?.()}
- else if(d.page){clearNotice();page=d.page;render();window.scrollTo(0,0)}
+ else if(d.page){
+  clearNotice();page=d.page;
+  if(d.planSource)ideasTab=bridge.view.ideasTab=d.planSource;
+  render();window.scrollTo(0,0);
+ }
  else if(d.planDate){quickSuggest(d.planDate,d.range||'date')}
  else if(d.elfDate){elfDate=d.elfDate;render()}
  else if(d.elfGroup){elfGroup=elfGroup===d.elfGroup?'':d.elfGroup;render()}
@@ -1871,14 +1875,15 @@ function calendarCenter(){
  return `<header class="editorial-heading"><div><h1>Christmas Plans</h1></div><button class="primary pill" data-event-new>＋ Add event</button></header>
   <div class="row plan-actions"><button class="quiet" data-assistant>✦ Help me plan</button><button class="quiet" data-to-calendar="">My calendar</button></div>
   ${date===today&&period==='Week'&&items.length?'<section class="upcoming"><h2>Today</h2>'+items.map(it=>entry(it,it.time||it.attendance?.time||'Today')).join('')+'</section>':''}
-  <button class="tr-cover christmas-memory-launch" type="button" data-tradition-action="annualAlbum"><img src="./peppermint-art/wrapped-gifts.webp" alt=""><span><b>Christmas Memories</b><small>Photos &amp; Memory Book</small></span><span aria-hidden="true">›</span></button>
+
+  ${upcoming.length?`<section class="upcoming"><h2>Coming up</h2><div class="upcoming-grid">${upcoming.map(it=>entry(it,short(it.date))).join('')}</div></section>`:''}
   <section class="calendar-feature" aria-label="Christmas calendar"><div class="calendar-header"><div class="row"><button class="quiet" data-shift="-1" aria-label="Previous ${period.toLowerCase()}">‹</button><h2>${safe(dateMonth(date))}</h2><button class="quiet" data-shift="1" aria-label="Next ${period.toLowerCase()}">›</button><button class="today-jump" data-today>Today</button></div><div class="segments" aria-label="Calendar view">${['Day','Week','Month'].map(p=>`<button data-period="${p}" aria-pressed="${period===p}">${p}</button>`).join('')}</div></div>
   ${period==='Week'?weekPlanner():period==='Month'?calendar():`<label class="date-input">Choose a date<input id="jumpDate" type="date" value="${date}"></label>`}
   ${period!=='Week'?`<div class="day-panel"><h3>${safe(long(date))}</h3>${items.map(it=>`${entry(it,it.done?'Completed':it.time||'Scheduled')}`).join('')}${prep.map(it=>entry(it,'Preparation')).join('')}${traditions.day(date)}<button data-plan-date="${date}">${items.length?'Find an idea':'Find an idea for this date'}</button></div>`:''}</section>
   ${weeklyPrep()}
   <section class="quick-plans" aria-label="Quick suggestions">${[['Today',today,'cocoa','date'],['Tomorrow',add(today,1),'crafts','date'],['This weekend',weekend,'ginger','weekend']].map(([label,d,img,range])=>`<button data-plan-date="${d}" data-range="${range}">${art(img)}<span><b>${label}</b><small>Find an idea</small></span></button>`).join('')}</section>
-  ${upcoming.length?`<section class="upcoming"><h2>Coming up</h2><div class="upcoming-grid">${upcoming.map(it=>entry(it,short(it.date))).join('')}</div></section>`:''}
-  <section class="section"><div class="heading"><h2>Ideas for your family</h2><button class="quiet" data-page="discover">Explore ideas</button></div><details><summary>Show suggestions</summary><div class="grid four">${picks.map(a=>imageCard(a)).join('')}</div></details></section>
+
+  <section class="section"><div class="heading"><h2>Ideas for your family</h2><button class="quiet" data-page="discover" data-plan-source="home">Explore ideas</button></div><details><summary>Show suggestions</summary><div class="grid four">${picks.map(a=>imageCard(a)).join('')}</div></details></section>
   <section class="section"><div class="heading"><h2>On your bucket list</h2><button class="quiet" data-page="bucket">View bucket list</button></div><div class="upcoming-grid">${publicItems().filter(x=>x.bucket&&(x.must||!x.date)&&!x.done).slice(0,3).map(it=>entry(it,it.date?short(it.date):'Ready to schedule')).join('')}</div></section>`;
 }
 function availableMaterials(){
@@ -1904,10 +1909,9 @@ function editorialDiscovery(elf=false){
  (elf?(!elfGroup||groupOf(a)===elfGroup)&&(!elfOnHand||a.supplies.every(s=>stock.has(supplyKey(s)))):(!quick||quickRules[quick]?.(a))));
  const list=!elf&&quick==='surprise'&&eligible.length?[eligible[(Number(date.replace(/-/g,''))||0)%eligible.length]]:eligible;
  const header=elf?`<header class="editorial-heading"><div><p class="eyebrow">PRIVATE · GROWN-UPS ONLY</p><h1>Elf Ideas</h1></div><button class="primary pill" data-elf-plan>Plan elf nights</button></header>${tonightElf()}${elfCalendar()}${availableMaterials()}`:
- '<header class="editorial-heading"><div><p class="eyebrow">THE CHRISTMAS IDEA BOOK</p><h1>Ideas</h1></div></header>';
- const source=elf?'':'<div class="row quick-filters" role="group" aria-label="Where to look"><button class="pill" data-ideas-tab="home" aria-pressed="'+(ideasTab==='home')+'">At Home</button><button class="pill" data-ideas-tab="near" aria-pressed="'+(ideasTab==='near')+'">Near You</button></div>';
- if(!elf&&ideasTab==='near')return header+source+(near?.markup()||'');
- return header+source+(!elf?traditions.ideas():'')+(!elf?`<div class="row quick-filters">${quickModes.map(([id,label])=>`<button class="pill" data-quick="${id}" aria-pressed="${quick===id}">${label}</button>`).join('')}</div>`:'')+(!elf?`<form id="discover-search" class="discover-search"><label>Search ideas<input name="query" type="search" placeholder="Try cookies, paper, or lights" value="${safe(discoverQuery)}"></label><button class="pill">Search</button>${discoverQuery?'<button type="button" class="quiet" data-reset-search>Clear</button>':''}</form>`:'')+`<section class="collection-covers" aria-label="Activity collections">${categories.map(c=>{
+ `<header class="editorial-heading"><h1>${ideasTab==='near'?'Christmas Near You':'Traditions'}</h1>${ideasTab==='home'?'<button class="quiet" data-page="bucket">Bucket List</button>':''}</header>`;
+ if(!elf&&ideasTab==='near')return header+(near?.markup()||'');
+ return header+(!elf?traditions.ideas():'')+(!elf?`<div class="row quick-filters">${quickModes.map(([id,label])=>`<button class="pill" data-quick="${id}" aria-pressed="${quick===id}">${label}</button>`).join('')}</div>`:'')+(!elf?`<form id="discover-search" class="discover-search"><label>Search ideas<input name="query" type="search" placeholder="Try cookies, paper, or lights" value="${safe(discoverQuery)}"></label><button class="pill">Search</button>${discoverQuery?'<button type="button" class="quiet" data-reset-search>Clear</button>':''}</form>`:'')+`<section class="collection-covers" aria-label="Activity collections">${categories.map(c=>{
  const a=all().find(a=>(a.art==='elf')===elf&&groupOf(a)===c);
  return `<button style="--tone:${tone[categories.indexOf(c)%tone.length]}" ${elf?'data-elf-group':'data-collection'}="${safe(c)}" aria-pressed="${(elf?elfGroup:f.category)===c}">${picture(a)}<span>${safe(c)}</span></button>`;
  }).join('')}</section>`+
@@ -1932,10 +1936,10 @@ function scrapbook(){
  const status=it=>it.done?'Completed':it.date?'Scheduled':'Unscheduled';
  const countdowns=traditions.bucket(bucketFilter);
  const list=publicItems().filter(it=>it.bucket&&(bucketFilter==='All'||status(it)===bucketFilter)).sort((a,b)=>Number(!!b.must)-Number(!!a.must));
- return `<header class="editorial-heading"><div><p class="eyebrow">THE DECEMBER SCRAPBOOK</p><h1>Bucket List</h1></div><button class="primary pill" data-own>Add a tradition</button></header>
+ return `<header class="editorial-heading"><h1>Bucket List</h1><button class="primary pill" data-own>Add a tradition</button></header>
   <div class="segments subnav">${stages.map(s=>`<button data-bucket-filter="${s}" aria-pressed="${s===bucketFilter}">${s}</button>`).join('')}</div>
   ${countdowns}<div class="scrapbook">${list.map(it=>`<div class="scrap-item ${it.done?'done':''} ${it.must?'must':''}">${scrapCard(it)}${it.note?`<p class="memory-note">${safe(it.note)}</p>`:''}${it.photo?`<img class="memory" src="${safe(it.photo)}" alt="Family activity memory">`:''}</div>`).join('')||(countdowns?'':'<p>No experiences here yet.</p>')}</div>
-  <section class="section"><h2>Saved inspiration</h2><div class="grid four gap">${state.inspiration.filter(k=>lookup(k)?.art!=='elf'&&!saved(k)?.bucket&&!saved(k)?.date).map(k=>imageCard(lookup(k),'Saved idea')).join('')||'<p>Save an idea from Discover to find it here.</p>'}</div></section>`;
+  <section class="section"><h2>Saved inspiration</h2><div class="grid four gap">${state.inspiration.filter(k=>lookup(k)?.art!=='elf'&&!saved(k)?.bucket&&!saved(k)?.date).map(k=>imageCard(lookup(k),'Saved idea')).join('')||'<p>Save a tradition idea to find it here.</p>'}</div></section>`;
 }
 function scheduleSupplies(activity){
  const stock=new Set((state.pantry||[]).map(supplyKey));

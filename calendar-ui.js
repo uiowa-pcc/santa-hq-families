@@ -14,8 +14,8 @@ window.openFamilyCalendar=({profile,names,scope,open,modal,safe,focus})=>{
  }
  function draw(){
   const groups=[...new Set(all.map(r=>r.group))];
-  open('My calendar',`<div class="form" data-calendar-panel>
-  <div class="row"><button data-act="file" aria-pressed="${!sub}">One-time file</button><button data-act="subscription" aria-pressed="${sub}">Subscribe</button></div>
+  open('Add to My Calendar',`<div class="form" data-calendar-panel>
+  <div class="row"><button data-act="file" aria-pressed="${!sub}">Add events once</button><button data-act="subscription" aria-pressed="${sub}">Keep my calendar updated</button></div>
   <p>${sub?'Read-only. Anyone with the link can read the selected events and their updates. Refresh timing depends on the calendar app.':'Save a copy (.ics). Later changes stay in Santa HQ.'}</p>
   <p role="status" data-cal-status></p>
   ${all.length?'':'No eligible family plans yet.'}
@@ -26,7 +26,7 @@ window.openFamilyCalendar=({profile,names,scope,open,modal,safe,focus})=>{
   const panel=modal.querySelector('[data-calendar-panel]'),save=panel.querySelector('[data-act=save]');
   function count(){
    save.disabled=!selected.size;
-   save.textContent=(sub?revision?'Update subscription':'Create private link':'Download .ics')+' ('+selected.size+')';
+   save.textContent=(sub?revision?'Update subscription':'Connect My Calendar':'Save calendar file')+' ('+selected.size+')';
    panel.querySelectorAll('[data-group]').forEach(box=>{
     const group=all.filter(r=>r.group===groups[+box.dataset.group]);
     box.checked=group.every(r=>selected.has(r.id));

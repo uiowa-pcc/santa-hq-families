@@ -1,0 +1,49 @@
+# Santa HQ release handoff
+
+Updated December 12, 2026 (Central Time).
+
+## Production release — December 12, 2026 CT
+
+- Kaitlyn approved production deployment. GitHub main was fast-forwarded to `0cb372349e2de6d089b5c5a920d8ada322a04c72`. Cloudflare Workers Builds marked version `453f531a` Ready and serving 100% of production traffic. Live worksheet assets were verified against the candidate. No Worker source, migrations or bindings changed.
+- Rollback target is Cloudflare Worker version `dce737e0`, built from `91d6ec38139eaaba6ee662efb3088553ebe6f22a`. Restore traffic there if necessary and reconcile GitHub main. Leave D1 and private R2 data intact.
+
+## Latest approvals and verification
+
+- Kaitlyn approved the 12- and 42-clue designs and Share PDF. Preserve the illustrated layout and existing actions. Her previous pass applies to Share PDF only. Direct physical printing and Home Screen mode remain unverified. The production rollout above occurred before that verification was recorded. Close the gap by printing from Safari and installed Home Screen mode, and record the iOS version, printer and separate outcomes.
+- Tracks B–D preview on `family-navigation-review`, based on `scan-review-refinement`. Plans gives Calendar, Traditions, Christmas Near You, Christmas To-Dos, and Christmas Memories direct entry points. Traditions links to Bucket List and Calendar shows coming-up items near the top. Calendar export uses the family-facing action names. The 320px Chromium preview smoke covered destination visibility, Traditions to Bucket List, local events and Add Event. Parser and calendar feed unit checks passed. The preview contains fictional data. External Apple Calendar, Google Calendar, Outlook and Skylight checks and uncoached first-use testing remain pending.
+- Build the updated Family Preview with `npm run build` and `python ux-review/package-preview.py Santa-HQ-Family-Review.html --enhancements --simple`. This is development review material. Separate release candidates and approve them before deployment.
+
+## Recovered baselines
+
+- The pre-worksheet production baseline was `91d6ec38139eaaba6ee662efb3088553ebe6f22a`. The active worksheet release and rollback version are recorded above.
+- Track A branches directly from that baseline. Local recovered worksheet implementation `53966c7` and tested source candidate `8cc4c38` contain only hunt print assets, packaging and regression coverage.
+- Track B–D source is recoverable on GitHub `simplicity-review` at `275de5d`. Local `fc01cb0` has an identical tree. It contains progressive onboarding and Plans updates, local list OCR/review, one-off calendar export and revocable feeds. None of these changes are approved for release. Split them into separately reviewable release changes before deployment.
+- Recovered preview and audit: prior workspace `simple/Santa-HQ-Family-Preview.html` and `simple/Santa-HQ-Audit.html`. Prior print artifacts: `review2/`. Rebuild the current fictional hunt preview with `npm run build` followed by `python ux-review/package-hunt-play.py Santa-HQ-Worksheet-Preview.html --hunt-print`.
+- Updated artifact: Santa-HQ-Worksheet-Preview.html (fictional data). Browser-generated samples are produced by worksheet-samples.py through the actual Save PDF control.
+- The older `santa-hunt-final` checkout still has staged play-first changes on a divergent Lights & Hunts branch. Leave them in place as historical work. Use the released baseline for print and compare any needed behavior against it before porting. The recovered worksheet and broader worktrees had clean tracked files, with local Wrangler state, copied migrations, dependencies and public build output only.
+
+## Locked product decisions
+
+Modern Peppermint artwork and North Pole environments. Keep the direct virtual pet Stables, incremental Christmas Readiness, and existing animations. Keep enhanced Santa Tracker, customizable Tradition Planners, Christmas Memories and voice fixes. Maintain play-first Classic versus Photo Hunt behavior, 125 Mega clues with a 100-find goal, and Friends & Photos with unseen activity retained until viewed. Preserve family sharing, grown-up permissions and PIN-protected surprises.
+
+## Track A — illustrated worksheets
+
+- Kaitlyn reported “Passed” in response to the Share PDF candidate (`5bf0947`). Record this as a user-reported pass for the latest worksheet sharing change. Device mode, paper output and printer details were not specified. Production approval remains pending.
+- Share PDF is the primary worksheet action. It passes the same prepared PDF as Save PDF to the native file share sheet. Unsupported browsers download the PDF. If native sharing rejects the file, the status message points to Save PDF. Include native Share PDF, cancellation and sharing from the installed Home Screen app in physical iPhone checks.
+
+- The live implementation prints the active modal with top-level app print styles. That is the observed code path behind the reported failure. The precise iOS compositor failure has not been reproduced on a physical device.
+- Candidate generates opaque white US Letter worksheets from the loaded clue art. Print opens an isolated document containing only the completed page images. Save PDF embeds the same rendered pages and remains available if the browser cannot prepare the print frame. Selection and rendering do not write progress. No Worker, binding or migration change.
+- Recovery and local test procedures are in `ux-review/hunt-worker-integration.py`, `ux-review/worksheet-samples.py` and `ux-review/worksheet-verify.py`. Use local Wrangler with disposable D1/R2 and a fictional PASSWORD_PEPPER. The checked-in migrations reside at repository root. Copy 0001–0012 to the configured local migrations directory before applying to an empty local database.
+- Verified locally in mobile-profile Chromium and the real Worker with isolated D1/R2. The app produced 1, 6, 12, 24, 37 and 125-clue PDFs in color and ink-friendly mode. Each saved page is Letter with one opaque 1836 × 2376 image, white margins and illustrated tiles. Rendering matched Chromium pagination of the isolated frame (1, 1, 1, 1, 2 and 6 pages). A separate run switched to All Clues, deselected all categories and selected two explicitly. All browser worksheet runs checked that live team progress was unchanged. Worker tests and the full hunt browser integration passed.
+- Release gate: use an isolated HTTPS Worker preview with fictional hunt data, exercise the candidate's real Print and Save PDF actions in physical iPhone Safari and installed Home Screen mode, then print to paper. Compare checked categories, rare art, pagination, margins, and ink mode. Record OS version, printer, and outcome. An offline HTML preview is for review only. Obtain candidate approval after verification.
+
+## Tracks B–D
+
+- **Simplicity.** Validate the five-goal Plans structure and fewer decision points in Gifts and Shopping. Complete the whole-app task audit and uncoached first-use testing. Record actual task completion, taps, decisions, wrong turns, assistance and data entry separately from scripted path counts.
+- **OCR.** Continue on `scan-review-refinement` at `87f55fe`, based on the broader candidate for development. Compact selectable rows now expose detailed fields on demand, flag missing dates and preserve extracted text, row edits and selection when the editor closes in the current app session. Original photos are not retained in these drafts. Before release, isolate OCR from the broader branch, verify partial-save and retry behavior, extend planner hooks, and test realistic printed, handwritten, multi-event and iPhone fixtures.
+- **Calendars.** Reuse the scoped revocable feeds and one-time export. Verify household-local display, saved provider preferences, row/category selection, feed changes and privacy using fictional entries in Apple, Google, Outlook and Skylight. Verify actual refresh behavior by provider. Calendar candidate adds only `0013_calendar_links.sql`; production migration state needs an authenticated check before approval.
+- Local scan parser and calendar unit tests passed. The real Worker browser suite passed event import with a closed and restored edited draft, synthetic printed shopping OCR, batch gift saving, calendar preview with Central Time data, private feed access, and link revocation. Physical iPhone, external calendar providers, and observed first-use tests remain pending. Broader UX changes are outside Track A.
+
+## Deployment and rollback
+
+Track A is deployed as recorded above. Tracks B–D remain pending verification and explicit approval. Before deployment, identify the current Cloudflare version and rollback target, confirm backup and D1 migration state, and verify the configured private media, D1 and KV bindings. Keep the current Worker version and existing data. Use an additive migration only where required and verify the specific production workflow after release.
