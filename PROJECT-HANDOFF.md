@@ -73,3 +73,8 @@ The review branch is based directly on deployed `d6c365f`. It keeps the original
 - The 320px mobile browser check verified the popular categories, two independent recipe dates, profile sync, ingredient links, the moved preparation reminder and the original Tradition Planner schedule. Backend tests verified separate subscription event IDs and stable IDs through rescheduling.
 - Production promotion to `main` was rejected by deployment review due to the outstanding physical iPhone Safari verification and release confirmation. Production remains `eeaf65a` / Worker `54b9ef36`. Complete the Safari checks using `Santa-HQ-Repeatable-Plans-Device-Check.html` with fictional data, record the result and confirmation, then retry the approved promotion normally. Preserve the existing bindings and verify the deployed Worker afterward.
 - The automated mobile checks caught a regression in the manual plan editor. The selected date now prefills the manual form through the original path.
+
+### December 13 production approval
+
+- Kaitlyn reported “Pass deploy” for the physical iPhone Safari checks on the repeatable-plans device preview and explicitly authorized production deployment of the verified candidate at `6d3cba7`.
+- The release has no migrations or binding changes. The recoverable prior production version is `54b9ef36` at `eeaf65a`. Verify that Cloudflare moves production traffic to the release after advancing `main`.
