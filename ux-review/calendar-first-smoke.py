@@ -7,7 +7,7 @@ from playwright.sync_api import expect, sync_playwright
 
 with sync_playwright() as runtime:
     browser = runtime.chromium.launch(executable_path=argv[2], args=['--no-sandbox'])
-    for width in [320, 390]:
+    for width in ([int(value) for value in argv[3:]] or [320, 390]):
         page = browser.new_page(
             viewport={'width': width, 'height': 820},
             is_mobile=True, has_touch=True, reduced_motion='reduce',
@@ -139,8 +139,12 @@ with sync_playwright() as runtime:
         expect(planner.locator('dialog[open]')).to_be_visible()
         planner.get_by_role('button', name='Close', exact=True).click()
 
+        print(f'PASS {width}px date-specific discovery, recipe ingredients, scheduling and Smart Import')
         nav.get_by_role('button', name='Our Calendar').click()
-        planner.get_by_text('Calendar options', exact=True).click()
+        options = planner.get_by_text('Calendar options', exact=True)
+        options.click()
+        expect(planner.get_by_role('button', name='Connect My Calendar')).to_be_visible()
+        planner.evaluate('host => host.ownerDocument.defaultView.render()')
         planner.get_by_role('button', name='Connect My Calendar').click()
         expect(planner.get_by_role('button', name='Keep my calendar updated')).to_be_visible()
         planner.get_by_role('button', name='Close', exact=True).click()

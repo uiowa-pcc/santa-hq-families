@@ -1821,6 +1821,10 @@ root.addEventListener('click',e=>{
   showProposals(elf);if(d.saveProposal!==undefined)notify('Idea saved');
  }
 });
+root.addEventListener('toggle',e=>{
+ const section=e.target.dataset.planDisclosure;
+ if(section&&e.target.isConnected)bridge.view[section]=e.target.open;
+},true);
 root.addEventListener('change',e=>{
  const el=e.target;
  if(el.id==='jumpDate'&&el.value){date=el.value;render()}
@@ -1996,8 +2000,8 @@ function calendarCenter(){
   ${upcoming.length?`<section class="upcoming"><h2>Coming up</h2><div class="upcoming-grid">${upcoming.map(({day,it})=>it?entry(it,short(day)):`<button class="entry" data-date="${day}">${art('books')}<span><b>Traditions</b><small>${safe(short(day))}</small></span><span aria-hidden="true">›</span></button>`).join('')}</div></section>`:''}
   <div class="plan-secondary">
    <button data-tradition-action="annualAlbum">Christmas Memories</button>
-   <details><summary>Preparations &amp; to-dos</summary><button data-native="traditional">Christmas To-Dos</button>${weeklyPrep()}</details>
-   <details><summary>Calendar options</summary><div class="row segments" aria-label="Calendar view">${['Month','Week','Day'].map(p=>`<button data-period="${p}" aria-pressed="${period===p}">${p}</button>`).join('')}</div><button data-to-calendar="">Connect My Calendar</button></details>
+   <details data-plan-disclosure="preparationsOpen" ${bridge.view.preparationsOpen?'open':''}><summary>Preparations &amp; to-dos</summary><button data-native="traditional">Christmas To-Dos</button>${weeklyPrep()}</details>
+   <details data-plan-disclosure="calendarOptionsOpen" ${bridge.view.calendarOptionsOpen?'open':''}><summary>Calendar options</summary><div class="row segments" aria-label="Calendar view">${['Month','Week','Day'].map(p=>`<button data-period="${p}" aria-pressed="${period===p}">${p}</button>`).join('')}</div><button data-to-calendar="">Connect My Calendar</button></details>
   </div>`;
 }
 function holidayShortcut(day){

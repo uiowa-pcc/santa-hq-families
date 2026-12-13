@@ -255,3 +255,7 @@ summary.tr-review-row{cursor:pointer}
 .near-heading label{font-size:.87rem;display:flex;align-items:center;flex-wrap:wrap;gap:5px}
 .near-heading input{min-width:0;max-width:100%;min-height:44px}
 @media(max-width:520px){.plan-choices{grid-template-columns:1fr}}
+
+@media(max-width:720px){
+ .planner-main{padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}
+}
