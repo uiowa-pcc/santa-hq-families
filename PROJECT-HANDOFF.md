@@ -1,5 +1,27 @@
 # Santa HQ release handoff
 
+The [current release handoff](https://github.com/uiowa-pcc/santa-hq-families/blob/family-reliability-review/PROJECT-HANDOFF.md) is authoritative for production, candidate status and physical verification.
+
+## Current release status
+
+| Track | Status |
+|---|---|
+| Production | GitHub main `2dfbabefa83b6e57ce12b489c119e20f8593b48c`. Live service worker and all three worksheet assets matched main. Share PDF and the Gift Planner wording are live. No data or binding change in this check. |
+| Plans navigation | `plans-device-review` source `7e4144fbce1be4608483598b926bb87d594b7efb` is based directly on production. Only approved navigation and its rollout cache/build guard are included. Worker regression tests and 320, 375, and 430px Chromium navigation checks passed. The To-Dos route and Memories PIN path passed. Hold the promotion until the iPhone check below. |
+| Smart import | `family-reliability-review` source `c4d2234`. Real local Worker tests passed for refresh, tab close/reopen of an event draft, printed shopping-image OCR, cloud-failure-and-retry, exact record IDs, and partial draft recovery. Protected gift drafts restore in the same tab session. Hold for realistic image fixtures and physical-device checks. |
+| Calendar | Same reliability source. Local feed tests passed for additions, edits, rescheduling, exclusions, duplicate prevention, access and revocation. Real provider behavior remains unverified. Test and release the provider paths independently. |
+
+Final design is approved. Promotion is authorized per track after its applicable tests pass. Keep integrated builds on test storage and preserve the live Worker, private media and D1 bindings. The isolated Plans preview uses fictional data and the existing demo PIN 1234. Build it with npm run build and ux-review/package-preview.py using --enhancements. This preview exercises navigation without a connected household. An isolated HTTPS Worker with fictional data is still needed for physical integration tests.
+
+### Physical checks
+
+1. Plans preview on iPhone Safari. From Plans, ask a first-time tester to find each of Calendar, Traditions, Christmas Near You, Christmas To-Dos and Christmas Memories with no route hints. Repeat key controls with VoiceOver. Expect all five visible without sideways scrolling, correct destinations, usable VoiceOver labels and the existing Memories PIN gate.
+2. Live Lights & Hunts. In Safari and installed Home Screen mode, open Print What’s Left, choose two categories and tap Print to send a job to a physical printer. Expect white paper, clue-specific art, readable names and check circles, with no app interface or black fill. Try Share PDF or Save PDF from Home Screen as a separate path if previously tested only in Safari. Record which mode passed and any paper defects.
+3. Smart import when a connected test build is available. Use fictional photos of a printed event flyer, handwritten wish list, shopping list and multi-event schedule. Review, edit a row, refresh, and reopen the draft. Non-gift drafts should also return after closing the app on the same signed-in device. Gift drafts must remain PIN-protected and restore on same-tab refresh; sign-out clears them. The expected result is editable recognized rows, clear gaps where information is missing, and one saved record per confirmed row. Realistic anonymized photos can also be supplied now for offline recognition tests.
+4. Provider checks when a fictional HTTPS calendar feed is available. Follow Events in Keep my calendar updated, subscribe by URL in the provider, then create a second event, move its time, exclude it and remove the first event. After provider refresh, expect one eligible event per ID at the correct local time, exclusions/removals reflected, and protected entries absent. Disconnect and verify the old feed URL stops serving events; provider caches may take time to clear. Record the provider and actual refresh outcome, without sharing the URL.
+
+## Historical notes
+
 Updated December 12, 2026 (Central Time).
 
 ## Production release — December 12, 2026 CT
@@ -28,10 +50,10 @@ Modern Peppermint artwork and North Pole environments. Keep the direct virtual p
 
 ## Track A — illustrated worksheets
 
-- Kaitlyn reported “Passed” in response to the Share PDF candidate (`5bf0947`). Record this as a user-reported pass for the latest worksheet sharing change. Device mode, paper output and printer details were not specified. Production approval remains pending.
+- Kaitlyn reported “Passed” in response to the Share PDF candidate (`5bf0947`). Record this as a user-reported pass for the latest worksheet sharing change. Device mode, paper output and printer details were not specified. Production was subsequently approved and deployed; see current status above.
 - Share PDF is the primary worksheet action. It passes the same prepared PDF as Save PDF to the native file share sheet. Unsupported browsers download the PDF. If native sharing rejects the file, the status message points to Save PDF. Include native Share PDF, cancellation and sharing from the installed Home Screen app in physical iPhone checks.
 
-- The live implementation prints the active modal with top-level app print styles. That is the observed code path behind the reported failure. The precise iOS compositor failure has not been reproduced on a physical device.
+- The pre-fix implementation printed the active modal with top-level app print styles. That is the observed code path behind the reported failure. The precise iOS compositor failure has not been reproduced on a physical device.
 - Candidate generates opaque white US Letter worksheets from the loaded clue art. Print opens an isolated document containing only the completed page images. Save PDF embeds the same rendered pages and remains available if the browser cannot prepare the print frame. Selection and rendering do not write progress. No Worker, binding or migration change.
 - Recovery and local test procedures are in `ux-review/hunt-worker-integration.py`, `ux-review/worksheet-samples.py` and `ux-review/worksheet-verify.py`. Use local Wrangler with disposable D1/R2 and a fictional PASSWORD_PEPPER. The checked-in migrations reside at repository root. Copy 0001–0012 to the configured local migrations directory before applying to an empty local database.
 - Verified locally in mobile-profile Chromium and the real Worker with isolated D1/R2. The app produced 1, 6, 12, 24, 37 and 125-clue PDFs in color and ink-friendly mode. Each saved page is Letter with one opaque 1836 × 2376 image, white margins and illustrated tiles. Rendering matched Chromium pagination of the isolated frame (1, 1, 1, 1, 2 and 6 pages). A separate run switched to All Clues, deselected all categories and selected two explicitly. All browser worksheet runs checked that live team progress was unchanged. Worker tests and the full hunt browser integration passed.
