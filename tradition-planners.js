@@ -1212,7 +1212,7 @@ function mount({state,bridge,root,modal,open,change,today,add,short,long,safe,ar
    return window.ChristmasMemories?.open({rows:state.seriesMemories,family:bridge.familyName?.()||'',source:id=>get(id)?title(get(id)):''});
   }
   if(action==='scanActivities'){
-   const offered=series().filter(r=>running(r)&&editable(r)&&r.visibility==='family'&&!r.surprise&&!r.projected&&!r.entries.some(e=>e.private||e.projected)&&['advent','kindness'].includes(r.kind));
+   const offered=series().filter(r=>running(r)&&editable(r)&&r.visibility==='family'&&!r.surprise&&!r.projected&&!r.entries.some(e=>e.private||e.projected)&&['advent','kindness','baking','movie','storybook'].includes(r.kind)&&!r.wrap);
    SantaScan.show({kind:'traditions',choices:[['','New Advent schedule'],['new-kind','New kindness schedule'],...offered.map(r=>[r.key,title(r)])],
     save(rows,choice){
      if(!root.host.isConnected)throw Error('Reopen Plans before saving.');

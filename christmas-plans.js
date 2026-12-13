@@ -1633,8 +1633,15 @@ root.addEventListener('click',e=>{
   SantaScan.show({kind:'events',existing:publicItems().map(it=>lookup(it.key).name+' '+it.date),
    save(rows){
     if(!root.host.isConnected)throw Error('Reopen Plans before saving.');
-    for(const row of rows)writeEvent(row);
-    date=rows[0].date;period='Day';modal.close();change(rows.length+' added to family calendar');
+    const key=row=>row.name.trim().toLowerCase().replace(/\s+/g,' ')+' '+row.date+' '+(row.time||'');
+    const existing=new Set(publicItems().filter(it=>it.event).map(key));
+    let added=0;
+    for(const row of rows){
+     const signature=key(row);
+     if(existing.has(signature))continue;
+     writeEvent(row,'legacy-'+row.importId);existing.add(signature);added++;
+    }
+    date=rows[0].date;period='Day';modal.close();change(added?added+' added to family calendar':'Already on your calendar');
    }});
  }else if(d.toCalendar!==undefined){
   window.openFamilyCalendar({...bridge.calendarData(),names:Object.fromEntries(CATALOG.filter(c=>c.art!=='elf').map(c=>[c.key,c.name])),open,modal,safe,focus:d.toCalendar});

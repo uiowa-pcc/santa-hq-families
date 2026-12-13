@@ -103,6 +103,12 @@ with sync_playwright() as runtime:
     expect(dialog.get_by_role('status')).to_contain_text('Draft restored')
     expect(dialog.locator('article')).to_have_count(2)
     expect(dialog.locator('[data-field=location]').first).to_have_value('School Hall')
+    parent.reload()
+    nav('Plans')
+    tap('[data-event-new]')
+    tap('[data-scan-events]')
+    expect(dialog.get_by_role('status')).to_contain_text('Draft restored')
+    expect(dialog.locator('[data-field=location]').first).to_have_value('School Hall')
     tap('#scanReview button[type=submit]')
     expect(parent.get_by_text('Concert',exact=True).first).to_be_visible()
     parent.wait_for_timeout(1300)
@@ -150,3 +156,28 @@ with sync_playwright() as runtime:
     print('Saved gifts',[(g['name'],g['qty'],g['price']) for g in gifts])
     assert len(gifts)==2 and not errors,errors
     print('PASS: batch gift persistence')
+
+    parent.evaluate("""()=>{
+      window.scanAttempted=[];
+      window.openInterruptedScan=()=>SantaScan.show({kind:'events',save(rows,_choice,_image,done){
+        window.scanAttempted.push(...rows.map(row=>row.importId));
+        done(0);
+        if(rows.length>1)throw Error('Simulated interrupted save');
+      }});
+      window.openInterruptedScan();
+    }""")
+    dialog.locator('textarea').fill('Baking day\nMovie December 21, 2026 6 pm')
+    tap('#scanReview [data-review]')
+    expect(dialog.locator('article').first.locator('[data-field=date]')).to_be_visible()
+    dialog.locator('article').first.locator('[data-field=date]').fill('2026-12-20')
+    row_ids=dialog.locator('article').evaluate_all('(rows)=>rows.map(row=>row.dataset.rowId)')
+    tap('#scanReview button[type=submit]')
+    expect(dialog.get_by_role('status')).to_have_text('Simulated interrupted save')
+    tap('#scanReview [data-close]')
+    expect(dialog).to_have_count(0)
+    parent.evaluate('window.openInterruptedScan()')
+    expect(dialog.locator('article')).to_have_count(1)
+    expect(dialog.locator('article')).to_have_attribute('data-row-id',row_ids[1])
+    tap('#scanReview button[type=submit]')
+    assert parent.evaluate('window.scanAttempted')==[*row_ids,row_ids[1]]
+    print('PASS: missing-field expansion, partial-save draft recovery and stable retry ID')

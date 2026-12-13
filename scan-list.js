@@ -75,13 +75,37 @@
  }
  const drafts=new Map();
  let draftFamily;
+ const draftPrefix='santa-hq-scan-draft:';
+ function clearDrafts(account){
+  drafts.clear();
+  if(!account)return;
+  for(const store of [localStorage,sessionStorage]){
+   try{
+    for(let i=store.length-1;i>=0;i--){
+     const key=store.key(i);
+     if(key?.startsWith(draftPrefix+account+':'))store.removeItem(key);
+    }
+   }catch{}
+  }
+ }
  function show({kind,save,choices=[],existing=[],valid=()=>true,defaultChoice}){
   if(document.querySelector('#scanReview'))return;
-  const scope=window.SANTA_FAMILY_ID;
-  const allowed=()=>scope&&scope===window.SANTA_FAMILY_ID&&document.body.classList.contains('family-authenticated')&&valid();
-  if(scope!==draftFamily){drafts.clear();draftFamily=scope}
+  const scope=window.SANTA_FAMILY_ID,account=window.SANTA_SCAN_ACCOUNT;
+  const allowed=()=>scope&&scope===window.SANTA_FAMILY_ID&&account===window.SANTA_SCAN_ACCOUNT&&document.body.classList.contains('family-authenticated')&&valid();
+  const viewer=account||scope;
+  if(viewer!==draftFamily){drafts.clear();draftFamily=viewer}
   if(!allowed())return;
-  const draftKey=JSON.stringify([kind,defaultChoice,choices.map(([id])=>id).sort()]);
+  const draftKey=JSON.stringify([kind,defaultChoice]);
+  const key=draftPrefix+account+':'+draftKey;
+  const storage=()=>kind==='gifts'?sessionStorage:localStorage;
+  function readDraft(){
+   if(account)try{
+    const saved=JSON.parse(storage().getItem(key));
+    if(saved?.expires>Date.now())return saved;
+    storage().removeItem(key);
+   }catch{}
+   return drafts.get(draftKey);
+  }
   const d=document.createElement('dialog');d.id='scanReview';d.setAttribute('aria-labelledby','scanTitle');
   const gift=kind==='gifts',timed=kind==='events'||kind==='traditions';
   const title={events:'Add events',gifts:'Add gift ideas',shopping:'Add shopping items',traditions:'Import activities'}[kind];
@@ -112,16 +136,26 @@
   const $=s=>d.querySelector(s),status=t=>{$('[role=status]').textContent=t},form=$('form'),source=$('textarea');
   let canvas,operation,busy=false,completed=false;
   const guard=setInterval(()=>{if(!allowed())d.close()},350);
+  function remember(){
+   if(!allowed()||account!==window.SANTA_SCAN_ACCOUNT)return;
+   const value=!completed&&(source.value.trim()||form.querySelector('article'))?{
+    source:source.value,reviewed:!form.hidden,choice:$('select')?.value,expires:Date.now()+86400000,
+    rows:[...form.querySelectorAll('article')].map(a=>({
+     fields:readRow(a),id:a.dataset.rowId,include:a.querySelector('[type=checkbox]').checked,duplicate:a.dataset.duplicate==='true'
+    }))
+   }:null;
+   if(value)drafts.set(draftKey,value);else drafts.delete(draftKey);
+   if(account)try{
+    if(value)storage().setItem(key,JSON.stringify(value));else storage().removeItem(key);
+   }catch{}
+  }
+  d.addEventListener('input',remember);
+  d.addEventListener('change',remember);
+  window.addEventListener('pagehide',remember);
   d.onclose=()=>{
-   clearInterval(guard);operation?.abort();
+   clearInterval(guard);operation?.abort();remember();
+   window.removeEventListener('pagehide',remember);
    if(!allowed())drafts.clear();
-   else if(completed)drafts.delete(draftKey);
-   else if(source.value.trim()||form.querySelector('article')){
-    drafts.set(draftKey,{source:source.value,reviewed:!form.hidden,choice:$('select')?.value,
-     rows:[...form.querySelectorAll('article')].map(a=>({
-      fields:readRow(a),include:a.querySelector('[type=checkbox]').checked,duplicate:a.dataset.duplicate==='true'
-     }))});
-   }else drafts.delete(draftKey);
    canvas=null;d.remove();
   };
   $('[data-close]').onclick=()=>{if(!busy)d.close()};
@@ -148,10 +182,10 @@
   function readRow(article){
    return Object.fromEntries([...article.querySelectorAll('[data-field]')].map(i=>[i.dataset.field,i.value.trim()]));
   }
-  function add(row,duplicate=false,include=!duplicate){
+  function add(row,duplicate=false,include=!duplicate,id=crypto.randomUUID()){
    const a=document.createElement('article');
    const field=(key,label,type='text',extra='')=>`<label>${label}<input data-field="${key}" type="${type}" value="${esc(row[key])}" ${extra}></label>`;
-   a.dataset.duplicate=duplicate;
+   a.dataset.duplicate=duplicate;a.dataset.rowId=id;
    a.innerHTML=`<div class="scan-row"><label><input type="checkbox" ${include?'checked':''}> <span data-name></span><small></small></label><button type="button" data-edit aria-expanded="false">Edit</button></div><div data-fields hidden>`+
     field('name',timed?'Title':'Item','text','required maxlength="'+(gift?160:timed?80:100)+'"')+
     (timed?'<div class="pair">'+field('date',row.date?'Date':'Date needed','date','required')+(kind==='events'?field('time','Start','time'):'')+'</div>'+(kind==='events'?field('location','Location'):'')+field('notes','Notes'):
@@ -174,37 +208,39 @@
     for(const el of a.querySelectorAll('[data-field]'))el.disabled=!check.checked;
     if(!check.checked){expanded(false);updateLabel()}
    };
-   check.onchange();updateLabel();$('section').append(a);
+   check.onchange();
+   if(include&&(!row.name||(timed&&!a.querySelector('[data-field="date"]').value)))expanded(true);
+   updateLabel();$('section').append(a);
    return {expanded,updateLabel};
   }
   function review(){
    const rows=parse(source.value,kind);if(!rows.length)return status('Enter at least one line.');
    const seen=new Set(existing.map(clean));$('section').replaceChildren();
    for(const r of rows){const k=clean(r.name)+(timed?' '+r.date:'');add(r,seen.has(k));seen.add(k)}
-   form.hidden=false;$('[data-source]').open=false;status('');
+   form.hidden=false;$('[data-source]').open=false;status('');remember();
   }
   $('[data-review]').onclick=()=>{operation?.abort();if(gift&&canvas&&source.value.trim()){canvas=null;$('[data-attach]').hidden=true}review()};
-  const draft=drafts.get(draftKey);
+  const draft=readDraft();
   if(draft){
    source.value=draft.source;form.hidden=!draft.reviewed;$('[data-source]').open=!draft.reviewed;
-   if(draft.choice&&$('select'))$('select').value=draft.choice;
-   for(const {fields,duplicate,include} of draft.rows)add(fields,duplicate,include);
+   if(choices.some(([value])=>value===draft.choice)&&$('select'))$('select').value=draft.choice;
+   for(const {fields,duplicate,include,id} of draft.rows)add(fields,duplicate,include,id);
    status('Draft restored.');
   }
-  $('[data-line]').onclick=()=>{const row=add({});row.expanded(true);row.updateLabel()};
+  $('[data-line]').onclick=()=>{const row=add({});row.expanded(true);row.updateLabel();remember()};
   form.onsubmit=async e=>{
    e.preventDefault();if(busy||!allowed())return;
    const selected=[...form.querySelectorAll('article')].filter(a=>a.querySelector('input').checked);
-   const rows=selected.map(readRow);
+   const rows=selected.map(a=>({...readRow(a),importId:a.dataset.rowId}));
    if(!rows.length||rows.some(r=>!r.name))return status('Choose and name the items to save.');
    if(rows.some(r=>r.link&&!/^https?:\/\//i.test(r.link)))return status('Check the product link.');
    busy=true;operation?.abort();form.inert=true;
    try{
-    await save(rows,$('select')?.value,gift&&canvas&&$('[data-attach] input').checked?canvas.toDataURL('image/jpeg',.74):'',i=>selected[i].remove());
+    await save(rows,$('select')?.value,gift&&canvas&&$('[data-attach] input').checked?canvas.toDataURL('image/jpeg',.74):'',i=>{selected[i].remove();remember()});
     completed=true;d.close();
    }catch(err){status(err.message||'Could not save. Try again.');$('[role=status]').scrollIntoView()}
    finally{busy=false;form.inert=false}
   };
  }
- window.SantaScan={parse,show};
+ window.SantaScan={parse,show,clearDrafts};
 })();

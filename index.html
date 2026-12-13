@@ -1966,8 +1966,11 @@ function scanGifts(){
    for(const [i,row] of rows.entries()){
     if(!permitted()||scope!==window.SANTA_FAMILY_ID||!validRecipient(kid))throw Error('Check the recipient and unlock Surprises.');
     const gift=newIdeaGift({name:row.name,kid,price:row.price?cents(row.price):null,link:row.link,notes:row.notes,placement:'undecided',image});
+    gift.id=row.importId;
     gift.qty=Number(row.qty)||1;
-    await persistNewIdea(gift);done(i);
+    const prior=appState.gifts.find(item=>item.id===gift.id);
+    if(prior)await cloudPutGift(prior);else await persistNewIdea(gift);
+    done(i);
    }
    modalClose();showToast('Gift ideas added');
   }});
@@ -1979,7 +1982,7 @@ function openRecipientQuickAdd(kid='unassigned',category='undecided',compact=fal
  modalOpen('Add a gift idea',`<form id="recipientQuickForm" class="gp-quick-form">
  <div class="field"><label for="recipientQuickName">What is the gift?</label><input id="recipientQuickName" maxlength="160" required placeholder="e.g. Unicorn pajamas"></div>
  ${compact?`<input type="hidden" name="quickKid" value="${escapeHTML(kid)}"><p>For ${escapeHTML(kidName(kid))}</p><input type="hidden" name="quickPlace" value="undecided">`:`<fieldset class="gp-choice-field"><legend>For whom?</legend><div class="gp-choices">${quickRecipientChoices('quickKid',kid)}</div></fieldset>
- <fieldset class="gp-choice-field"><legend>Where would it go?</legend><div class="gp-choices">${quickPlacementChoices('quickPlace',category)}</div></fieldset>
+ <details class="gp-quick-more"><summary>Gift placement</summary><fieldset class="gp-choice-field"><legend>Where would it go?</legend><div class="gp-choices">${quickPlacementChoices('quickPlace',category)}</div></fieldset></details>
  `}
  ${giftLinkField("recipientQuickLink","",true)}
  <details class="gp-quick-more"><summary>Price & notes</summary>
@@ -1990,7 +1993,9 @@ function openRecipientQuickAdd(kid='unassigned',category='undecided',compact=fal
   <div class="field"><label for="recipientQuickNotes">Notes (optional)</label><textarea id="recipientQuickNotes" rows="2" placeholder="Size, color, or store information…"></textarea></div>
   <p class="dw-small">You can refresh supported store prices in Deal Watch.</p>
  </details>
- </form>`,`${allowPaste?`<button type="button" class="secondary" data-action="scan-gifts">Scan or paste list</button>`:''}<button type="button" class="secondary" data-action="add-detailed">Photo & details</button><button type="submit" form="recipientQuickForm" class="primary">Save idea</button>`);
+ ${allowPaste?`<button type="button" class="secondary" data-action="scan-gifts">Scan or paste list</button>`:''}
+ <details class="gp-quick-more"><summary>Photo & details</summary><button type="button" class="secondary" data-action="add-detailed">Open detailed form</button></details>
+ </form>`,`<button type="submit" form="recipientQuickForm" class="primary">Save idea</button>`);
  bindFreeGiftPreview(document.getElementById('recipientQuickForm'),true);
  document.getElementById('recipientQuickName')?.focus();
 }

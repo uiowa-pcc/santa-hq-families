@@ -369,9 +369,11 @@ async function handleApi(request,env,url){
   const grant=device?await accessState(request,db,device,digest,kids):null;
   const adult=grant?.adult===true, unlocked=grant?.unlocked===true;
   const familyIdentity=()=>accessEnabled?(kids?null:device):session(request,db);
-  const describe=async(user,access=grant)=>accessEnabled?
-    {authenticated:true,family:{id:user.household_id,name:user.family_name,role:access?.adult?user.role:'family'},access}:
-    who(db,user);
+  const describe=async(user,access=grant)=>{
+    const draftScope=await digest('scan-draft:'+user.household_id+':'+user.user_id);
+    if(!accessEnabled)return {...await who(db,user),draftScope};
+    return {authenticated:true,family:{id:user.household_id,name:user.family_name,role:access?.adult?user.role:'family'},access,draftScope};
+  };
   const accessHelpers={json,error,digest,hex,bytes,bodyJSON,hashPassword,equal,ip,kids};
   if(accessEnabled&&path==='/api/access/authorize'&&method==='POST'){
     const legacy=await session(request,db);

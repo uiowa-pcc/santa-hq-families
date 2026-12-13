@@ -1,10 +1,12 @@
 window.openFamilyCalendar=({profile,names,scope,open,modal,safe,focus})=>{
- const {rows,ics}=HQCalendar,zone=Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC',year=new Date().getFullYear();
- let all=rows(profile,names,zone,year),selected=new Set(focus?[focus]:[]),revision=0,sub=false;
+ const {rows,ics,categories}=HQCalendar;
+ let zone=Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC';
+ const year=new Date().getFullYear();
+ let all=rows(profile,names,zone,year),selected=new Set(focus?[focus]:[]),revision=0,sub=false,follow=new Set();
  const live=()=>modal.open&&modal.querySelector('[data-calendar-panel]')&&scope===window.SANTA_FAMILY_ID;
  const status=text=>{if(live())modal.querySelector('[data-cal-status]').textContent=text};
  async function api(action,selection){
-  const res=await fetch('/api/calendar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,selection,revision,zone,year}),cache:'no-store'});
+  const res=await fetch('/api/calendar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,selection,revision,follow:[...follow],zone,year}),cache:'no-store'});
   const data=await res.json();
   if(!res.ok)throw Error(data.error||'Calendar unavailable. Reconnect and try again.');
   return data;
@@ -18,6 +20,7 @@ window.openFamilyCalendar=({profile,names,scope,open,modal,safe,focus})=>{
   <div class="row"><button data-act="file" aria-pressed="${!sub}">Add events once</button><button data-act="subscription" aria-pressed="${sub}">Keep my calendar updated</button></div>
   <p>${sub?'Read-only. Anyone with the link can read the selected events and their updates. Refresh timing depends on the calendar app.':'Save a copy (.ics). Later changes stay in Santa HQ.'}</p>
   <p role="status" data-cal-status></p>
+  ${sub?`<fieldset><legend>Include current and future activities</legend>${Object.entries(categories).map(([key,label])=>`<label class="check"><input type="checkbox" data-follow="${key}" ${follow.has(key)?'checked':''}> ${safe(label)}</label>`).join('')}</fieldset>`:''}
   ${all.length?'':'No eligible family plans yet.'}
   ${groups.map((g,i)=>`<details ${i===0||all.some(r=>r.group===g&&selected.has(r.id))?'open':''}><summary>${safe(g)} (${all.filter(r=>r.group===g).length})</summary><label class="check"><input type="checkbox" data-group="${i}"> Select group</label>${all.map((r,j)=>r.group===g?`<label class="check"><input type="checkbox" data-id="${j}" ${selected.has(r.id)?'checked':''}><span>${present(r)}</span></label>`:'').join('')}</details>`).join('')}
   <button class="primary" data-act="save"></button>
@@ -25,8 +28,8 @@ window.openFamilyCalendar=({profile,names,scope,open,modal,safe,focus})=>{
   <div data-result></div></div>`);
   const panel=modal.querySelector('[data-calendar-panel]'),save=panel.querySelector('[data-act=save]');
   function count(){
-   save.disabled=!selected.size;
-   save.textContent=(sub?revision?'Update subscription':'Connect My Calendar':'Save calendar file')+' ('+selected.size+')';
+   save.disabled=!selected.size&&!follow.size;
+   save.textContent=(sub?revision?'Update subscription':'Connect My Calendar':'Save calendar file')+(sub&&follow.size?'':' ('+selected.size+')');
    panel.querySelectorAll('[data-group]').forEach(box=>{
     const group=all.filter(r=>r.group===groups[+box.dataset.group]);
     box.checked=group.every(r=>selected.has(r.id));
@@ -36,6 +39,7 @@ window.openFamilyCalendar=({profile,names,scope,open,modal,safe,focus})=>{
   count();
   panel.onchange=e=>{
    const box=e.target;
+   if(box.dataset.follow){box.checked?follow.add(box.dataset.follow):follow.delete(box.dataset.follow);count();return}
    panel.querySelectorAll('[data-id]').forEach(input=>{
     const r=all[+input.dataset.id];
     if(r.group===groups[+box.dataset.group])input.checked=box.checked;
@@ -55,6 +59,8 @@ window.openFamilyCalendar=({profile,names,scope,open,modal,safe,focus})=>{
      const result=await api('preview');
      if(!live()||!panel.isConnected)return;
      all=result.all;revision=result.revision;sub=true;
+     if(revision)zone=result.zone;
+     follow=new Set(result.follow||[]);
      selected=new Set(all.filter(r=>revision?result.ids.includes(r.id):selected.has(r.id)).map(r=>r.id));
      draw();return;
     }

@@ -60,5 +60,7 @@
   }
   return [...lines,'END:VCALENDAR',''].map(fold).join('\r\n');
  }
- globalThis.HQCalendar={rows,ics,valid,hash};
+ const categories={events:'Events',traditions:'Traditions',holiday:'Christmas Eve & Morning'};
+ const category=row=>row.id.startsWith('tradition:')?'traditions':row.id.startsWith('holiday:')?'holiday':'events';
+ globalThis.HQCalendar={rows,ics,valid,hash,categories,category};
 })();

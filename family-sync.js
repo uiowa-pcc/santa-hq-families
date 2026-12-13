@@ -214,6 +214,7 @@ async function activate(data,startingView){
   // This part is intentionally family-scoped: a second family using the same browser cannot read the first family's IndexedDB.
   if(db)db.close();
   ui.user=data.user;ui.family=data.family;ui.connected=false;ui.signature='';window.SANTA_FAMILY_ID=data.family.id;
+  window.SANTA_SCAN_ACCOUNT=data.draftScope||null;
   access=data.access?.enabled?data.access:null;lockPending=!!access&&sessionStorage.getItem('santa-lock-pending')==='1';
   try{ui.queue=access?{}:JSON.parse(localStorage.getItem(qKey())||'{}')}catch{ui.queue={}}
   db=access?null:await initDB();settings={...DEFAULT};appState.gifts=[];appState.messages=[];appState.kidActive=false;
@@ -518,7 +519,8 @@ async function signout(){
   try{await api('/api/auth/logout',{});}catch(err){showToast('Unable to sign out: '+err.message);return}
   ui.connected=false;appState.online=false;appState.cloud=null;ui.started=false;
   const oldId=ui.family?.id;
-  if(db)db.close();db=null;window.SANTA_FAMILY_ID='';
+  window.SantaScan?.clearDrafts(window.SANTA_SCAN_ACCOUNT);
+  if(db)db.close();db=null;window.SANTA_FAMILY_ID='';window.SANTA_SCAN_ACCOUNT=null;
   document.body.classList.remove('family-authenticated','kid-open');
   document.getElementById('kidPortal').hidden=true;
   appState.gifts=[];appState.messages=[];ui.user=null;ui.family=null;
@@ -632,7 +634,7 @@ async function switchToKids(options={}){
   if(options.kindness)sessionStorage.setItem('santa-kindness-post',JSON.stringify(options.kindness));
   if(access){notifyOtherTabs();location.replace('./kids.html');return}
   const oldId=ui.family.id;
-  ui.connected=false;ui.started=false;window.SANTA_FAMILY_ID='';appState.online=false;appState.cloud=null;
+  ui.connected=false;ui.started=false;window.SANTA_FAMILY_ID='';window.SANTA_SCAN_ACCOUNT=null;appState.online=false;appState.cloud=null;
   lockParentDisplay();
   if(db)db.close();db=null;appState.gifts=[];appState.messages=[];settings={...DEFAULT};
   try{

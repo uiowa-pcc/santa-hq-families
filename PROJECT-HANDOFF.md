@@ -47,3 +47,29 @@ Modern Peppermint artwork and North Pole environments. Keep the direct virtual p
 ## Deployment and rollback
 
 Track A is deployed as recorded above. Tracks B–D remain pending verification and explicit approval. Before deployment, identify the current Cloudflare version and rollback target, confirm backup and D1 migration state, and verify the configured private media, D1 and KV bindings. Keep the current Worker version and existing data. Use an additive migration only where required and verify the specific production workflow after release.
+
+## Focused family refinements
+
+The current Plans information architecture, compact import rows and calendar terminology are approved. Keep all five Plans destinations, including the visible Christmas Memories entry. The `family-refinements-review` branch is for user review only. It has no production rollout. Before any rollout, reconcile this development branch with production main and preserve the separately released worksheet. The only candidate database migration is the existing additive `0013_calendar_links.sql`.
+
+- Gift entry keeps Save Idea as the primary action. Placement and the advanced photo form are optional disclosures. Scan or paste remains in the same entry flow.
+- Import opens incomplete selected rows automatically. Account-scoped text drafts for events, shopping and traditions survive refresh or reopening the app for 24 hours on the same device. Protected gift drafts use tab session storage and require Surprises access before restoration. Photos are never persisted as drafts. Signing out clears that account’s scan drafts on this device. Gift retry IDs stay stable; completed rows are removed from the retained draft. Calendar event imports skip identical name, date and start time. Review existing public movie, baking and unwrapped storybook schedules alongside Advent and Kindness.
+- Calendar subscription categories include future eligible activities. Existing ID-only selections remain readable. The feed combines selected IDs and categories without repeating activities, keeps stable event UIDs, and retains the stored subscription zone. Feed access still requires an unguessable revocable URL. Apple Calendar, Google Calendar, Outlook and Skylight require hands-on checks with a fictional feed on the corresponding provider surfaces.
+- Production still serves the independent Track A worksheet and Share PDF release. Physical direct printing in Safari and Home Screen mode remains open.
+
+### Whole-app task audit
+
+| Area | Primary family task | Path reviewed and remaining evidence |
+|---|---|---|
+| Home and onboarding | Start the family’s first task | Direct destinations and optional setup exist. Observe new users finding Add Gift, Add Event and Join Hunt without instruction. |
+| Calendar and local events | See today or add a plan | Five Plans destinations stay visible at narrow widths. Calendar surfaces Add event and coming-up items. Validate event editing and the local outing to Calendar flow in physical Safari. |
+| Traditions and Memories | Continue a tradition or save a memory | Tradition schedules and Bucket List are under Traditions. Christmas Memories has its own primary entry. Observe a first-time family returning to today's activity and attaching a memory. |
+| Gifts, Compare and Shopping | Add a gift, compare piles or check off an item | Board and Compare are distinct tasks. Save Idea is the primary entry action, with optional price, photo and placement. Verify recipient context, PIN relock, link preview and Shopping entry on device. |
+| Lights & Hunts and Friends & Photos | Continue a hunt or share a discovery | Maintain Classic and Photo Hunt tap differences and the named Friends & Photos destination. Exercise camera, resume, private sharing and physical print in both iPhone modes. |
+| Kids View | Play or send Santa a message | Preserve the village, Stables and Tracker destinations and current artwork. Verify reduced motion, VoiceOver, photo/voice permissions and parent exit on device. |
+| Family, settings and sharing | Manage household access | Keep access controls behind grown-up verification. Verify second-device isolation, sign-out and returning family state. |
+| Personal calendar | Add once or keep updated | Both actions are explicit. Hands-on provider import, refresh and cancellation remain open. |
+
+This is a path audit, not observed first-use research. Capture completion, taps, wrong turns and requests for help with representative users before release sign-off.
+
+The fictional Worker and mobile Chromium integration exercised refreshed event draft restoration, printed-list OCR, batch gift persistence, a subscription URL and revocation. A simulated partial save exercised automatic missing-date expansion, recovery of the unfinished row and stable retry ID. SQLite calendar tests covered category additions, removal, overlap deduplication and stored zone. Real photographs, handwritten schedules, observed first-use testing, physical iPhone and printer checks, and provider compatibility remain release blockers. Protected gift drafts intentionally restore after refresh in the same tab session. Full close recovery for them still needs a protected durable store.
