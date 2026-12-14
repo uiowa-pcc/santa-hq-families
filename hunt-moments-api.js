@@ -76,13 +76,14 @@ export async function handleMoments(request,env,context){
   const requestId=form.get('uploadId');
   if(requestId!==null){
    if(typeof requestId!=='string'||!/^[a-f0-9]{32}$/.test(requestId))return error('Invalid upload ID.',400);
-   const hashes=await Promise.all(pictures.map(async ({buffer})=>new Uint8Array(await crypto.subtle.digest('SHA-256',buffer)).toHex()));
+   const hashes=await Promise.all(pictures.map(async ({buffer})=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',buffer)),n=>n.toString(16).padStart(2,'0')).join('')));
    const fingerprint=await digest(JSON.stringify([caption,hashes]));
    const receipt=()=>one('SELECT post_id,fingerprint FROM hunt_moment_uploads WHERE hunt_id=? AND player_id=? AND request_id=?',huntId,player.id,requestId);
    const acknowledge=async saved=>{
     if(saved.fingerprint!==fingerprint)return error('This upload ID was already used for a different post.',409);
     if(!await one('SELECT id FROM hunt_moments WHERE id=?',saved.post_id))return error('This post has already been removed.',409);
-    return json({id:saved.post_id},201);
+    const first=await one('SELECT id FROM hunt_moment_media WHERE moment_id=? ORDER BY position LIMIT 1',saved.post_id);
+    return json({id:saved.post_id,mediaId:first?.id},201);
    };
    const existing=await receipt();if(existing)return acknowledge(existing);
    if(await limited())return error('Too many updates. Try again later.',429);

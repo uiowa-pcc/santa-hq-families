@@ -4,6 +4,8 @@ window.mountHuntMoments=({$,state,room,safe,slugFor,coordinatedFinds,teamIcon,ph
  const host=document.createElement('div');
  host.className='moments';
  panel.prepend(host);
+ const awards=document.createElement('div');
+ panel.prepend(awards);
  const dateLabel=new Intl.DateTimeFormat('en-US',{timeZone:'America/Chicago',month:'short',day:'numeric'});
  const clock=new Intl.DateTimeFormat('en-US',{timeZone:'America/Chicago',hour:'numeric',minute:'2-digit'});
  const localDay=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Chicago',year:'numeric',month:'2-digit',day:'2-digit'});
@@ -58,7 +60,7 @@ window.mountHuntMoments=({$,state,room,safe,slugFor,coordinatedFinds,teamIcon,ph
  function rail(items){
   if(!items.length)return '';
   const keys=items.map(p=>p.key).join(',');
-  return `<div class="moments-carousel"><div class="moments-rail" aria-label="${items.length===1?'Photo':'Swipe through '+items.length+' photos'}" tabindex="0">${items.map((p,i)=>`<figure><button type="button" data-mom-gallery="${safe(keys)}" data-mom-index="${i}" aria-label="Open photo ${i+1} of ${items.length}">${photoMarkup(p,p.find?.name)}</button>${p.caption&&p.find?`<span class="moments-photo-caption">${safe(p.caption)}</span>`:''}${p.find?`<figcaption>${(p.finds||[p.find]).map(find=>`<button class="moments-text" type="button" data-mom-light="${safe(find.ref)}">${safe(find.name)}</button>`).join(' · ')}</figcaption>`:p.team?`<figcaption>${safe(team(p.team).nickname)}</figcaption>`:''}</figure>`).join('')}</div>${items.length>1?`<span class="moments-photo-count" aria-hidden="true">1 / ${items.length}</span><div class="moments-dots">${items.map((_,i)=>`<button type="button" data-mom-dot="${i}" aria-label="Show photo ${i+1}" aria-current="${i===0}"></button>`).join('')}</div>`:''}</div>`;
+  return `<div class="moments-carousel"><div class="moments-rail" aria-label="${items.length===1?'Photo':'Swipe through '+items.length+' photos'}" tabindex="0">${items.map((p,i)=>`<figure><button type="button" data-mom-gallery="${safe(keys)}" data-mom-index="${i}" aria-label="Open photo ${i+1} of ${items.length}">${photoMarkup(p,p.find?.name)}</button>${window.MegaAwards.nominated(p.id)?'<strong>★ Current nomination</strong>':''}${p.caption&&p.find?`<span class="moments-photo-caption">${safe(p.caption)}</span>`:''}${p.find?`<figcaption>${(p.finds||[p.find]).map(find=>`<button class="moments-text" type="button" data-mom-light="${safe(find.ref)}">${safe(find.name)}</button>`).join(' · ')}</figcaption>`:p.team?`<figcaption>${safe(team(p.team).nickname)}</figcaption>`:''}</figure>`).join('')}</div>${items.length>1?`<span class="moments-photo-count" aria-hidden="true">1 / ${items.length}</span><div class="moments-dots">${items.map((_,i)=>`<button type="button" data-mom-dot="${i}" aria-label="Show photo ${i+1}" aria-current="${i===0}"></button>`).join('')}</div>`:''}</div>`;
  }
  const sticker=find=>`<button type="button" class="moments-sticker" data-mom-light="${safe(find.ref)}"><img src="${stickerArt(find)}" alt=""><span>${safe(find.name)}${['rare','legendary'].includes(find.tier)?` <small>${safe(find.tier)}</small>`:''}</span></button>`;
  function postMarkup(post){
@@ -278,6 +280,7 @@ window.mountHuntMoments=({$,state,room,safe,slugFor,coordinatedFinds,teamIcon,ph
 
  }
  function draw(){
+  awards.innerHTML=state.finale?window.MegaAwards.entry(state.finale,state.hunt.ended,'',true):'';
   if(!active())return;
   const oldView=renderedView;remember();
   renderedView=viewKey();
@@ -336,6 +339,7 @@ window.mountHuntMoments=({$,state,room,safe,slugFor,coordinatedFinds,teamIcon,ph
    const [next]=await Promise.all([request(),state.photoMode?loadGallery():Promise.resolve()]);
    if(token!==state.token)return;
    data=next;
+   if(await window.MegaAwards.syncFeed()){draw();return}
 
    const fingerprint=JSON.stringify([localDay.format(Date.now()),data,state.photos.map(p=>p.id+':'+p.shared),state.leaders]);
    if(!previous)draw();
@@ -492,7 +496,7 @@ window.mountHuntMoments=({$,state,room,safe,slugFor,coordinatedFinds,teamIcon,ph
   root.addEventListener('submit',submit);
  }
  window.huntMoments={
-  active,refresh,updateEntry,
+  active,refresh,updateEntry,redrawAwards:()=>{if(data&&active())draw()},
   shared:id=>{if(id){ownShares.add(id);void refresh(true)}},
   photosChanged:()=>{
    const allowed=new Set(state.photos.filter(photo=>photo.shared).map(photo=>'hunt:'+photo.id));
