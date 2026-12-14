@@ -129,7 +129,9 @@ function generate(seed,mode){
  let r=rng(seed);const shuffle=items=>{for(let i=items.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[items[i],items[j]]=[items[j],items[i]]}return items};
  if(mode==='mega'&&isDecemberMega(seed)){
   const old=[...cards,...MEGA_NEW.map((c,i)=>({...c,photo:null,id:16+i}))];
-  return decemberCards(state.hunt?.characters,seed).map((c,i)=>{const original=old[i];return {...original,...c,id:i,photo:i<16&&c.name===original.name?original.photo:null,type:i<16?original.type:c.category==='Characters'?'character':c.category==='Animals & creatures'?'character':c.category==='Colors & styles'?'lights':c.category==='Words, music & effects'?'effect':'decor',hint:c.hint||(i>=20&&i<=24?'Find '+c.name+' in a holiday light display.':original?.hint||'Spot '+c.name.toLowerCase()+' in a holiday display.'),icon:original?.icon||'✦'}});
+  return decemberCards(state.hunt?.characters,seed).map((c,i)=>{const original=old[i];
+   if(i===86&&state.hunt?.oldCatalog)c={...c,name:'Christmas Ball Cluster',hint:'Find a group of ornaments displayed together.'};
+   return {...original,...c,id:i,photo:i<16&&c.name===original.name?original.photo:null,type:i<16?original.type:c.category==='Characters'?'character':c.category==='Animals & creatures'?'character':c.category==='Colors & styles'?'lights':c.category==='Words, music & effects'?'effect':'decor',hint:c.hint||(i>=20&&i<=24?'Find '+c.name+' in a holiday light display.':original?.hint||'Spot '+c.name.toLowerCase()+' in a holiday display.'),icon:original?.icon||'✦'}});
  }
  if(mode==='mega'){
   const originals=cards.map((c,i)=>({...c,tier:MEGA_ORIGINAL_TIERS[i]}));
@@ -1017,7 +1019,7 @@ async function openClueAlbum(index){
  if(state.found.has(index))found.set(state.playerId,state.leaders.find(team=>team.id===state.playerId)?.nickname||state.nickname);
  $('clueAlbumTitle').textContent=clue.name;
  $('clueAlbumTeams').textContent=found.size?'Found by '+[...found.values()].join(', '):'No teams have marked this light found yet.';
- $('clueAlbumPhotos').innerHTML=matching.length?matching.map(photo=>`<figure><img data-album-photo="${safe(photo.id)}" src="${safe(state.photoUrls[photo.captureId||photo.id]||'')}" alt="Find shared by ${safe(photoTeamName(photo))}" loading="lazy"><figcaption>${safe(photoTeamName(photo))}</figcaption></figure>`).join(''):'<p>No photos shared for this light yet.</p>';
+ $('clueAlbumPhotos').innerHTML=matching.length?matching.map(photo=>`<figure><img data-album-photo="${safe(photo.id)}" src="${safe(state.photoUrls[photo.captureId||photo.id]||'')}" alt="Find shared by ${safe(photoTeamName(photo))}" loading="lazy"><figcaption>${safe(photoTeamName(photo))}${clue.name==='Giant Christmas Light Bulbs'&&photo.createdAt<state.hunt.bulbStart?' · Christmas Ball Cluster':''}</figcaption></figure>`).join(''):'<p>No photos shared for this light yet.</p>';
  $('clueAlbumPhotos').scrollLeft=0;
  $('clueAlbumDialog').showModal();
 }

@@ -558,10 +558,14 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
     const pool=roomSeed&&!isDecemberMega(roomSeed)?MEGA_LABELS.map((name,i)=>({name:i>=20&&i<=24?(characters[i-20]||['Mickey Mouse','Winnie-the-Pooh','The Grinch','Snoopy','Olaf'][i-20]):name,category:DEC_CATS[i]})):decemberCards(characters,roomSeed||'mega-v4-default');
     return chooseThemeCards(pool,theme,seed,found,prior).map(c=>({name:c.name,hint:c.hint||'Spot this illuminated decoration',megaIndex:c.megaIndex}));
   }
-  const listNights=async huntId=>{
+  async function catalogStart(){
+    try{return (await db.prepare("SELECT active_from FROM mega_catalog_versions WHERE version='giant-bulbs'").first())?.active_from}
+    catch(e){if(!/no such table: mega_catalog_versions/.test(e.message))throw e}
+  }
+  const listNights=async (huntId,historical=false)=>{
     const rows=await db.prepare('SELECT id,hunt_id,theme,title,clues_json,created_at FROM hunt_nights WHERE hunt_id=? ORDER BY created_at,id').bind(huntId).all();
     return (rows.results||[]).map(n=>({id:n.id,theme:n.theme,title:n.title,clues:JSON.parse(n.clues_json||'[]').map(c=>
-      c.name==='Christmas ball cluster'&&Number.isInteger(c.megaIndex)?{...c,name:'Giant Christmas Light Bulbs',hint:DEC_UNIQUE_HINTS['Giant Christmas Light Bulbs']}:c),createdAt:n.created_at}));
+      !historical&&c.name==='Christmas ball cluster'&&c.megaIndex===86?{...c,name:'Giant Christmas Light Bulbs',hint:DEC_UNIQUE_HINTS['Giant Christmas Light Bulbs']}:c),createdAt:n.created_at}));
   };
   function safeFound(value,max){let items=[];try{items=typeof value==='string'?JSON.parse(value||'[]'):value||[]}catch{}return Array.isArray(items)?[...new Set(items.filter(n=>Number.isInteger(n)&&n>=0&&n<max))]:[]}
   function megaScoreStatements(huntId,playerId,now,maximum,captureId){
@@ -701,6 +705,16 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
     try{return await db.prepare('SELECT revision,payload FROM mega_finales WHERE hunt_id=?').bind(huntId).first()}
     catch(e){if(/no such table: mega_finales/.test(e.message))return null;throw e}
   };
+  // Reactions have no timestamp. Freeze the end state before post-hunt edits.
+  async function freezeBeforeEdit(hunt,collection){
+    if(!megaEnded(hunt)||!isDecemberMega(hunt.seed)||collection?.archived_at)return;
+    const saved=await readFinale(hunt.id);
+    const rules=saved&&JSON.parse(saved.payload);
+    if(rules?.items.some(a=>a.on&&a.method==='auto'&&!rules.results[a.id])){
+      const response=await handleFinale(hunt.id,true);
+      if(!response.ok)return response;
+    }
+  }
   const finaleRoute=path.match(/^\/api\/hunts\/([a-f0-9]{32})\/finale$/);
   if(finaleRoute&&['GET','POST'].includes(method))return handleFinale(finaleRoute[1]);
   async function handleFinale(hid,reading=false){
@@ -724,6 +738,16 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
     const all=async query=>(await db.prepare(query).bind(...query.match(/\?/g).map(()=>hid)).all()).results||[];
     const people=await all(`SELECT p.id,coalesce(nullif(t.team_name,''),p.nickname) AS name,t.avatar,p.found_json
        FROM hunt_players p LEFT JOIN hunt_team_profiles t ON t.player_id=p.id WHERE p.hunt_id=?`);
+    // The live scoreboard stays untouched. Exclude explicitly late finds from every award.
+    if(ended){
+      const late=await all("SELECT player_id,clue,found_at FROM hunt_moment_finds WHERE hunt_id=? AND source=''");
+      const excluded=new Map();
+      for(const row of late)if(row.found_at>=room.expires_at){
+        if(!excluded.has(row.player_id))excluded.set(row.player_id,new Set());
+        excluded.get(row.player_id).add(row.clue);
+      }
+      for(const person of people)person.found_json=JSON.stringify(safeFound(person.found_json,125).filter(i=>!excluded.get(person.id)?.has(i)));
+    }
     const cards=decemberCards(huntOptions(room).characters,room.seed);
     const teams=people.map(p=>{
       const found=safeFound(p.found_json,125);
@@ -934,6 +958,8 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
     const collection=room?await collectionFor(huntId):null;
     if(!room||(!allowChanges(room,collection,now)&&!collection?.archived_at&&!megaEnded(room,now)))return error('This hunt is unavailable or has expired.',404);
     if(method==='POST'&&action==='team-profile'){
+      const failure=await freezeBeforeEdit(room,collection);
+      if(failure)return failure;
       if(collection?.play_mode==='solo'||collection?.archived_at)return error('This competition profile is read-only.',409);
       const body=await bodyJSON(request),player=await huntPlayer(huntId,request.headers.get('Authorization'));
       if(!player)return error('Resume your hunt before editing your profile.',401);
@@ -946,6 +972,8 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
       return json({teamProfile:{name,members,avatar,shareMembers}});
     }
     if(method==='GET'&&!action){
+      const bulbStart=isDecemberMega(room.seed)?await catalogStart():undefined;
+      const oldCatalog=!!bulbStart&&(room.expires_at<=bulbStart||collection?.archived_at>0&&collection.archived_at<bulbStart);
       const profiles=new Map();
       if(collection?.play_mode!=='solo'){
         try{
@@ -971,7 +999,7 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
       if(publicHuntMode(room)==='mega'){
         try{
           await ensureHuntHQTables(db);
-          nights=await listNights(huntId);
+          nights=await listNights(huntId,oldCatalog);
           const progress=await db.prepare(`SELECT n.id AS night_id,p.player_id,p.found_json,hp.nickname,hp.updated_at FROM hunt_night_progress p JOIN hunt_nights n ON n.id=p.night_id JOIN hunt_players hp ON hp.id=p.player_id WHERE n.hunt_id=?`).bind(huntId).all();
           for(const row of progress.results||[]){(nightLeaders[row.night_id]??=[]).push({id:row.player_id,...display(row.player_id,row.nickname),score:safeFound(row.found_json,8).length,...(authPlayer?{finds:safeFound(row.found_json,8)}:{}),updatedAt:row.updated_at})}
           for(const rows of Object.values(nightLeaders))rows.sort((a,b)=>b.score-a.score||a.updatedAt-b.updatedAt);
@@ -1013,7 +1041,7 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
       }
       const finale=rules?{mode:rules.mode,revision:custom.revision,items:rules.items,phase:rules.phase,updated:rules.updated,
         nominated:authPlayer?rules.nominations[authPlayer.id]:undefined,resolved:!!rules.results.unique}:null;
-      return json({hunt:huntPublic(room,collection),finale,awards:rules?Object.values(rules.results):megaEnded(room,now)&&collection?.play_mode!=='solo'?finaleAwards(room,(rows.results||[]).map(p=>({...p,...display(p.id,p.nickname)}))):[],leaders:collection?.play_mode==='solo'?[]:leaders,nights,nightLeaders:collection?.play_mode==='solo'?{}:nightLeaders,myProgress,access,teamProfile,momentsActivity});
+      return json({hunt:{...huntPublic(room,collection),bulbStart,oldCatalog},finale,awards:rules?Object.values(rules.results):megaEnded(room,now)&&collection?.play_mode!=='solo'?finaleAwards(room,(rows.results||[]).map(p=>({...p,...display(p.id,p.nickname)}))):[],leaders:collection?.play_mode==='solo'?[]:leaders,nights,nightLeaders:collection?.play_mode==='solo'?{}:nightLeaders,myProgress,access,teamProfile,momentsActivity});
     }
     if(method==='POST'&&['resume','account','access','adventure'].includes(action)){
       await ensureHuntAccess();
@@ -1184,16 +1212,9 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
     const owner=await familyIdentity();
     const moderator=owner?.household_id===hunt.household_id&&owner?.role==='owner'&&(!accessEnabled||adult);
     try{
-      // Reactions have no timestamp. Freeze earned awards before any post-finale social change.
-      if(method==='POST'&&megaEnded(hunt)&&isDecemberMega(hunt.seed)&&!collection?.archived_at){
-        const saved=await readFinale(huntId);
-        if(saved){
-          const rules=JSON.parse(saved.payload);
-          if(rules.items.some(a=>a.on&&a.method==='auto'&&!rules.results[a.id])){
-            const frozen=await handleFinale(huntId,true);
-            if(!frozen.ok)return frozen;
-          }
-        }
+      if(method==='POST'){
+        const failure=await freezeBeforeEdit(hunt,collection);
+        if(failure)return failure;
       }
       return await handleMoments(request,env,{hunt,player,moderator,action,mediaId,json,error,id,digest,bodyJSON,guardLimit,closed:!!collection?.archived_at});
     }catch(e){
@@ -1407,6 +1428,8 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
       return json({ok:true,photoId:newId,clueIndex:clue,shared:share});
     }
     if(['visibility','delete'].includes(action)&&method==='POST'){
+      const failure=await freezeBeforeEdit(room,collection);
+      if(failure)return failure;
       if(megaPending(room,now))return pendingError();
       if(!photoId)return error('Photo ID required.',400);
       const capture=capturesReady?await captureRow(huntId,photoId):null;
@@ -1612,10 +1635,10 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
       const insertCollection=db.prepare('INSERT INTO hunt_collections(hunt_id,title,kind,theme,play_mode,clues_json,created_at) VALUES(?,?,?,?,?,?,?)')
         .bind(huntId,title,mode,theme,playMode,JSON.stringify(clues),now);
       const inserts=[insertHunt,insertCollection];
-      if(mode==='mega'&&playMode!=='solo'&&b.awards){
-        if(me.role!=='owner'||(accessEnabled&&!adult))return error('Verify the host account to customize awards.',403);
+      if(mode==='mega'&&playMode!=='solo'&&(b.awards||await db.prepare("SELECT 1 FROM sqlite_master WHERE name='mega_finales'").first())){
+        if(b.awards&&(me.role!=='owner'||(accessEnabled&&!adult)))return error('Verify the host account to customize awards.',403);
         let settings;
-        try{settings=fresh(b.awards)}catch(e){return error(e.message,400)}
+        try{settings=fresh(b.awards||{mode:"surprise",zone:b.huntZone,items:presets.map(a=>({...a,on:a.on||a.id==="unique"}))})}catch(e){return error(e.message,400)}
         inserts.push(db.prepare('INSERT INTO mega_finales VALUES(?,1,?)').bind(huntId,JSON.stringify(settings)));
       }
       await db.batch(inserts); // atomic: no orphan hunt if migration missing

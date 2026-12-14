@@ -4296,7 +4296,7 @@ function holidayAction(action,el){const kind=el.dataset.kind,id=el.dataset.id;
   if(startAt!==null&&endAt!==null&&startAt>=endAt){showToast('The end date cannot be before the start date.');return}
   el.disabled=true;el.textContent='Creating…';
   (async()=>{try{
-   const response=await fetch('/api/hunts',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({mode,title:name,theme,playMode,characters,photoMode,startAt,endAt,awards:mode==="mega"&&playMode!=="solo"?window.MegaAwards?.draft:undefined})});
+   const response=await fetch('/api/hunts',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({mode,title:name,theme,playMode,characters,photoMode,startAt,endAt,huntZone:Intl.DateTimeFormat().resolvedOptions().timeZone,awards:mode==="mega"&&playMode!=="solo"?window.MegaAwards?.draft:undefined})});
    const result=await response.json();if(!response.ok)throw Error(result.error||'Could not start hunt');
    window.MegaAwards.draft=null;const plan=holidayPlan();const next={id:result.hunt.id,mode,title:name,theme,playMode,characters,photoMode,clueCount:result.hunt.clueCount,goal:result.hunt.goal,expiresAt:result.hunt.expiresAt,startAt:result.hunt.startAt,endAt:result.hunt.endAt,ended:false,createdAt:Date.now()};
    plan.hunts=[...allHolidayHunts(plan).reverse().filter(x=>x.id!==next.id),next].slice(-30);plan.hunt=next;

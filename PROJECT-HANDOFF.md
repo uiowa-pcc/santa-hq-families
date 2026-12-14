@@ -2,6 +2,14 @@
 
 Updated December 13, 2026 (Central Time).
 
+## Mega release candidate · December 13, 2026 Central
+
+Review branch mega-finale-review only. Production main stays ab6b50d. The host approved Surprise as the new competitive Mega default with an optional Most Unique Find vote enabled. No change to active configurations or standalone and solo defaults. Only same-hunt, shared, still-credited linked clue photos count in either mode. Award timing excludes records at or after the deadline. Reactions lack timestamps, so automatic awards freeze before post-end edits, including social and media changes. Existing finalized results remain locked.
+
+Run node worker.test.mjs and node mega-activity.test.mjs. Both passed, along with local Worker scenario checks for default configuration and late activity. SQLite rollback and repeat migration preserved fixture rows. Four-zone cutoff, incomplete history, low participation, ties, asset build and Wrangler dry run passed. Chromium checked active and historical labels, original photo captions, index 86 and printable artwork using fictional responses. Mobile preview passed at 320, 390 and 430. Rebuild Santa-HQ-Mega-iPhone-Check.html with node prepare-assets.mjs then python ux-review/mega-preview.py. The preview uses local photos and simulated teams.
+
+Await user physical iPhone verification. No production database actions taken. Prior to release verify a current D1 recovery point, then apply additive 0014_mega_finales.sql immediately before promotion. It records a one-time catalog change timestamp for historical photos and ended hunts. Keep R2, D1 and other bindings unchanged. Rollback Worker 9c1ea402 with additive tables left intact. Earlier notes below are historical.
+
 ## Surprise Awards preview · December 13, 2026 Central
 
 The latest review on mega-finale-review supersedes the first awards demo below. Production main remains ab6b50d. No deployment or migration applied. The same additive 0014 table supports all three configurations. Classic stays the default and Most Unique Find is an independent optional team vote. The demo starts in Surprise with voting enabled. Run node prepare-assets.mjs then python ux-review/mega-preview.py for Santa-HQ-Surprise-Awards.html.

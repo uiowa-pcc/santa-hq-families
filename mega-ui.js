@@ -54,7 +54,7 @@ function entry(f,ended,q='',friends=false){
  <button type="button" data-finale-open>${f.phase==='open'?'Vote now':ended?'Finale & voting':f.updated?'Awards updated · View':f.mode==='surprise'?'Surprise Awards':'View awards'}</button></div>`;
 }
 let seenRevision=0,session=0;
-const api=window.MegaAwards={connect:c=>ctx=c,entry,shelf,
+const api=window.MegaAwards={recommended,connect:c=>ctx=c,entry,shelf,
  reset(){session++;seenRevision=0;ctx.state.nominations={};modal.close();modal.replaceChildren()},
  async syncFeed(){
   const f=ctx.state?.finale;
@@ -75,13 +75,16 @@ const styles=[
  ['surprise','Surprise Awards','Classic plus up to three earned surprises.'],
  ['custom','Customize Awards','Pick awards, names and how teams win.']
 ];
+function recommended(){
+ return {mode:'surprise',items:presets.map(a=>({...a,on:a.on||a.id==='unique'})),zone:Intl.DateTimeFormat().resolvedOptions().timeZone};
+}
 function settings(){
  editing=structuredClone(configure(view.s.items));
  const mode=view.s.mode||'custom',zone=view.revision?view.s.zone||'America/Chicago':view.s.zone||Intl.DateTimeFormat().resolvedOptions().timeZone;
- const available=Object.fromEntries(Object.entries(metrics).filter(([key])=>key!=='pictures'||view.photoMode));
+ const available=metrics;
  const zones=[...new Set([zone,...(['America/New_York','America/Chicago','America/Denver','America/Los_Angeles','America/Anchorage','Pacific/Honolulu']),...(Intl.supportedValuesOf?.('timeZone')||[])])];
  const custom=editing.map((a,i)=>{
-  if(a.id==='unique'||a.id==='pictures'&&!view.photoMode)return '';
+  if(a.id==='unique')return '';
   return `<div class="mf-row" data-row="${i}"><label><input type="checkbox" data-toggle ${a.on?'checked':''}> ${esc(a.title)}</label>
   <details ${a.on?'':'hidden'}><summary>${methods[a.method]} · Edit</summary>
   <label>Award name<input data-title maxlength="48" value="${esc(a.title)}"></label>
@@ -164,7 +167,7 @@ document.addEventListener('click',e=>{
  run(async()=>{
   setup=target.hasAttribute('data-finale-setup');
   room=target.dataset.finaleHost||ctx.room;
-  if(setup){view={s:api.draft||{mode:'classic',items:presets},photoMode:!!document.querySelector('[data-action="holiday-hunt-photo-mode"]')?.checked};return settings()}
+  if(setup){view={s:api.draft||recommended(),photoMode:!!document.querySelector('[data-action="holiday-hunt-photo-mode"]')?.checked};return settings()}
   frame('Awards','Loading…');await update();
   if(target.hasAttribute('data-finale-bonus'))bonus();
   else if(target.dataset.finaleHost&&!view.ended&&view.host)settings();
@@ -213,7 +216,7 @@ modal.onclick=e=>{
    editing[3].on=modal.querySelector('#mf-bonus').checked;
    editing[3].title=modal.querySelector('#mf-bonus-name').value||presets[3].title;
    const mode=modal.querySelector('[name=awardMode]:checked').value;
-   if(!view.photoMode)editing.find(a=>a.id==='pictures').on=false;
+
    body.config=configuration({mode,items:editing,zone:modal.querySelector('#mf-zone').value});
    body.revision=view.revision;
    if(setup){api.draft=body.config;return modal.close()}

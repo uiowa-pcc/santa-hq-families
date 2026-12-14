@@ -48,5 +48,29 @@ await activityStats(all,teams,people,[],'America/Chicago',true,stamp+2*86400000)
 assert.deepEqual(teams[0],{id:'A',total:3,days:2,streak:2,peak:2,pictures:1,minis:1,cheer:2,late:3});
 await activityStats(all,teams,people,[],'Europe/London',false,stamp+2*86400000);
 assert.equal(teams[0].late,0);
-assert.equal(teams[0].pictures,null);
+assert.equal(teams[0].pictures,1);
 console.log('PASS: surprise thresholds, ties, partial histories, time zones, photo deduplication and privacy, mini completion and capped social credit.');
+// Release gates for an existing season with attached media and active teams.
+const migration=readFileSync(new URL('./0014_mega_finales.sql',import.meta.url),'utf8');
+const snapshot=()=>sql.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'mega_%' ORDER BY name").all()
+ .map(({name})=>[name,sql.prepare('SELECT * FROM '+name+' ORDER BY rowid').all()]);
+const prior=snapshot();
+sql.exec('BEGIN');sql.exec(migration);sql.exec('ROLLBACK');
+assert.deepEqual(snapshot(),prior);
+sql.exec(migration);
+const start=sql.prepare('SELECT active_from FROM mega_catalog_versions').get().active_from;
+sql.exec(migration);
+assert.equal(sql.prepare('SELECT active_from FROM mega_catalog_versions').get().active_from,start);
+assert.deepEqual(snapshot(),prior);
+const end=stamp+2*86400000;
+sql.prepare("UPDATE hunt_night_progress SET updated_at=?").run(end);
+sql.prepare("UPDATE hunt_photos SET shared=1,created_at=? WHERE clue_index=1").run(end);
+sql.prepare("UPDATE hunt_moment_finds SET found_at=? WHERE clue=2").run(end);
+sql.prepare('DELETE FROM hunt_moment_reactions').run();
+sql.prepare("UPDATE hunt_moment_comments SET created_at=? WHERE post_key='post-B'").run(end);
+for(const zone of ['America/Los_Angeles','Asia/Tokyo','Australia/Sydney','America/Chicago']){
+ await activityStats(all,teams,people,[],zone,false,end);
+ assert.deepEqual([teams[0].pictures,teams[0].minis,teams[0].cheer],[1,0,1]);
+ assert.equal(teams[0].days,null);
+}
+console.log('PASS: migration rollback, repeat application, preserved prior records and strict end cutoff in four zones.');
