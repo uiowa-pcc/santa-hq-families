@@ -161,9 +161,10 @@ function loadLocal(){try{
 function store(){try{localStorage.setItem(key,JSON.stringify({playerId:state.playerId,token:state.token,nickname:state.nickname,found:[...(state.megaPicks.length?state.megaFound:state.found)],directFound:[...state.directFound],nightFound:state.nightFound,completionYears:state.completionYears,personalAdventure:state.personalAdventure,personalActive:!!state.personalActive,pendingOps:state.pendingOps||[]}));if(legacy){const b='santa_hq_guest_lights_v1_'+legacy;localStorage.setItem(b+':name',state.nickname);localStorage.setItem(b+':checks:'+state.nickname.toLowerCase(),JSON.stringify([...state.found]))}}catch{}}
 function activeNight(){return state.nights.find(n=>n.id===state.activeNightId)||null}
 function nightClueIndex(card,index){return Number.isInteger(card.megaIndex)?card.megaIndex:index}
-function photoForClue(card,index){
+function photoForClue(card,index){return ownedCluePhotos(card,index)[0]}
+function ownedCluePhotos(card,index){
  const n=activeNight();const megaIndex=n?card.megaIndex:index;
- return state.photos.find(p=>p.playerId===state.playerId&&(Number.isInteger(megaIndex)?(!p.nightId&&p.clueIndex===megaIndex):(n&&p.nightId===n.id&&p.clueIndex===index)));
+ return state.photos.filter(p=>!p.teamPhoto&&p.playerId===state.playerId&&(p.nightId?(n&&p.nightId===n.id&&p.clueIndex===index):Number.isInteger(megaIndex)&&p.clueIndex===megaIndex));
 }
 const joinedKey='santa_hq_joined_lights_v1';
 function joinedHunts(){try{const records=JSON.parse(localStorage.getItem(joinedKey)||'[]');return Array.isArray(records)?records.filter(r=>r&&/^[a-f0-9]{32}$/.test(r.id)&&/^[a-f0-9]{64}$/.test(r.token)).slice(0,30):[]}catch{return []}}
@@ -376,16 +377,16 @@ function card(c,i,hidden=false){
  const tier=Object.hasOwn(stickerRarities,c.tier)?c.tier:'';
  const rarity=stickerRarities[tier];
  const content=`${image}<span class="content"><strong>${safe(c.name)}</strong>${c.hint?`<small>${safe(c.hint)}</small>`:''}</span>${rarity?`<span class="sticker-rarity"><span aria-hidden="true">${rarity[1]}</span> ${rarity[0]}</span>`:''}${found?'<span class="sticker-check" aria-hidden="true">✓</span>':''}`;
- const canUndo=found&&!myPhoto&&(activeNight()||state.hunt?.mode!=='mega'||state.directFound.has(i));
+ const editable=found||myPhoto;
  const canPhoto=state.photoMode&&!locked&&!state.hunt?.ended;
  const label=`${safe(c.name)}${rarity?', '+rarity[0]:''}`;
  const album=state.token&&state.hunt?.playMode!=='solo'?`<button type="button" data-clue-album="${i}">View album</button>`:'';
- const actions=`${canUndo&&!locked?`<button type="button" data-find-toggle="${i}">Undo find</button>`:''}
+ const actions=`${editable&&!locked?`<button type="button" data-edit-light="${i}">Edit light</button>`:''}
  ${canPhoto?`<button type="button" data-photo-for="${i}">${myPhoto?'Add another photo':'Add photo'}</button>`:''}${album}
- ${myPhoto&&canPhoto?`<button type="button" data-photo-share="${safe(myPhoto.id)}">${myPhoto.shared?'Unshare':'Share'}</button><button type="button" data-photo-remove="${safe(myPhoto.id)}">Remove photo</button>`:''}`;
+ ${myPhoto&&canPhoto?`<button type="button" data-photo-share="${safe(myPhoto.id)}">${myPhoto.shared?'Unshare':'Share'}</button>`:''}`;
  const canPlay=!locked&&(!state.photoMode||canCapture());
- const control=!found&&canPlay?`<button type="button" class="sticker-tap" data-play-sticker="${i}" aria-label="${label}${state.photoMode?', add photo':', collect'}">${content}${state.photoMode?cameraMarker:''}</button>${album?`<details class="sticker-details sticker-extra"><summary aria-label="${label}. Photo album">•••</summary><div class="sticker-actions">${album}</div></details>`:''}`:
-  found&&actions.trim()?`<details class="sticker-details"><summary aria-label="${label}, found. Find options">${content}</summary><div class="sticker-actions">${actions}</div></details>`:
+ const control=!editable&&canPlay?`<button type="button" class="sticker-tap" data-play-sticker="${i}" aria-label="${label}${state.photoMode?', add photo':', collect'}">${content}${state.photoMode?cameraMarker:''}</button>${album?`<details class="sticker-details sticker-extra"><summary aria-label="${label}. Photo album">•••</summary><div class="sticker-actions">${album}</div></details>`:''}`:
+  editable&&actions.trim()?`<details class="sticker-details"><summary aria-label="${label}. Find options">${content}</summary><div class="sticker-actions">${actions}</div></details>`:
   `<span class="sticker-tap">${content}</span>`;
  return `<article class="find sticker album-sticker ${found?'found':''}" ${hidden?'hidden':''} data-spot="${i}" data-rarity="${tier}">${control}</article>`;
 }
@@ -1332,12 +1333,12 @@ async function uploadPhoto(){
 }
 async function changePhoto(id,operation){
  const row=state.photos.find(p=>p.id===id&&p.playerId===state.playerId);if(!row)return;
- if(operation==='delete'&&!confirm(row.teamPhoto?'Remove this team photo from the feed?':state.hunt?.ended?'Remove this photo? Final scores will stay unchanged.':'Remove this photo and its hunt find? This also removes it from the hunt photo feed if shared.'))return;
+ if(operation==='delete'&&!confirm(row.teamPhoto?'Remove this team photo from the feed?':state.hunt?.ended?'Remove this photo? Final scores will stay unchanged.':'Remove this photo from this light? Your checkmark stays as it is. Shared photos disappear from the feed unless linked to another light.'))return;
  try{
   const r=await fetch('/api/hunts/'+room+'/photos/'+operation+'/'+id,{method:'POST',headers:{...photoAuth(),'Content-Type':'application/json'},body:JSON.stringify(operation==='visibility'?{shared:!row.shared}:{})});
   const data=await r.json();if(!r.ok)throw Error(data.error||'Could not update photo');
-  if(operation==='delete'&&!data.keepFind&&!row.teamPhoto&&!state.hunt?.archived&&!state.hunt?.ended){const index=state.picks.findIndex((c,i)=>row.nightId?(activeNight()?.id===row.nightId&&i===row.clueIndex):activeNight()?c.megaIndex===row.clueIndex:i===row.clueIndex);if(index>=0){queueProgress([],[index]);state.found.delete(index);if(!activeNight())state.directFound.delete(index);state.nightFound[state.activeNightId]=[...state.found];store();await sendProgress()}}
   if(state.photoUrls[id]&&operation==='delete'){URL.revokeObjectURL(state.photoUrls[id]);delete state.photoUrls[id]}
+  if(galleryRequest)await galleryRequest.promise;
   state.photoSignature='';await loadGallery();
  }catch(e){errors(e.message)}
 }
@@ -1442,7 +1443,7 @@ function toggleFind(i,manual=false){
  if(manual!==state.photoMode)return;
  const night=activeNight(),next=!state.found.has(i);
  // Do not clear an existing photo or a find earned only through a linked themed hunt.
- if((manual&&photoForClue(state.picks[i],i))||(!next&&!night&&state.hunt?.mode==='mega'&&!state.directFound.has(i)))return;
+ if((!next&&!night&&state.hunt?.mode==='mega'&&!state.directFound.has(i)))return;
  queueProgress(next?[i]:[],next?[]:[i]);if(next)state.found.add(i);else state.found.delete(i);
  if(night)state.nightFound[state.activeNightId]=[...state.found];
  else{if(next)state.directFound.add(i);else state.directFound.delete(i);state.megaFound=new Set(state.found)}
@@ -1461,17 +1462,8 @@ $('huntBoard').addEventListener('click',e=>{
   if(e.detail===0&&!state.photoMode)$('huntBoard').querySelector(`[data-spot="${index}"] :is(summary,button)`)?.focus({preventScroll:true});
   return;
  }
- const b=e.target.closest('[data-find-toggle]');
- if(!b)return;
- const index=Number(b.dataset.findToggle);
- const before=state.found.has(index);
- toggleFind(index,state.photoMode);
- const found=state.found.has(index);
- if(before===found)return;
- $('stickerAnnouncement').textContent=state.picks[index].name+(found?' collected.':' removed from finds.');
- if(found)$('huntBoard').querySelector(`[data-spot="${index}"]`)?.classList.add('sticker-just-found');
- if(e.detail===0)($('huntBoard').querySelector(`[data-spot="${index}"]:not([hidden]) :is(summary, button)`)||$('decRemaining'))?.focus();
-
+ const edit=e.target.closest('[data-edit-light]');
+ if(edit)editLight(Number(edit.dataset.editLight));
 });
 $('resetBtn').addEventListener('click',()=>{if(waiting()||state.hunt?.archived||personalBoard())return;if(!confirm('Clear finds for this board? Mega keeps points earned in other themed nights.'))return;queueProgress([],activeNight()?[...state.found]:[...state.directFound]);state.found.clear();if(activeNight())state.nightFound[state.activeNightId]=[];else{state.directFound.clear();state.megaFound.clear()}store();renderBoard();sendProgress()});
 
@@ -1554,6 +1546,7 @@ function renderQuickHunt(){
  extra.hidden=!visible;
  if(visible)patchHuntMarkup(extra,window.MegaAwards.entry(state.finale,state.hunt.ended,query));
  const byCategory=quickMode==='all'&&!query;
+ $('editLightHint').hidden=!(byCategory||query)||!count||!!state.hunt.ended||!!state.hunt.archived;
  const eligible=i=>state.picks[i]&&quickMatches(state.picks[i],query);
  let shown=ids.filter(eligible);
  if(query){
@@ -1589,7 +1582,7 @@ function renderQuickHunt(){
  const justFound=quickUndo?.board===state.activeNightId&&quickUndo.celebrate?quickUndo.index:-1;
  const tile=i=>{
   const clue=state.picks[i],found=state.found.has(i),rarity=stickerRarities[clue.tier]?.[0];
-  return `<li class="quick-tile${found?' is-found':''}${i===justFound?' just-collected':''}"><button class="quick-collect" type="button" data-quick-find="${i}" aria-disabled="${locked}" aria-label="${safe(clue.name)}${found?', collected':state.photoMode?', add photo':', collect'}"><span class="quick-sticker"><img src="${safe(captureClueArt(clue))}" alt="" loading="lazy">${found?'<span class="quick-check" aria-hidden="true">✓</span>':state.photoMode&&!locked?cameraMarker:''}</span><strong>${safe(clue.name)}</strong>${rarity?'<small>'+rarity+'</small>':''}</button></li>`;
+  return `<li class="quick-tile${found?' is-found':''}${i===justFound?' just-collected':''}"><button class="quick-collect" type="button" data-quick-find="${i}" aria-disabled="${locked}" aria-label="${safe(clue.name)}${found?', collected, edit light':photoForClue(clue,i)?', edit photo':state.photoMode?', add photo':', collect'}"><span class="quick-sticker"><img src="${safe(captureClueArt(clue))}" alt="" loading="lazy">${found?'<span class="quick-check" aria-hidden="true">✓</span>':state.photoMode&&!locked?cameraMarker:''}</span><strong>${safe(clue.name)}</strong>${rarity?'<small>'+rarity+'</small>':''}</button></li>`;
  };
  const markup=byCategory?DEC_GROUPS.map(([id,title])=>{
   const group=shown.filter(i=>decGroupFor(state.picks[i])===id);
@@ -1671,11 +1664,48 @@ function collectSticker(index){
  $('huntBoard').querySelector(`[data-spot="${index}"]`)?.classList.add('sticker-just-found');
  renderQuickHunt();
 }
+function editLight(index){
+ const clue=state.picks[index],night=activeNight(),scope=captureScope(),token=state.token;
+ const checked=state.found.has(index);
+ const valid=()=>clue&&scope===captureScope()&&token===state.token&&night?.id===activeNight()?.id&&
+  clue.name===state.picks[index]?.name&&!state.hunt?.archived&&!state.hunt?.ended&&!waiting();
+ if(!valid())return;
+ const dialog=document.createElement('dialog');
+ dialog.id='editLight';
+ dialog.setAttribute('aria-labelledby','editLightName');
+ const photos=ownedCluePhotos(clue,index);
+ const linked=checked&&!night&&state.hunt?.mode==='mega'&&!state.directFound.has(index);
+ dialog.innerHTML=`<h2 id="editLightName">${safe(clue.name)}</h2>
+ ${linked?'<p>Checked in a themed hunt. Remove the checkmark there.</p>':'<button data-check>'+(checked?'Remove checkmark':'Add checkmark')+'</button>'}
+ ${checked&&photos.length&&!linked?'<small>Photos stay when you remove the checkmark.</small>':''}
+ ${photos.map((photo,i)=>`<div><img alt="Photo ${i+1}" width="72" height="72"><button data-remove="${i}" aria-label="Remove photo ${i+1}, ${photo.shared?'shared':'private'}">Remove photo<br><small>${photo.shared?'Shared':'Private'}</small></button></div>`).join('')}
+ ${canCapture()?'<button data-add>'+(photos.length?'Add another photo':'Add photo')+'</button>':''}
+ <button data-close autofocus>Done</button>`;
+ document.body.append(dialog);
+ dialog.onclose=()=>dialog.remove();
+ dialog.showModal();
+ dialog.querySelectorAll('img').forEach(async(img,i)=>{
+  const src=await cacheHuntPhoto(photos[i].id);
+  if(src&&dialog.open&&valid())img.src=src;
+ });
+ dialog.onclick=e=>{
+  const button=e.target.closest('button');
+  if(!button)return;
+  dialog.close();
+  if(!valid())return;
+  if(button.hasAttribute('data-check')&&state.found.has(index)===checked){
+   toggleFind(index,state.photoMode);
+   clearQuickStatus();
+   $('stickerAnnouncement').textContent=clue.name+(state.found.has(index)?' checked.':' unchecked.');
+  }else if(button.hasAttribute('data-remove'))void changePhoto(photos[Number(button.dataset.remove)].id,'delete');
+  else if(button.hasAttribute('data-add'))openPhotoCapture(index);
+ };
+}
 function playSticker(index){
  if(state.hunt?.archived||state.hunt?.ended)return;
+ if(state.found.has(index)||photoForClue(state.picks[index],index))return editLight(index);
  if(state.photoMode){openPhotoCapture(index);return}
- if(!state.found.has(index))collectSticker(index);
- else if(quickUndo?.index===index)$('quickUndo').focus({preventScroll:true});
+ collectSticker(index);
 }
 $('quickResults').onclick=event=>{
  const button=event.target.closest('[data-quick-find]');
@@ -1686,7 +1716,7 @@ $('quickUndo').onclick=()=>{
  const undo=quickUndo;
  if(undo?.scope===captureScope()&&undo.board===state.activeNightId&&state.found.has(undo.index)){
   toggleFind(undo.index,state.photoMode);
-  $('stickerAnnouncement').textContent=state.found.has(undo.index)?'This find has a photo or was earned in another adventure.':state.picks[undo.index].name+' removed from finds.';
+  $('stickerAnnouncement').textContent=state.found.has(undo.index)?'This find was earned in another adventure.':state.picks[undo.index].name+' removed from finds.';
  }
  clearQuickStatus();
 };
