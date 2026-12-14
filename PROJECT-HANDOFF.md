@@ -2,7 +2,11 @@
 
 Updated December 13, 2026 (Central Time).
 
-## Mega release live · December 13, 2026 Central
+## Individual light corrections live
+
+Production main eeb1465 from review 96b9050. Verified live hunt.html, hunt.js and sw.js byte-for-byte. No migration or binding changes. Rollback Worker 56de1c8e. Tap a checked light to remove the checkmark or a selected photo independently. Mobile Chromium with fictional teams passed Classic and Photo checks including cancel, multiple photos, ownership, final photo and rechecking. Worker and Mega activity suites passed. No physical device test for this patch.
+
+## Previous Mega release · December 13, 2026 Central
 
 Production main f323ed0 via PR #5 from mega-finale-review 0226ca5. Worker 56de1c8e Ready at 100% on 2026-12-14 02:27:10 UTC. The host approved Surprise as the new competitive Mega default with an optional Most Unique Find vote enabled. No change to active configurations or standalone and solo defaults. Only same-hunt, shared, still-credited linked clue photos count in either mode. Award timing excludes records at or after the deadline. Reactions lack timestamps, so automatic awards freeze before post-end edits, including social and media changes. Existing finalized results remain locked.
 
