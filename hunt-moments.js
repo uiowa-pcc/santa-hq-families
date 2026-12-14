@@ -4,6 +4,8 @@ window.mountHuntMoments=({$,state,room,safe,slugFor,coordinatedFinds,teamIcon,ph
  const host=document.createElement('div');
  host.className='moments';
  panel.prepend(host);
+ const awards=document.createElement('div');
+ panel.prepend(awards);
  const dateLabel=new Intl.DateTimeFormat('en-US',{timeZone:'America/Chicago',month:'short',day:'numeric'});
  const clock=new Intl.DateTimeFormat('en-US',{timeZone:'America/Chicago',hour:'numeric',minute:'2-digit'});
  const localDay=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Chicago',year:'numeric',month:'2-digit',day:'2-digit'});
@@ -20,11 +22,14 @@ window.mountHuntMoments=({$,state,room,safe,slugFor,coordinatedFinds,teamIcon,ph
  const clue=(source,index)=>source?state.nights.find(n=>n.id===source)?.clues[index]:state.megaPicks[index];
  const stickerArt=find=>{
   const slug=slugFor(find.name);
+  if(slug==='christmas-ball-cluster')return './hunt-images/christmas-ball-cluster.png';
   return coordinatedFinds.has(slug)?'./village-art/find-'+slug+'.webp':'./kid-art/star.webp';
  };
- function clueRef(source,index){
+ function clueRef(source,index,at){
   const card=clue(source,index);
-  return {ref:(source||'')+':'+index,name:card?.name||'Holiday lights',tier:card?.tier||''};
+  const historical=state.hunt?.mode==='mega'&&(source?card?.megaIndex:index)===86&&
+    (state.hunt.oldCatalog||at<state.hunt.bulbStart);
+  return {ref:(source||'')+':'+index,name:historical?'Christmas Ball Cluster':card?.name||'Holiday lights',tier:card?.tier||''};
  }
  function feed(){
   if(!data)return [];
@@ -34,7 +39,7 @@ window.mountHuntMoments=({$,state,room,safe,slugFor,coordinatedFinds,teamIcon,ph
    if(!recaps.has(id))recaps.set(id,{id,team,at,photos:[],finds:[]});
    const row=recaps.get(id);row.at=Math.max(row.at,at);return row;
   };
-  for(const row of data.finds)recap(row.post_key,row.player_id,row.found_at).finds.push(clueRef(row.source,row.clue));
+  for(const row of data.finds)recap(row.post_key,row.player_id,row.found_at).finds.push(clueRef(row.source,row.clue,row.found_at));
   const legacyKeys=new Set();
   for(const photo of state.photos.filter(row=>row.shared)){
    const image={...pic(photo.id,true),team:photo.playerId,caption:photo.caption};
@@ -43,7 +48,7 @@ window.mountHuntMoments=({$,state,room,safe,slugFor,coordinatedFinds,teamIcon,ph
     if(!legacyKeys.has(key))posts.push({id:key,team:photo.playerId,at:photo.createdAt,caption:photo.caption||'Out hunting together',photos:[image]});
     legacyKeys.add(key);continue;
    }
-   image.find=clueRef(photo.nightId,photo.clueIndex);
+   image.find=clueRef(photo.nightId,photo.clueIndex,photo.createdAt);
    image.finds=[image.find];
    const sameNight=recap('night:'+photo.playerId+':'+localDay.format(photo.createdAt),photo.playerId,photo.createdAt);
    const existing=photo.captureId&&sameNight.photos.find(p=>p.captureId===photo.captureId);
@@ -58,7 +63,7 @@ window.mountHuntMoments=({$,state,room,safe,slugFor,coordinatedFinds,teamIcon,ph
  function rail(items){
   if(!items.length)return '';
   const keys=items.map(p=>p.key).join(',');
-  return `<div class="moments-carousel"><div class="moments-rail" aria-label="${items.length===1?'Photo':'Swipe through '+items.length+' photos'}" tabindex="0">${items.map((p,i)=>`<figure><button type="button" data-mom-gallery="${safe(keys)}" data-mom-index="${i}" aria-label="Open photo ${i+1} of ${items.length}">${photoMarkup(p,p.find?.name)}</button>${p.caption&&p.find?`<span class="moments-photo-caption">${safe(p.caption)}</span>`:''}${p.find?`<figcaption>${(p.finds||[p.find]).map(find=>`<button class="moments-text" type="button" data-mom-light="${safe(find.ref)}">${safe(find.name)}</button>`).join(' · ')}</figcaption>`:p.team?`<figcaption>${safe(team(p.team).nickname)}</figcaption>`:''}</figure>`).join('')}</div>${items.length>1?`<span class="moments-photo-count" aria-hidden="true">1 / ${items.length}</span><div class="moments-dots">${items.map((_,i)=>`<button type="button" data-mom-dot="${i}" aria-label="Show photo ${i+1}" aria-current="${i===0}"></button>`).join('')}</div>`:''}</div>`;
+  return `<div class="moments-carousel"><div class="moments-rail" aria-label="${items.length===1?'Photo':'Swipe through '+items.length+' photos'}" tabindex="0">${items.map((p,i)=>`<figure><button type="button" data-mom-gallery="${safe(keys)}" data-mom-index="${i}" aria-label="Open photo ${i+1} of ${items.length}">${photoMarkup(p,p.find?.name)}</button>${window.MegaAwards.nominated(p.id)?'<strong>★ Current nomination</strong>':''}${p.caption&&p.find?`<span class="moments-photo-caption">${safe(p.caption)}</span>`:''}${p.find?`<figcaption>${(p.finds||[p.find]).map(find=>`<button class="moments-text" type="button" data-mom-light="${safe(find.ref)}">${safe(find.name)}</button>`).join(' · ')}</figcaption>`:p.team?`<figcaption>${safe(team(p.team).nickname)}</figcaption>`:''}</figure>`).join('')}</div>${items.length>1?`<span class="moments-photo-count" aria-hidden="true">1 / ${items.length}</span><div class="moments-dots">${items.map((_,i)=>`<button type="button" data-mom-dot="${i}" aria-label="Show photo ${i+1}" aria-current="${i===0}"></button>`).join('')}</div>`:''}</div>`;
  }
  const sticker=find=>`<button type="button" class="moments-sticker" data-mom-light="${safe(find.ref)}"><img src="${stickerArt(find)}" alt=""><span>${safe(find.name)}${['rare','legendary'].includes(find.tier)?` <small>${safe(find.tier)}</small>`:''}</span></button>`;
  function postMarkup(post){
@@ -278,6 +283,7 @@ window.mountHuntMoments=({$,state,room,safe,slugFor,coordinatedFinds,teamIcon,ph
 
  }
  function draw(){
+  awards.innerHTML=state.finale?window.MegaAwards.entry(state.finale,state.hunt.ended,'',true):'';
   if(!active())return;
   const oldView=renderedView;remember();
   renderedView=viewKey();
@@ -336,6 +342,7 @@ window.mountHuntMoments=({$,state,room,safe,slugFor,coordinatedFinds,teamIcon,ph
    const [next]=await Promise.all([request(),state.photoMode?loadGallery():Promise.resolve()]);
    if(token!==state.token)return;
    data=next;
+   if(await window.MegaAwards.syncFeed()){draw();return}
 
    const fingerprint=JSON.stringify([localDay.format(Date.now()),data,state.photos.map(p=>p.id+':'+p.shared),state.leaders]);
    if(!previous)draw();
@@ -352,7 +359,7 @@ window.mountHuntMoments=({$,state,room,safe,slugFor,coordinatedFinds,teamIcon,ph
   const photos=sharedPictures().filter(p=>(p.finds||[p.find]).some(find=>find?.ref===ref));
   const rows=source?(state.nightLeaders[source]||[]):state.leaders;
   const teams=new Set(rows.filter(t=>t.finds?.includes(index)).map(t=>t.id).concat(photos.map(p=>p.team)));
-  show(find.name,`<p>${teams.size?'Found by '+[...teams].map(id=>safe(team(id).nickname)).join(', '):'No team has marked this light found yet.'}</p>${rail(photos)||'<p>No shared photos for this light yet.</p>'}`);
+  show(photos.some(p=>p.find?.name==="Christmas Ball Cluster")&&find.name==="Giant Christmas Light Bulbs"?"Giant Christmas Light Bulbs · formerly Christmas Ball Cluster":find.name,`<p>${teams.size?'Found by '+[...teams].map(id=>safe(team(id).nickname)).join(', '):'No team has marked this light found yet.'}</p>${rail(photos)||'<p>No shared photos for this light yet.</p>'}`);
  }
  function compose(post){
   show(post?'Edit caption':'Share a Christmas moment',`${post?'':`<p>Share baking, decorating or another memory with teams in this competition. To score a light, use ${state.photoMode?'Capture in the hunt':'Find in the hunt'}.</p>`}<form id="momentsForm" data-id="${safe(post?.id||'')}"><label>Caption (optional)<textarea name="caption" maxlength="300">${safe(post?.caption||'')}</textarea></label>${post?'':'<label>Add up to four photos<input type="file" accept="image/*" name="photos" multiple></label><div class="moments-upload-preview" id="momentsUploadPreview"></div><label hidden id="momentsMemoryChoice"><input type="checkbox" name="saveToMemories"> Save to Christmas Memories</label>'}<button class="btn primary" type="submit">${post?'Save caption':'Share with this competition'}</button><p role="status" id="momentsFormStatus"></p></form>`);
@@ -492,7 +499,7 @@ window.mountHuntMoments=({$,state,room,safe,slugFor,coordinatedFinds,teamIcon,ph
   root.addEventListener('submit',submit);
  }
  window.huntMoments={
-  active,refresh,updateEntry,
+  active,refresh,updateEntry,redrawAwards:()=>{if(data&&active())draw()},
   shared:id=>{if(id){ownShares.add(id);void refresh(true)}},
   photosChanged:()=>{
    const allowed=new Set(state.photos.filter(photo=>photo.shared).map(photo=>'hunt:'+photo.id));

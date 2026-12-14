@@ -4,10 +4,10 @@
  * Copies ONLY public website assets into public/; worker.js and private source
  * files must never be exposed as static files.
  */
-import { access, copyFile, mkdir, writeFile, readdir } from 'node:fs/promises';
+import { readFile, access, copyFile, mkdir, writeFile, readdir } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
-if (['lights-hunt-play-preview', 'santa-hq-usability-fixes', 'memories-stables-voice-preview', 'reindeer-care-preview', 'hunt-worksheet-review','hunt-print-friends-preview','plans-device-review','smart-import-release','family-reliability-review','calendar-release','calendar-production-candidate','simplicity-final-review','calendar-first-review','day-and-other-gifts-review','planning-gifts-device-review','welcoming-onboarding-review','adult-gift-recipients-review'].includes(process.env.WORKERS_CI_BRANCH)) {
+if (['lights-hunt-play-preview', 'santa-hq-usability-fixes', 'memories-stables-voice-preview', 'reindeer-care-preview', 'hunt-worksheet-review','hunt-print-friends-preview','plans-device-review','smart-import-release','family-reliability-review','calendar-release','calendar-production-candidate','simplicity-final-review','calendar-first-review','day-and-other-gifts-review','planning-gifts-device-review','welcoming-onboarding-review','adult-gift-recipients-review','mega-finale-review'].includes(process.env.WORKERS_CI_BRANCH)) {
   throw new Error('Review branches are intentionally excluded from Worker deployment.');
 }
 
@@ -33,7 +33,7 @@ websiteFiles.push('item-thumbnails.js', ...(await readdir('thumbnail-art')).filt
 websiteFiles.push('family-guide-data.js', 'family-guide-view.js', 'family-guide.css', 'guide-fonts/outfit-latin-wght-normal.woff2', 'guide-fonts/dm-sans-latin-wght-normal.woff2');
 websiteFiles.push('kids.html','kid-playsets.js','kid-village.js','family-media-drafts.js','christmas-memory-capture.js','christmas-memory-exports.js','christmas-memories.js','christmas-memories.css','kid-village.css','kid-tracker.js','tracker-destinations.js','kid-tracker.css',...(await readdir('kid-art')).filter(name=>/^[a-z-]+\.(?:webp|svg)$/.test(name)).map(name=>'kid-art/'+name));
 websiteFiles.push('surprise-workshop.css', 'hunt-capture.css','hunt-capture-drafts.js','hunt-play.css');
-websiteFiles.push('hunt-print.html', 'hunt-print.js','hunt-worksheet.js','hunt-moments.css','hunt-moments.js');
+websiteFiles.push('mega-ui.js','mega-finale.css','hunt-print.html', 'hunt-print.js','hunt-worksheet.js','hunt-moments.css','hunt-moments.js');
 websiteFiles.push('mega-hunt-picker-upgrade.js','christmas-plans.js','christmas-plans.css','near-planner.js','tradition-tools.js','tradition-catalog.js','tradition-planners.js',...(await readdir('christmas-plans-art')).filter(name=>/^activity-\d+\.webp$/.test(name)).map(name=>'christmas-plans-art/'+name));
 for (const file of websiteFiles) {
   const destination = join('public', file);
@@ -48,8 +48,11 @@ for (const file of websiteFiles) {
   }
 }
 
+// Bundle pure award rules with the classic deferred script for both pages.
+const rules=(await readFile('mega-rules.js','utf8')).replace(/^export /gm,'');
+await writeFile('public/mega-ui.js','(()=>{\n'+rules+'\n'+await readFile('mega-ui.js','utf8')+'\n})();');
 // The SQL file was uploaded to the root; put a copy where Wrangler expects it.
-for (const migration of ['0001_multifamily.sql', '0002_account_security.sql', '0003_shared_hunts.sql', '0004_hunt_photos.sql', '0005_hunt_hq.sql', '0006_hunt_collections.sql', '0007_kid_sessions.sql','0008_christmas_moments.sql','0009_hunt_captures.sql','0010_family_access.sql','0011_hunt_capture_captions.sql','0012_hunt_legacy_photo_social.sql','0013_calendar_links.sql']) {
+for (const migration of ['0001_multifamily.sql', '0002_account_security.sql', '0003_shared_hunts.sql', '0004_hunt_photos.sql', '0005_hunt_hq.sql', '0006_hunt_collections.sql', '0007_kid_sessions.sql','0008_christmas_moments.sql','0009_hunt_captures.sql','0010_family_access.sql','0011_hunt_capture_captions.sql','0012_hunt_legacy_photo_social.sql','0013_calendar_links.sql','0014_mega_finales.sql']) {
   if (await exists(migration)) {
     await mkdir('migrations', { recursive: true });
     await copyFile(migration, join('migrations', migration));

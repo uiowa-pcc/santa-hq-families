@@ -497,6 +497,76 @@ console.log('PASS: Team Profile preserves identity and finds, resumes via PIN, a
  console.log('PASS: roster removal stays within the hosting family and hunt, revokes PIN and sessions, and preserves other entries and media.');
 
  console.log('PASS: private Moments, multi-photo posts, reactions, comments, cross-device PIN resume and undo-safe recap totals.');
+{
+ const {presets}=await import('./mega-rules.js');
+ const migration=readFileSync(path.join(root,'0014_mega_finales.sql'),'utf8');
+ sql.exec(migration);sql.exec(migration);
+ const items=presets.map(a=>({...a,on:true}));
+ const create=await api('/api/hunts',{mode:'mega',awards:items,photoMode:true},owner.token);
+ assert.equal(create.status,200,JSON.stringify(create.data));
+ const hid=create.data.hunt.id,h='/api/hunts/'+hid;
+ const host=b=>api(h+'/finale',b,owner.token);
+ const guest=async(token,b,route='/finale')=>{
+   const headers={Origin:BASE,Authorization:'Bearer '+token};
+   if(!(b instanceof FormData))headers['Content-Type']='application/json';
+   const r=await worker.fetch(new Request(BASE+h+route,{method:b?'POST':'GET',headers,body:b instanceof FormData?b:JSON.stringify(b)}),env);
+   return {status:r.status,data:await r.json()};
+ };
+ const players=[];
+ for(const nickname of ['Ruby','Spruce','Pepper']){
+   const j=await guest('',{nickname,pin:'4821'},'/join');assert.equal(j.status,200,JSON.stringify(j.data));
+   players.push(j.data);
+ }
+ const [a,b,c]=players;
+ const post=async(team)=>{
+  const f=new FormData();f.append('photos',new Blob([new Uint8Array([255,216,255,217])],{type:'image/jpeg'}),'lights.jpg');
+  f.append('uploadId',crypto.randomUUID().replaceAll('-',''));f.append('caption','Gingerbread lane');
+  const r=await guest(team.playerToken,f,'/moments/create');
+  assert.equal(r.status,201,JSON.stringify(r.data));return r.data.mediaId;
+ };
+ const nominate=(team,photo)=>guest(team.playerToken,{action:'nominate',photo});
+ const hidden=new FormData();
+ hidden.append('privateMoment','1');hidden.append('uploadId','c'.repeat(32));
+ hidden.append('photo',new Blob([new Uint8Array([255,216,255,217])],{type:'image/jpeg'}),'private.jpg');
+ const privatePhoto=await guest(a.playerToken,hidden,'/photos/upload');
+ assert.equal(privatePhoto.status,200);
+ assert.equal((await nominate(a,privatePhoto.data.photoId)).status,409);
+ assert.equal(JSON.stringify((await guest(b.playerToken)).data).includes(privatePhoto.data.photoId),false);
+ assert.equal((await guest(b.playerToken,undefined,'/photos/file/'+privatePhoto.data.photoId)).status,404);
+ const first=await post(a);
+ assert.equal((await nominate(b,first)).status,409);
+ assert.equal((await nominate(a,first)).status,200);
+ for(const team of players)assert.equal((await nominate(team,await post(team))).status,200);
+ assert.equal((await guest(a.playerToken,{action:'settings',items})).status,403);
+ assert.equal((await host({action:'open',limit:1})).status,409);
+ assert.equal((await guest(a.playerToken,undefined,'')).data.myProgress.found.length,0);
+ const before=(await host()).data;
+ assert.equal((await host({action:'settings',items,revision:before.revision})).status,200);
+ assert.equal((await host({action:'settings',items,revision:before.revision})).status,409);
+ const vote=(v,t)=>guest(v.playerToken,{action:'vote',team:t.playerId,award:'unique'});
+ for(const t of [a,b])sql.prepare("UPDATE hunt_players SET found_json='[0,1,2]' WHERE id=?").run(t.playerId);
+ assert.equal((await api(h+'/manage',{action:'end'},owner.token)).status,200);
+ const scores=(await guest(b.playerToken,undefined,'')).data;
+ assert.equal(scores.awards.find(r=>r.id==='champion').winners.length,2);
+ assert.equal(scores.hunt.goal,100);assert.equal(scores.hunt.clueCount,125);
+ const opened=await host({action:'open',limit:1});assert.equal(opened.status,200,JSON.stringify(opened.data));
+ assert.equal(opened.data.s.results.champion.winners.length,2);
+ assert.equal((await nominate(a,first)).status,409);
+ assert.equal((await vote(a,a)).status,409);
+ assert.equal((await vote(a,b)).status,200);
+ assert.equal((await vote(a,c)).status,409);
+ assert.equal((await vote(b,a)).status,200);
+ assert.equal((await guest(c.playerToken)).data.s.votes,undefined);
+ const closed=await host({action:'close'});
+ assert.equal(closed.data.s.results.unique.winners.length,2);
+ assert.equal((await vote(c,a)).status,409);
+ assert.equal((await host({action:'open',limit:1})).status,409);
+ const choose={action:'select',award:'spirit',teams:[a.playerId,b.playerId]};
+ assert.equal((await host(choose)).status,200);
+ assert.equal((await host(choose)).status,409);
+ assert.equal((await guest(a.playerToken,undefined,'')).data.awards.find(x=>x.id==='spirit').winners.length,2);
+ console.log('PASS: Mega settings, ownership, nominations, zero bonus points, vote limits, ties, frozen host and voted results.');
+}
  console.log('PASS: team photo feed posting and owner-only removal leave scores unchanged.');
 }
 

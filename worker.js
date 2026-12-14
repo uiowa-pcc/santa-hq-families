@@ -1,3 +1,5 @@
+import {activityStats} from './mega-activity.js';
+import {fresh,presets,change,settle,visible} from './mega-rules.js';
 import {calendarApi} from './calendar-api.js';
 import { memories, memoryDate, validMemoryDate, changeAlbum } from './memory-album-api.js';
 import { familyAccessEnabled, familyDevice, accessState, handleFamilyAccess, issueFamilyDevice, clearAccessCookies, revokeAccess, projectFamilyProfile, mergeFamilyProfile, normalizeAdultProfiles } from './family-access.js';
@@ -464,14 +466,14 @@ async function handleApi(request,env,url){
 // December Mega v3: stable 125-clue catalogue, any 100 earns completion.
 const DEC_BASE = ["Christmas tree","Glowing star","Candy cane","Santa Claus","Snowman","Reindeer","Holiday wreath","Big light-up gift","Christmas elf","Icicle lights","Colorful roof","Gingerbread person","Penguin","Glowing snowflake","Santa sleigh","Pink or purple lights","Giant inflatable","Giant ornament","Nativity scene","Light-up mailbox","","","","","","Music-synced lights","Holiday projector","Chasing light pattern","Light tunnel or arch","Lights spelling a word"];
 const DEC_CATS = ["Christmas decorations","Christmas decorations","Christmas decorations","Characters","Characters","Animals & creatures","Christmas decorations","Christmas decorations","Characters","Colors & styles","Holiday scenes","Characters","Animals & creatures","Christmas decorations","Holiday scenes","Colors & styles","Holiday scenes","Christmas decorations","Holiday scenes","Holiday scenes","Characters","Characters","Characters","Characters","Characters","Words, music & effects","Words, music & effects","Words, music & effects","Words, music & effects","Words, music & effects"];
-const DEC_EXTRA = [["Minnie Mouse","Characters",1],["Donald Duck","Characters",1],["Goofy","Characters",1],["Pluto","Characters",1],["Stitch","Characters",1],["Bluey","Characters",1],["Bingo (Bluey)","Characters",1],["Hello Kitty","Characters",1],["Charlie Brown","Characters",2],["Woodstock","Characters",2],["Sally Brown","Characters",2],["Max (The Grinch)","Characters",2],["Cindy Lou Who","Characters",2],["Elsa","Characters",2],["Anna","Characters",2],["Jack Skellington","Characters",2],["Grogu (Baby Yoda)","Characters",2],["Minion","Characters",2],["The Nutcracker","Characters",2],["Mrs. Claus","Characters",2],["Buddy the Elf","Characters",2],["The Abominable Snow Monster","Characters",2],["Tigger","Characters",3],["Eeyore","Characters",3],["Scooby-Doo","Characters",3],["Rudolph","Animals & creatures",0],["Polar bear","Animals & creatures",0],["Fox","Animals & creatures",0],["Owl","Animals & creatures",0],["Cardinal","Animals & creatures",0],["Squirrel","Animals & creatures",0],["Rabbit","Animals & creatures",1],["Dog in a Santa hat","Animals & creatures",1],["Cat in a Santa hat","Animals & creatures",1],["Dinosaur","Animals & creatures",1],["Unicorn","Animals & creatures",1],["Dragon","Animals & creatures",2],["Giraffe","Animals & creatures",2],["Elephant","Animals & creatures",2],["Flamingo","Animals & creatures",3],["Christmas stocking","Christmas decorations",0],["Giant bow","Christmas decorations",0],["Light-up bell","Christmas decorations",0],["Holly leaves","Christmas decorations",0],["Mistletoe","Christmas decorations",0],["Christmas candle","Christmas decorations",0],["Light-up lantern","Christmas decorations",0],["Christmas drum","Christmas decorations",1],["Toy soldier","Christmas decorations",1],["Candy cane pathway","Christmas decorations",1],["Gingerbread house","Christmas decorations",1],["Peppermint swirl","Christmas decorations",1],["Light-up lollipop","Christmas decorations",1],["Christmas angel","Christmas decorations",1],["Christmas crown","Christmas decorations",1],["Light-up candy cottage","Christmas decorations",2],["Christmas ball cluster","Christmas decorations",2],["Lighted garland","Christmas decorations",2],["Light-up gift stack","Christmas decorations",2],["Light-up snow globe","Christmas decorations",3],["Red lights","Colors & styles",0],["Green lights","Colors & styles",0],["Blue lights","Colors & styles",0],["White lights","Colors & styles",0],["Purple lights","Colors & styles",0],["Pink lights","Colors & styles",0],["Yellow lights","Colors & styles",0],["Two colors together","Colors & styles",0],["Rainbow lights","Colors & styles",1],["Twinkling lights","Colors & styles",1],["Tree in a window","Holiday scenes",0],["Lighted front door","Holiday scenes",0],["Glowing bush","Holiday scenes",0],["Wrapped tree trunk","Holiday scenes",0],["Decorated porch","Holiday scenes",0],["Lighted fence","Holiday scenes",0],["Lighted driveway","Holiday scenes",1],["Lights on a balcony","Holiday scenes",1],["Santa on a roof","Holiday scenes",1],["Reindeer pulling a sleigh","Holiday scenes",1],["Christmas train","Holiday scenes",1],["Santa workshop","Holiday scenes",2],["North Pole sign","Holiday scenes",2],["Christmas village","Holiday scenes",2],["Lighted bridge","Holiday scenes",3],["JOY in lights","Words, music & effects",0],["NOEL in lights","Words, music & effects",0],["Merry Christmas in lights","Words, music & effects",0],["Happy Holidays in lights","Words, music & effects",0],["Lights in a spiral","Words, music & effects",1],["Color-changing lights","Words, music & effects",1],["Dancing light tree","Words, music & effects",1],["Laser light dots","Words, music & effects",1],["Animated Santa waving","Words, music & effects",2],["Singing Christmas display","Words, music & effects",2]];
+const DEC_EXTRA = [["Minnie Mouse","Characters",1],["Donald Duck","Characters",1],["Goofy","Characters",1],["Pluto","Characters",1],["Stitch","Characters",1],["Bluey","Characters",1],["Bingo (Bluey)","Characters",1],["Hello Kitty","Characters",1],["Charlie Brown","Characters",2],["Woodstock","Characters",2],["Sally Brown","Characters",2],["Max (The Grinch)","Characters",2],["Cindy Lou Who","Characters",2],["Elsa","Characters",2],["Anna","Characters",2],["Jack Skellington","Characters",2],["Grogu (Baby Yoda)","Characters",2],["Minion","Characters",2],["The Nutcracker","Characters",2],["Mrs. Claus","Characters",2],["Buddy the Elf","Characters",2],["The Abominable Snow Monster","Characters",2],["Tigger","Characters",3],["Eeyore","Characters",3],["Scooby-Doo","Characters",3],["Rudolph","Animals & creatures",0],["Polar bear","Animals & creatures",0],["Fox","Animals & creatures",0],["Owl","Animals & creatures",0],["Cardinal","Animals & creatures",0],["Squirrel","Animals & creatures",0],["Rabbit","Animals & creatures",1],["Dog in a Santa hat","Animals & creatures",1],["Cat in a Santa hat","Animals & creatures",1],["Dinosaur","Animals & creatures",1],["Unicorn","Animals & creatures",1],["Dragon","Animals & creatures",2],["Giraffe","Animals & creatures",2],["Elephant","Animals & creatures",2],["Flamingo","Animals & creatures",3],["Christmas stocking","Christmas decorations",0],["Giant bow","Christmas decorations",0],["Light-up bell","Christmas decorations",0],["Holly leaves","Christmas decorations",0],["Mistletoe","Christmas decorations",0],["Christmas candle","Christmas decorations",0],["Light-up lantern","Christmas decorations",0],["Christmas drum","Christmas decorations",1],["Toy soldier","Christmas decorations",1],["Candy cane pathway","Christmas decorations",1],["Gingerbread house","Christmas decorations",1],["Peppermint swirl","Christmas decorations",1],["Light-up lollipop","Christmas decorations",1],["Christmas angel","Christmas decorations",1],["Christmas crown","Christmas decorations",1],["Light-up candy cottage","Christmas decorations",2],["Giant Christmas Light Bulbs","Christmas decorations",2],["Lighted garland","Christmas decorations",2],["Light-up gift stack","Christmas decorations",2],["Light-up snow globe","Christmas decorations",3],["Red lights","Colors & styles",0],["Green lights","Colors & styles",0],["Blue lights","Colors & styles",0],["White lights","Colors & styles",0],["Purple lights","Colors & styles",0],["Pink lights","Colors & styles",0],["Yellow lights","Colors & styles",0],["Two colors together","Colors & styles",0],["Rainbow lights","Colors & styles",1],["Twinkling lights","Colors & styles",1],["Tree in a window","Holiday scenes",0],["Lighted front door","Holiday scenes",0],["Glowing bush","Holiday scenes",0],["Wrapped tree trunk","Holiday scenes",0],["Decorated porch","Holiday scenes",0],["Lighted fence","Holiday scenes",0],["Lighted driveway","Holiday scenes",1],["Lights on a balcony","Holiday scenes",1],["Santa on a roof","Holiday scenes",1],["Reindeer pulling a sleigh","Holiday scenes",1],["Christmas train","Holiday scenes",1],["Santa workshop","Holiday scenes",2],["North Pole sign","Holiday scenes",2],["Christmas village","Holiday scenes",2],["Lighted bridge","Holiday scenes",3],["JOY in lights","Words, music & effects",0],["NOEL in lights","Words, music & effects",0],["Merry Christmas in lights","Words, music & effects",0],["Happy Holidays in lights","Words, music & effects",0],["Lights in a spiral","Words, music & effects",1],["Color-changing lights","Words, music & effects",1],["Dancing light tree","Words, music & effects",1],["Laser light dots","Words, music & effects",1],["Animated Santa waving","Words, music & effects",2],["Singing Christmas display","Words, music & effects",2]];
 const DEC_TIERS = ["common","common","common","common","common","common","common","common","common","common","common","common","common","common","common","common","common","common","uncommon","uncommon","uncommon","uncommon","uncommon","uncommon","uncommon","rare","uncommon","uncommon","uncommon","uncommon","common","uncommon","uncommon","uncommon","uncommon","uncommon","uncommon","uncommon","uncommon","uncommon","rare","rare","rare","rare","rare","rare","rare","rare","rare","rare","rare","rare","legendary","legendary","legendary","common","common","common","common","common","common","uncommon","uncommon","uncommon","uncommon","uncommon","rare","rare","rare","legendary","common","common","common","common","common","common","common","uncommon","uncommon","uncommon","uncommon","uncommon","uncommon","uncommon","uncommon","rare","rare","rare","rare","legendary","common","common","common","common","common","common","common","common","uncommon","uncommon","common","common","common","common","common","common","uncommon","uncommon","uncommon","uncommon","uncommon","rare","rare","rare","legendary","common","common","common","common","uncommon","uncommon","uncommon","uncommon","rare","rare"];
 const DEC_RESERVE = ["Piglet","Rapunzel","SpongeBob SquarePants","Kermit the Frog","Pikachu","Mario","Yoshi","Peppa Pig","Elmo","Chase (PAW Patrol)"];
 const decSlug = s=>String(s||'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
 const isDecemberMega = seed=>/^mega-v[34]-/.test(String(seed||''));
 const isUniqueMega = seed=>String(seed||'').startsWith('mega-v4-');
 const DEC_REPLACEMENTS = {"Pink or purple lights": "Orange lights", "Lights spelling a word": "PEACE in lights", "Toy soldier": "Light-up rocking horse", "Light-up candy cottage": "Lighted bicycle"};
-const DEC_UNIQUE_HINTS = {"Orange lights": "Find a display glowing orange.", "PEACE in lights": "Find the word PEACE spelled with lights.", "Light-up rocking horse": "Spot an illuminated rocking horse decoration.", "Lighted bicycle": "Find a bicycle decorated with holiday lights.", "Two colors together": "Find a display using exactly two colors, not three or more.", "Rainbow lights": "Find a display with at least three different colors.", "Giant ornament": "Find one oversized glowing ornament, not an ornament cluster.", "Christmas ball cluster": "Find a group of ornaments displayed together.", "Big light-up gift": "Find a single illuminated wrapped present.", "Light-up gift stack": "Find several illuminated presents stacked together.", "Candy cane": "Find a single candy cane decoration.", "Candy cane pathway": "Find multiple candy canes lining a path.", "Snowman": "Find a generic snowman, not a named character.", "Reindeer": "Find an ordinary reindeer without a red nose.", "Santa sleigh": "Find a sleigh displayed without a team of reindeer.", "Reindeer pulling a sleigh": "Find reindeer attached to a sleigh.", "Holiday projector": "Find projected holiday pictures or shapes, rather than just laser dots.", "Laser light dots": "Find a pattern of tiny projected light dots, not pictures.", "Music-synced lights": "Find lights timed to a song.", "Singing Christmas display": "Find a decoration that appears to sing, with a moving mouth or singing figure.", "Dancing light tree": "Find a tree-shaped display with animated patterns.", "Chasing light pattern": "Find lights that travel in sequence.", "Color-changing lights": "Find bulbs changing their colors over time.", "Twinkling lights": "Find lights that sparkle independently, rather than chasing in sequence.", "Light-up lollipop": "Find a candy decoration on a stick.", "Peppermint swirl": "Find a round peppermint decoration without a stick."};
+const DEC_UNIQUE_HINTS = {"Orange lights": "Find a display glowing orange.", "PEACE in lights": "Find the word PEACE spelled with lights.", "Light-up rocking horse": "Spot an illuminated rocking horse decoration.", "Lighted bicycle": "Find a bicycle decorated with holiday lights.", "Two colors together": "Find a display using exactly two colors, not three or more.", "Rainbow lights": "Find a display with at least three different colors.", "Giant ornament": "Find one oversized glowing ornament, not an ornament cluster.", "Giant Christmas Light Bulbs": "Look for oversized Christmas light bulbs in a yard or on a house.", "Big light-up gift": "Find a single illuminated wrapped present.", "Light-up gift stack": "Find several illuminated presents stacked together.", "Candy cane": "Find a single candy cane decoration.", "Candy cane pathway": "Find multiple candy canes lining a path.", "Snowman": "Find a generic snowman, not a named character.", "Reindeer": "Find an ordinary reindeer without a red nose.", "Santa sleigh": "Find a sleigh displayed without a team of reindeer.", "Reindeer pulling a sleigh": "Find reindeer attached to a sleigh.", "Holiday projector": "Find projected holiday pictures or shapes, rather than just laser dots.", "Laser light dots": "Find a pattern of tiny projected light dots, not pictures.", "Music-synced lights": "Find lights timed to a song.", "Singing Christmas display": "Find a decoration that appears to sing, with a moving mouth or singing figure.", "Dancing light tree": "Find a tree-shaped display with animated patterns.", "Chasing light pattern": "Find lights that travel in sequence.", "Color-changing lights": "Find bulbs changing their colors over time.", "Twinkling lights": "Find lights that sparkle independently, rather than chasing in sequence.", "Light-up lollipop": "Find a candy decoration on a stick.", "Peppermint swirl": "Find a round peppermint decoration without a stick."};
 function decemberCards(characters=[],seed=''){
  const unique=isUniqueMega(seed);
  const defaults=['Mickey Mouse','Winnie-the-Pooh','The Grinch','Snoopy','Olaf'];
@@ -556,9 +558,14 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
     const pool=roomSeed&&!isDecemberMega(roomSeed)?MEGA_LABELS.map((name,i)=>({name:i>=20&&i<=24?(characters[i-20]||['Mickey Mouse','Winnie-the-Pooh','The Grinch','Snoopy','Olaf'][i-20]):name,category:DEC_CATS[i]})):decemberCards(characters,roomSeed||'mega-v4-default');
     return chooseThemeCards(pool,theme,seed,found,prior).map(c=>({name:c.name,hint:c.hint||'Spot this illuminated decoration',megaIndex:c.megaIndex}));
   }
-  const listNights=async huntId=>{
+  async function catalogStart(){
+    try{return (await db.prepare("SELECT active_from FROM mega_catalog_versions WHERE version='giant-bulbs'").first())?.active_from}
+    catch(e){if(!/no such table: mega_catalog_versions/.test(e.message))throw e}
+  }
+  const listNights=async (huntId,historical=false)=>{
     const rows=await db.prepare('SELECT id,hunt_id,theme,title,clues_json,created_at FROM hunt_nights WHERE hunt_id=? ORDER BY created_at,id').bind(huntId).all();
-    return (rows.results||[]).map(n=>({id:n.id,theme:n.theme,title:n.title,clues:JSON.parse(n.clues_json||'[]'),createdAt:n.created_at}));
+    return (rows.results||[]).map(n=>({id:n.id,theme:n.theme,title:n.title,clues:JSON.parse(n.clues_json||'[]').map(c=>
+      !historical&&c.name==='Christmas ball cluster'&&c.megaIndex===86?{...c,name:'Giant Christmas Light Bulbs',hint:DEC_UNIQUE_HINTS['Giant Christmas Light Bulbs']}:c),createdAt:n.created_at}));
   };
   function safeFound(value,max){let items=[];try{items=typeof value==='string'?JSON.parse(value||'[]'):value||[]}catch{}return Array.isArray(items)?[...new Set(items.filter(n=>Number.isInteger(n)&&n>=0&&n<max))]:[]}
   function megaScoreStatements(huntId,playerId,now,maximum,captureId){
@@ -687,8 +694,106 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
     const owner=await familyIdentity();if(!owner)return error('Sign in to see your hunts.',401);
     const results=await db.prepare(`SELECT h.id,h.mode,h.seed,h.created_at,h.expires_at,c.title,c.kind,c.theme,c.play_mode,c.archived_at,c.clues_json
       FROM hunts h LEFT JOIN hunt_collections c ON c.hunt_id=h.id WHERE h.household_id=? ORDER BY h.created_at DESC LIMIT 100`).bind(owner.household_id).all();
-    return json({hunts:(results.results||[]).map(r=>({id:r.id,mode:r.kind&&r.kind!=='legacy'?r.kind:publicHuntMode(r),title:r.title||(publicHuntMode(r)==='mega'?'Mega Lights Hunt':'Classic Lights Hunt'),theme:r.theme||'',playMode:r.play_mode||'competition',archived:!!r.archived_at,ended:megaEnded(r),startAt:megaStartAt(r),pending:megaPending(r)&&!r.archived_at,endAt:megaEndAt(r),createdAt:r.created_at,expiresAt:r.expires_at,photoMode:huntOptions(r).photoMode,clueCount:huntClueCount(r,r),goal:isDecemberMega(r.seed)?100:publicHuntMode(r)==='mega'?30:undefined}))});
+    let configured=new Set();
+    try{
+      const ids=await db.prepare('SELECT f.hunt_id FROM mega_finales f JOIN hunts h ON h.id=f.hunt_id WHERE h.household_id=?').bind(owner.household_id).all();
+      configured=new Set(ids.results.map(r=>r.hunt_id));
+    }catch(e){if(!/no such table: mega_finales/.test(e.message))throw e}
+    return json({hunts:(results.results||[]).map(r=>({id:r.id,configured:configured.has(r.id),mode:r.kind&&r.kind!=='legacy'?r.kind:publicHuntMode(r),title:r.title||(publicHuntMode(r)==='mega'?'Mega Lights Hunt':'Classic Lights Hunt'),theme:r.theme||'',playMode:r.play_mode||'competition',archived:!!r.archived_at,ended:megaEnded(r),startAt:megaStartAt(r),pending:megaPending(r)&&!r.archived_at,endAt:megaEndAt(r),createdAt:r.created_at,expiresAt:r.expires_at,photoMode:huntOptions(r).photoMode,clueCount:huntClueCount(r,r),goal:isDecemberMega(r.seed)?100:publicHuntMode(r)==='mega'?30:undefined}))});
   }
+  const readFinale=async huntId=>{
+    try{return await db.prepare('SELECT revision,payload FROM mega_finales WHERE hunt_id=?').bind(huntId).first()}
+    catch(e){if(/no such table: mega_finales/.test(e.message))return null;throw e}
+  };
+  // Reactions have no timestamp. Freeze the end state before post-hunt edits.
+  async function freezeBeforeEdit(hunt,collection){
+    if(!megaEnded(hunt)||!isDecemberMega(hunt.seed)||collection?.archived_at)return;
+    const saved=await readFinale(hunt.id);
+    const rules=saved&&JSON.parse(saved.payload);
+    if(rules?.items.some(a=>a.on&&a.method==='auto'&&!rules.results[a.id])){
+      const response=await handleFinale(hunt.id,true);
+      if(!response.ok)return response;
+    }
+  }
+  const finaleRoute=path.match(/^\/api\/hunts\/([a-f0-9]{32})\/finale$/);
+  if(finaleRoute&&['GET','POST'].includes(method))return handleFinale(finaleRoute[1]);
+  async function handleFinale(hid,reading=false){
+    const room=await db.prepare('SELECT * FROM hunts WHERE id=?').bind(hid).first();
+    const col=await collectionFor(hid);
+    if(!room||!isDecemberMega(room.seed)||col?.play_mode==='solo')return error('Competition unavailable.',404);
+    const owner=await familyIdentity(),host=owner?.household_id===room.household_id&&owner.role==='owner'&&(!accessEnabled||adult)&&!kids;
+    const player=await huntPlayer(hid,request.headers.get('Authorization')),me=player?.id;
+    if(!host&&!player)return error('Sign in as the host or resume your team.',403);
+    const ended=megaEnded(room),saved=await readFinale(hid),revision=saved?.revision||0;
+    if(!saved&&ended)return error('See the original Trophy Shelf in this hunt.',409);
+    const s=saved?JSON.parse(saved.payload):{...fresh({items:presets,mode:'classic'}),zone:null};
+    const b=!reading&&method==='POST'?await bodyJSON(request):null;
+    if(!reading&&method==='POST'){
+      if(!b||col?.archived_at||megaPending(room)&&b.action!=='settings')return error('This hunt is locked.',409);
+      if(!host&&!['nominate','vote'].includes(b.action))return error('Only the host can update awards.',403);
+      if(b.action==='settings'&&b.revision!==revision)return error('Settings changed. Reopen to refresh.',409);
+      if(!await guardLimit(db,'finale',hid+':'+(me||'host'),120,3600000))return error('Try again shortly.',429);
+    }
+    await ensureTeamProfiles();
+    const all=async query=>(await db.prepare(query).bind(...query.match(/\?/g).map(()=>hid)).all()).results||[];
+    const people=await all(`SELECT p.id,coalesce(nullif(t.team_name,''),p.nickname) AS name,t.avatar,p.found_json
+       FROM hunt_players p LEFT JOIN hunt_team_profiles t ON t.player_id=p.id WHERE p.hunt_id=?`);
+    // The live scoreboard stays untouched. Exclude explicitly late finds from every award.
+    if(ended){
+      const late=await all("SELECT player_id,clue,found_at FROM hunt_moment_finds WHERE hunt_id=? AND source=''");
+      const excluded=new Map();
+      for(const row of late)if(row.found_at>=room.expires_at){
+        if(!excluded.has(row.player_id))excluded.set(row.player_id,new Set());
+        excluded.get(row.player_id).add(row.clue);
+      }
+      for(const person of people)person.found_json=JSON.stringify(safeFound(person.found_json,125).filter(i=>!excluded.get(person.id)?.has(i)));
+    }
+    const cards=decemberCards(huntOptions(room).characters,room.seed);
+    const teams=people.map(p=>{
+      const found=safeFound(p.found_json,125);
+      return {id:p.id,name:p.name,avatar:p.avatar,total:found.length,rare:found.filter(i=>['rare','legendary'].includes(cards[i]?.tier)).length,
+       variety:new Set(found.map(i=>decGroupFor(cards[i]))).size,late:0,photos:[]};
+    });
+    const byId=new Map(teams.map(t=>[t.id,t]));
+    const photos=await all(`SELECT m.id,p.player_id,p.caption,p.created_at,'moments/media/' AS prefix FROM hunt_moment_media m JOIN hunt_moments p ON m.moment_id=p.id WHERE p.hunt_id=? ORDER BY p.created_at DESC`);
+    if(huntOptions(room).photoMode){
+      for(const table of ['hunt_photos','hunt_night_photos','hunt_team_photos','hunt_captures']){
+        if(table==='hunt_team_photos'&&!await db.prepare("SELECT 1 FROM sqlite_master WHERE name='hunt_team_photos'").first())continue;
+        const filter=table==='hunt_team_photos'?'':' AND shared=1';
+        if(table==='hunt_captures'){
+          photos.push(...await all("SELECT coalesce((SELECT id FROM hunt_capture_clues WHERE capture_id=c.id ORDER BY rowid LIMIT 1),c.id) AS id,player_id,created_at,'photos/file/' AS prefix FROM hunt_captures c WHERE hunt_id=? AND shared=1 AND removed=0"));
+          continue;
+        }
+        photos.push(...await all("SELECT id,player_id,created_at,'photos/file/' AS prefix FROM "+table+" WHERE hunt_id=?"+filter));
+      }
+    }
+    for(const p of photos.sort((a,b)=>b.created_at-a.created_at)){
+      byId.get(p.player_id)?.photos.push({id:p.id,url:'/api/hunts/'+hid+'/'+p.prefix+p.id,caption:p.caption||''});
+    }
+    for(const [team,id] of Object.entries(s.nominations)){
+      if(!byId.get(team)?.photos.some(p=>p.id===id))delete s.nominations[team];
+    }
+    const count=Object.keys(s.results).length;
+    if(ended&&!col?.archived_at&&s.items.some(a=>a.on&&a.method==='auto'&&!s.results[a.id])){
+      if(s.mode==='surprise'||s.items.some(a=>a.on&&a.method==='auto'&&!['total','rare','variety'].includes(a.metric))){
+        await activityStats(all,teams,people,photos,s.zone||'America/Chicago',huntOptions(room).photoMode,room.expires_at);
+      }
+      settle(s,teams,'auto');
+    }
+    if(b){
+      try{change(s,b,{host,me,ended,teams})}catch(e){return error(e.message,409)}
+    }
+    const write=!!b||count!==Object.keys(s.results).length;
+    if(write){
+      const payload=JSON.stringify(s);
+      const check=`EXISTS (SELECT 1 FROM hunts WHERE id=? AND expires_at=? AND NOT EXISTS (SELECT 1 FROM hunt_collections WHERE hunt_id=hunts.id AND archived_at IS NOT NULL))`;
+      const statement=saved?db.prepare('UPDATE mega_finales SET payload=?,revision=revision+1 WHERE hunt_id=? AND revision=? AND '+check).bind(payload,hid,revision,hid,room.expires_at)
+        :db.prepare('INSERT OR IGNORE INTO mega_finales SELECT ?,1,? WHERE '+check).bind(hid,payload,hid,room.expires_at);
+      if(ended!==megaEnded(room)||!(await statement.run()).meta.changes)return error('The hunt changed. Refresh and try again.',409);
+    }
+    return json({s:visible(s,me),photoMode:huntOptions(room).photoMode,host,me,ended,revision:revision+Number(write),teams:teams.map(({id,name,photos})=>({id,name,photos:me?photos:photos.filter(p=>p.id===s.nominations[id]).map(({id})=>({id}))}))});
+  }
+
   const manageRoute=path.match(/^\/api\/hunts\/([a-f0-9]{32})\/manage$/);
   if(manageRoute&&method==='POST'){
     const owner=await familyIdentity();if(!owner)return error('Sign in to manage your hunts.',401);
@@ -702,6 +807,7 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
         const rows=await db.prepare('SELECT id,nickname FROM hunt_players WHERE hunt_id=? ORDER BY nickname COLLATE NOCASE,id').bind(huntId).all();
         return json({players:rows.results||[]});
       }
+      if(room.expires_at<=Date.now()&&isDecemberMega(room.seed)&&await readFinale(huntId))return error('The finale roster is locked.',409);
       const playerId=body.playerId;
       if(typeof playerId!=='string'||!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(playerId))return error('Choose a competition entry.',400);
       const player=await db.prepare('SELECT id FROM hunt_players WHERE hunt_id=? AND id=?').bind(huntId,playerId).first();
@@ -754,6 +860,10 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
     }
     if(body.action==='archive'||body.action==='restore'){
       if(body.action==='restore'&&room.expires_at<=Date.now())return error('This hunt has ended; keep it archived as a memory.',409);
+      if(body.action==='archive'&&isDecemberMega(room.seed)&&room.expires_at<=Date.now()){
+        const saved=await readFinale(huntId),rules=saved&&JSON.parse(saved.payload);
+        if(rules?.items.some(a=>a.on&&!rules.results[a.id]))return error('Finish the awards before archiving.',409);
+      }
       const archived=body.action==='archive'?Date.now():null;
       await db.prepare('UPDATE hunt_collections SET archived_at=? WHERE hunt_id=?').bind(archived,huntId).run();
       return json({ok:true,archived:!!archived});
@@ -848,6 +958,8 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
     const collection=room?await collectionFor(huntId):null;
     if(!room||(!allowChanges(room,collection,now)&&!collection?.archived_at&&!megaEnded(room,now)))return error('This hunt is unavailable or has expired.',404);
     if(method==='POST'&&action==='team-profile'){
+      const failure=await freezeBeforeEdit(room,collection);
+      if(failure)return failure;
       if(collection?.play_mode==='solo'||collection?.archived_at)return error('This competition profile is read-only.',409);
       const body=await bodyJSON(request),player=await huntPlayer(huntId,request.headers.get('Authorization'));
       if(!player)return error('Resume your hunt before editing your profile.',401);
@@ -860,6 +972,8 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
       return json({teamProfile:{name,members,avatar,shareMembers}});
     }
     if(method==='GET'&&!action){
+      const bulbStart=isDecemberMega(room.seed)?await catalogStart():undefined;
+      const oldCatalog=!!bulbStart&&(room.expires_at<=bulbStart||collection?.archived_at>0&&collection.archived_at<bulbStart);
       const profiles=new Map();
       if(collection?.play_mode!=='solo'){
         try{
@@ -885,7 +999,7 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
       if(publicHuntMode(room)==='mega'){
         try{
           await ensureHuntHQTables(db);
-          nights=await listNights(huntId);
+          nights=await listNights(huntId,oldCatalog);
           const progress=await db.prepare(`SELECT n.id AS night_id,p.player_id,p.found_json,hp.nickname,hp.updated_at FROM hunt_night_progress p JOIN hunt_nights n ON n.id=p.night_id JOIN hunt_players hp ON hp.id=p.player_id WHERE n.hunt_id=?`).bind(huntId).all();
           for(const row of progress.results||[]){(nightLeaders[row.night_id]??=[]).push({id:row.player_id,...display(row.player_id,row.nickname),score:safeFound(row.found_json,8).length,...(authPlayer?{finds:safeFound(row.found_json,8)}:{}),updatedAt:row.updated_at})}
           for(const rows of Object.values(nightLeaders))rows.sort((a,b)=>b.score-a.score||a.updatedAt-b.updatedAt);
@@ -918,7 +1032,16 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
         access={pinSet:!!profile,accountLinked:!!profile?.user_id,adventure:profile?.adventure_json?JSON.parse(profile.adventure_json):null,completions:profile?JSON.parse(profile.completion_json||'{}'):{}};
         myProgress={found:safeFound(own?.found_json||'[]',huntClueCount(room,collection)),direct:safeFound(direct,huntClueCount(room,collection)),nights:nightFound};
       }
-      return json({hunt:huntPublic(room,collection),awards:megaEnded(room,now)&&collection?.play_mode!=='solo'?finaleAwards(room,(rows.results||[]).map(p=>({...p,...display(p.id,p.nickname)}))):[],leaders:collection?.play_mode==='solo'?[]:leaders,nights,nightLeaders:collection?.play_mode==='solo'?{}:nightLeaders,myProgress,access,teamProfile,momentsActivity});
+      let custom=isDecemberMega(room.seed)&&collection?.play_mode!=='solo'?await readFinale(huntId):null;
+      let rules=custom?JSON.parse(custom.payload):null;
+      // An authenticated visit to Scores settles automatic awards even without opening the voting dialog.
+      if(rules&&authPlayer&&megaEnded(room)&&!collection?.archived_at&&rules.items.some(a=>a.on&&a.method==='auto'&&!rules.results[a.id])){
+        await handleFinale(huntId);
+        custom=await readFinale(huntId);rules=JSON.parse(custom.payload);
+      }
+      const finale=rules?{mode:rules.mode,revision:custom.revision,items:rules.items,phase:rules.phase,updated:rules.updated,
+        nominated:authPlayer?rules.nominations[authPlayer.id]:undefined,resolved:!!rules.results.unique}:null;
+      return json({hunt:{...huntPublic(room,collection),bulbStart,oldCatalog},finale,awards:rules?Object.values(rules.results):megaEnded(room,now)&&collection?.play_mode!=='solo'?finaleAwards(room,(rows.results||[]).map(p=>({...p,...display(p.id,p.nickname)}))):[],leaders:collection?.play_mode==='solo'?[]:leaders,nights,nightLeaders:collection?.play_mode==='solo'?{}:nightLeaders,myProgress,access,teamProfile,momentsActivity});
     }
     if(method==='POST'&&['resume','account','access','adventure'].includes(action)){
       await ensureHuntAccess();
@@ -1089,6 +1212,10 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
     const owner=await familyIdentity();
     const moderator=owner?.household_id===hunt.household_id&&owner?.role==='owner'&&(!accessEnabled||adult);
     try{
+      if(method==='POST'){
+        const failure=await freezeBeforeEdit(hunt,collection);
+        if(failure)return failure;
+      }
       return await handleMoments(request,env,{hunt,player,moderator,action,mediaId,json,error,id,digest,bodyJSON,guardLimit,closed:!!collection?.archived_at});
     }catch(e){
       if(/no such table.*hunt_moment/.test(e.message))return error('Christmas Moments setup is pending.',503);
@@ -1301,6 +1428,8 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
       return json({ok:true,photoId:newId,clueIndex:clue,shared:share});
     }
     if(['visibility','delete'].includes(action)&&method==='POST'){
+      const failure=await freezeBeforeEdit(room,collection);
+      if(failure)return failure;
       if(megaPending(room,now))return pendingError();
       if(!photoId)return error('Photo ID required.',400);
       const capture=capturesReady?await captureRow(huntId,photoId):null;
@@ -1505,7 +1634,14 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
     if(mode==='mega'||mode==='standalone'){
       const insertCollection=db.prepare('INSERT INTO hunt_collections(hunt_id,title,kind,theme,play_mode,clues_json,created_at) VALUES(?,?,?,?,?,?,?)')
         .bind(huntId,title,mode,theme,playMode,JSON.stringify(clues),now);
-      await db.batch([insertHunt,insertCollection]); // atomic: no orphan hunt if migration missing
+      const inserts=[insertHunt,insertCollection];
+      if(mode==='mega'&&playMode!=='solo'&&(b.awards||await db.prepare("SELECT 1 FROM sqlite_master WHERE name='mega_finales'").first())){
+        if(b.awards&&(me.role!=='owner'||(accessEnabled&&!adult)))return error('Verify the host account to customize awards.',403);
+        let settings;
+        try{settings=fresh(b.awards||{mode:"surprise",zone:b.huntZone,items:presets.map(a=>({...a,on:a.on||a.id==="unique"}))})}catch(e){return error(e.message,400)}
+        inserts.push(db.prepare('INSERT INTO mega_finales VALUES(?,1,?)').bind(huntId,JSON.stringify(settings)));
+      }
+      await db.batch(inserts); // atomic: no orphan hunt if migration missing
     }else await insertHunt.run();
     return json({ok:true,hunt:{id:huntId,mode,title,theme,playMode,seed,photoMode,characters,clues,expiresAt,startAt,pending:!!startAt,serverNow:now,endAt:mode==='mega'&&expiresAt!==NO_MEGA_DEADLINE?expiresAt:null,ended:false,clueCount:mode==='mega'?125:mode==='standalone'?clues.length:mode==='family'?16:9,goal:mode==='mega'?100:undefined}});
   }
