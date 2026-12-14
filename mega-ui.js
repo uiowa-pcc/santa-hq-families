@@ -37,7 +37,10 @@ function shelf(items,results){
  const cards=items.filter(a=>a.on).map(a=>{
   const r=results.find(r=>r.id===a.id);
   const label=r?(r.winners.join(' & ')||'No winner'):a.method==='vote'?'Voting pending':a.method==='host'?'Awaiting host':'Calculating…';
-  return `<article class="mf-prize"><img src="${art(({treasure:'rosette',explorer:'pennant',spirit:'pennant',unique:'rosette',picture:'rosette'})[a.id]||'cup')}" alt=""><h3>${esc(a.title)}</h3><strong>${esc(label)}</strong><small>${esc(r?.description||methods[a.method])}${r?.score?' · '+r.score+' '+esc(r.score===1&&r.unit==='votes'?'vote':r.unit):''}</small></article>`;
+  const icon=({days:'christmas-tree',streak:'candy-cane',pictures:'bonus-camera',peak:'santa-sleigh',late:'glowing-star',minis:'light-up-snow-globe',cheer:'light-up-bell'})[a.metric];
+  const trophy=({treasure:'rosette',explorer:'pennant',spirit:'pennant',unique:'rosette',picture:'rosette',days:'pennant',minis:'rosette',streak:'rosette',cheer:'pennant'})[a.id]||'cup';
+  const badge=a.method==='auto'?icon:a.id==='unique'?'bonus-camera':null;
+  return `<article class="mf-prize"><div class="mf-trophy"><img src="${art(trophy)}" alt="">${badge?`<img class="mf-emblem" src="${art('find-'+badge)}" alt="">`:''}</div>${a.surprise?'<small class="mf-reveal">Surprise award</small>':''}<h3>${esc(a.title)}</h3><strong>${esc(label)}</strong><small>${esc(r?.description||methods[a.method])}${r?.score?' · '+r.score+' '+esc(r.score===1&&r.unit==='votes'?'vote':r.unit):''}</small></article>`;
  });
  const rows=[];
  for(let i=0;i<cards.length;i+=2)rows.push(`<div class="mf-shelf"><img class="mf-back" src="${art('empty-shelf')}" alt="">${cards.slice(i,i+2).join('')}</div>`);
@@ -48,7 +51,7 @@ function entry(f,ended,q='',friends=false){
  const can=bonus&&f.phase==='waiting'&&!f.resolved&&(!ended||bonus.method!=='auto');
  if(q&&(!can||!('most unique find bonus '+bonus?.title).toLowerCase().includes(q.toLowerCase())))return '';
  return `<div class="mf-entry">${can&&!friends?`<button type="button" class="mf-bonus" data-finale-bonus><img src="${art('find-bonus-camera')}" alt=""><span><small>BONUS · No points</small>${esc(bonus.title)}<small>${f.nominated?'✓ Nominated · Change photo':'Choose a photo'}</small></span></button>`:''}
- <button type="button" data-finale-open>${f.phase==='open'?'Vote now':ended?'Finale & voting':f.updated?'Awards updated · View':'View awards'}</button></div>`;
+ <button type="button" data-finale-open>${f.phase==='open'?'Vote now':ended?'Finale & voting':f.updated?'Awards updated · View':f.mode==='surprise'?'Surprise Awards':'View awards'}</button></div>`;
 }
 let seenRevision=0,session=0;
 const api=window.MegaAwards={connect:c=>ctx=c,entry,shelf,
@@ -67,14 +70,32 @@ const api=window.MegaAwards={connect:c=>ctx=c,entry,shelf,
  },
  nominated:id=>Object.values(ctx.state?.nominations||{}).includes(id)};
 const options=(choices,current)=>Object.entries(choices).map(([k,v])=>`<option value="${k}" ${k===current?'selected':''}>${esc(v)}</option>`).join('');
+const styles=[
+ ['classic','Classic Awards','The original three trophies.'],
+ ['surprise','Surprise Awards','Classic plus up to three earned surprises.'],
+ ['custom','Customize Awards','Pick awards, names and how teams win.']
+];
 function settings(){
- editing=structuredClone(view.s.items);
- frame('Finale awards',editing.map((a,i)=>`<div class="mf-row" data-row="${i}"><label><input type="checkbox" data-toggle ${a.on?'checked':''}> ${esc(a.title)}</label>
- <details ${a.on?'':'hidden'}><summary>${methods[a.method]} · Edit</summary>
- <label>Award name<input data-title maxlength="48" value="${esc(a.title)}"></label>
- <label>Winner chosen by<select data-method>${options(methods,a.method)}</select></label>
- <label ${a.method==='auto'?'':'hidden'}>Statistic<select data-stat>${options(metrics,a.metric)}</select></label></details>
- ${a.id==='unique'?'<small>Includes the bonus photo sticker.</small>':''}</div>`).join('')+btn('settings',setup?'Use these awards':'Save awards'));
+ editing=structuredClone(configure(view.s.items));
+ const mode=view.s.mode||'custom',zone=view.revision?view.s.zone||'America/Chicago':view.s.zone||Intl.DateTimeFormat().resolvedOptions().timeZone;
+ const available=Object.fromEntries(Object.entries(metrics).filter(([key])=>key!=='pictures'||view.photoMode));
+ const zones=[...new Set([zone,...(['America/New_York','America/Chicago','America/Denver','America/Los_Angeles','America/Anchorage','Pacific/Honolulu']),...(Intl.supportedValuesOf?.('timeZone')||[])])];
+ const custom=editing.map((a,i)=>{
+  if(a.id==='unique'||a.id==='pictures'&&!view.photoMode)return '';
+  return `<div class="mf-row" data-row="${i}"><label><input type="checkbox" data-toggle ${a.on?'checked':''}> ${esc(a.title)}</label>
+  <details ${a.on?'':'hidden'}><summary>${methods[a.method]} · Edit</summary>
+  <label>Award name<input data-title maxlength="48" value="${esc(a.title)}"></label>
+  <label>Winner chosen by<select data-method>${options(methods,a.method)}</select></label>
+  <label ${a.method==='auto'?'':'hidden'}>Statistic<select data-stat>${options(available,a.metric)}</select></label></details></div>`;
+ }).join('');
+ frame('Finale awards',styles.map(([key,title,line])=>`<label class="mf-style"><input type="radio" name="awardMode" value="${key}" ${key===mode?'checked':''}><span>${title}<small>${line}</small></span></label>`).join('')+
+ `<div class="mf-row"><label><input type="checkbox" id="mf-bonus" ${editing[3].on?'checked':''}> Most Unique Find</label><small>Optional bonus sticker · Teams vote on shared photos.</small></div>
+ <div id="mf-custom" ${mode==='custom'?'':'hidden'}>
+ <label>Bonus name<input id="mf-bonus-name" maxlength="48" value="${esc(editing[3].title)}"></label>
+ ${custom}</div>
+ <details id="mf-zone-box" ${mode==='classic'?'hidden':''}><summary>Hunt time · ${esc(zone.replaceAll('_',' '))}</summary>
+ <label>Time zone<select id="mf-zone">${options(Object.fromEntries(zones.map(z=>[z,z.replaceAll('_',' ')])),zone)}</select></label>
+ <small>Find days use local dates. Evening starts at 8 pm. Cheers count once per other team.</small></details>`+btn('settings',setup?'Use these awards':'Save awards'));
 }
 const pic=p=>p?`<img class="mf-photo" alt="${esc(p.caption||'Hunt photo')}" data-src="${esc(p.url)}"><small>${esc(p.caption)}</small>`:'';
 function bonus(){
@@ -101,6 +122,8 @@ function overview(){
  const unique=awards.find(a=>a.id==='unique');
  const voted=awards.some(a=>a.method==='vote');
  let html=ended?shelf(s.items,Object.values(s.results)):awards.map(a=>`<div class="mf-row"><strong>${esc(a.title)}</strong><small>${esc(a.method==='auto'?metrics[a.metric]:methods[a.method])}</small></div>`).join('')||'<p>No awards selected.</p>';
+ if(!ended&&s.mode==='surprise')html='<p>Up to three extra trophies will be revealed at the finale.</p>'+html;
+ if(!ended&&s.mode!=='classic')html+='<small>Hunt time · '+esc(s.zone||'America/Chicago')+'</small>';
  if(!ended&&host)html+=btn('edit','Edit awards');
  if(me&&unique&&s.phase==='waiting'&&!s.results.unique)html+=btn('bonus',s.nominations[me]?'View or replace nomination':'Nominate a find');
  if(ended&&voted&&host&&s.phase==='waiting')html+=`<p>Opening voting locks nominations for everyone.</p><label>Votes per team, per award<select id="mf-limit"><option>1</option><option>2</option><option>3</option></select></label>${btn('open','Open voting')}`;
@@ -141,7 +164,7 @@ document.addEventListener('click',e=>{
  run(async()=>{
   setup=target.hasAttribute('data-finale-setup');
   room=target.dataset.finaleHost||ctx.room;
-  if(setup){view={s:fresh(api.draft||presets)};return settings()}
+  if(setup){view={s:api.draft||{mode:'classic',items:presets},photoMode:!!document.querySelector('[data-action="holiday-hunt-photo-mode"]')?.checked};return settings()}
   frame('Awards','Loading…');await update();
   if(target.hasAttribute('data-finale-bonus'))bonus();
   else if(target.dataset.finaleHost&&!view.ended&&view.host)settings();
@@ -151,6 +174,11 @@ document.addEventListener('click',e=>{
 modal.onchange=e=>{
  const el=e.target,row=el.closest('[data-row]');
  if(el.files?.[0])review(el.files[0]);
+ if(el.name==='awardMode'){
+  modal.querySelector('#mf-custom').hidden=el.value!=='custom';
+  modal.querySelector('#mf-zone-box').hidden=el.value==='classic';
+ }
+ if(el.id==='mf-zone')modal.querySelector('#mf-zone-box summary').textContent='Hunt time · '+el.value.replaceAll('_',' ');
  if(!row)return;
  const a=editing[row.dataset.row];
  if(el.matches('[data-toggle]')){
@@ -177,12 +205,18 @@ modal.onclick=e=>{
    return review(await r.blob());
   }
   if(action==='settings'){
-   modal.querySelectorAll('[data-row]').forEach((row,i)=>{
+   modal.querySelectorAll('[data-row]').forEach(row=>{
+    const i=+row.dataset.row;
     editing[i].title=row.querySelector('[data-title]').value;
     editing[i].metric=row.querySelector('[data-stat]').value;
    });
-   body.items=configure(editing);body.revision=view.revision;
-   if(setup){api.draft=body.items;return modal.close()}
+   editing[3].on=modal.querySelector('#mf-bonus').checked;
+   editing[3].title=modal.querySelector('#mf-bonus-name').value||presets[3].title;
+   const mode=modal.querySelector('[name=awardMode]:checked').value;
+   if(!view.photoMode)editing.find(a=>a.id==='pictures').on=false;
+   body.config=configuration({mode,items:editing,zone:modal.querySelector('#mf-zone').value});
+   body.revision=view.revision;
+   if(setup){api.draft=body.config;return modal.close()}
   }
   if(action==='open')body.limit=+modal.querySelector('#mf-limit').value;
   if(action==='select'){

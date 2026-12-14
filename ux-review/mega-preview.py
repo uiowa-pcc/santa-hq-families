@@ -3,7 +3,7 @@ import base64,json
 root=Path(__file__).resolve().parents[1]/'public'
 def read(f):return (root/f).read_text()
 def image(n):return 'data:image/webp;base64,'+base64.b64encode((root/(n+'.webp')).read_bytes()).decode()
-images={k:image('village-art/'+k) for k in ['find-giant-christmas-light-bulbs','find-bonus-camera','cup','pennant','rosette','castle','bakery','bandstand','cover','empty-shelf','find-snowman','find-gingerbread-person','find-giant-ornament']}
+images={k:image('village-art/'+k) for k in ['find-giant-christmas-light-bulbs','find-bonus-camera','cup','pennant','rosette','castle','bakery','bandstand','cover','empty-shelf','find-snowman','find-gingerbread-person','find-giant-ornament','find-christmas-tree','find-candy-cane','find-santa-sleigh','find-glowing-star','find-light-up-snow-globe','find-light-up-bell']}
 images['wordmark']=image('peppermint-art/santa-hq-wordmark')
 html="""<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Santa HQ · Mega Hunt preview</title>
 <style>
@@ -22,7 +22,7 @@ small{font-size:13px}footer{font-weight:400;color:#53675d;padding:6px;text-align
 <div class="hero"><img id="cover" alt=""><div><h1>Mega Lights Hunt</h1><p>Twinkle Trail · 3 teams</p><small id="count"></small></div></div>
 <nav><button data-tab="play">Hunt</button><button data-tab="friends">Friends &amp; Photos</button><button data-tab="shelf">Trophy Shelf</button></nav>
 <section class="card" id="page"></section>
-<section class="card"><div class="line"><label for="team">Play as</label><select id="team"></select></div><h3>Host controls</h3><div class="line"><button data-finale-host="demo" id="manage">Hunt Settings</button><button id="end" class="red">End hunt</button></div></section>
+<section class="card"><div class="line"><label for="team">Play as</label><select id="team"></select></div><h3>Host controls</h3><p id="styleLabel"></p><div class="line"><button data-finale-host="demo" id="manage">Hunt Settings</button><button id="end" class="red">End hunt</button></div></section>
 <footer>Fictional teams · Sample illustrations<br>Photos stay in this preview. Reset clears this session.</footer></main>
 <script>
 const images=IMAGES;document.querySelector('#logo').src=images.wordmark;document.querySelector('#cover').src=images.cover;
@@ -32,8 +32,8 @@ const $=id=>document.getElementById(id);
 const clean=s=>s.replace(/[&<>]/g,c=>'&#'+c.charCodeAt(0)+';');
 let teams,s,ended,me,tab,rev;
 function reset(){
- teams=['Cocoa Crew','Snow Sparks','Peppermint Pals'].map((name,i)=>({id:'t'+i,name,total:[91,101,101][i],rare:[14,12,9][i],variety:[7,8,8][i],late:[7,16,2][i],photos:[{id:'p'+i,url:images[['bakery','castle','bandstand'][i]],caption:['A gingerbread storefront','An entire candy castle','A glowing gazebo'][i]}]}));
- s=fresh(presets);s.items[3].on=true;s.nominations={t1:'p1',t2:'p2'};me='t0';ended=false;tab='play';rev=1;
+ teams=['Cocoa Crew','Snow Sparks','Peppermint Pals'].map((name,i)=>({id:'t'+i,name,total:[91,101,101][i],rare:[11,14,9][i],variety:[7,8,8][i],late:[7,16,2][i],days:[10,7,8][i],streak:[6,3,2][i],pictures:[6,19,9][i],peak:[15,26,24][i],minis:[1,1,4][i],cheer:[2,1,1][i],photos:[{id:'p'+i,url:images[['bakery','castle','bandstand'][i]],caption:['A gingerbread storefront','An entire candy castle','A glowing gazebo'][i]}]}));
+ s=fresh({mode:"surprise",items:presets,zone:"America/Chicago"});s.items[3].on=true;s.nominations={t1:'p1',t2:'p2'};me='t0';ended=false;tab='play';rev=1;
  $('team').innerHTML=teams.map(t=>`<option value="${t.id}">${t.name}</option>`).join('');
  draw();
 }
@@ -42,6 +42,7 @@ function draw(){
  $('count').textContent=ended?'Hunt ended · '+(s.phase==='open'?'Voting open':'Scores locked'):t.total+' found · Goal 100 of 125';
  $('manage').textContent=ended?'Manage finale':'Hunt Settings';
  $('end').hidden=ended;
+ $('styleLabel').textContent=({classic:'Classic Awards',surprise:'Surprise Awards',custom:'Custom Awards'})[s.mode]+(s.items[3].on?' · Most Unique Find':'');
  document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tab===tab));
  const f={...s,nominated:s.nominations[me],resolved:!!s.results.unique};
  const entry=MegaAwards.entry(f,ended,'',tab==='friends');
@@ -54,7 +55,7 @@ MegaAwards.connect({room:'demo',sample:async()=>await(await fetch(images['find-g
   const id='p'+(++rev+10);teams.find(t=>t.id===me).photos.unshift({id,url:URL.createObjectURL(b.get('photos')),caption:b.get('caption')});return {id,mediaId:id};
  }
  if(b){change(s,b,{host:true,ended,teams,me});rev++}
- return {teams,s:visible(s,me),me,host:true,ended,revision:rev};
+ return {teams,photoMode:true,s:visible(s,me),me,host:true,ended,revision:rev};
 }});
 $('team').onchange=e=>{me=e.target.value;draw()};
 $('end').onclick=()=>{ended=true;settle(s,teams,'auto');tab='shelf';draw();$('manage').click()};
@@ -63,4 +64,4 @@ document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.
 reset();
 </script></html>"""
 html=html.replace('CSS',read('mega-finale.css')).replace('IMAGES',json.dumps(images)).replace('RULES',(root.parent/'mega-rules.js').read_text().replace('export ','')).replace('UI\n',read('mega-ui.js')+'\n').replace("'./village-art/'+n+'.webp'","images[n]")
-(root.parent.parent/'Santa-HQ-Mega-Finale-Preview.html').write_text(html)
+(root.parent.parent/'Santa-HQ-Surprise-Awards.html').write_text(html)

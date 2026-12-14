@@ -1,3 +1,4 @@
+import {activityStats} from './mega-activity.js';
 import {fresh,presets,change,settle,visible} from './mega-rules.js';
 import {calendarApi} from './calendar-api.js';
 import { memories, memoryDate, validMemoryDate, changeAlbum } from './memory-album-api.js';
@@ -702,7 +703,7 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
   };
   const finaleRoute=path.match(/^\/api\/hunts\/([a-f0-9]{32})\/finale$/);
   if(finaleRoute&&['GET','POST'].includes(method))return handleFinale(finaleRoute[1]);
-  async function handleFinale(hid){
+  async function handleFinale(hid,reading=false){
     const room=await db.prepare('SELECT * FROM hunts WHERE id=?').bind(hid).first();
     const col=await collectionFor(hid);
     if(!room||!isDecemberMega(room.seed)||col?.play_mode==='solo')return error('Competition unavailable.',404);
@@ -711,16 +712,16 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
     if(!host&&!player)return error('Sign in as the host or resume your team.',403);
     const ended=megaEnded(room),saved=await readFinale(hid),revision=saved?.revision||0;
     if(!saved&&ended)return error('See the original Trophy Shelf in this hunt.',409);
-    const s=saved?JSON.parse(saved.payload):fresh(presets);
-    const b=method==='POST'?await bodyJSON(request):null;
-    if(method==='POST'){
+    const s=saved?JSON.parse(saved.payload):{...fresh({items:presets,mode:'classic'}),zone:null};
+    const b=!reading&&method==='POST'?await bodyJSON(request):null;
+    if(!reading&&method==='POST'){
       if(!b||col?.archived_at||megaPending(room)&&b.action!=='settings')return error('This hunt is locked.',409);
       if(!host&&!['nominate','vote'].includes(b.action))return error('Only the host can update awards.',403);
       if(b.action==='settings'&&b.revision!==revision)return error('Settings changed. Reopen to refresh.',409);
       if(!await guardLimit(db,'finale',hid+':'+(me||'host'),120,3600000))return error('Try again shortly.',429);
     }
     await ensureTeamProfiles();
-    const all=async query=>(await db.prepare(query).bind(hid).all()).results||[];
+    const all=async query=>(await db.prepare(query).bind(...query.match(/\?/g).map(()=>hid)).all()).results||[];
     const people=await all(`SELECT p.id,coalesce(nullif(t.team_name,''),p.nickname) AS name,t.avatar,p.found_json
        FROM hunt_players p LEFT JOIN hunt_team_profiles t ON t.player_id=p.id WHERE p.hunt_id=?`);
     const cards=decemberCards(huntOptions(room).characters,room.seed);
@@ -730,12 +731,6 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
        variety:new Set(found.map(i=>decGroupFor(cards[i]))).size,late:0,photos:[]};
     });
     const byId=new Map(teams.map(t=>[t.id,t]));
-    if(ended&&s.items.some(a=>a.on&&a.method==='auto'&&a.metric==='late'&&!s.results[a.id])){
-      const hour=new Intl.DateTimeFormat('en-US',{hour:'numeric',hourCycle:'h23',timeZone:'America/Chicago'});
-      for(const f of await all("SELECT player_id,found_at FROM hunt_moment_finds WHERE hunt_id=? AND source=''")){
-        if(+hour.format(f.found_at)>=20&&byId.has(f.player_id))byId.get(f.player_id).late++;
-      }
-    }
     const photos=await all(`SELECT m.id,p.player_id,p.caption,p.created_at,'moments/media/' AS prefix FROM hunt_moment_media m JOIN hunt_moments p ON m.moment_id=p.id WHERE p.hunt_id=? ORDER BY p.created_at DESC`);
     if(huntOptions(room).photoMode){
       for(const table of ['hunt_photos','hunt_night_photos','hunt_team_photos','hunt_captures']){
@@ -755,7 +750,12 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
       if(!byId.get(team)?.photos.some(p=>p.id===id))delete s.nominations[team];
     }
     const count=Object.keys(s.results).length;
-    if(ended&&!col?.archived_at)settle(s,teams,'auto');
+    if(ended&&!col?.archived_at&&s.items.some(a=>a.on&&a.method==='auto'&&!s.results[a.id])){
+      if(s.mode==='surprise'||s.items.some(a=>a.on&&a.method==='auto'&&!['total','rare','variety'].includes(a.metric))){
+        await activityStats(all,teams,people,photos,s.zone||'America/Chicago',huntOptions(room).photoMode,room.expires_at);
+      }
+      settle(s,teams,'auto');
+    }
     if(b){
       try{change(s,b,{host,me,ended,teams})}catch(e){return error(e.message,409)}
     }
@@ -767,7 +767,7 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
         :db.prepare('INSERT OR IGNORE INTO mega_finales SELECT ?,1,? WHERE '+check).bind(hid,payload,hid,room.expires_at);
       if(ended!==megaEnded(room)||!(await statement.run()).meta.changes)return error('The hunt changed. Refresh and try again.',409);
     }
-    return json({s:visible(s,me),host,me,ended,revision:revision+Number(write),teams:teams.map(({id,name,photos})=>({id,name,photos:me?photos:photos.filter(p=>p.id===s.nominations[id]).map(({id})=>({id}))}))});
+    return json({s:visible(s,me),photoMode:huntOptions(room).photoMode,host,me,ended,revision:revision+Number(write),teams:teams.map(({id,name,photos})=>({id,name,photos:me?photos:photos.filter(p=>p.id===s.nominations[id]).map(({id})=>({id}))}))});
   }
 
   const manageRoute=path.match(/^\/api\/hunts\/([a-f0-9]{32})\/manage$/);
@@ -1011,7 +1011,7 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
         await handleFinale(huntId);
         custom=await readFinale(huntId);rules=JSON.parse(custom.payload);
       }
-      const finale=rules?{revision:custom.revision,items:rules.items,phase:rules.phase,updated:rules.updated,
+      const finale=rules?{mode:rules.mode,revision:custom.revision,items:rules.items,phase:rules.phase,updated:rules.updated,
         nominated:authPlayer?rules.nominations[authPlayer.id]:undefined,resolved:!!rules.results.unique}:null;
       return json({hunt:huntPublic(room,collection),finale,awards:rules?Object.values(rules.results):megaEnded(room,now)&&collection?.play_mode!=='solo'?finaleAwards(room,(rows.results||[]).map(p=>({...p,...display(p.id,p.nickname)}))):[],leaders:collection?.play_mode==='solo'?[]:leaders,nights,nightLeaders:collection?.play_mode==='solo'?{}:nightLeaders,myProgress,access,teamProfile,momentsActivity});
     }
@@ -1184,6 +1184,17 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
     const owner=await familyIdentity();
     const moderator=owner?.household_id===hunt.household_id&&owner?.role==='owner'&&(!accessEnabled||adult);
     try{
+      // Reactions have no timestamp. Freeze earned awards before any post-finale social change.
+      if(method==='POST'&&megaEnded(hunt)&&isDecemberMega(hunt.seed)&&!collection?.archived_at){
+        const saved=await readFinale(huntId);
+        if(saved){
+          const rules=JSON.parse(saved.payload);
+          if(rules.items.some(a=>a.on&&a.method==='auto'&&!rules.results[a.id])){
+            const frozen=await handleFinale(huntId,true);
+            if(!frozen.ok)return frozen;
+          }
+        }
+      }
       return await handleMoments(request,env,{hunt,player,moderator,action,mediaId,json,error,id,digest,bodyJSON,guardLimit,closed:!!collection?.archived_at});
     }catch(e){
       if(/no such table.*hunt_moment/.test(e.message))return error('Christmas Moments setup is pending.',503);

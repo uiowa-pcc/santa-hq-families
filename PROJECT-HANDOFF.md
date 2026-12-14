@@ -2,13 +2,21 @@
 
 Updated December 13, 2026 (Central Time).
 
+## Surprise Awards preview · December 13, 2026 Central
+
+The latest review on mega-finale-review supersedes the first awards demo below. Production main remains ab6b50d. No deployment or migration applied. The same additive 0014 table supports all three configurations. Classic stays the default and Most Unique Find is an independent optional team vote. The demo starts in Surprise with voting enabled. Run node prepare-assets.mjs then python ux-review/mega-preview.py for Santa-HQ-Surprise-Awards.html.
+
+Surprise keeps the original three and adds up to three distinct recognitions. Thresholds are three days or a three-day streak, four distinct shared photographed finds, eight in a day, four evening finds, two completed minis or cheering two other teams. Skip missing history, all-participant ties and redundant recognitions. Category choice favors uncovered teams, with objective leaders and ties intact. Evening is 8 pm to midnight in the host-selected zone. Only still-credited standard finds count for timing. Shared photos deduplicate by standard clue. Social credit counts distinct other teams once across reactions and comments. No new activity logging. Automatic results freeze at the first authenticated finale read or before a post-end social change.
+
+Verification passed for 17 Worker test groups, asset build, dry-run bindings and 320/390 mobile Chromium preview across the three choices, sample nomination, replacement, voting and Trophy Shelf. Physical iPhone and live multi-device verification remain before release. Review only.
+
 ## Current production and Mega Hunt review
 
 Production remains ab6b50d (Worker 9c1ea402, last verified 100% after the welcoming onboarding release). No live changes were made for this preview. Keep this Worker as the rollback point. Existing D1 and private R2 bindings are unchanged.
 
 Review branch `mega-finale-review` starts from ab6b50d. Its build guard prevents automatic deployment. Giant Christmas Light Bulbs replaces the Rare decoration at index 86. The 125 clues, 100 goal, scoring and photo associations stay intact. The original three awards remain the defaults. Enabling Most Unique Find adds an unscored nomination sticker. Voting defaults to one vote per team per award, configurable up to three different teams. Night Owl uses recorded finds from 8 pm to midnight Central. The separate awards record uses a revision guard and stores finalized names and ties. Original hunts with no customization continue to use their existing results path.
 
-Local checks passed for the asset build, Worker suite with SQLite and test media, nomination privacy, locked voting, ties and historical results. Both v3 and v4 client and Worker catalogs matched the baseline outside the new clue. Mobile Chromium exercised the local hunt with a test Worker, photo submission, Friends & Photos and actual PDF download (six US Letter pages, bulbs on page two). Standalone preview passed at 320 and 390 pixels. Run node prepare-assets.mjs and python ux-review/mega-preview.py to rebuild Santa-HQ-Mega-Finale-Preview.html. Its teams and media storage are simulated.
+Local checks passed for the asset build, Worker suite with SQLite and test media, nomination privacy, locked voting, ties and historical results. Both v3 and v4 client and Worker catalogs matched the baseline outside the new clue. Mobile Chromium exercised the local hunt with a test Worker, photo submission, Friends & Photos and actual PDF download (six US Letter pages, bulbs on page two). Standalone preview passed at 320 and 390 pixels. Run node prepare-assets.mjs and python ux-review/mega-preview.py to rebuild the latest preview. Its teams and media storage are simulated.
 
 Next step is review. No deployment authorized for this update. Before release test physical iPhone camera and voting across devices, verify backup and apply additive 0014_mega_finales.sql before enabling the release. No backfill. Rollback can leave the extra table intact.
 

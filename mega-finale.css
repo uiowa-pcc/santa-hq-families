@@ -35,3 +35,10 @@ dialog.mf-dialog{box-sizing:border-box;margin:auto;width:min(96vw,530px);height:
  .mf-shelf .mf-prize strong{font-size:14px}
  .mf-shelf small{font-size:12px}
 }
+.mf-dialog label.mf-style{display:flex;gap:10px;align-items:center;padding:12px;background:white;border:1px solid #eed8d6;border-radius:15px;margin-bottom:7px}
+.mf-style:has(:checked){outline:2px solid #bd1740;background:#fff0f4!important}
+.mf-dialog .mf-style input[type=radio]{width:20px;height:20px;min-width:20px;accent-color:#ae153a}
+.mf-trophy{position:relative}
+.mf-shelf .mf-trophy img.mf-emblem,#page .mf-trophy img.mf-emblem{position:absolute;top:48px;left:50%;width:40px;height:40px;border-radius:50%;background:#fff6db;padding:3px;box-shadow:0 0 0 2px #dbac49}
+.mf-prize .mf-reveal{color:#146049;font-weight:bold}
+.mf-dialog #mf-zone-box{margin:12px 0}
