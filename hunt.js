@@ -254,17 +254,20 @@ function updateCountdown(){
 let megaView='play',megaInitialized=false,decSearch='';
 const huntViewScroll=new Map();
 function setMegaView(view){
- const button=document.querySelector(`#megaMenu [data-mega-view="${view}"]`);
+ const button=view==='more'?$('huntTools'):document.querySelector(`#megaMenu [data-mega-view="${view}"]`);
  if(!button||button.hidden)view='play';
  const switching=megaView!==view;
  if(switching)huntViewScroll.set(megaView,window.scrollY);
  megaView=view;document.body.dataset.megaView=view;
+ $('huntTools').textContent=view==='more'?'Back to Hunt':'Tools';
+ $('huntTools').setAttribute('aria-expanded',String(view==='more'));
  if(switching&&view==='play')quickAlbumOpen=false;
  renderQuickHunt();
  window.huntMoments?.visibilityChanged();
  if(switching)window.scrollTo(0,huntViewScroll.get(view)??0);
  document.querySelectorAll('#megaMenu [data-mega-view]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.megaView===view)));
 }
+$('huntTools').onclick=()=>setMegaView(megaView==='more'?'play':'more');
 $('megaMenu').addEventListener('click',e=>{const b=e.target.closest('[data-mega-view]');if(b)setMegaView(b.dataset.megaView)});
 function updateMegaMenu(){
  const mega=state.hunt?.mode==='mega'||state.hunt?.mode==='standalone',solo=state.hunt?.playMode==='solo';
@@ -274,7 +277,7 @@ function updateMegaMenu(){
  document.body.classList.toggle('mega-clean',mega);document.body.classList.toggle('mega-solo',!!solo);
  $('megaMenu').hidden=!mega;$('megaTeamTag').hidden=!mega||!state.playerId;$('megaTeamTag').textContent=state.nickname||'';if(!mega)return;
  const set=(name,hidden)=>{document.querySelector(`#megaMenu [data-mega-view="${name}"]`).hidden=hidden};
- set('scores',solo);set('photos',solo||!state.playerId);set('more',!state.playerId);
+ set('scores',solo);set('photos',solo||!state.playerId);$('huntTools').hidden=!state.playerId||waiting();
  if(!megaInitialized){megaInitialized=true;if((state.hunt.ended||new URLSearchParams(frag.slice(1)).get('view')==='scores')&&!solo)megaView='scores'}
  setMegaView(megaView);
 }
@@ -449,7 +452,13 @@ function openAlbumPage(page,focus=true){
  if(focus)($('albumPageTitle')||$('albumIndexTitle'))?.focus({preventScroll:false});
 }
 const chapterArtwork={workshop:'toy',disney:'castle',stories:'storybook',animals:'woods','festive-decor':'bakery',neighborhood:'arch',colors:'observatory','light-show':'bandstand'};
+function availableBonus(){
+ const f=state.finale;
+ return f&&!activeNight()&&!personalBoard()&&!state.hunt.archived&&!state.hunt.ended&&f.phase==='waiting'&&!f.resolved&&f.items.find(a=>a.id==='unique'&&a.on);
+}
 function renderDecemberGroups(){
+ const bonus=availableBonus();
+ const includeBonus=bonus&&!state.decRarity&&(!state.decRemaining||!state.finale.nominated)&&quickMatches({name:bonus.title,hint:'most unique find bonus unusual creative photo'},decSearch);
  const board=$('huntBoard'),entries=state.picks.map((c,i)=>({c,i}));
  const groups=DEC_GROUPS.map(([key,title])=>({key,title,entries:entries.filter(x=>decGroupFor(x.c)===key)})).filter(g=>g.entries.length);
  const selected=decSearch?null:groups.find(g=>g.key===albumPage);
@@ -473,10 +482,11 @@ function renderDecemberGroups(){
  }).join('')}</div>`:''}
 
  ${groups.map(group=>{
-  const shown=group.entries.some(matches);
+  const camera=includeBonus&&group.key==='light-show';
+  const shown=camera||group.entries.some(matches);
   return `<section class="album-category" ${onIndex||!shown||(selected&&selected!==group)?'hidden':''}>
    ${selected?'':`<h3>${safe(group.title)}</h3>`}
-   <div class="album-canvas">${group.entries.map(item=>card(item.c,item.i,!matches(item))).join('')}</div>
+   <div class="album-canvas">${group.entries.map(item=>card(item.c,item.i,!matches(item))).join('')}${camera?`<article class="find sticker album-sticker ${state.finale.nominated?'found':''}"><button type="button" class="sticker-tap" data-finale-bonus><span class="sticker-art"><img src="./village-art/find-bonus-camera.webp" alt=""></span><strong>${safe(bonus.title)}</strong>${state.finale.nominated?'<span class="sticker-check">✓</span>':''}</button></article>`:''}</div>
   </section>`;
  }).join('')}
  ${!onIndex&&!entries.some(x=>(!selected||decGroupFor(x.c)===selected.key)&&matches(x))?`<p class="album-empty">${filtered?'No lights match these filters.':'No lights in this collection.'}</p>`:''}`);
@@ -488,7 +498,7 @@ $('huntBoard').addEventListener('click',e=>{
 
 function renderFinale(){
  const el=$('huntFinale'),h=state.hunt;if(!el)return;
- el.hidden=h?.mode!=='mega'||!h.ended;
+ el.hidden=h?.mode!=='mega'||h.playMode==='solo'||(!h.ended&&!state.finale&&!h.awardHost);
  const note=$('huntEndedNote');
  note.hidden=!(h?.archived||h?.endAt);
  if(h?.ended)note.textContent='The Mega Hunt is over! Final scores are locked. You can still revisit your finds and photos.';
@@ -496,6 +506,13 @@ function renderFinale(){
  else if(h?.endAt)note.textContent='Hunt ends '+new Date(h.endAt).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'})+' (local time).';
  if(el.hidden)return;
  const artwork={champion:'cup',treasure:'rosette',explorer:'pennant'};
+ if(!h.ended){
+  const f=state.finale;
+  const label=f?.updated?'Awards updated':f?.mode==='surprise'?'Surprise Awards':'Awards';
+  el.innerHTML=(f?'<button type="button" class="btn white" data-finale-open>'+label+'</button>':'')+
+   (h.awardHost&&!h.archived?'<button type="button" class="btn primary" data-finale-host="'+room+'">Hunt Settings · Awards</button>':'');
+  return;
+ }
  if(state.finale){
   el.innerHTML=window.MegaAwards.shelf(state.finale.items,state.awards)+'<button class="btn primary" data-finale-open>Finale &amp; voting</button>';
   return;
@@ -1537,17 +1554,17 @@ function renderQuickHunt(){
  const focus=document.activeElement;
  const focusedRow=$('quickResults').contains(focus)?focus.dataset.quickFind:null;
  $('quickTitle').textContent=$('boardTitle').textContent;
- $('quickTeam').textContent=state.nickname+(personalBoard()?' · Counts toward Mega':'');
+ $('quickTeam').textContent=state.nickname+(state.hunt.ended?' · Hunt ended':state.hunt.archived?' · Archived':personalBoard()?' · Counts toward Mega':'');
  const available=personalIndices();
  const ids=(quickMode==='all'||$('quickSearch').value.trim())&&personalBoard()?state.picks.map((_,i)=>i):available;
  const count=available.filter(i=>state.found.has(i)).length;
  const goal=!activeNight()&&!personalBoard()&&isDecemberMega(state.hunt.seed)?100:available.length;
  patchHuntMarkup($('quickProgress'),count+' found <small>Goal: '+goal+'</small>');
  const query=$('quickSearch').value.trim();
- const extra=$('bonusFind');
- const visible=state.finale&&!activeNight()&&!personalBoard();
- extra.hidden=!visible;
- if(visible)patchHuntMarkup(extra,window.MegaAwards.entry(state.finale,state.hunt.ended,query));
+ const f=state.finale;
+ const bonus=availableBonus();
+ const bonusMatch=bonus&&quickMatches({name:bonus.title,hint:'most unique find bonus unusual creative photo'},query);
+ const bonusTile=bonusMatch?`<li class="quick-tile${f.nominated?' is-found':''}"><button type="button" class="quick-collect" data-finale-bonus><span class="quick-sticker"><img src="./village-art/find-bonus-camera.webp" alt="">${f.nominated?'<span class="quick-check" aria-label="Nominated">✓</span>':''}</span><strong>${safe(bonus.title)}</strong></button></li>`:'';
  const byCategory=quickMode==='all'&&!query;
  $('editLightHint').hidden=!(byCategory||query)||!count||!!state.hunt.ended||!!state.hunt.archived;
  const eligible=i=>state.picks[i]&&quickMatches(state.picks[i],query);
@@ -1575,23 +1592,23 @@ function renderQuickHunt(){
  }
  $('quickNext').hidden=!!query||quickMode==='all'||!ids.some(i=>!state.found.has(i)&&!shown.includes(i));
 
- $('quickHeading').textContent=query?shown.length+' matching clues':byCategory?'All clues by category · '+shown.length:'Look for These Next!';
- $('quickAll').textContent=byCategory?'Back to Suggestions':'View All by Category';
- const bonusMatch=!!query&&visible&&extra.querySelector('[data-finale-bonus]');
- if(bonusMatch&&!shown.length)$('quickHeading').textContent='Bonus find';
+ $('quickHeading').textContent=query?(shown.length+Number(!!bonusMatch))+' matches':byCategory?'Categories':'Find next';
+ $('quickAll').textContent=byCategory?'Suggestions':'All clues';
  $('quickEmpty').hidden=!!shown.length||!!bonusMatch;
  $('quickEmpty').textContent=query?'No matching clues. Try a shorter name.':'Every clue here is collected!';
  const locked=!!state.hunt.archived||!!state.hunt.ended||(state.photoMode&&!canCapture());
  const justFound=quickUndo?.board===state.activeNightId&&quickUndo.celebrate?quickUndo.index:-1;
  const tile=i=>{
   const clue=state.picks[i],found=state.found.has(i),rarity=stickerRarities[clue.tier]?.[0];
-  return `<li class="quick-tile${found?' is-found':''}${i===justFound?' just-collected':''}"><button class="quick-collect" type="button" data-quick-find="${i}" aria-disabled="${locked}" aria-label="${safe(clue.name)}${found?', collected, edit light':photoForClue(clue,i)?', edit photo':state.photoMode?', add photo':', collect'}"><span class="quick-sticker"><img src="${safe(captureClueArt(clue))}" alt="" loading="lazy">${found?'<span class="quick-check" aria-hidden="true">✓</span>':state.photoMode&&!locked?cameraMarker:''}</span><strong>${safe(clue.name)}</strong>${rarity?'<small>'+rarity+'</small>':''}</button></li>`;
+  return `<li class="quick-tile${found?' is-found':''}${i===justFound?' just-collected':''}"><button class="quick-collect" type="button" data-quick-find="${i}" aria-disabled="${locked}" aria-label="${safe(clue.name)}${found?', collected, edit light':photoForClue(clue,i)?', edit photo':state.photoMode?', add photo':', collect'}"><span class="quick-sticker"><img src="${safe(captureClueArt(clue))}" alt="" loading="lazy">${found?'<span class="quick-check" aria-hidden="true">✓</span>':state.photoMode&&!locked?cameraMarker:''}</span><strong>${safe(clue.name)}</strong>${rarity&&['rare','legendary'].includes(clue.tier)?'<small>'+rarity+'</small>':''}</button></li>`;
  };
  const markup=byCategory?DEC_GROUPS.map(([id,title])=>{
   const group=shown.filter(i=>decGroupFor(state.picks[i])===id);
   if(!group.length)return '';
-  return `<li class="quick-category"><details data-quick-category="${id}"><summary>${safe(title)} <small>${group.length}</small></summary><ul class="quick-results">${group.map(tile).join('')}</ul></details></li>`;
- }).join(''):query?shown.map(tile).join(''):quickSuggestions.slots.slice(0,Math.max(shown.length,quickSuggestions.slots.findLastIndex(i=>i!==undefined)+1)).map(i=>i===undefined?'<li aria-hidden="true"></li>':tile(i)).join('');
+  return `<li class="quick-category"><details data-quick-category="${id}"><summary>${safe(title)} <small>${group.length}</small></summary><ul class="quick-results">${group.map(tile).join('')}${id==='light-show'?bonusTile:''}</ul></details></li>`;
+ }).join(''):query?shown.map(tile).join('')+bonusTile:
+  (bonusTile&&!quickSuggestions.offset?shown.slice(0,5).map(tile).join('')+bonusTile:shown.map(tile).join('')+(!shown.length?bonusTile:''));
+ if(bonusTile&&!query&&!byCategory&&!quickSuggestions.offset&&shown.length>5)$('quickNext').hidden=false;
  if(renderedHuntMarkup.get($('quickResults'))!==markup){
   const focusedSlot=focusedRow==null?-1:[...$('quickResults').querySelectorAll('[data-quick-find]')].indexOf(focus);
   patchHuntMarkup($('quickResults'),markup);
@@ -1636,7 +1653,7 @@ $('quickJoinModes').onclick=event=>{
 };
 $('quickSearch').oninput=renderQuickHunt;
 $('quickNext').onclick=()=>{
- quickSuggestions.offset+=6;quickSuggestions.slots=[];
+ quickSuggestions.offset+=$('quickResults').querySelector('[data-finale-bonus]')?5:6;quickSuggestions.slots=[];
  renderQuickHunt();
  if($('quickNext').hidden)$('quickResults').querySelector('button')?.focus({preventScroll:true});
 };
@@ -1647,7 +1664,7 @@ $('quickMini').onclick=()=>{
  const options=$('quickMiniOptions');
  options.hidden=!options.hidden;
  $('quickMini').setAttribute('aria-expanded',String(!options.hidden));
- if(!options.hidden)$('quickTheme').focus();
+ if(!options.hidden){$('quickTheme').focus();options.scrollIntoView({block:'center'})}
 };
 $('quickTheme').replaceChildren(...ACTIVE_THEME_DEFS.map(([id,name])=>new Option(name,id)));
 $('quickStartMini').onclick=()=>{
@@ -1655,6 +1672,7 @@ $('quickStartMini').onclick=()=>{
  $('quickMini').setAttribute('aria-expanded','false');
  $('quickSearch').value='';quickMode='suggestions';quickAlbumOpen=false;
  startPersonal($('quickTheme').value);
+ if(personalBoard()){window.scrollTo(0,0);$('quickTitle').focus({preventScroll:true})}
 };
 $('quickPhoto').onclick=()=>{
  if(quickUndo?.scope===captureScope()&&quickUndo.board===state.activeNightId)openPhotoCapture(quickUndo.index)

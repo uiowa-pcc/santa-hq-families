@@ -46,15 +46,8 @@ function shelf(items,results){
  for(let i=0;i<cards.length;i+=2)rows.push(`<div class="mf-shelf"><img class="mf-back" src="${art('empty-shelf')}" alt="">${cards.slice(i,i+2).join('')}</div>`);
  return '<h2>Trophy Shelf</h2>'+ (rows.join('')||'No awards selected.');
 }
-function entry(f,ended,q='',friends=false){
- const bonus=f.items.find(a=>a.id==='unique'&&a.on);
- const can=bonus&&f.phase==='waiting'&&!f.resolved&&(!ended||bonus.method!=='auto');
- if(q&&(!can||!('most unique find bonus '+bonus?.title).toLowerCase().includes(q.toLowerCase())))return '';
- return `<div class="mf-entry">${can&&!friends?`<button type="button" class="mf-bonus" data-finale-bonus><img src="${art('find-bonus-camera')}" alt=""><span><small>BONUS · No points</small>${esc(bonus.title)}<small>${f.nominated?'✓ Nominated · Change photo':'Choose a photo'}</small></span></button>`:''}
- <button type="button" data-finale-open>${f.phase==='open'?'Vote now':ended?'Finale & voting':f.updated?'Awards updated · View':f.mode==='surprise'?'Surprise Awards':'View awards'}</button></div>`;
-}
 let seenRevision=0,session=0;
-const api=window.MegaAwards={recommended,connect:c=>ctx=c,entry,shelf,
+const api=window.MegaAwards={recommended,connect:c=>ctx=c,shelf,
  reset(){session++;seenRevision=0;ctx.state.nominations={};modal.close();modal.replaceChildren()},
  async syncFeed(){
   const f=ctx.state?.finale;
@@ -103,10 +96,10 @@ function settings(){
 const pic=p=>p?`<img class="mf-photo" alt="${esc(p.caption||'Hunt photo')}" data-src="${esc(p.url)}"><small>${esc(p.caption)}</small>`:'';
 function bonus(){
  const {s,teams,me}=view,t=teams.find(t=>t.id===me);
- if(!t||s.phase!=='waiting'||s.results.unique||!s.items.some(a=>a.on&&a.id==='unique'))return overview();
+ if(!t||s.phase!=='waiting'||s.results.unique||!s.items.some(a=>a.on&&a.id==='unique'))return modal.close();
  const current=s.nominations[me];
  const privatePhotos=(ctx.state?.photos||[]).filter(p=>p.playerId===me&&!p.shared).map(p=>({id:p.id,url:'/api/hunts/'+room+'/photos/file/'+p.id}));
- frame(s.items.find(a=>a.id==='unique').title,`<p>Choose one unusual display. Sharing makes it visible to everyone in this hunt. Replacing a nomination keeps the previous post.</p>
+ frame(s.items.find(a=>a.id==='unique').title,`<p>Bonus sticker · No points. Choose one unusual display. Sharing makes it visible to everyone in this hunt. Replacing a nomination keeps the previous post.</p>
  <div class="mf-picks">${btn('camera','Take Photo')}${btn('library','Choose Photo')}</div>
  <input hidden type="file" accept="image/*" capture="environment" id="mf-camera"><input hidden type="file" accept="image/*" id="mf-library">
  <div id="mf-ready" hidden><img class="mf-photo" alt="Your selection"><label>Caption (optional)<input maxlength="160" id="mf-caption"></label>${btn('upload','Share & nominate')}</div>
@@ -128,7 +121,7 @@ function overview(){
  if(!ended&&s.mode==='surprise')html='<p>Up to three extra trophies will be revealed at the finale.</p>'+html;
  if(!ended&&s.mode!=='classic')html+='<small>Hunt time · '+esc(s.zone||'America/Chicago')+'</small>';
  if(!ended&&host)html+=btn('edit','Edit awards');
- if(me&&unique&&s.phase==='waiting'&&!s.results.unique)html+=btn('bonus',s.nominations[me]?'View or replace nomination':'Nominate a find');
+ if(ended&&me&&unique&&s.phase==='waiting'&&!s.results.unique)html+=btn('bonus',s.nominations[me]?'View or replace nomination':'Nominate a find');
  if(ended&&voted&&host&&s.phase==='waiting')html+=`<p>Opening voting locks nominations for everyone.</p><label>Votes per team, per award<select id="mf-limit"><option>1</option><option>2</option><option>3</option></select></label>${btn('open','Open voting')}`;
  if(ended)for(const a of awards){
   if(s.results[a.id])continue;

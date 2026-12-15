@@ -153,3 +153,45 @@ body.hunt-quick[data-mega-view="play"] #huntRecentActivity { margin: 8px auto; }
 }
 
 body.mega-clean #momentsEntry:not([hidden]){display:block!important}
+
+/* Keep active play and team tools separate, including on small phones. */
+body.mega-clean :is(#quickAlbumBack,#boardPrintTools,#quickHunt,#huntTools,#huntCaptureShortcut,#quickActions,#quickMini,#quickNext,#editLightHint,#quickEmpty,#quickMiniOptions)[hidden],
+body.mega-clean #momentsEntry,body.mega-clean #huntRecentActivity,
+body.hunt-bottom-nav .top .hunt-back,body.hunt-bottom-nav .hunt-main-header,
+body.hunt-bottom-nav:not([data-mega-view=scores]) #huntEndedNote,
+body.hunt-bottom-nav[data-mega-view=play] #huntEndedNote:not([hidden]){display:none!important}
+body.hunt-bottom-nav.mega-solo #megaMenu{display:none!important}
+body.hunt-bottom-nav #megaMenu:not([hidden]),body.mega-clean:not(.mega-solo) #megaMenu:not([hidden]){
+ display:grid;grid-template-columns:.85fr .85fr 1.65fr;align-items:stretch
+}
+body.hunt-bottom-nav #megaMenu button:not([hidden]){display:flex;flex-direction:row;align-items:center;justify-content:center;gap:4px;font-size:clamp(11px,3.3vw,14px)}
+body.hunt-bottom-nav #megaMenu [data-mega-view=photos] svg{margin:0;width:16px}
+body.hunt-bottom-nav .top{display:flex;justify-content:space-between;align-items:center;margin:0 0 6px}
+#huntTools,.find-row button{display:inline-flex;align-items:center;gap:5px;justify-content:center;border-radius:16px;border:1px solid #dfbfc5;color:#981e41;background:#fffaf9;min-height:44px;padding:8px 14px;font:700 14px system-ui}
+.find-row{display:flex;gap:8px;align-items:center;margin:10px 0 6px}
+.find-row .quick-search{margin:0;flex:1;min-width:0}
+.find-row #huntCaptureShortcut{background:#ad1940;color:white;min-height:48px}
+#quickHunt .quick-tools{margin:4px 0;justify-content:center;gap:10px}
+#quickHunt .quick-suggestions{margin:0 0 5px}
+#quickHunt #quickAll{min-height:44px;font-size:14px}
+#quickHunt #quickNext{display:block;margin:auto}
+#quickHunt #quickHeading{font-size:16px}
+body.mega-clean #huntFinale:not([hidden]){margin-top:12px;background:transparent;border:none;padding:0;display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+#huntFinale .mf-shelf,#huntFinale h2{width:100%}
+body.mega-clean[data-mega-view=scores] .hunt-main-header,body.mega-clean[data-mega-view=photos] .hunt-main-header{display:none!important}
+body.mega-clean[data-mega-view=scores] main.panel:not(:has(#huntEndedNote:not([hidden]))){display:none}
+#huntTools[aria-expanded=true]{background:#fff2f5}
+body.mega-clean #quickMiniOptions select{width:100%;padding:10px;font-size:16px}
+body.mega-clean #quickMiniOptions button{margin:8px auto}
+body.mega-clean #quickMiniOptions p{margin:0}
+body.mega-clean #quickMiniOptions{padding:10px 14px;border-radius:18px;background:#fffaf8}
+body.hunt-bottom-nav #quickHunt .quick-results{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+#quickHunt .quick-collect{font-size:clamp(12px,3.6vw,15px);line-height:1.14;padding:6px 3px;overflow-wrap:anywhere;min-height:110px}
+#quickHunt .quick-sticker{height:clamp(55px,17vw,82px)}
+#quickHunt .quick-collect strong{margin-top:4px}
+body.hunt-bottom-nav .hunt-more-actions a{display:inline-flex;align-items:center;min-height:44px}
+body.hunt-bottom-nav[data-mega-view=more] #decemberMilestones:not([hidden]){display:block!important}
+body.hunt-bottom-nav .quick-category summary{display:flex;align-items:center;justify-content:space-between}
+body.hunt-bottom-nav .quick-category summary:after{content:'+'}
+body.hunt-bottom-nav .quick-category details[open] summary:after{content:'−'}
+@media(min-width:680px){body.hunt-bottom-nav #quickHunt .quick-results{grid-template-columns:repeat(4,minmax(0,1fr))}}

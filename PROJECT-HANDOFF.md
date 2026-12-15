@@ -2,9 +2,17 @@
 
 Updated December 14, 2026 (Central Time).
 
+## Lights & Hunts simplicity preview · review only
+
+Production 99cf42f verified in previous release. Review branch mega-finale-review is excluded from Worker deployment. No migration, binding change or production data writes. Keep the existing 125-clue version checks, 100 goal, original assignments and owner verification. Roll back the preview by retaining 99cf42f.
+
+Hunt, Scores and Friends & Photos replace the crowded game navigation. Snap sits beside search in Photo Hunts. Tools holds occasional actions. Most Unique Find is an optional zero-point sticker. In-game finale information, voting and verified host controls live in Scores. The management shortcut now opens Scores. Pre-creation host configuration remains available.
+
+Run node prepare-assets.mjs locally, then python ux-review/calm/build.py with Pillow for /tmp/Calm-Hunt.html. The preview uses fictional teams and in-memory activity. It omits live account, invitation and device access. Chromium phone checks at 320 and 360 pixels covered the three tabs, search, collection, photo picker, nomination, mini adventures, album, print options, settings, voting and shelf. Worker tests plus legacy compatibility case passed 18 groups. Mega activity and migration tests passed. Await user review and physical Safari/Home Screen checks before release.
+
 ## Existing Mega Hunt management compatibility
 
-Rollback baseline b6a372f. No migration or hunt writes. Preserve public numeric counts and goals when projecting household pointers. Direct entry fetches management metadata and corrects stale pointers from the same room version used for play. Unknown counts no longer default to 30. Preserve owner verification. Settings remain opt-in via Saved hunts & archives → Manage hunt → Hunt Settings · Awards.
+Rollback baseline b6a372f. No migration or hunt writes. Preserve public numeric counts and goals when projecting household pointers. Direct entry fetches management metadata and corrects stale pointers from the same room version used for play. Unknown counts no longer default to 30. Preserve owner verification. On production 99cf42f settings remain opt-in via Saved hunts & archives → Manage hunt → Hunt Settings · Awards.
 
 Read-only production checks verified matching December competitions were v4 and saved as 125 with goal 100. Local pre-awards SQLite competition passed opt-in and prior score with unchanged records. Worker suite plus compatibility case passed 18 groups. Activity edge cases and mobile Chromium checks passed with simulated missing, stale, string, legacy, solo, locked and verified responses. No live settings changes or physical iPhone test.
 
