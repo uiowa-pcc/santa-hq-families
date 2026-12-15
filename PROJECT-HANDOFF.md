@@ -4,7 +4,7 @@ Updated December 14, 2026 (Central Time).
 
 ## Lights & Hunts simplicity · approved release v191
 
-Previous production 99cf42f. Approved after preview 281a185. Release via main after regression checks. Review branch mega-finale-review is excluded from Worker deployment. No migration, binding change or production data writes. Keep the existing 125-clue version checks, 100 goal, original assignments and owner verification. Rollback to 99cf42f if necessary.
+Live production 25b3cf1, service worker v191. Approved after preview 281a185. Verified both published HTML documents, hunt.js, hunt-moments.js, mega-ui.js, hunt-play.css and sw.js against local build bytes. Host access checked using published code and an existing local pre-awards fixture. No live user settings changed. Review branch mega-finale-review is excluded from Worker deployment. No migration, binding change or production data writes. Keep the existing 125-clue version checks, 100 goal, original assignments and owner verification. Rollback to 99cf42f if necessary.
 
 Hunt, Scores and Friends & Photos replace the crowded game navigation. Snap sits beside search in Photo Hunts. Tools holds occasional actions. Most Unique Find is an optional zero-point sticker. In-game finale information, voting and verified host controls live in Scores. The management shortcut now opens Scores. Pre-creation host configuration remains available.
 
