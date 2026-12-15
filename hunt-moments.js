@@ -22,14 +22,17 @@ window.mountHuntMoments=({$,state,room,safe,slugFor,coordinatedFinds,teamIcon,ph
  const clue=(source,index)=>source?state.nights.find(n=>n.id===source)?.clues[index]:state.megaPicks[index];
  const stickerArt=find=>{
   const slug=slugFor(find.name);
+  if(slug==='lights-in-a-spiral')return './hunt-images/lights-in-a-spiral.png';
   if(slug==='christmas-ball-cluster')return './hunt-images/christmas-ball-cluster.png';
   return coordinatedFinds.has(slug)?'./village-art/find-'+slug+'.webp':'./kid-art/star.webp';
  };
  function clueRef(source,index,at){
   const card=clue(source,index);
+  const spiral=card?.name==='Peace Sign'&&at<state.hunt.peaceStart&&
+    (state.hunt.mode==='standalone'||(source?card.megaIndex:index)===119);
   const historical=state.hunt?.mode==='mega'&&(source?card?.megaIndex:index)===86&&
     (state.hunt.oldCatalog||at<state.hunt.bulbStart);
-  return {ref:(source||'')+':'+index,name:historical?'Christmas Ball Cluster':card?.name||'Holiday lights',tier:card?.tier||''};
+  return {ref:(source||'')+':'+index,name:spiral?'Lights in a spiral':historical?'Christmas Ball Cluster':card?.name||'Holiday lights',tier:card?.tier||''};
  }
  function feed(){
   if(!data)return [];
@@ -359,7 +362,7 @@ window.mountHuntMoments=({$,state,room,safe,slugFor,coordinatedFinds,teamIcon,ph
   const photos=sharedPictures().filter(p=>(p.finds||[p.find]).some(find=>find?.ref===ref));
   const rows=source?(state.nightLeaders[source]||[]):state.leaders;
   const teams=new Set(rows.filter(t=>t.finds?.includes(index)).map(t=>t.id).concat(photos.map(p=>p.team)));
-  show(photos.some(p=>p.find?.name==="Christmas Ball Cluster")&&find.name==="Giant Christmas Light Bulbs"?"Giant Christmas Light Bulbs · formerly Christmas Ball Cluster":find.name,`<p>${teams.size?'Found by '+[...teams].map(id=>safe(team(id).nickname)).join(', '):'No team has marked this light found yet.'}</p>${rail(photos)||'<p>No shared photos for this light yet.</p>'}`);
+  show(find.name==="Peace Sign"&&photos.some(p=>p.find?.name==="Lights in a spiral")?"Peace Sign · formerly Lights in a spiral":photos.some(p=>p.find?.name==="Christmas Ball Cluster")&&find.name==="Giant Christmas Light Bulbs"?"Giant Christmas Light Bulbs · formerly Christmas Ball Cluster":find.name,`<p>${teams.size?'Found by '+[...teams].map(id=>safe(team(id).nickname)).join(', '):'No team has marked this light found yet.'}</p>${rail(photos)||'<p>No shared photos for this light yet.</p>'}`);
  }
  function compose(post){
   show(post?'Edit caption':'Share a Christmas moment',`${post?'':`<p>Share baking, decorating or another memory with teams in this competition. To score a light, use ${state.photoMode?'Capture in the hunt':'Find in the hunt'}.</p>`}<form id="momentsForm" data-id="${safe(post?.id||'')}"><label>Caption (optional)<textarea name="caption" maxlength="300">${safe(post?.caption||'')}</textarea></label>${post?'':'<label>Add up to four photos<input type="file" accept="image/*" name="photos" multiple></label><div class="moments-upload-preview" id="momentsUploadPreview"></div><label hidden id="momentsMemoryChoice"><input type="checkbox" name="saveToMemories"> Save to Christmas Memories</label>'}<button class="btn primary" type="submit">${post?'Save caption':'Share with this competition'}</button><p role="status" id="momentsFormStatus"></p></form>`);

@@ -1,8 +1,12 @@
 # Santa HQ release handoff
 
-Updated December 13, 2026 (Central Time).
+Updated December 14, 2026 (Central Time).
 
-## Mega release live · December 13, 2026 Central
+## Peace Sign release · December 14, 2026 Central
+
+Replaces Lights in a spiral at Mega index 119 and in applicable ongoing and future themed and legacy hunts. Prior release eeb1465 remains the rollback point. No schema migration. First applicable room read initializes one peace-sign timestamp in the existing catalog table. No submission rewrites. Historical labels use that timestamp. Preserve the separate PEACE word clue. Both Mega catalogs compared with production and only 119 changed. Mobile Chromium with simulated teams passed search, active and archived print inputs and historical shared label. Local Worker tests passed including active and archived stored themes and immutable source JSON. No physical device test for this change.
+
+## Prior Mega release · December 13, 2026 Central
 
 Production main f323ed0 via PR #5 from mega-finale-review 0226ca5. Worker 56de1c8e Ready at 100% on 2026-12-14 02:27:10 UTC. The host approved Surprise as the new competitive Mega default with an optional Most Unique Find vote enabled. No change to active configurations or standalone and solo defaults. Only same-hunt, shared, still-credited linked clue photos count in either mode. Award timing excludes records at or after the deadline. Reactions lack timestamps, so automatic awards freeze before post-end edits, including social and media changes. Existing finalized results remain locked.
 
