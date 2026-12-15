@@ -137,7 +137,15 @@ const sharedFields={
 };
 function publicHuntPointer(value){
  const item=object(value);
- return /^[a-f0-9]{32}$/.test(item.id||'')?pick(item,['id','mode','title','theme','playMode','startAt','endAt','expiresAt','archived','pending','ended']):null;
+ if(!/^[a-f0-9]{32}$/.test(item.id||''))return null;
+ const pointer=pick(item,['id','mode','title','theme','playMode','startAt','endAt','expiresAt','archived','pending','ended']);
+ // Only carry public numeric metadata through the family projection.
+ if(item.mode==='mega'){
+  const count=Number(item.clueCount),goal=Number(item.goal);
+  if(count===125||count===30)pointer.clueCount=count;
+  if(goal===100||goal===30)pointer.goal=goal;
+ }
+ return pointer;
 }
 const primitive=(value,fields)=>Object.fromEntries(Object.entries(pick(value,fields)).filter(([,v])=>['string','number','boolean'].includes(typeof v)));
 const strings=rows=>array(rows).filter(value=>typeof value==='string').slice(0,31);

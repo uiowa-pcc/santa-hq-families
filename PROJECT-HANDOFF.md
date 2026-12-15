@@ -2,6 +2,12 @@
 
 Updated December 14, 2026 (Central Time).
 
+## Existing Mega Hunt management compatibility
+
+Rollback baseline b6a372f. No migration or hunt writes. Preserve public numeric counts and goals when projecting household pointers. Direct entry fetches management metadata and corrects stale pointers from the same room version used for play. Unknown counts no longer default to 30. Preserve owner verification. Settings remain opt-in via Saved hunts & archives → Manage hunt → Hunt Settings · Awards.
+
+Read-only production checks verified matching December competitions were v4 and saved as 125 with goal 100. Local pre-awards SQLite competition passed opt-in and prior score with unchanged records. Worker suite plus compatibility case passed 18 groups. Activity edge cases and mobile Chromium checks passed with simulated missing, stale, string, legacy, solo, locked and verified responses. No live settings changes or physical iPhone test.
+
 ## Peace Sign release · December 14, 2026 Central
 
 Replaces Lights in a spiral at Mega index 119 and in applicable ongoing and future themed and legacy hunts. Prior release eeb1465 remains the rollback point. No schema migration. First applicable room read initializes one peace-sign timestamp in the existing catalog table. No submission rewrites. Historical labels use that timestamp. Preserve the separate PEACE word clue. Both Mega catalogs compared with production and only 119 changed. Mobile Chromium with simulated teams passed search, active and archived print inputs and historical shared label. Local Worker tests passed including active and archived stored themes and immutable source JSON. No physical device test for this change.
