@@ -174,7 +174,8 @@ body.hunt-bottom-nav .top{display:flex;justify-content:space-between;align-items
 #quickHunt .quick-tools{margin:4px 0;justify-content:center;gap:10px}
 #quickHunt .quick-suggestions{margin:0 0 5px}
 #quickHunt #quickAll{min-height:44px;font-size:14px}
-#quickHunt #quickNext{display:block;margin:auto}
+#quickHunt #quickNext{display:block;margin:0}
+#quickHunt #quickHeading[hidden]{display:none!important}
 #quickHunt #quickHeading{font-size:16px}
 body.mega-clean #huntFinale:not([hidden]){margin-top:12px;background:transparent;border:none;padding:0;display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
 #huntFinale .mf-shelf,#huntFinale h2{width:100%}

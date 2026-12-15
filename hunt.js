@@ -766,11 +766,10 @@ function renderBoard(){
     <label>Rarity <select id="decRarity"><option value="">All</option>${Object.entries(stickerRarities).map(([id,[label]])=>`<option value="${id}">${label}</option>`).join('')}</select></label>
     <div class="dec-filter-actions"><button type="button" data-filter-clear>Clear filters</button></div>
    </div></details></div>
-   <details class="rich-mini"><summary>Play a Mini Hunt</summary><div class="rich-mini-options"><p>Pick up to eight clues from this album. Your finds count toward Mega.</p><div class="rich-mini-controls"><select id="richMiniTheme" aria-label="Choose a Mini Hunt theme">${ACTIVE_THEME_DEFS.map(([id,title])=>`<option value="${id}">${safe(title)}</option>`).join('')}</select><button class="btn primary" type="button" data-rich-mini>Play</button></div></div></details>`;
+`;
   $('decSearch').addEventListener('input',e=>{decSearch=e.target.value.trim().toLowerCase();renderBoard()});
   filters.addEventListener('change',e=>{if(e.target.id==='decRarity')state.decRarity=e.target.value;else if(e.target.id==='decRemaining')state.decRemaining=e.target.checked;else return;if(albumPage==='index')albumPage='all';renderBoard()});
   filters.addEventListener('click',e=>{
-   if(e.target.closest('[data-rich-mini]')){filters.querySelector('.rich-mini').open=false;startPersonal($('richMiniTheme').value);return}
    if(!e.target.closest('[data-filter-clear]'))return;
    state.decRarity='';state.decRemaining=false;decSearch='';$('decSearch').value='';
    filters.querySelector('details').open=false;renderBoard();$('decSearch').focus();
@@ -1541,7 +1540,6 @@ function renderQuickHunt(){
  document.body.classList.toggle('hunt-quick',playing);
  $('quickHunt').hidden=!playing;
  $('quickAlbumBack').hidden=!(enabled&&megaView==='play'&&quickAlbumOpen);
- $('boardPrintTools').hidden=playing||megaView!=='play';
  if(quickUndo&&(quickUndo.scope!==captureScope()||quickUndo.board!==state.activeNightId||!state.found.has(quickUndo.index)||megaView!=='play')){
   clearTimeout(quickUndoTimer);
   quickUndo=null;
@@ -1565,6 +1563,8 @@ function renderQuickHunt(){
  const bonus=availableBonus();
  const bonusMatch=bonus&&quickMatches({name:bonus.title,hint:'most unique find bonus unusual creative photo'},query);
  const bonusTile=bonusMatch?`<li class="quick-tile${f.nominated?' is-found':''}"><button type="button" class="quick-collect" data-finale-bonus><span class="quick-sticker"><img src="./village-art/find-bonus-camera.webp" alt="">${f.nominated?'<span class="quick-check" aria-label="Nominated">✓</span>':''}</span><strong>${safe(bonus.title)}</strong></button></li>`:'';
+ // Keep the bonus outside picks, scoring and persisted clue indices.
+ const suggestBonus=bonusMatch&&!f.nominated;
  const byCategory=quickMode==='all'&&!query;
  $('editLightHint').hidden=!(byCategory||query)||!count||!!state.hunt.ended||!!state.hunt.archived;
  const eligible=i=>state.picks[i]&&quickMatches(state.picks[i],query);
@@ -1579,6 +1579,7 @@ function renderQuickHunt(){
   const uncollected=shown.filter(i=>!state.found.has(i));
   const preferred=familiar.map(name=>uncollected.find(i=>state.picks[i].name===name)).filter(i=>i!==undefined);
   const other=uncollected.filter(i=>!preferred.includes(i));
+  if(suggestBonus)other.splice((new Date().getDate()*37)%(other.length+1),0,'bonus');
   const rotation=other.length?new Date().getDate()%other.length:0;
   const pool=preferred.concat(other.slice(rotation),other.slice(0,rotation));
   const offset=pool.length?quickSuggestions.offset%pool.length:0;
@@ -1586,15 +1587,16 @@ function renderQuickHunt(){
   const slots=quickSuggestions.slots;
   const replacements=ordered.filter(i=>!slots.includes(i));
   quickSuggestions.slots=Array.from({length:6},(_,slot)=>
-   uncollected.includes(slots[slot])?slots[slot]:replacements.shift()
+   pool.includes(slots[slot])?slots[slot]:replacements.shift()
   );
   shown=quickSuggestions.slots.filter(i=>i!==undefined);
  }
- $('quickNext').hidden=!!query||quickMode==='all'||!ids.some(i=>!state.found.has(i)&&!shown.includes(i));
+ $('quickNext').hidden=!!query||quickMode==='all'||(!(suggestBonus&&!shown.includes('bonus'))&&!ids.some(i=>!state.found.has(i)&&!shown.includes(i)));
 
+ $('quickHeading').hidden=!query&&!byCategory;
  $('quickHeading').textContent=query?(shown.length+Number(!!bonusMatch))+' matches':byCategory?'Categories':'Find next';
  $('quickAll').textContent=byCategory?'Suggestions':'All clues';
- $('quickEmpty').hidden=!!shown.length||!!bonusMatch;
+ $('quickEmpty').hidden=!!shown.length||!!(query&&bonusMatch);
  $('quickEmpty').textContent=query?'No matching clues. Try a shorter name.':'Every clue here is collected!';
  const locked=!!state.hunt.archived||!!state.hunt.ended||(state.photoMode&&!canCapture());
  const justFound=quickUndo?.board===state.activeNightId&&quickUndo.celebrate?quickUndo.index:-1;
@@ -1607,8 +1609,7 @@ function renderQuickHunt(){
   if(!group.length)return '';
   return `<li class="quick-category"><details data-quick-category="${id}"><summary>${safe(title)} <small>${group.length}</small></summary><ul class="quick-results">${group.map(tile).join('')}${id==='light-show'?bonusTile:''}</ul></details></li>`;
  }).join(''):query?shown.map(tile).join('')+bonusTile:
-  (bonusTile&&!quickSuggestions.offset?shown.slice(0,5).map(tile).join('')+bonusTile:shown.map(tile).join('')+(!shown.length?bonusTile:''));
- if(bonusTile&&!query&&!byCategory&&!quickSuggestions.offset&&shown.length>5)$('quickNext').hidden=false;
+  shown.map(i=>i==='bonus'?bonusTile:tile(i)).join('');
  if(renderedHuntMarkup.get($('quickResults'))!==markup){
   const focusedSlot=focusedRow==null?-1:[...$('quickResults').querySelectorAll('[data-quick-find]')].indexOf(focus);
   patchHuntMarkup($('quickResults'),markup);
@@ -1653,7 +1654,7 @@ $('quickJoinModes').onclick=event=>{
 };
 $('quickSearch').oninput=renderQuickHunt;
 $('quickNext').onclick=()=>{
- quickSuggestions.offset+=$('quickResults').querySelector('[data-finale-bonus]')?5:6;quickSuggestions.slots=[];
+ quickSuggestions.offset+=6;quickSuggestions.slots=[];
  renderQuickHunt();
  if($('quickNext').hidden)$('quickResults').querySelector('button')?.focus({preventScroll:true});
 };

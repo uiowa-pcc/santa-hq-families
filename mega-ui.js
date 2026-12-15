@@ -161,7 +161,7 @@ document.addEventListener('click',e=>{
   setup=target.hasAttribute('data-finale-setup');
   room=target.dataset.finaleHost||ctx.room;
   if(setup){view={s:api.draft||recommended(),photoMode:!!document.querySelector('[data-action="holiday-hunt-photo-mode"]')?.checked};return settings()}
-  frame('Awards','Loading…');await update();
+  frame(target.hasAttribute('data-finale-bonus')?'Choose a photo':'Awards','Loading…');await update();
   if(target.hasAttribute('data-finale-bonus'))bonus();
   else if(target.dataset.finaleHost&&!view.ended&&view.host)settings();
   else overview();

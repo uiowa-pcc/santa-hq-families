@@ -5,6 +5,7 @@ import path from 'node:path';
 import assert from 'node:assert/strict';
 import worker from './worker.js';
 const root=path.dirname(fileURLToPath(import.meta.url));
+let preAwards;
 const sql=new DatabaseSync(':memory:');sql.exec(readFileSync(path.join(root,'0001_multifamily.sql'),'utf8'));sql.exec(readFileSync(path.join(root,'0002_account_security.sql'),'utf8'));
 class D1Statement {
  constructor(text,args=[]){this.text=text;this.args=args}
@@ -290,6 +291,7 @@ for(const file of ['0003_shared_hunts.sql','0004_hunt_photos.sql','0005_hunt_hq.
 const owner=await api('/api/auth/login',{email:'verified@example.org',password:'reset-and-strong-2026'});
 env.MEDIA={};
 const competition=await api('/api/hunts',{mode:'mega',title:'Team profile regression',photoMode:true},owner.token);
+preAwards={competition,owner};
 assert.equal(competition.status,200,JSON.stringify(competition));
 const huntRoute='/api/hunts/'+competition.data.hunt.id;
 async function competitor(route,body,token){
@@ -501,6 +503,39 @@ console.log('PASS: Team Profile preserves identity and finds, resumes via PIN, a
  const {presets}=await import('./mega-rules.js');
  const migration=readFileSync(path.join(root,'0014_mega_finales.sql'),'utf8');
  sql.exec(migration);sql.exec(migration);
+ {
+ const {projectFamilyProfile}=await import('./family-access.js');
+
+ const {competition,owner}=preAwards;
+ const existing=competition.data.hunt.id,route='/api/hunts/'+existing;
+ const list=async()=> (await api('/api/hunts/mine',undefined,owner.token)).data.hunts.find(h=>h.id===existing);
+ const meta=await list();
+ assert.equal(meta.clueCount,125);
+ assert.equal(meta.configured,false);
+ const shared=projectFamilyProfile({holidayPlans:{hunts:[{...meta,seed:'private',playerToken:'private'}]}},false).holidayPlans.hunts[0];
+ assert.equal(shared.clueCount,125);assert.equal(shared.goal,100);
+ assert.ok(!('seed' in shared)&&!('playerToken' in shared));
+ const state=async()=> (await api(route+'/finale',undefined,owner.token)).data;
+ const initial=await state();
+ assert.equal(initial.revision,0,JSON.stringify(initial));
+ const snapshot=()=>['hunts','hunt_players','hunt_nights','hunt_night_progress','hunt_photos','hunt_captures','hunt_moment_finds','hunt_access','hunt_access_tokens'].map(t=>sql.prepare('SELECT * FROM '+t).all());
+ const before=snapshot();
+ assert.equal((await api(route,undefined,owner.token)).data.hunt.awardHost,true);
+ assert.equal((await api(route)).data.hunt.awardHost,false);
+ assert.ok(!("household_id" in (await api(route)).data.hunt));
+ const changed=await api(route+'/finale',{action:'settings',revision:0,config:{mode:'surprise',zone:'America/Chicago',items:presets.map(a=>({...a,on:a.on||a.id==='unique'}))}},owner.token);
+ assert.equal(changed.status,200,JSON.stringify(changed.data));
+ assert.deepEqual(snapshot(),before);
+ assert.equal((await list()).configured,true);
+ const nowConfigured=await state();
+ assert.equal(nowConfigured.s.mode,'surprise');assert.ok(nowConfigured.s.items.find(a=>a.id==='unique').on);
+ const original=sql.prepare('SELECT * FROM hunts WHERE id=?').get(existing);
+ sql.prepare('UPDATE hunts SET expires_at=? WHERE id=?').run(Date.now()-1,existing);
+ const shelf=await state();
+ assert.equal(shelf.s.results.champion.score,2,JSON.stringify(shelf.s.results));
+ sql.prepare('UPDATE hunts SET expires_at=? WHERE id=?').run(original.expires_at,existing);
+ console.log('PASS: pre-awards competition, owner-only Scores controls, unchanged history, previous finds included.');
+ }
  const items=presets.map(a=>({...a,on:true}));
  const create=await api('/api/hunts',{mode:'mega',awards:items,photoMode:true},owner.token);
  assert.equal(create.status,200,JSON.stringify(create.data));

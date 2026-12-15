@@ -2,13 +2,13 @@
 
 Updated December 14, 2026 (Central Time).
 
-## Lights & Hunts simplicity preview · review only
+## Lights & Hunts simplicity · approved release v191
 
-Production 99cf42f verified in previous release. Review branch mega-finale-review is excluded from Worker deployment. No migration, binding change or production data writes. Keep the existing 125-clue version checks, 100 goal, original assignments and owner verification. Roll back the preview by retaining 99cf42f.
+Previous production 99cf42f. Approved after preview 281a185. Release via main after regression checks. Review branch mega-finale-review is excluded from Worker deployment. No migration, binding change or production data writes. Keep the existing 125-clue version checks, 100 goal, original assignments and owner verification. Rollback to 99cf42f if necessary.
 
 Hunt, Scores and Friends & Photos replace the crowded game navigation. Snap sits beside search in Photo Hunts. Tools holds occasional actions. Most Unique Find is an optional zero-point sticker. In-game finale information, voting and verified host controls live in Scores. The management shortcut now opens Scores. Pre-creation host configuration remains available.
 
-Run node prepare-assets.mjs locally, then python ux-review/calm/build.py with Pillow for /tmp/Calm-Hunt.html. The preview uses fictional teams and in-memory activity. It omits live account, invitation and device access. Chromium phone checks at 320 and 360 pixels covered the three tabs, search, collection, photo picker, nomination, mini adventures, album, print options, settings, voting and shelf. Worker tests plus legacy compatibility case passed 18 groups. Mega activity and migration tests passed. Await user review and physical Safari/Home Screen checks before release.
+Run node prepare-assets.mjs locally, then python ux-review/calm/build.py with Pillow for /tmp/Calm-Hunt.html. The preview uses fictional teams and in-memory activity. It omits live account, invitation and device access. Chromium phone checks at 320 and 360 pixels covered the three tabs, search, collection, photo picker, nomination, mini adventures, album, print options, settings, voting and shelf. The owner-only Scores check now reads the household ID server-side without returning it. Existing competition fixture passed settings changes with identical progress and history. Worker, Mega activity and migration tests passed. The bonus rotates in the regular suggestion pool until nominated and remains searchable. No physical iPhone test in this pass.
 
 ## Existing Mega Hunt management compatibility
 

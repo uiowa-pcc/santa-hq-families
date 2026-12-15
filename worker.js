@@ -964,7 +964,7 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
   const huntMatch=path.match(/^\/api\/hunts\/([a-f0-9]{32})(?:\/(join|progress|resume|access|adventure|account|team-profile))?$/);
   if(huntMatch){
     const huntId=huntMatch[1],action=huntMatch[2]||'',now=Date.now();
-    const room=await db.prepare('SELECT id,mode,seed,created_at,expires_at FROM hunts WHERE id=?').bind(huntId).first();
+    const room=await db.prepare('SELECT id,household_id,mode,seed,created_at,expires_at FROM hunts WHERE id=?').bind(huntId).first();
     const collection=room?await collectionFor(huntId):null;
     if(!room||(!allowChanges(room,collection,now)&&!collection?.archived_at&&!megaEnded(room,now)))return error('This hunt is unavailable or has expired.',404);
     if(method==='POST'&&action==='team-profile'){
