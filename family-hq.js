@@ -96,7 +96,7 @@ function sharingPage(){
   return `<section class="mf-recipient-group"><h3>${E(name)}</h3><div class="mf-items">${gifts.map(g=>giftButton(g,type)).join('')}</div></section>`;
  }).join('');
  const unique=people(),ideas=groups('ideas'),bag=groups('bag');
- const controls=link?`<div class="mf-link-row"><button type="button" class="secondary" data-mf="copy">Copy live link</button><a href="${E(link)}" target="_blank" rel="noopener noreferrer">Open live list</a></div>`:'';
+ const controls=link?`<div class="mf-link-row" role="group" aria-label="Published list"><button type="button" class="primary" data-mf="share">Share List</button><button type="button" class="secondary" data-mf="copy">Copy Link</button><a class="secondary" href="${E(link)}" target="_blank" rel="noopener noreferrer">View Shared List</a></div>`:'';
  if(mobilePreview)return `<div class="mf-wrap wish-builder">${warning}<div class="wish-bar"><button class="secondary" data-mf="preview">Edit list</button><button class="primary" data-mf="publish">${link?'Update list':'Create link'}</button></div>
  <p class="mf-copy">Anyone with the link can see this preview. ${link?'Updating keeps the same link.':''}</p>
  ${current.claims.some(c=>!data.ideas.includes(c.gift_id))?'<p class="mf-notice">Updating will release claims on gifts you removed.</p>':''}
@@ -224,7 +224,17 @@ document.addEventListener('click',async e=>{const previewTab=e.target.closest('#
   [...document.querySelectorAll('[data-color]')].find(el=>el.dataset.color===btn.dataset.color)?.focus();return;
  }
  if(act==='edit'){editFamilyGift(btn.dataset.id);return}
- if(act==='copy'){if(!current.shareId)return;const link=`${location.origin}/family.html#list=${encodeURIComponent(current.shareId)}`;try{await navigator.clipboard.writeText(link);showToast('Family list link copied')}catch{prompt('Copy your family list link:',link)}}
+ if(act==='share'||act==='copy'){
+  if(!current.shareId)return;
+  const link=new URL('/family.html#list='+encodeURIComponent(current.shareId),location.origin).href;
+  if(act==='share'&&navigator.share){
+   try{await navigator.share({title:'Christmas wish list',url:link});return}
+   catch(error){if(error.name==='AbortError')return}
+  }
+  try{await navigator.clipboard.writeText(link);showToast('Link copied. Paste it into a message.')}
+  catch{prompt('Copy your wish list link',link)}
+  return;
+ }
  if(act==='publish'){if(publishing)return;if(!window.SantaFamilies.isConnected()){showToast('Sign in before sharing your list.');return;}btn.disabled=true;
   publishing=true;const scope=session,selection=draft(),expected=JSON.stringify(projection(selection));
   try{
@@ -237,7 +247,7 @@ document.addEventListener('click',async e=>{const previewTab=e.target.closest('#
    const data=await window.SantaFamilies.api('/api/family/publish',{...selection,previewHash});
    if(scope!==session)return;
    current.shareId=data.shareId;mobilePreview=false;current.dirty=false;current.error='';
-   await load();if(scope===session){render();showToast('List ready to share');document.querySelector('[data-mf=copy]')?.focus()}
+   await load();if(scope===session){render();document.querySelector('[data-mf=share]')?.focus({preventScroll:true});window.scrollTo(0,0)}
   }catch(err){if(scope===session){current.error=err.message;render();showToast(err.message)}}finally{if(scope===session)publishing=false;btn.disabled=false}
  }
  if(act==='release'){const scope=session;try{await window.SantaFamilies.api('/api/family/release',{giftId:btn.dataset.id});if(scope!==session)return;current.claims=current.claims.filter(c=>c.gift_id!==btn.dataset.id);render();showToast('Gift claim released')}catch(err){showToast(err.message)}}

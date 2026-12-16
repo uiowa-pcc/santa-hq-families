@@ -1,0 +1,105 @@
+"""Run after node prepare-assets.mjs with Python Playwright and Chromium."""
+import subprocess, json, sys
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+from urllib.parse import urlsplit
+
+# Run the same isolated Worker SQLite harness used by the repository tests.
+source=Path('worker.test.mjs').read_text().split('for(const [name,adults,children]')[0]
+sample=Path(__file__).with_name('sample.js').read_text()
+worker=subprocess.Popen(['node','--input-type=module','-e',source+sample+"""
+const user=await api('/api/auth/register',{email:'review@example.org',password:'local-demo-password',familyName:settings.familyName,child1:'Poppy',child2:'Finn'});
+for(const record of [{kind:'profile',id:'main',data:settings},...gifts.map(g=>({kind:'gift',id:g.id,data:g}))]){
+ const r=await api('/api/private/write',{...record,deleted:false},user.token);assert.equal(r.status,200);
+}
+const rl=(await import('node:readline')).createInterface({input:process.stdin});
+for await(const line of rl){
+ const {route,body,owner}=JSON.parse(line);
+ const {status,data}=await api(route,body,owner?user.token:null);
+ console.log(JSON.stringify({status,data}));
+}
+"""],stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True)
+def api(route,owner=False,body=None):
+    worker.stdin.write(json.dumps(dict(route=route,owner=owner,**({} if body is None else {'body':body})))+'\n')
+    worker.stdin.flush()
+    return json.loads(worker.stdout.readline())
+def serve(r,owner):
+    url=urlsplit(r.request.url)
+    if url.netloc!='santa.test':return r.abort()
+    if url.path.startswith('/api/'):
+        result=api(url.path+('?'+url.query if url.query else ''),owner and not url.path.startswith('/api/public/'),r.request.post_data_json if r.request.post_data else None)
+        return r.fulfill(status=result['status'],json=result['data'])
+    f=Path('public',url.path.lstrip('/') or 'index.html')
+    return r.fulfill(path=f) if f.is_file() else r.abort()
+errors=[]
+def mobile(width,owner=False):
+    c=b.new_context(viewport=dict(width=width,height=740),is_mobile=True,has_touch=True,service_workers='block',reduced_motion='reduce')
+    c.route('**/*',lambda r:serve(r,owner))
+    p=c.new_page()
+    p.on('pageerror',lambda e:errors.append(str(e)))
+    p.set_default_timeout(5000)
+    return p
+def publish():
+    p.click('[data-mf=preview]')
+    assert p.locator('#mf-live-guide [data-guide-child]').count()==2
+    p.click('[data-mf=publish]')
+    p.wait_for_selector('[data-mf=share]')
+    for sel in ['[data-mf=share]','[data-mf=copy]','.mf-link-row a']:
+        box=p.locator(sel).bounding_box()
+        assert 0<=box['y']<660 and box['height']>=44 and box['x']+box['width']<=321,box
+    return p.locator('.mf-link-row a').get_attribute('href')
+def claim(page,gift,expected,name=None):
+    page.click('[data-guide-claim='+gift+']')
+    assert page.input_value('#claim-dialog input')==expected
+    if name:page.fill('#claim-dialog input',name)
+    page.click('#claim-dialog .fg-shop')
+    page.wait_for_selector('[data-guide-undo='+gift+']')
+try:
+ with sync_playwright() as w:
+    b=w.chromium.launch(executable_path=sys.argv[1],args=['--no-sandbox'])
+    p=mobile(320,True)
+    p.goto('https://santa.test/?view=gifts')
+    p.click('.studio-heading [data-page=family]')
+    p.click('[data-mf=recipient][data-id="2"]')
+    for g in ['g0','g1','g3']:p.click('[data-mf-id='+g+']')
+    url=publish()
+    print('Published',flush=True)
+    p.screenshot(path='/tmp/list-controls.png')
+    p.evaluate("Object.defineProperty(navigator,'share',{value:async data=>window.shared=data.url})")
+    p.click('[data-mf=share]')
+    assert p.evaluate('window.shared')==url
+    p.context.grant_permissions(['clipboard-read','clipboard-write'])
+    p.click('[data-mf=copy]')
+    assert p.evaluate('navigator.clipboard.readText()')==url
+    with p.expect_popup() as new:
+        p.click('.mf-link-row a')
+    assert new.value.url==url
+    new.value.close()
+    a=mobile(360);other=mobile(390)
+    for page in [a,other]:
+        page.goto(url)
+        page.wait_for_selector('[data-guide-claim=g0]')
+        assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+    claim(a,'g0','','Jo')
+    other.click('[data-guide-claim=g0]');other.fill('#claim-dialog input','Sam')
+    other.click('#claim-dialog .fg-shop');other.wait_for_selector('.fg-claimed')
+    assert not other.locator('[data-guide-undo]').count()
+    other.click('[data-guide-claim=g1]');assert other.input_value('#claim-dialog input')==''
+    other.click('[data-cancel-claim]')
+    a.reload();a.click('[data-guide-child="2"]')
+    claim(a,'g3','Jo','Lee')
+    a.click('[data-guide-child="1"]')
+    claim(a,'g1','Lee')
+    a.click('[data-guide-undo=g1]');a.wait_for_selector('[data-guide-claim=g1]')
+    before=api('/api/family/list',True)['data']['claims']
+    assert {c['gift_id']:c['name'] for c in before}=={'g0':'Jo','g3':'Lee'}
+    p.click('[data-mf-id=g2]')
+    assert publish()==url
+    assert api('/api/family/list',True)['data']['claims']==before
+    a.reload();a.wait_for_selector('[data-guide-claim=g2]');a.wait_for_selector('[data-guide-undo=g0]')
+    other.reload();other.wait_for_selector('[data-guide-claim=g2]')
+    assert not other.locator('[data-guide-undo]').count()
+    assert not errors,errors
+    print('PASS published, share payload, clipboard, view, anonymous tabs, multiple claims, name edit, stale duplicate, scoped undo, update and retained claims.')
+finally:
+ worker.terminate()

@@ -1,7 +1,7 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer"><title>Family gift guide · Santa HQ</title><link rel="stylesheet" href="./family-guide.css"></head>
 <body class="fg-public"><main class="fg-shell"><header class="fg-brand"><img src="./peppermint-art/santa-hq-wordmark.webp" alt="Santa HQ"></header>
 <div id="area">Opening your gift guide…</div><p id="guide-status" role="status"></p></main>
-<dialog id="claim-dialog"><form><h2>Claim this gift</h2><p>Only the list managers see your name. You can undo your claim in this browser.</p><label>First name <input name="name" pattern=".*\S.*" required maxlength="60" autocomplete="given-name"></label><div class="fg-actions"><button type="button" data-cancel-claim>Cancel</button><button class="fg-shop">Claim gift</button></div></form></dialog>
+<dialog id="claim-dialog"><form><h2>Claim this gift</h2><p>Only list managers see your name. This browser remembers it for this list.</p><label>First name <input name="name" pattern=".*\S.*" required maxlength="60" autocomplete="given-name"></label><div class="fg-actions"><button type="button" data-cancel-claim>Cancel</button><button class="fg-shop">Claim gift</button></div></form></dialog>
 <script src="./item-thumbnails.js"></script><script type="module">
 import { guideMarkup } from './family-guide-view.js';
 const id=new URLSearchParams(location.hash.slice(1)).get('list')||'';
@@ -12,6 +12,10 @@ async function request(route,data){
  const result=await response.json();if(!response.ok)throw Error(result.error||'Unable to load this guide');return result;
 }
 const memory=new Map();
+const nameKey='santa-wish-name:'+id;
+let lastName='';
+try{lastName=localStorage.getItem(nameKey)||''}catch{}
+
 const receiptKey=gift=>'santa-claim:'+id+':'+gift;
 function remember(gift,value){
  const key=receiptKey(gift);memory.set(key,value);
@@ -52,12 +56,17 @@ area.addEventListener('click',event=>{
  const removal=event.target.closest('[data-guide-undo]');
  if(removal)void undo(removal.dataset.guideUndo,removal);
  if(tab){availableOnly=false;selected=tab.dataset.guideChild;draw();area.querySelector('[aria-pressed=true]')?.focus()}
- if(claim){pending=claim.dataset.guideClaim;dialog.querySelector('input').value='';dialog.querySelector('h2').textContent='Claim '+claim.closest('article').querySelector('h3').textContent+'?';dialog.showModal()}
+ if(claim){pending=claim.dataset.guideClaim;dialog.querySelector('input').value=lastName;dialog.querySelector('h2').textContent='Claim '+claim.closest('article').querySelector('h3').textContent+'?';dialog.showModal();if(lastName)dialog.querySelector('.fg-shop').focus()}
 });
 dialog.querySelector('[data-cancel-claim]').onclick=()=>dialog.close();
 dialog.querySelector('form').onsubmit=async event=>{
  event.preventDefault();const button=dialog.querySelector('button:not([type])');button.disabled=true;
- try{const gift=pending;const result=await request('/api/public/claim',{share:id,giftId:pending,name:new FormData(event.currentTarget).get('name')});loading++;remember(gift,result);versions[gift]=result.version;claims.add(gift);availableOnly=false;dialog.close();draw();message('Gift claimed. Thank you!');
+ try{
+  const gift=pending,name=new FormData(event.currentTarget).get('name').trim();
+  const result=await request('/api/public/claim',{share:id,giftId:gift,name});
+  lastName=name;
+  try{localStorage.setItem(nameKey,name)}catch{}
+  loading++;remember(gift,result);versions[gift]=result.version;claims.add(gift);availableOnly=false;dialog.close();draw();message('Gift claimed. Thank you!');
   [...area.querySelectorAll('[data-guide-undo]')].find(el=>el.dataset.guideUndo===gift)?.focus()}
  catch(error){dialog.close();message(error.message);try{await load()}catch{}}
  finally{button.disabled=false}

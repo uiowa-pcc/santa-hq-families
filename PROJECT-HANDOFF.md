@@ -2,11 +2,11 @@
 
 Updated December 16, 2026 (Central Time).
 
-## Family wish list · review only
+## Family wish list · approved release v192
 
-Production remains 25b3cf1. The guarded mega-finale-review branch contains the sharing candidate and the prior release record. No migration, publishing, production writes or artwork changes. Keep the existing family.html#list links and explicit gift selection. Prices, web photos, purchased names and personalized details remain opt-in. An opaque receipt in the claiming browser allows undo for new claims only. Earlier claims and lost receipts use the existing organizer release action.
+Approved preview d06ce59. Previous production and rollback point 25b3cf1. No migration, production data edits or artwork changes. Gift Planner → Share List. Published lists offer Share List, Copy Link and View Shared List. First names are editable, saved only on successful claims, local to each browser and list. Keep the existing family.html#list links and explicit gift selection. Prices, web photos, purchased names and personalized details remain opt-in. An opaque receipt in the claiming browser allows undo for new claims only. Earlier claims and lost receipts use the existing organizer release action.
 
-Run python ux-review/gift-list/build.py for /mnt/data/Santa-HQ-Wish-List-Preview.html. This offline demonstration uses fictional records, simulated links and claim handling. The first gift moved from y=821 to y=311 at 360 pixels in the comparison fixture. Mobile Chromium at 320 pixels also passed an isolated Worker/SQLite publish, signed-out claim, reload and undo. Worker suite passed 18 groups including name privacy, recipient exclusions, stale preview rejection, duplicate claims, forged and outdated receipts, profile photo opt-in and stable links. Await review before production. Check Safari and Home Screen, then update cache version for deployment.
+Run python ux-review/gift-list/build.py for /mnt/data/Santa-HQ-Wish-List-Preview.html. This offline demonstration uses fictional records, simulated links and claim handling. The first gift moved from y=821 to y=311 at 360 pixels in the comparison fixture. Mobile Chromium at 320 pixels also passed an isolated Worker/SQLite publish, signed-out claim, reload and undo. Worker suite passed 18 groups including name privacy, recipient exclusions, stale preview rejection, duplicate claims, forged and outdated receipts, profile photo opt-in and stable links. Run python ux-review/gift-list/mobile.py /path/to/chromium after building. Mobile test covers 320/360/390 pixels, copy, simulated native share payload, guest access, two anonymous browsers, name editing, multiple claims, duplicate rejection, undo, link and claim retention. Physical Safari and native share sheet not tested.
 
 ## Lights & Hunts simplicity · approved release v191
 

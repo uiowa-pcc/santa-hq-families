@@ -184,3 +184,11 @@
  .app .wish-builder .mf-publish-bar{bottom:calc(72px + env(safe-area-inset-bottom));align-items:center}
  .app .wish-builder .mf-publish-bar small{display:none}
 }
+
+.app .wish-builder .mf-link-row{display:grid;grid-template-columns:1fr 1fr;padding:8px;gap:6px}
+.app #content .wish-builder .mf-link-row>*{min-height:44px!important;display:flex;align-items:center;justify-content:center;text-align:center;padding:7px 4px}
+.app .wish-builder .mf-link-row a{grid-column:1/-1}
+@media(min-width:620px){
+ .app .wish-builder .mf-link-row{grid-template-columns:1fr 1fr 1fr}
+ .app .wish-builder .mf-link-row a{grid-column:auto}
+}

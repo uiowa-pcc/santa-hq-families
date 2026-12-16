@@ -2887,7 +2887,7 @@ function giftsPage(){
  <div class="studio-content">
   <div class="studio-heading"><div class="studio-heading-title"><h1>Gifts</h1></div>
   <div class="studio-heading-actions">${view==='compare'&&childIds().length?'<button type="button" class="studio-shopping" data-action="village-budgets">Gift budgets</button>':''}
-  ${view==='ideas'?'<button type="button" class="studio-shopping" data-action="nav" data-page="family">Share list</button>':''}
+  ${view==='ideas'?'<button type="button" class="studio-shopping" data-action="nav" data-page="family">Share List</button>':''}
   ${view==='other'?'':`<button type="button" class="studio-add" data-action="board-add">${ico('plus')} Add <span>Gift</span></button>`}</div></div>
   <div class="studio-switch" role="group" aria-label="Gift planning views">${[['ideas','Board'],['compare','Compare'],['other','Other Gifts']].map(([key,label])=>`<button type="button" aria-pressed="${view===key}" data-action="gift-view" data-view="${key}">${label}</button>`).join('')}</div>
   ${view==='ideas'?giftPlannerIdeas():view==='other'?otherGiftsPage():giftPlannerCompare(!!appState.compareConfirmedOnly,true)}
