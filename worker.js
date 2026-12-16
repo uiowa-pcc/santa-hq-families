@@ -438,15 +438,30 @@ async function handleApi(request,env,url){
     return json({ok:true,message:'Password updated. Your recovery code has been used. Sign in and create a new one.'});
   }
 
+  // A claim receipt is valid only for its original list, item and claim.
+  async function receipt(share,giftId,created,name){
+    const key=await crypto.subtle.importKey('raw',utf(env.PASSWORD_PEPPER),{name:'HMAC',hash:'SHA-256'},false,['sign']);
+    return hex(new Uint8Array(await crypto.subtle.sign('HMAC',key,utf(JSON.stringify(['gift-claim-v1',share,giftId,created,name])))));
+  }
+  if(path==='/api/public/unclaim'&&method==='POST'){
+    if(!await guardLimit(db,'unclaim',ip,30,3600000))return error('Try again later.',429);
+    const {share,giftId,token}=await bodyJSON(request);
+    if(![share,giftId,token].every(x=>typeof x==='string')||token.length!==64)return error('Claim receipt required.',403);
+    const row=await db.prepare('SELECT c.* FROM public_claims c JOIN public_lists l ON l.household_id=c.household_id WHERE l.share_id=? AND c.gift_id=?').bind(share,giftId).first();
+    if(!row||!equal(token,await receipt(share,giftId,row.created_at,row.name)))return error('This claim has changed. Refresh the list.',409);
+    const result=await db.prepare('DELETE FROM public_claims WHERE household_id=? AND gift_id=? AND created_at=? AND name=?').bind(row.household_id,giftId,row.created_at,row.name).run();
+    return result.meta.changes?json({ok:true}):error('Claim changed.',409);
+  }
   if(path==='/api/public/list'&&method==='GET'){
     const share=url.searchParams.get('share')||'';
     if(!/^[0-9a-f-]{36}$/i.test(share))return error('Invalid link.',404);
     const r=await db.prepare('SELECT data,household_id FROM public_lists WHERE share_id=?').bind(share).first();
     if(!r)return error('This family list is not available.',404);
-    const claims=await db.prepare('SELECT gift_id FROM public_claims WHERE household_id=?').bind(r.household_id).all();
+    const claims=await db.prepare('SELECT gift_id,created_at FROM public_claims WHERE household_id=?').bind(r.household_id).all();
     const list=JSON.parse(r.data);for(const key of ['ideas','bag'])if(Array.isArray(list[key]))list[key]=list[key].map(({category,...gift})=>gift);
     const visible=new Set((list.ideas||[]).map(g=>g.id));
-    return json({list,claims:(claims.results||[]).filter(c=>visible.has(c.gift_id))});
+    const rows=(claims.results||[]).filter(c=>visible.has(c.gift_id));
+    return json({list,claims:rows.map(({gift_id})=>({gift_id})),versions:Object.fromEntries(await Promise.all(rows.map(async c=>[c.gift_id,await digest(JSON.stringify([share,c.gift_id,c.created_at]))])))});
   }
   if(path==='/api/public/claim'&&method==='POST'){
     if(!await guardLimit(db,'claim',ip,20,3600000))return error('Too many requests. Try again later.',429);
@@ -456,9 +471,10 @@ async function handleApi(request,env,url){
     if(!r)return error('List not found.',404);
     const list=JSON.parse(r.data);
     if(!(list.ideas||[]).some(x=>x.id===giftId))return error('This gift is not available for claiming.',404);
-    const result=await db.prepare('INSERT OR IGNORE INTO public_claims(household_id,gift_id,name,created_at) VALUES(?,?,?,?)').bind(r.household_id,giftId,name,Date.now()).run();
-    if(!result.meta?.changes)return error('Someone has already claimed this gift.',409);
-    return json({ok:true});
+    const created=Date.now();
+    const result=await db.prepare("INSERT OR IGNORE INTO public_claims(household_id,gift_id,name,created_at) SELECT household_id,?,?,? FROM public_lists WHERE share_id=? AND data=?").bind(giftId,name,created,share,r.data).run();
+    if(!result.meta?.changes)return error('This gift was claimed or the list changed.',409);
+    return json({ok:true,token:await receipt(share,giftId,created,name),version:await digest(JSON.stringify([share,giftId,created]))});
   }
   // The installed D1 schema restricts mode to easy/family. A versioned seed marks
   // 30-clue mega hunts without changing that CHECK constraint or migrating old data.
@@ -1837,7 +1853,9 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
     const current=await db.prepare("SELECT id,data FROM records WHERE household_id=? AND kind='gift' AND deleted=0").bind(family).all();
     const gifts=new Map((current.results||[]).map(r=>[r.id,JSON.parse(r.data)]).filter(([,gift])=>!gift.otherGiftKind));
     const p=await profile(db,family);
-    const data={...projectGuide(p,gifts,{...b,ideas,bag}),updatedAt:new Date().toISOString()};
+    const guide=projectGuide(p,gifts,{...b,ideas,bag});
+    if(b.previewHash&&b.previewHash!==await digest(JSON.stringify(guide)))return error('The list changed. Refresh and review it before sharing.',409);
+    const data={...guide,updatedAt:new Date().toISOString()};
     const existing=await db.prepare('SELECT share_id FROM public_lists WHERE household_id=?').bind(family).first();
     const shareId=existing?.share_id||id();
     await db.prepare(`INSERT INTO public_lists(household_id,share_id,data,updated_at) VALUES(?,?,?,?) ON CONFLICT(household_id) DO UPDATE SET data=excluded.data,updated_at=excluded.updated_at`).bind(family,shareId,JSON.stringify(data),Date.now()).run();

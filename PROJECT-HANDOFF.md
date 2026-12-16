@@ -1,6 +1,12 @@
 # Santa HQ release handoff
 
-Updated December 14, 2026 (Central Time).
+Updated December 16, 2026 (Central Time).
+
+## Family wish list · review only
+
+Production remains 25b3cf1. The guarded mega-finale-review branch contains the sharing candidate and the prior release record. No migration, publishing, production writes or artwork changes. Keep the existing family.html#list links and explicit gift selection. Prices, web photos, purchased names and personalized details remain opt-in. An opaque receipt in the claiming browser allows undo for new claims only. Earlier claims and lost receipts use the existing organizer release action.
+
+Run python ux-review/gift-list/build.py for /mnt/data/Santa-HQ-Wish-List-Preview.html. This offline demonstration uses fictional records, simulated links and claim handling. The first gift moved from y=821 to y=311 at 360 pixels in the comparison fixture. Mobile Chromium at 320 pixels also passed an isolated Worker/SQLite publish, signed-out claim, reload and undo. Worker suite passed 18 groups including name privacy, recipient exclusions, stale preview rejection, duplicate claims, forged and outdated receipts, profile photo opt-in and stable links. Await review before production. Check Safari and Home Screen, then update cache version for deployment.
 
 ## Lights & Hunts simplicity · approved release v191
 

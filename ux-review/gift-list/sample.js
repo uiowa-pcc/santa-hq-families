@@ -1,0 +1,4 @@
+const children=[{id:'1',name:'Poppy',icon:'elf-lilac-girl',guideAge:'6',shareFavorites:true,interests:'Ice skating, Art supplies, Books, Unicorns',favoriteColors:'Lavender, Mint',clothingSize:'6',guideIntro:'I’m learning to skate this winter!'},{id:'2',name:'Finn',icon:'elf-green-boy',shareFavorites:true,interests:'Dinosaurs, Science, Building',favoriteColors:'Sky, Mint'}];
+const settings={familyName:'Snowdrop Family',children};
+const gifts=['Watercolor paint set','Winter storybook','Plush bunny','Building blocks','Dinosaur puzzle','Snow day board game','Holiday pajamas'].map((name,i)=>({id:'g'+i,kid:i<3?'1':i<5?'2':i===5?'both':'1',name,price:[18,12,20,28,15,24,17][i],status:i===6?'Wrapped':'Idea',link:'https://example.org/gift/'+i,qty:1,notes:'Private planning note'}));
+const sample={ideas:['g0','g1','g2','g3','g4'],bag:[],includePrices:true};

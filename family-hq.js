@@ -6,20 +6,19 @@ import { guideMarkup, guideAvatar, guideArt } from './family-guide-view.js';
 if(typeof render!=='function'||!window.SantaFamilies)return;
 const E=v=>escapeHTML(String(v??''));
 const current={ideas:[],bag:[],shareId:'',claims:[],loaded:false,loading:false,dirty:false,error:'',includeProductPhotos:false,includePrices:false};
-function eligible(type){return appState.gifts.filter(g=>type==='ideas'?['Idea','To buy'].includes(g.status):['Bought','Ordered','Arrived','Wrapped'].includes(g.status))}
-function giftsByRecipient(gs){return [...configuredChildren().map(c=>[c.id,c.name]),['both',sharedLabel()],['unassigned','Still deciding']].map(([id,name])=>[name,gs.filter(g=>g.kid===id)]).filter(([,items])=>items.length)}
-function giftButton(g,type){const selected=current[type].includes(g.id);return `<div class="mf-item"><label class="mf-item-choice"><input type="checkbox" data-mf-type="${type}" data-mf-id="${E(g.id)}" ${selected?'checked':''} aria-label="Share ${E(g.name)}"><span><strong>${E(g.name)}</strong><small>${E(g.status==='Idea'?'Idea':g.status)}${type==='ideas'&&safeLink(g.link)?' · Shopping link included':''}</small></span></label><button type="button" class="mf-edit" data-mf="edit" data-id="${E(g.id)}" aria-label="Edit ${E(g.name)}">${ico('edit')}<span>Edit</span></button></div>`}
+function eligible(type){return appState.gifts.filter(g=>!g.otherGiftKind&&(type==='ideas'?['Idea','To buy'].includes(g.status):['Bought','Ordered','Arrived','Wrapped'].includes(g.status)))}
+function giftButton(g,type){const selected=current[type].includes(g.id);return `<div class="mf-item"><label class="mf-item-choice"><input type="checkbox" data-mf-type="${type}" data-mf-id="${E(g.id)}" ${selected?'checked':''} aria-label="Share ${E(g.name)}"><span><strong>${E(g.name)}</strong><small>${E(g.status==='Idea'?'Idea':g.status)}${type==='ideas'&&safeLink(g.link)?' · Shop link':''}</small></span></label><button type="button" class="mf-edit" data-mf="edit" data-id="${E(g.id)}" aria-label="Edit ${E(g.name)}">${ico('edit')}<span>Edit</span></button></div>`}
 function editFamilyGift(id){
  const g=appState.gifts.find(x=>x.id===id);if(!g)return;
 
- const recipients=[...configuredChildren().map(c=>[c.id,c.name]),['both',sharedLabel()],['unassigned','Still deciding']];
+ const recipients=[...householdGiftRecipients().map(c=>[c.id,c.name]),['both',sharedLabel()],['unassigned','Still deciding']];
  const stages=['Idea','To buy','Bought','Ordered','Arrived','Wrapped'];
  const select=(items,value)=>items.map(([v,label])=>`<option value="${E(v)}" ${String(value)===String(v)?'selected':''}>${E(label)}</option>`).join('');
- modalOpen('Edit gift details',`<form id="mfGiftEdit" class="mf-edit-form"><p class="mf-edit-help">Edit this gift without leaving the Family List. Gift names, recipients and shopping links for shared gift ideas are visible to relatives after publishing. Other planning details remain private.</p>
+ modalOpen('Edit gift details',`<form id="mfGiftEdit" class="mf-edit-form"><p class="mf-edit-help">Changes also update Gift Planner.</p>
  <label>Gift name<input name="name" required maxlength="160" value="${E(g.name)}"></label>
  <div class="mf-edit-grid"><label>For<select name="kid">${select(recipients,g.kid)}</select></label><label>Gift status<select name="status">${select(stages.map(x=>[x,x]),g.status)}</select></label></div>
  ${giftLinkField('mfGiftLink',g.link,true)}<small>Product links are shared only with published gift ideas.</small>
- <div class="mf-edit-grid"><label>Price (private)<input name="price" type="number" min="0" step="0.01" value="${E(g.price??'')}"></label><label>Store (private)<input name="store" value="${E(g.store)}" maxlength="160"></label></div>
+ <div class="mf-edit-grid"><label>Price (optional)<input name="price" type="number" min="0" step="0.01" value="${E(g.price??'')}"></label><label>Store (private)<input name="store" value="${E(g.store)}" maxlength="160"></label></div>
  ${thumbnailChoiceField(g)}
  <label>Notes (private)<textarea name="notes" rows="3">${E(g.notes)}</textarea></label></form>`,`<button type="button" class="secondary" data-action="close">Cancel</button><button class="primary" type="submit" form="mfGiftEdit">Save changes</button>`);
  const form=document.getElementById('mfGiftEdit');let familyImage=g.image||'';
@@ -36,20 +35,19 @@ function editFamilyGift(id){
  try{await putGift(next);appState.gifts=appState.gifts.map(x=>x.id===id?next:x);current.dirty=true;modalClose();render();showToast('Gift updated. Publish to update the shared list.');await cloudPutGift(next)}catch(err){showToast('Could not save gift details.');if(submit)submit.disabled=false;console.error(err)}
  });
 }
-function shareGroup(type,title,subtitle){const available=eligible(type);return `<section class="settings-card mf-choice-card"><div class="mf-choice-title"><h3>${title}</h3><span>${available.length} available</span></div><p>${subtitle}</p>${available.length?giftsByRecipient(available).map(([name,gifts])=>`<div class="mf-recipient-group"><h4>${E(name)}</h4><div class="mf-items">${gifts.map(g=>giftButton(g,type)).join('')}</div></div>`).join(''):'<p class="mf-empty">Nothing in this section yet.</p>'}</section>`}
 let childId='',guideChild='',mobilePreview=false,previewAvailable=false;
 const profileField=(c,key,label,max=160)=>`<label>${label}<input data-profile-key="${key}" value="${E(c[key])}" maxlength="${max}"></label>`;
 const options=()=>({ideas:current.ideas,bag:current.bag,includePrices:current.includePrices,includeProductPhotos:current.includeProductPhotos});
 function refreshGuide(){
  const el=document.querySelector('#mf-live-guide');if(!el)return;
- const list=projectGuide({...settings,children:configuredChildren()},new Map(appState.gifts.map(g=>[g.id,g])),options());
- el.innerHTML=guideMarkup(list,new Set(current.claims.map(c=>c.gift_id)),guideChild||childId,true,previewAvailable);
+ const list=projection();
+ el.innerHTML=guideMarkup(list,new Set(current.claims.map(c=>c.gift_id)),guideChild,true,previewAvailable);
 }
 function favoritesCards(){
  const kids=configuredChildren(),c=kids.find(c=>c.id===childId)||kids[0];childId=c.id;
  const entries=interestsFor(c),colors=colorsFor(c);
  return `<nav class="fg-tabs" aria-label="Edit a child">${kids.map(k=>`<button data-mf="child" data-id="${k.id}" aria-pressed="${k.id===childId}">${E(k.name)}</button>`).join('')}</nav>
- <button class="fg-preview-toggle secondary" data-mf="preview" aria-expanded="${mobilePreview}">${mobilePreview?'Return to editor':'Preview guide'}</button>
+
  <div class="fg-editor ${mobilePreview?'preview-open':''}"><section class="fg-edit" data-guide-editor>
  <h2>Edit profile</h2><div class="fg-edit-avatar">${guideAvatar(c,c.guidePhoto)}<div><details class="fg-avatar-picker"><summary>Choose an avatar</summary><div class="fg-avatar-options">${Object.entries(ELF_ICONS).map(([id,label])=>`<button type="button" data-mf="avatar" data-id="${E(id)}" aria-pressed="${id===c.icon}" title="${E(label)}" aria-label="${E(label)}">${guideAvatar({icon:id})}</button>`).join('')}</div></details><label>Profile photo <input type="file" accept="image/*" data-guide-photo="avatar"></label>${c.guidePhoto?'<button class="secondary" data-mf="remove-avatar">Remove photo</button>':''}</div></div>
  <div class="fg-fields">${profileField(c,'name','Name',50)}${profileField(c,'guideAge','Age (optional)',2)}</div>
@@ -62,7 +60,7 @@ function favoritesCards(){
  <details><summary>Helpful shopping notes</summary>${[['giftSizes','Other sizing'],['favoriteStores','Favorite stores'],['alreadyOwns','Already owns'],['giftAvoid','Gifts to avoid']].map(([key,label])=>profileField(c,key,label)).join('')}</details>
  <label class="fg-check"><input type="checkbox" data-profile-key="shareFavorites" ${c.shareFavorites?'checked':''}> Share this profile’s details</label>
  <label class="fg-check"><input type="checkbox" data-profile-key="guideSharePhotos" ${c.guideSharePhotos?'checked':''}> Include this profile’s uploaded photos when shared</label></section>
- <section class="fg-live"><h2>Preview as relatives</h2><div id="mf-live-guide"></div></section></div>`;
+ </div>`;
 }
 function writeChild(patch){
  const children=configuredChildren().map(c=>c.id===childId?{...c,...patch}:c);
@@ -70,40 +68,77 @@ function writeChild(patch){
  settings.children=children;
  syncLegacyChildren();saveSettingsLocal();current.dirty=true;
 }
+let chosen=new Set(),editingProfile=false,session=0,publishing=false;
+function people(){
+ const rows=householdGiftRecipients().map(c=>[String(c.id),c.name]);
+ for(const [id,name] of [['both','Shared gifts'],['unassigned','Other gifts']]){
+  if(appState.gifts.some(g=>!g.otherGiftKind&&g.kid===id))rows.push([id,name]);
+ }
+ return rows;
+}
+function draft(){
+ const recipients=people().map(([id])=>id).filter(id=>chosen.has(id));
+ const ids=type=>eligible(type).filter(g=>recipients.includes(String(g.kid))&&current[type].includes(g.id)).map(g=>g.id);
+ return {...options(),recipients,ideas:ids('ideas'),bag:ids('bag')};
+}
+function projection(data=draft()){
+ return projectGuide({...settings,children:configuredChildren()},new Map(appState.gifts.map(g=>[g.id,g])),data);
+}
 function sharingPage(){
  const link=current.shareId?`${location.origin}/family.html#list=${encodeURIComponent(current.shareId)}`:'';
- const ideaIds=new Set(eligible('ideas').map(g=>g.id)),bagIds=new Set(eligible('bag').map(g=>g.id));
- const stale=current.ideas.some(id=>!ideaIds.has(id))||current.bag.some(id=>!bagIds.has(id));
- const selected=current.ideas.filter(id=>ideaIds.has(id)).length+current.bag.filter(id=>bagIds.has(id)).length;
- return `<div class="mf-wrap">${'<h1>Profiles &amp; Sharing</h1>'}
- <p>${configuredChildren().length?'Edit profiles and choose what to publish.':'Choose what to share in your gift guide.'}</p><button class="secondary fg-sharing-jump" data-mf="sharing">Sharing &amp; publishing ↓</button>
- ${current.error?`<p class="mf-error" role="alert">${E(current.error)}</p>`:''}
- ${stale?'<p class="mf-notice">Some saved selections changed stage. Republish to keep the shared list accurate.</p>':''}
- ${favoritesCards()}
- <section class="fg-share-settings" tabindex="-1"><h2>Sharing &amp; publishing</h2><label class="mf-photo-optin"><input type="checkbox" id="mf-share-product-photos" ${current.includeProductPhotos?'checked':''}><span><b>Show web product photos on the shared list</b><small>Optional. Only HTTPS product image URLs on selected gift ideas; no uploaded photos or Santa mail images.</small></span></label>
- <label class="fg-check"><input id="mf-share-prices" type="checkbox" ${current.includePrices?'checked':''}> Share saved item prices for selected gift ideas</label>
- <details class="fg-sharing"><summary>Choose gifts to share</summary>
- ${shareGroup('ideas','Ideas relatives can buy','Choose gifts relatives can claim. Product links, when available, are included so they can shop directly.')}
- ${shareGroup('bag',"In Santa's Bag (optional)",'Only show purchased gifts you are comfortable revealing to relatives.')}</details>
- <div class="mf-publish-bar"><div><b>${selected} selected</b><small>${current.dirty?'Unpublished changes':'Changes go live when you publish'}</small></div><button type="button" class="primary" data-mf="publish">${current.shareId?'Publish changes':'Publish gift guide'}</button></div>
- ${link?`<div class="mf-link-row"><div><b>Your family's link</b><small>Anyone with the link can view only published items. Send it to relatives when ready.</small></div><button type="button" class="secondary" data-mf="copy">Copy link</button><a class="secondary" href="${E(link)}" target="_blank" rel="noopener noreferrer">Open published guide</a></div>`:''}</section>
- ${current.claims.length?`<section class="settings-card mf-claims"><h3>Claimed by relatives</h3>${current.claims.map(c=>`<div class="mf-claim"><span>${E(appState.gifts.find(g=>g.id===c.gift_id)?.name||'Gift idea')} · ${E(c.name)}</span><button class="secondary" data-mf="release" data-id="${E(c.gift_id)}">Release</button></div>`).join('')}</section>`:''}
+ const warning=current.error?`<p class="mf-error" role="alert">${E(current.error)}</p>`:'';
+ if(!current.loaded)return `<div class="mf-wrap">${warning||'<p>Opening your list…</p>'}${current.error?'<button class="secondary" data-mf="retry">Try again</button>':''}</div>`;
+ const data=draft(),total=data.ideas.length+data.bag.length;
+ const overdue=['ideas','bag'].some(type=>current[type].some(id=>!eligible(type).some(g=>g.id===id)));
+ const groups=type=>people().map(([id,name])=>{
+  const gifts=eligible(type).filter(g=>String(g.kid)===id);
+  if(!chosen.has(id)||!gifts.length)return '';
+  return `<section class="mf-recipient-group"><h3>${E(name)}</h3><div class="mf-items">${gifts.map(g=>giftButton(g,type)).join('')}</div></section>`;
+ }).join('');
+ const unique=people(),ideas=groups('ideas'),bag=groups('bag');
+ const controls=link?`<div class="mf-link-row"><button type="button" class="secondary" data-mf="copy">Copy live link</button><a href="${E(link)}" target="_blank" rel="noopener noreferrer">Open live list</a></div>`:'';
+ if(mobilePreview)return `<div class="mf-wrap wish-builder">${warning}<div class="wish-bar"><button class="secondary" data-mf="preview">Edit list</button><button class="primary" data-mf="publish">${link?'Update list':'Create link'}</button></div>
+ <p class="mf-copy">Anyone with the link can see this preview. ${link?'Updating keeps the same link.':''}</p>
+ ${current.claims.some(c=>!data.ideas.includes(c.gift_id))?'<p class="mf-notice">Updating will release claims on gifts you removed.</p>':''}
+ <div id="mf-live-guide"></div></div>`;
+ return `<div class="mf-wrap wish-builder">
+ <div class="wish-bar"><h1>Share a wish list</h1><button class="secondary" data-action="nav" data-page="gifts">Gifts</button></div>
+ ${warning}${controls}
+ ${overdue?'<p class="mf-notice">Gifts that changed stage or recipient are left out. Review before updating.</p>':''}
+ <h2>Who’s on the list?</h2>
+ <div class="fg-tabs" role="group" aria-label="Recipients">${unique.map(([id,name])=>`<button data-mf="recipient" data-id="${E(id)}" aria-pressed="${chosen.has(id)}">${chosen.has(id)?'✓ ':''}${E(name)}</button>`).join('')}</div>
+ <h2>Choose gifts</h2>
+ ${ideas||`<p>${chosen.size?'No gift ideas for this selection.':'Choose a recipient above.'}</p>`}
+ ${bag?`<details class="wish-extra" ${data.bag.length?'open':''}><summary>Already bought · ${data.bag.length} shared</summary><p>Only check gifts you’re happy to reveal by name.</p>${bag}</details>`:''}
+ <details class="wish-extra" ${current.includePrices||current.includeProductPhotos?'open':''}><summary>Prices &amp; product photos</summary>
+ <label class="fg-check"><input id="mf-share-prices" type="checkbox" ${current.includePrices?'checked':''}> Show saved prices</label>
+ <label class="fg-check"><input type="checkbox" id="mf-share-product-photos" ${current.includeProductPhotos?'checked':''}> Show web product photos</label><small>Retailers may receive image requests. Uploaded gift photos stay private.</small></details>
+ ${configuredChildren().length?`<details class="wish-extra" id="profileOptions" ${editingProfile?'open':''}><summary>Personalize profiles</summary>${favoritesCards()}</details>`:''}
+ <div class="mf-publish-bar"><div><b aria-live="polite">${total} selected</b><small>${link?'Updates use the same link':'Only checked gifts are shared'}</small></div><button class="primary" data-mf="preview" ${!total&&!link&&!projection().profiles.length?'disabled':''}>Preview &amp; share</button></div>
+  ${current.claims.length?`<section class="settings-card mf-claims"><h3>Claimed by relatives</h3>${current.claims.map(c=>`<div class="mf-claim"><span>${E(appState.gifts.find(g=>g.id===c.gift_id)?.name||'Gift idea')} · ${E(c.name)}</span><button class="secondary" data-mf="release" data-id="${E(c.gift_id)}">Release</button></div>`).join('')}</section>`:''}
  </div>`;
 }
-async function load(){if(current.loading||!window.SantaFamilies.isConnected())return;current.loading=true;
- try{const r=await window.SantaFamilies.api('/api/family/list');current.shareId=r.shareId||'';current.includeProductPhotos=r.list?.includeProductPhotos===true;current.includePrices=r.list?.includePrices===true;current.claims=r.claims||[];current.ideas=(r.list?.ideas||[]).map(x=>x.id);current.bag=(r.list?.bag||[]).map(x=>x.id);current.loaded=true;current.error='';current.dirty=false;if(appState.page==='family')render()}
- catch(err){current.error=err.message;current.loaded=true;if(appState.page==='family')render()}
- finally{current.loading=false}
+async function load(){if(current.loading)return;
+ if(!window.SantaFamilies.isConnected()){current.error='Reconnect to open your shared list.';render();return}
+ current.loading=true;const scope=session;
+ try{const r=await window.SantaFamilies.api('/api/family/list');if(scope!==session)return;
+ const valid=people().map(([id])=>id);
+ const saved=[...(r.list?.children||[]).map(c=>String(c.id)),...[...(r.list?.ideas||[]),...(r.list?.bag||[])].map(x=>x.recipient)];
+ const first=valid.find(id=>eligible('ideas').some(g=>g.kid===id))||valid[0];
+ chosen=new Set(r.list?saved.filter(id=>valid.includes(id)):first?[first]:[]);
+ current.shareId=r.shareId||'';current.includeProductPhotos=r.list?.includeProductPhotos===true;current.includePrices=r.list?.includePrices===true;current.claims=r.claims||[];current.ideas=(r.list?.ideas||[]).map(x=>x.id);current.bag=(r.list?.bag||[]).map(x=>x.id);current.loaded=true;current.error='';current.dirty=false;if(appState.page==='family')render()}
+ catch(err){if(scope!==session)return;current.error=err.message;current.loaded=false;if(appState.page==='family')render()}
+ finally{if(scope===session)current.loading=false}
 }
-const resetSharing=()=>{document.querySelectorAll('[data-mf-touched]').forEach(el=>delete el.dataset.mfTouched);current.ideas=[];current.bag=[];current.shareId='';current.includeProductPhotos=false;current.includePrices=false;childId='';guideChild='';mobilePreview=false;previewAvailable=false;current.claims=[];current.loaded=false;current.loading=false;current.dirty=false;current.error=''};
+const resetSharing=()=>{session++;chosen.clear();editingProfile=false;publishing=false;document.querySelectorAll('[data-mf-touched]').forEach(el=>delete el.dataset.mfTouched);current.ideas=[];current.bag=[];current.shareId='';current.includeProductPhotos=false;current.includePrices=false;childId='';guideChild='';mobilePreview=false;previewAvailable=false;current.claims=[];current.loaded=false;current.loading=false;current.dirty=false;current.error=''};
 window.addEventListener('santa-family-changed',resetSharing);
 window.addEventListener('santa-surprises-locked',resetSharing);
 const base=render;
 render=function(){
- if(appState.page!=='family')return base();
+ if(appState.page!=='family'||window.Surprises?.enabled()&&!window.Surprises.unlocked())return base();
  if(privateFocus&&document.querySelector('[data-guide-editor]')&&document.activeElement?.matches('[data-profile-key],#fg-interest-input,#fg-color-label,#fg-color-value')){refreshGuide();return}
  renderNav();const content=document.getElementById('content');content.dataset.page='family';content.innerHTML=sharingPage();refreshGuide();
- document.title='Santa HQ • Profiles & Sharing';if(!current.loaded&&!current.loading)setTimeout(load,0);
+ document.title='Santa HQ • Share a wish list';if(!current.loaded&&!current.loading&&!current.error)setTimeout(load,0);
 };
 const css=document.createElement('style');css.textContent=`
 .mf-wrap{max-width:920px;margin:auto}.mf-safety{display:flex;align-items:flex-start;gap:12px;border:1px solid #e8e4f5;background:#f4f0ff;border-radius:17px;padding:14px 17px;margin:6px 0 19px;color:#68618f}.mf-safety svg{height:21px;width:21px;flex:none}.mf-safety p{margin:0;font-size:12px;line-height:1.6}.mf-choice-card{margin:12px 0}.mf-choice-title{display:flex;align-items:center;justify-content:space-between;gap:8px}.mf-choice-title h3{margin:0}.mf-choice-title span{font-size:11px;color:#8784a6;font-weight:800}.mf-choice-card>p{margin:5px 0 14px}.mf-recipient-group{border-top:1px solid #eeeef5;padding:11px 0}.mf-recipient-group h4{margin:3px 0 8px;font-size:12px;color:#655bac}.mf-items{display:grid;grid-template-columns:1fr 1fr;gap:8px}.mf-item{display:flex;align-items:center;gap:10px;background:#fdfcff;border:1px solid #eceaf8;border-radius:12px;padding:11px;cursor:pointer;min-width:0}.mf-item input{width:18px;height:18px;accent-color:#6256cb;flex:none}.mf-item span{display:grid;gap:2px;min-width:0}.mf-item strong{font-size:12px;overflow-wrap:anywhere}.mf-item small{font-size:11px;color:#83849c}.mf-publish-bar{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:17px 0;margin:9px 0;border-top:1px solid #e8e8f2}.mf-publish-bar>div{display:grid;gap:3px}.mf-publish-bar small,.mf-link-row small{display:block;color:#898ca0;font-size:11px}.mf-link-row{display:flex;flex-wrap:wrap;align-items:center;gap:9px;border:1px solid #e8e7f4;border-radius:16px;background:#fff;padding:14px}.mf-link-row>div{flex:1;min-width:170px}.mf-link-row .secondary{padding:10px 12px;text-decoration:none}.mf-error,.mf-notice{padding:11px 14px;border-radius:12px;background:#fff5e6;color:#87623c;font-size:12px}.mf-claim{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 0;border-bottom:1px solid #ececf3}.mf-claims{margin-top:16px}.mf-claim .secondary{padding:8px 10px}.mf-empty{color:#9895a3}@media(max-width:660px){.mf-items{grid-template-columns:1fr}.mf-choice-card{padding:16px}.mf-publish-bar{align-items:flex-start;flex-wrap:wrap}}
@@ -120,6 +155,7 @@ async function guideImage(file){
  const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(bitmap.width*ratio));canvas.height=Math.max(1,Math.round(bitmap.height*ratio));
  canvas.getContext('2d').drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close();return canvas.toDataURL('image/jpeg',.68);
 }
+document.addEventListener('toggle',e=>{if(e.target.id==='profileOptions'&&e.target.isConnected)editingProfile=e.target.open},true);
 let privateFocus=false;
 document.addEventListener('focusin',e=>{if(e.target.closest('[data-guide-editor]'))privateFocus=true});
 document.addEventListener('focusout',e=>{if(!e.relatedTarget?.closest('[data-guide-editor]'))privateFocus=false});
@@ -129,6 +165,7 @@ document.addEventListener('input',e=>{
  if(key==='name'&&!value.trim())return;
  if(key==='icon'){writeChild({icon:value});render();return;}
  writeChild({[key]:value});refreshGuide();
+ if(key==='shareFavorites'){const action=document.querySelector('.mf-publish-bar button'),data=draft();if(action)action.disabled=!current.shareId&&!data.ideas.length&&!data.bag.length&&!projection().profiles.length}
 });
 document.addEventListener('change',async e=>{
  const target=e.target;
@@ -142,15 +179,21 @@ document.addEventListener('change',async e=>{
   const box=target.closest('[data-mf-type]');if(!box)return;const type=box.dataset.mfType,id=box.dataset.mfId;if(!['ideas','bag'].includes(type))return;
   current[type]=box.checked?[...new Set([...current[type],id])]:current[type].filter(x=>x!==id);
  }
- current.dirty=true;refreshGuide();const count=document.querySelector('.mf-publish-bar b');if(count)count.textContent=(current.ideas.length+current.bag.length)+' selected';
+ current.dirty=true;refreshGuide();const count=document.querySelector('.mf-publish-bar b');if(count){const d=draft(),total=d.ideas.length+d.bag.length;count.textContent=total+' selected';document.querySelector('.mf-publish-bar button').disabled=!total&&!current.shareId&&!projection().profiles.length}
+ if(target.dataset.mfType==='bag')target.closest('details').querySelector('summary').textContent='Already bought · '+draft().bag.length+' shared';
 });
 document.addEventListener('click',async e=>{const previewTab=e.target.closest('#mf-live-guide [data-guide-child]');if(previewTab){guideChild=previewTab.dataset.guideChild;refreshGuide();document.querySelector('#mf-live-guide [aria-pressed=true]')?.focus();return}const btn=e.target.closest('[data-mf]');if(!btn)return;const act=btn.dataset.mf;
- if(act==='sharing'){const section=document.querySelector('.fg-share-settings');section?.focus({preventScroll:true});section?.scrollIntoView({block:'start'});return}
+ if(act==='retry'){await load();return}
+ if(act==='recipient'){
+  const id=btn.dataset.id;
+  if(chosen.has(id))chosen.delete(id);else chosen.add(id);
+  current.dirty=true;render();[...document.querySelectorAll('[data-mf=recipient]')].find(el=>el.dataset.id===id)?.focus({preventScroll:true});return;
+ }
  if(act==='avatar'&&Object.hasOwn(ELF_ICONS,btn.dataset.id)){
   writeChild({icon:btn.dataset.id});render();document.querySelector('.fg-avatar-picker summary')?.focus();return
  }
  if(act==='child'){childId=btn.dataset.id;guideChild=childId;render();document.querySelector('.mf-wrap .fg-tabs [aria-pressed=true]')?.focus();return}
- if(act==='preview'){mobilePreview=!mobilePreview;render();document.querySelector('.fg-preview-toggle')?.focus();return}
+ if(act==='preview'){mobilePreview=!mobilePreview;guideChild='';previewAvailable=false;render();window.scrollTo(0,0);document.querySelector('[data-mf=preview]')?.focus({preventScroll:true});return}
  const child=configuredChildren().find(c=>c.id===childId);
  const idx=Number(btn.dataset.index);
  if(child&&act==='remove-avatar'){writeChild({guidePhoto:''});render();return}
@@ -182,10 +225,21 @@ document.addEventListener('click',async e=>{const previewTab=e.target.closest('#
  }
  if(act==='edit'){editFamilyGift(btn.dataset.id);return}
  if(act==='copy'){if(!current.shareId)return;const link=`${location.origin}/family.html#list=${encodeURIComponent(current.shareId)}`;try{await navigator.clipboard.writeText(link);showToast('Family list link copied')}catch{prompt('Copy your family list link:',link)}}
- if(act==='publish'){if(!window.SantaFamilies.isConnected()){showToast('Sign in before sharing your list.');return;}btn.disabled=true;
-  try{await window.SantaFamilies.refresh();if(window.SantaFamilies.queueCount()>0)throw Error('Your gifts are still syncing. Check your connection, then try Publish again.');const ideas=new Set(eligible('ideas').map(g=>g.id)),bag=new Set(eligible('bag').map(g=>g.id));const data=await window.SantaFamilies.api('/api/family/publish',{ideas:current.ideas.filter(id=>ideas.has(id)),bag:current.bag.filter(id=>bag.has(id)),includeProductPhotos:current.includeProductPhotos,includePrices:current.includePrices});current.ideas=data.list.ideas.map(x=>x.id);current.bag=data.list.bag.map(x=>x.id);current.shareId=data.shareId;current.dirty=false;current.error='';await load();showToast('Shared list updated');render()}
-  catch(err){current.error=err.message;showToast(err.message)}finally{btn.disabled=false}
+ if(act==='publish'){if(publishing)return;if(!window.SantaFamilies.isConnected()){showToast('Sign in before sharing your list.');return;}btn.disabled=true;
+  publishing=true;const scope=session,selection=draft(),expected=JSON.stringify(projection(selection));
+  try{
+   await window.SantaFamilies.refresh();
+   if(scope!==session||appState.page!=='family'||!mobilePreview)return;
+   if(window.SantaFamilies.queueCount()>0)throw Error('Your gifts are still syncing. Try again in a moment.');
+   const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(expected));
+   const previewHash=Array.from(new Uint8Array(hash),x=>x.toString(16).padStart(2,'0')).join('');
+   if(scope!==session||appState.page!=='family'||!mobilePreview||JSON.stringify(projection())!==expected)throw Error('The list changed. Review it again.');
+   const data=await window.SantaFamilies.api('/api/family/publish',{...selection,previewHash});
+   if(scope!==session)return;
+   current.shareId=data.shareId;mobilePreview=false;current.dirty=false;current.error='';
+   await load();if(scope===session){render();showToast('List ready to share');document.querySelector('[data-mf=copy]')?.focus()}
+  }catch(err){if(scope===session){current.error=err.message;render();showToast(err.message)}}finally{if(scope===session)publishing=false;btn.disabled=false}
  }
- if(act==='release'){try{await window.SantaFamilies.api('/api/family/release',{giftId:btn.dataset.id});await load();showToast('Gift claim released')}catch(err){showToast(err.message)}}
+ if(act==='release'){const scope=session;try{await window.SantaFamilies.api('/api/family/release',{giftId:btn.dataset.id});if(scope!==session)return;current.claims=current.claims.filter(c=>c.gift_id!==btn.dataset.id);render();showToast('Gift claim released')}catch(err){showToast(err.message)}}
 });
 })();

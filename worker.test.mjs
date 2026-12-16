@@ -68,6 +68,21 @@ const claim=await api('/api/public/claim',{share:p.data.shareId,giftId:'both-hou
 assert.equal((await api('/api/public/claim',{share:p.data.shareId,giftId:'both-households-same-id',name:'Aunt'})).status,409);
 const claimedGuide=await api('/api/public/list?share='+p.data.shareId);
 assert.deepEqual(claimedGuide.data.claims,[{gift_id:'both-households-same-id'}]);
+{
+ const giftId='both-households-same-id',share=p.data.shareId;
+ assert(!JSON.stringify(claimedGuide.data).includes('Grandma'));
+ assert(!JSON.stringify(claimedGuide.data).includes(claim.data.token));
+ assert.equal(claimedGuide.data.versions[giftId],claim.data.version);
+ const undo=token=>api('/api/public/unclaim',{giftId,share,token});
+ assert.equal((await undo(undefined)).status,403);
+ assert.equal((await undo('0'.repeat(64))).status,409);
+ assert.equal((await undo(claim.data.token)).status,200);
+ const replacement=await api('/api/public/claim',{share,giftId,name:'New relative'});
+ assert.equal(replacement.status,200);
+ assert.equal((await undo(claim.data.token)).status,409);
+ assert.equal((await api('/api/family/list',undefined,a.token)).data.claims[0].name,'New relative');
+ assert.equal((await undo(replacement.data.token)).status,200);
+}
 
 assert.equal((await api('/api/family/list',undefined,b.token)).data.list,null);
 const settingsWrite=await api('/api/private/write',{kind:'profile',id:'main',data:{familyName:'Family Alpha',child1:'Riley',child2:'Quinn',budget1:250,budget2:200,traditions:[{id:'t1',name:'Gingerbread house'}]},deleted:false},a.token);
@@ -91,6 +106,20 @@ assert.equal((await giftWrite(outsideRecipient)).status,200);
 assert.equal((await giftWrite(outsideRecipient,b.token)).status,200);
 const outsideGift={...guideGift,id:'other-gift-test',name:'Private teacher gift',otherGiftKind:'gift',otherRecipientId:'teacher-test'};
 assert.equal((await api('/api/private/write',{kind:'gift',id:outsideGift.id,data:outsideGift,deleted:false},a.token)).status,200);
+{
+ const body={ideas:[guideGift.id,outsideGift.id],recipients:['1']};
+ const listed=await api('/api/family/publish',body,a.token);
+ assert.equal(listed.data.shareId,p.data.shareId);
+ assert.deepEqual(listed.data.list.children.map(c=>c.id),['1']);
+ assert(!JSON.stringify(listed.data.list).includes('Quinn'));
+ assert.deepEqual(listed.data.list.ideas.map(g=>g.id),[guideGift.id]);
+ const omitted=await api('/api/family/publish',{...body,recipients:['2']},a.token);
+ assert.deepEqual(omitted.data.list.ideas,[]);
+ assert.deepEqual(omitted.data.list.profiles,[]);
+ assert.equal((await api('/api/family/publish',{...body,previewHash:'stale'},a.token)).status,409);
+ assert.deepEqual((await api('/api/public/list?share='+p.data.shareId)).data.list,omitted.data.list);
+ console.log('PASS: selected recipients only, stale preview blocked, private claims and scoped undo.');
+}
 const published=await api('/api/family/publish',{ideas:[guideGift.id,outsideGift.id],includePrices:true,includeProductPhotos:true},a.token);
 assert(!published.data.list.ideas.some(gift=>gift.id===outsideGift.id));
 const activeGifts=async token=>(await api('/api/private/state',undefined,token)).data.records.filter(row=>row.kind==='gift'&&!row.deleted);

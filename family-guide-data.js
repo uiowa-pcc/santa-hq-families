@@ -30,7 +30,9 @@ export function webLink(value){
 }
 export function projectGuide(profile,gifts,options){
  const kids=Array.isArray(profile.children)?profile.children:[{id:'1',name:profile.child1||'Child 1',icon:'star'},{id:'2',name:profile.child2||'Child 2',icon:'heart'}];
- const selected=kids.filter(c=>c&&/^[1-6]$/.test(String(c.id))).slice(0,6);
+ const scope=Array.isArray(options.recipients)?new Set(options.recipients):null;
+ const adults=scope&&Array.isArray(profile.adults)?profile.adults.map((a,i)=>typeof a==='string'?{id:'adult-legacy-'+(i+1),name:a}:a).filter(a=>a&&/^adult-[a-z0-9-]{1,64}$/.test(a.id)).map(a=>({id:a.id,name:a.name})):[];
+ const selected=kids.filter(c=>c&&/^[1-6]$/.test(String(c.id))).slice(0,6).concat(adults).filter(c=>!scope||scope.has(String(c.id)));
  const children=selected.map(c=>({id:String(c.id),name:text(c.name||'Child',50),icon:/^(?:star|heart|flower|moon|sparkle|snow|elf-[a-z-]+)$/.test(c.icon)?c.icon:'star'}));
  const profiles=selected.filter(c=>c.shareFavorites===true).map(c=>({
   id:String(c.id),age:/^(?:0|[1-9]\d?)$/.test(String(c.guideAge??''))?String(c.guideAge):'',
@@ -42,6 +44,7 @@ export function projectGuide(profile,gifts,options){
   const g=gifts.get(id);
   if(!g||!stages.includes(g.status))return [];
   const recipient=children.some(c=>c.id===String(g.kid))?String(g.kid):g.kid==='both'?'both':'unassigned';
+  if(scope&&(!scope.has(recipient)||recipient==='unassigned'&&g.kid!=='unassigned'))return [];
   const image=options.includeProductPhotos===true?webLink(g.image):'';
   const cost=g.price===null||g.price===''?NaN:Number(g.price);
   const lane=String(g.planLane||'');

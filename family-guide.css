@@ -138,3 +138,49 @@
  .fg-interests img{height:clamp(93px,26vw,126px)}
  .fg-intro{min-height:114px}
 }
+
+/* Keep gift choices ahead of optional profile details. */
+.wish-builder .wish-bar,.wish-builder .mf-publish-bar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.wish-builder .wish-bar h1{margin:0;font-size:clamp(22px,5.6vw,32px)}
+.wish-builder .wish-bar button,.wish-builder .mf-publish-bar button,.wish-builder .mf-link-row button{min-height:44px}
+.wish-builder h2{margin:16px 0 5px;font-size:19px}
+.wish-builder .mf-recipient-group h3{font-size:16px;margin:0 0 6px}
+.wish-builder .wish-extra{border-top:1px solid #dae8df;padding:2px 0}
+.wish-builder .wish-extra>summary{padding:11px 0;cursor:pointer;font-weight:650;min-height:44px}
+.wish-builder .fg-editor{display:block;max-width:580px}
+.wish-builder .mf-copy,.wish-builder .mf-publish-bar small,.wish-builder .mf-item small{color:#466557;font-size:13px}
+.wish-builder .mf-item-choice{flex:1;min-width:0;cursor:pointer}
+.wish-builder .mf-item-choice strong{font-size:15px}
+.wish-builder .mf-item .mf-edit{min-height:44px}
+.wish-builder .mf-link-row{margin-top:12px;justify-content:space-between}
+.fg-guide .fg-intro{padding:12px;min-height:98px}
+.fg-guide .fg-intro h1{margin-bottom:3px}
+.fg-guide .fg-intro>div{min-width:0;overflow-wrap:anywhere}
+.fg-guide .fg-about{margin:4px 0 0}
+.fg-guide .fg-wish-head{margin:8px 0}
+.fg-guide .fg-wish-head h2{margin:0;font-size:20px}
+.fg-guide .fg-gift .fg-actions>*{padding:9px 8px}
+.fg-guide .fg-claimed img{opacity:.65}
+.fg-guide .fg-claimed .fg-shop{color:#254f42;background:#e5f2ea}
+.fg-guide .fg-claimed button{background:#fae6ea;color:#872038}
+.fg-guide .fg-tabs button,.wish-builder .fg-tabs button{max-width:100%;overflow-wrap:anywhere}
+#guide-status:not(:empty){position:fixed;top:10px;left:50%;transform:translateX(-50%);width:max-content;max-width:90%;padding:10px 15px;background:#164c3b;color:white;border-radius:18px;pointer-events:none}
+@media(max-width:500px){
+ .fg-brand img{width:122px;margin-bottom:8px}
+ .fg-guide .fg-tabs{margin:6px 0 10px}
+ .fg-guide .fg-intro .fg-avatar{width:72px!important;flex:none}
+ .fg-guide .fg-intro h1{font-size:23px}
+ .fg-guide .fg-intro p{font-size:14px}
+ .fg-guide .fg-actions>*{width:100%}
+ .fg-guide .fg-gift-meta{font-size:14px}
+ .wish-builder .mf-item{padding:5px 0}
+ .wish-builder .mf-publish-bar{padding:8px 0}
+ .wish-builder .mf-publish-bar small{max-width:140px}
+}
+
+.app .wish-builder .mf-publish-bar{position:sticky;bottom:0;z-index:3;background:#fdfaf6}
+.app .wish-builder .mf-item-choice{scroll-margin-block:100px 166px}
+@media(max-width:760px){
+ .app .wish-builder .mf-publish-bar{bottom:calc(72px + env(safe-area-inset-bottom));align-items:center}
+ .app .wish-builder .mf-publish-bar small{display:none}
+}

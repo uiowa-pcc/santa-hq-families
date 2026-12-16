@@ -1,7 +1,7 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer"><title>Family gift guide · Santa HQ</title><link rel="stylesheet" href="./family-guide.css"></head>
 <body class="fg-public"><main class="fg-shell"><header class="fg-brand"><img src="./peppermint-art/santa-hq-wordmark.webp" alt="Santa HQ"></header>
-<div id="area">Opening your gift guide…</div><p id="guide-status" role="status"></p><footer><a href="./">Make your own Santa HQ</a></footer></main>
-<dialog id="claim-dialog"><form><h2>Claim this gift</h2><p>Your name is shared with the parent managing this guide.</p><label>First name <input name="name" required maxlength="60" autocomplete="given-name"></label><div class="fg-actions"><button type="button" data-cancel-claim>Cancel</button><button class="fg-shop">Confirm claim</button></div></form></dialog>
+<div id="area">Opening your gift guide…</div><p id="guide-status" role="status"></p></main>
+<dialog id="claim-dialog"><form><h2>Claim this gift</h2><p>Only the list managers see your name. You can undo your claim in this browser.</p><label>First name <input name="name" pattern=".*\S.*" required maxlength="60" autocomplete="given-name"></label><div class="fg-actions"><button type="button" data-cancel-claim>Cancel</button><button class="fg-shop">Claim gift</button></div></form></dialog>
 <script src="./item-thumbnails.js"></script><script type="module">
 import { guideMarkup } from './family-guide-view.js';
 const id=new URLSearchParams(location.hash.slice(1)).get('list')||'';
@@ -11,23 +11,57 @@ async function request(route,data){
  const response=await fetch(route,{method:data?'POST':'GET',credentials:'omit',cache:'no-store',headers:data?{'Content-Type':'application/json'}:{},...(data?{body:JSON.stringify(data)}:{})});
  const result=await response.json();if(!response.ok)throw Error(result.error||'Unable to load this guide');return result;
 }
-function draw(){area.innerHTML=guideMarkup(list,claims,selected,false,availableOnly)}
-async function load(){const info=await request('/api/public/list?share='+encodeURIComponent(id));list=info.list;claims=new Set((info.claims||[]).map(c=>c.gift_id));draw()}
+const memory=new Map();
+const receiptKey=gift=>'santa-claim:'+id+':'+gift;
+function remember(gift,value){
+ const key=receiptKey(gift);memory.set(key,value);
+ try{if(value)localStorage.setItem(key,JSON.stringify(value));else localStorage.removeItem(key)}catch{}
+}
+function saved(gift){
+ const key=receiptKey(gift);
+ try{return JSON.parse(localStorage.getItem(key))||memory.get(key)}catch{return memory.get(key)}
+}
+let versions={},loading=0;
+function draw(){
+ const mine=new Set([...claims].filter(g=>versions[g]&&saved(g)?.version===versions[g]));
+ area.innerHTML=guideMarkup(list,claims,selected,false,availableOnly,mine);
+}
+async function load(){
+ const seq=++loading;
+ const info=await request('/api/public/list?share='+encodeURIComponent(id));
+ if(seq!==loading)return;
+ list=info.list;claims=new Set((info.claims||[]).map(c=>c.gift_id));versions=info.versions||{};
+ if(!claims.size)availableOnly=false;
+ draw();
+}
+function message(text){status.textContent=text;clearTimeout(message.timer);message.timer=setTimeout(()=>status.textContent='',5500)}
+async function undo(gift,button){
+ button.disabled=true;
+ try{
+  const token=saved(gift)?.token;
+  await request('/api/public/unclaim',{share:id,giftId:gift,token});
+  loading++;remember(gift,null);claims.delete(gift);draw();[...area.querySelectorAll('[data-guide-claim]')].find(el=>el.dataset.guideClaim===gift)?.focus();message('Claim removed. This gift is available again.');
+ }catch(err){message(err.message);button.disabled=false;try{await load()}catch{}}
+}
 area.addEventListener('change',event=>{
  if(!event.target.matches('[data-guide-available]'))return;
  availableOnly=event.target.checked;draw();area.querySelector('[data-guide-available]')?.focus();
 });
 area.addEventListener('click',event=>{
  const tab=event.target.closest('[data-guide-child]'),claim=event.target.closest('[data-guide-claim]');
- if(tab){selected=tab.dataset.guideChild;draw();area.querySelector('[aria-pressed=true]')?.focus()}
- if(claim){pending=claim.dataset.guideClaim;dialog.querySelector('form').reset();dialog.showModal()}
+ const removal=event.target.closest('[data-guide-undo]');
+ if(removal)void undo(removal.dataset.guideUndo,removal);
+ if(tab){availableOnly=false;selected=tab.dataset.guideChild;draw();area.querySelector('[aria-pressed=true]')?.focus()}
+ if(claim){pending=claim.dataset.guideClaim;dialog.querySelector('input').value='';dialog.querySelector('h2').textContent='Claim '+claim.closest('article').querySelector('h3').textContent+'?';dialog.showModal()}
 });
 dialog.querySelector('[data-cancel-claim]').onclick=()=>dialog.close();
 dialog.querySelector('form').onsubmit=async event=>{
  event.preventDefault();const button=dialog.querySelector('button:not([type])');button.disabled=true;
- try{await request('/api/public/claim',{share:id,giftId:pending,name:new FormData(event.currentTarget).get('name')});dialog.close();status.textContent='Gift claimed. Thank you!';await load()}
- catch(error){dialog.close();status.textContent=error.message;try{await load()}catch{}}
+ try{const gift=pending;const result=await request('/api/public/claim',{share:id,giftId:pending,name:new FormData(event.currentTarget).get('name')});loading++;remember(gift,result);versions[gift]=result.version;claims.add(gift);availableOnly=false;dialog.close();draw();message('Gift claimed. Thank you!');
+  [...area.querySelectorAll('[data-guide-undo]')].find(el=>el.dataset.guideUndo===gift)?.focus()}
+ catch(error){dialog.close();message(error.message);try{await load()}catch{}}
  finally{button.disabled=false}
 };
+window.addEventListener('pageshow',event=>{if(event.persisted)load().catch(()=>{})});
 load().catch(error=>{area.textContent=error.message});
 </script></body></html>
