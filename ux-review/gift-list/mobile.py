@@ -62,6 +62,10 @@ try:
     p.click('.studio-heading [data-page=family]')
     p.click('[data-mf=recipient][data-id="2"]')
     for g in ['g0','g1','g3']:p.click('[data-mf-id='+g+']')
+    p.locator('.wish-extra').filter(has=p.locator('[data-mf-id=g6]')).locator('summary').click()
+    p.click('[data-mf-id=g6]')
+    p.locator('.wish-extra').filter(has=p.locator('#mf-share-prices')).locator('summary').click()
+    p.check('#mf-share-prices')
     url=publish()
     print('Published',flush=True)
     p.screenshot(path='/tmp/list-controls.png')
@@ -99,6 +103,26 @@ try:
     a.reload();a.wait_for_selector('[data-guide-claim=g2]');a.wait_for_selector('[data-guide-undo=g0]')
     other.reload();other.wait_for_selector('[data-guide-claim=g2]')
     assert not other.locator('[data-guide-undo]').count()
+    for page,width in [(a,360),(other,390),(mobile(320),320)]:
+        if width==320:page.goto(url)
+        page.wait_for_selector('.fg-covered')
+        assert 'In Santa’s Bag' in page.inner_text('.fg-covered')
+        assert 'Holiday pajamas' in page.inner_text('.fg-bag')
+        assert 'Undecided' not in page.inner_text('.fg-bag')
+        assert page.locator('.fg-bag[open]').count()==1
+        assert page.locator('.fg-claimed [data-guide-claim]').count()==0
+        assert page.locator('.fg-claimed a').get_attribute('href')=='https://example.org/gift/0'
+        assert '$18.00' in page.inner_text('.fg-claimed')
+        assert page.locator('.fg-avatar[data-elf="elf-lilac-girl"]').count()==1
+        page.evaluate('scrollTo(0,0)')
+        page.wait_for_function('Array.from(document.querySelectorAll(".fg-bag-icon")).every(i=>i.naturalWidth>0)')
+        page.screenshot(path=f'/tmp/wishes-{width}.png',full_page=True)
+        page.click('.fg-about summary')
+        assert page.locator('.fg-interests li').all_text_contents()==['Ice skating','Art supplies','Books','Unicorns']
+        assert not page.locator('.fg-interests img').count()
+        assert 'Lavender' in page.inner_text('.fg-colors') and '6' in page.inner_text('.fg-sizes')
+        assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+        page.screenshot(path=f'/tmp/favorites-{width}.png')
     assert not errors,errors
     print('PASS published, share payload, clipboard, view, anonymous tabs, multiple claims, name edit, stale duplicate, scoped undo, update and retained claims.')
 finally:

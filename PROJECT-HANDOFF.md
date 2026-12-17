@@ -2,7 +2,11 @@
 
 Updated December 16, 2026 (Central Time).
 
-## Family wish list · approved release v192
+## Wish list refinements · v193
+
+Rollback point 0b0165b. Presentation and cache refresh only. No Worker API, database, binding or artwork changes. Compact personalized interest tags retain explicit photos and art. Claimed gifts show the peppermint bag and coverage status. Purchased items explicitly shared by the organizer appear in an open section. Mobile test now checks profile details, prices, retailer URLs, badge artwork, purchased names and phone widths in addition to the v192 sharing scenarios.
+
+## Family wish list · previous release v192
 
 Production 0b0165b verified live on December 16. All seven published files matched the tested build (index.html, family.html, family-hq.js, family-guide-data.js, family-guide-view.js, family-guide.css and sw.js). Approved preview d06ce59. Previous production and rollback point 25b3cf1. No migration, production data edits or artwork changes. Gift Planner → Share List. Published lists offer Share List, Copy Link and View Shared List. First names are editable, saved only on successful claims, local to each browser and list. Keep the existing family.html#list links and explicit gift selection. Prices, web photos, purchased names and personalized details remain opt-in. An opaque receipt in the claiming browser allows undo for new claims only. Earlier claims and lost receipts use the existing organizer release action.
 
