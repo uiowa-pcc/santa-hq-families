@@ -4,7 +4,7 @@ Updated December 16, 2026 (Central Time).
 
 ## Wish list refinements · v193
 
-Rollback point 0b0165b. Presentation and cache refresh only. No Worker API, database, binding or artwork changes. Compact personalized interest tags retain explicit photos and art. Claimed gifts show the peppermint bag and coverage status. Purchased items explicitly shared by the organizer appear in an open section. Mobile test now checks profile details, prices, retailer URLs, badge artwork, purchased names and phone widths in addition to the v192 sharing scenarios.
+Production 91525c8 verified live December 16. Matched both HTML pages, versioned CSS, guide renderer, editor, bag artwork and service worker against tested build. Rollback point 0b0165b. Presentation and cache refresh only. No Worker API, database, binding or artwork changes. Compact personalized interest tags retain explicit photos and art. Claimed gifts show the peppermint bag and coverage status. Purchased items explicitly shared by the organizer appear in an open section. Mobile test now checks profile details, prices, retailer URLs, badge artwork, purchased names and phone widths in addition to the v192 sharing scenarios.
 
 ## Family wish list · previous release v192
 
