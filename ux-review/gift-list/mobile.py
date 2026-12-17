@@ -41,6 +41,7 @@ def mobile(width,owner=False):
     return p
 def publish():
     p.click('[data-mf=preview]')
+    p.wait_for_selector("#mf-live-guide [data-guide-child]")
     assert p.locator('#mf-live-guide [data-guide-child]').count()==2
     p.click('[data-mf=publish]')
     p.wait_for_selector('[data-mf=share]')
@@ -84,6 +85,8 @@ try:
         page.goto(url)
         page.wait_for_selector('[data-guide-claim=g0]')
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+    assert not a.locator('.fg-covered').count()
+    assert 'In Santa’s Bag' not in a.inner_text('.fg-wishes')
     claim(a,'g0','','Jo')
     other.click('[data-guide-claim=g0]');other.fill('#claim-dialog input','Sam')
     other.click('#claim-dialog .fg-shop');other.wait_for_selector('.fg-claimed')
@@ -98,6 +101,10 @@ try:
     before=api('/api/family/list',True)['data']['claims']
     assert {c['gift_id']:c['name'] for c in before}=={'g0':'Jo','g3':'Lee'}
     p.click('[data-mf-id=g2]')
+    p.click('[data-mf=preview]')
+    assert 'Claimed' in p.inner_text('#mf-live-guide .fg-covered')
+    assert 'In Santa’s Bag' not in p.inner_text('#mf-live-guide .fg-wishes')
+    p.click('[data-mf=preview]')
     assert publish()==url
     assert api('/api/family/list',True)['data']['claims']==before
     a.reload();a.wait_for_selector('[data-guide-claim=g2]');a.wait_for_selector('[data-guide-undo=g0]')
@@ -106,7 +113,12 @@ try:
     for page,width in [(a,360),(other,390),(mobile(320),320)]:
         if width==320:page.goto(url)
         page.wait_for_selector('.fg-covered')
-        assert 'In Santa’s Bag' in page.inner_text('.fg-covered')
+        assert page.inner_text('.fg-covered').strip().endswith('You claimed this' if page==a else 'Claimed')
+        assert 'In Santa’s Bag' not in page.inner_text('.fg-wishes')
+        assert 'In Santa’s Bag' in page.inner_text('.fg-bag summary')
+        assert 'Watercolor paint set' not in page.inner_text('.fg-bag')
+        assert page.locator('[data-guide-claim=g1]').count()==1
+        assert page.locator('.fg-bag [data-guide-gift-id]').count()==1
         assert 'Holiday pajamas' in page.inner_text('.fg-bag')
         assert 'Undecided' not in page.inner_text('.fg-bag')
         assert page.locator('.fg-bag[open]').count()==1
@@ -123,6 +135,17 @@ try:
         assert 'Lavender' in page.inner_text('.fg-colors') and '6' in page.inner_text('.fg-sizes')
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
         page.screenshot(path=f'/tmp/favorites-{width}.png')
+    # A legacy duplicate bag row must not override an available or claimed wish.
+    assert a.evaluate('''async()=>{
+        const {guideMarkup}=await import('./family-guide-view.js');
+        const wish={name:'Whale',id:'x',recipient:'1'};
+        const list={children:[{name:'Sam',id:'1'}],ideas:[wish],bag:[wish]};
+        const root=document.createElement('div');
+        root.innerHTML=guideMarkup(list,new Set(),'1');
+        if(root.querySelector('.fg-bag')||!root.querySelector('[data-guide-claim]'))return false;
+        root.innerHTML=guideMarkup(list,new Set(['x']),'1');
+        return !root.querySelector('.fg-bag,[data-guide-claim]')&&!!root.querySelector('.fg-claimed');
+    }''')
     assert not errors,errors
     print('PASS published, share payload, clipboard, view, anonymous tabs, multiple claims, name edit, stale duplicate, scoped undo, update and retained claims.')
 finally:

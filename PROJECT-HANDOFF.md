@@ -2,6 +2,10 @@
 
 Updated December 16, 2026 (Central Time).
 
+## Wish status correction · v194
+
+Rollback point 91525c8. Reserve In Santa’s Bag for explicitly shared purchased items. Distinguish Claimed and You claimed this from Available. Prefer a published wish over an overlapping legacy bag ID. Refresh claims when opening the preview or returning to a shared list. No API, storage, claim or binding changes. Verified with fictional lists, including two anonymous browsers, conflicting claims, undo, updates at the same URL and overlapping IDs. No private household inspected.
+
 ## Wish list refinements · v193
 
 Production 91525c8 verified live December 16. Matched both HTML pages, versioned CSS, guide renderer, editor, bag artwork and service worker against tested build. Rollback point 0b0165b. Presentation and cache refresh only. No Worker API, database, binding or artwork changes. Compact personalized interest tags retain explicit photos and art. Claimed gifts show the peppermint bag and coverage status. Purchased items explicitly shared by the organizer appear in an open section. Mobile test now checks profile details, prices, retailer URLs, badge artwork, purchased names and phone widths in addition to the v192 sharing scenarios.

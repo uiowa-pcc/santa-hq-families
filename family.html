@@ -34,7 +34,9 @@ async function load(){
  const seq=++loading;
  const info=await request('/api/public/list?share='+encodeURIComponent(id));
  if(seq!==loading)return;
- list=info.list;claims=new Set((info.claims||[]).map(c=>c.gift_id));versions=info.versions||{};
+ const updated=new Set((info.claims||[]).map(c=>c.gift_id));
+ if(list&&JSON.stringify(list)===JSON.stringify(info.list)&&JSON.stringify([...claims])===JSON.stringify([...updated])&&JSON.stringify(versions)===JSON.stringify(info.versions||{}))return;
+ list=info.list;claims=updated;versions=info.versions||{};
  if(!claims.size)availableOnly=false;
  draw();
 }
@@ -71,6 +73,9 @@ dialog.querySelector('form').onsubmit=async event=>{
  catch(error){dialog.close();message(error.message);try{await load()}catch{}}
  finally{button.disabled=false}
 };
+document.addEventListener('visibilitychange',()=>{
+ if(!document.hidden&&list&&!dialog.open)load().catch(()=>{});
+});
 window.addEventListener('pageshow',event=>{if(event.persisted)load().catch(()=>{})});
 load().catch(error=>{area.textContent=error.message});
 </script></body></html>

@@ -193,7 +193,18 @@ document.addEventListener('click',async e=>{const previewTab=e.target.closest('#
   writeChild({icon:btn.dataset.id});render();document.querySelector('.fg-avatar-picker summary')?.focus();return
  }
  if(act==='child'){childId=btn.dataset.id;guideChild=childId;render();document.querySelector('.mf-wrap .fg-tabs [aria-pressed=true]')?.focus();return}
- if(act==='preview'){mobilePreview=!mobilePreview;guideChild='';previewAvailable=false;render();window.scrollTo(0,0);document.querySelector('[data-mf=preview]')?.focus({preventScroll:true});return}
+ if(act==='preview'){
+  if(!mobilePreview&&current.shareId){
+   const scope=session;
+   btn.disabled=true;
+   try{
+    const latest=await window.SantaFamilies.api('/api/family/list');
+    if(scope!==session||appState.page!=='family'||!btn.isConnected)return;
+    current.claims=latest.claims||[];
+   }catch{if(scope===session)showToast('Could not check claims. Try again.');return}
+   finally{btn.disabled=false}
+  }
+  mobilePreview=!mobilePreview;guideChild='';previewAvailable=false;render();window.scrollTo(0,0);document.querySelector('[data-mf=preview]')?.focus({preventScroll:true});return}
  const child=configuredChildren().find(c=>c.id===childId);
  const idx=Number(btn.dataset.index);
  if(child&&act==='remove-avatar'){writeChild({guidePhoto:''});render();return}

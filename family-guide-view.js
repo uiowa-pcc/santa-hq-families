@@ -18,7 +18,8 @@ export const guideAvatar=(child,photo='')=>photo?`<img class="fg-avatar" src="${
 export function guideMarkup(list,claims,selected,preview=false,availableOnly=false,mine=new Set()){
  const kids=Array.isArray(list.children)?list.children:[{id:'1',name:list.child1||'Child 1'},{id:'2',name:list.child2||'Child 2'}];
  const unique=(rows,seen=new Set())=>rows.filter(g=>{if(seen.has(g.id))return false;seen.add(g.id);return true});
- const bag=unique(list.bag||[]),ideas=unique(list.ideas||[],new Set(bag.map(g=>g.id)));
+ // An explicitly published wish must not inherit a stale bag entry.
+ const ideas=unique(list.ideas||[]),bag=unique(list.bag||[],new Set(ideas.map(g=>g.id)));
  const groups=[...kids];
  for(const [id,name] of [['both','Shared gifts'],['unassigned','Other gifts']]){
   if([...ideas,...bag].some(g=>id==='both'?g.recipient===id:!kids.some(c=>String(c.id)===String(g.recipient))&&g.recipient!=='both'))groups.push({id,name});
@@ -35,7 +36,7 @@ export function guideMarkup(list,claims,selected,preview=false,availableOnly=fal
  const bagIcon=`<img class="fg-bag-icon" src="${artwork('bag')}" alt="">`;
  const gift=g=>{
   const claimed=claims.has(g.id),owned=claimed&&mine.has(g.id),link=webLink(g.link),fallback=artwork(thumbnailKey(g));
-  return `<article class="fg-gift ${claimed?'fg-claimed':''}"><img class="fg-product ${g.image?'':'fg-art'}" src="${e(g.image||fallback)}" ${g.image?`data-illustration-fallback="${e(fallback)}"`:''} alt="" loading="lazy" referrerpolicy="no-referrer">${claimed?`<div class="fg-covered">${bagIcon}<span>In Santa’s Bag</span></div>`:''}<h3>${e(g.name)}</h3>${['tree','stocking'].includes(g.placement)?`<small>${g.placement==='tree'?'Under the tree':'Stocking'}</small>`:''}<div class="fg-gift-meta">${Number.isFinite(g.price)?`<strong>${new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(g.price)}</strong>`:''}<span>${owned?'You claimed this':claimed?'Already covered':'Available'}</span></div><div class="fg-actions">${link?`<a class="fg-shop" href="${e(link)}" target="_blank" rel="noopener noreferrer">View gift <span class="fg-sr">${e(g.name)} (new tab)</span></a>`:''}${claimed&&!owned?'':`<button type="button" ${owned?'data-guide-undo':'data-guide-claim'}="${e(g.id)}" ${preview?'disabled':''}>${owned?'Undo claim':'Claim gift'}<span class="fg-sr"> ${e(g.name)}</span></button>`}</div></article>`;
+  return `<article class="fg-gift ${claimed?'fg-claimed':''}"><img class="fg-product ${g.image?'':'fg-art'}" src="${e(g.image||fallback)}" ${g.image?`data-illustration-fallback="${e(fallback)}"`:''} alt="" loading="lazy" referrerpolicy="no-referrer">${claimed?`<div class="fg-covered"><span aria-hidden="true">✓</span> ${owned?'You claimed this':'Claimed'}</div>`:''}<h3>${e(g.name)}</h3>${['tree','stocking'].includes(g.placement)?`<small>${g.placement==='tree'?'Under the tree':'Stocking'}</small>`:''}<div class="fg-gift-meta">${Number.isFinite(g.price)?`<strong>${new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(g.price)}</strong>`:''}${claimed?'':'<span>Available</span>'}</div><div class="fg-actions">${link?`<a class="fg-shop" href="${e(link)}" target="_blank" rel="noopener noreferrer">View gift <span class="fg-sr">${e(g.name)} (new tab)</span></a>`:''}${claimed&&!owned?'':`<button type="button" ${owned?'data-guide-undo':'data-guide-claim'}="${e(g.id)}" ${preview?'disabled':''}>${owned?'Undo claim':'Claim gift'}<span class="fg-sr"> ${e(g.name)}</span></button>`}</div></article>`;
  };
  const all=ideas.filter(belonging),shown=availableOnly?all.filter(g=>!claims.has(g.id)):all,taken=bag.filter(belonging);
  const placed=(rows,render)=>[['undecided','Undecided'],['stocking','Stocking'],['tree','Under the Tree']].map(([place,label])=>{
