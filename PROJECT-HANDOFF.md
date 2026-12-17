@@ -4,7 +4,7 @@ Updated December 16, 2026 (Central Time).
 
 ## Wish status correction · v194
 
-Rollback point 91525c8. Reserve In Santa’s Bag for explicitly shared purchased items. Distinguish Claimed and You claimed this from Available. Prefer a published wish over an overlapping legacy bag ID. Refresh claims when opening the preview or returning to a shared list. No API, storage, claim or binding changes. Verified with fictional lists, including two anonymous browsers, conflicting claims, undo, updates at the same URL and overlapping IDs. No private household inspected.
+Production a94340e verified live December 16. Both HTML files, guide renderer, editor and service worker matched the tested build. All 18 Worker checks and mobile Chromium scenarios passed. Rollback point 91525c8. Reserve In Santa’s Bag for explicitly shared purchased items. Distinguish Claimed and You claimed this from Available. Prefer a published wish over an overlapping legacy bag ID. Refresh claims when opening the preview or returning to a shared list. No API, storage, claim or binding changes. Verified with fictional lists, including two anonymous browsers, conflicting claims, undo, updates at the same URL and overlapping IDs. No private household inspected.
 
 ## Wish list refinements · v193
 
