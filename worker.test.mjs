@@ -66,6 +66,9 @@ assert(!JSON.stringify(withPrice.data.list).includes('Secret hiding place'));
 assert(!JSON.stringify(publicResult.data).includes('Secret hiding place'));
 const claim=await api('/api/public/claim',{share:p.data.shareId,giftId:'both-households-same-id',name:'Grandma'});assert.equal(claim.status,200,JSON.stringify(claim));
 assert.equal((await api('/api/public/claim',{share:p.data.shareId,giftId:'both-households-same-id',name:'Aunt'})).status,409);
+assert.deepEqual((await api('/api/private/state',undefined,a.token)).data.claimedGiftIds,['both-households-same-id']);
+assert.deepEqual((await api('/api/private/state',undefined,b.token)).data.claimedGiftIds,[]);
+assert.deepEqual((await api('/api/private/state?view=shared',undefined,a.token)).data.claimedGiftIds,[]);
 const claimedGuide=await api('/api/public/list?share='+p.data.shareId);
 assert.deepEqual(claimedGuide.data.claims,[{gift_id:'both-households-same-id'}]);
 {
@@ -682,7 +685,9 @@ console.log('PASS: Team Profile preserves identity and finds, resumes via PIN, a
  assert.equal((await hit('/api/access/authorize',{}, {origin:'https://elsewhere.test'})).status,403);
  assert.equal((await hit('/api/access/authorize',{})).status,200);
  assert(!device.has('__Host-santa_session'));
+ sql.prepare('INSERT INTO public_claims VALUES(?,?,?,?)').run(familyID,'SENSITIVE-claimed','Private relative',1234);
  const state=await hit('/api/private/state');
+ assert.deepEqual(state.data.claimedGiftIds,[]);
  assert.equal(state.headers.get('Cache-Control'),'no-store');
  const locked=JSON.stringify(state.data);
  for(const secret of ['SENSITIVE','98765','991233','Alpha Secret','grownupPin','budget1'])assert(!locked.includes(secret),secret);
@@ -731,6 +736,10 @@ console.log('PASS: Team Profile preserves identity and finds, resumes via PIN, a
  assert.equal((await hit('/api/private/write',{...recoveryGift,recoveryUpdatedAt:savedRecovery.updated_at-1})).status,409);
  assert.equal((await hit('/api/private/write',{...recoveryGift,recoveryUpdatedAt:savedRecovery.updated_at,data:{name:'Reviewed offline edit'}})).status,200);
  const open=await hit('/api/private/state');
+ assert(open.data.claimedGiftIds.includes('SENSITIVE-claimed'));
+ assert(!JSON.stringify(open.data).includes('Private relative'));
+ assert.deepEqual((await hit('/api/private/state?view=shared')).data.claimedGiftIds,[]);
+ sql.prepare('DELETE FROM public_claims WHERE household_id=? AND gift_id=?').run(familyID,'SENSITIVE-claimed');
  assert.equal((await hit('/api/private/media/'+storedMedia,undefined,{headers:{Range:'bytes=0-5'}})).status,206);
  assert.equal((await hit('/api/family/list')).data.shareId,p.data.shareId);
  assert(JSON.stringify(open.data).includes('SENSITIVE'));

@@ -8,6 +8,8 @@ from urllib.parse import urlsplit
 source=Path('worker.test.mjs').read_text().split('for(const [name,adults,children]')[0]
 sample=Path(__file__).with_name('sample.js').read_text()
 worker=subprocess.Popen(['node','--input-type=module','-e',source+sample+"""
+Object.assign(gifts[0],{giftPlacement:'tree',lockedIn:true,status:'To buy'});
+Object.assign(gifts[1],{planLane:'1-gifts',status:'To buy'});
 const user=await api('/api/auth/register',{email:'review@example.org',password:'local-demo-password',familyName:settings.familyName,child1:'Poppy',child2:'Finn'});
 for(const record of [{kind:'profile',id:'main',data:settings},...gifts.map(g=>({kind:'gift',id:g.id,data:g}))]){
  const r=await api('/api/private/write',{...record,deleted:false},user.token);assert.equal(r.status,200);
@@ -88,6 +90,20 @@ try:
     assert not a.locator('.fg-covered').count()
     assert 'In Santa’s Bag' not in a.inner_text('.fg-wishes')
     claim(a,'g0','','Jo')
+    assert 'Under the tree' not in a.inner_text('.fg-claimed')
+    board=mobile(360,True)
+    board.goto('https://santa.test/?view=gifts')
+    tree='[data-placement=tree] [data-id=g1]'
+    claimed='[data-placement=claimed] [data-id=g0]'
+    board.wait_for_selector(claimed)
+    assert not board.locator('[data-placement=tree] [data-id=g0]').count()
+    assert board.locator(tree).count()>0
+    assert 'Watercolor paint set' not in board.evaluate('holidayShoppingPage()')
+    assert 'Winter storybook' in board.evaluate('holidayShoppingPage()')
+    board.click('[data-view=compare]')
+    board.wait_for_selector('.studio-compare-section:has-text("Claimed by relatives") [data-id=g0]')
+    assert not board.locator('.studio-compare-section:has-text("Under the Tree") [data-id=g0]').count()
+    board.click('[data-view=ideas]')
     other.click('[data-guide-claim=g0]');other.fill('#claim-dialog input','Sam')
     other.click('#claim-dialog .fg-shop');other.wait_for_selector('.fg-claimed')
     assert not other.locator('[data-guide-undo]').count()
@@ -97,7 +113,13 @@ try:
     claim(a,'g3','Jo','Lee')
     a.click('[data-guide-child="1"]')
     claim(a,'g1','Lee')
+    board.evaluate('SantaFamilies.refresh()')
+    board.wait_for_selector('[data-placement=claimed] [data-id=g1]')
     a.click('[data-guide-undo=g1]');a.wait_for_selector('[data-guide-claim=g1]')
+    board.evaluate('SantaFamilies.refresh()')
+    board.wait_for_selector(tree)
+    assert board.locator(claimed).count()>0
+    assert api('/api/private/state?view=shared',True)['data']['claimedGiftIds']==[]
     before=api('/api/family/list',True)['data']['claims']
     assert {c['gift_id']:c['name'] for c in before}=={'g0':'Jo','g3':'Lee'}
     p.click('[data-mf-id=g2]')
@@ -146,6 +168,15 @@ try:
         root.innerHTML=guideMarkup(list,new Set(['x']),'1');
         return !root.querySelector('.fg-bag,[data-guide-claim]')&&!!root.querySelector('.fg-claimed');
     }''')
+    board.locator(claimed).first.click()
+    assert 'Under the Tree' not in board.inner_text('#overlay')
+    board.click('#overlay [data-page=family]')
+    board.wait_for_selector('.mf-claims')
+    board.click('[data-mf=release][data-id=g0]')
+    board.wait_for_selector('[data-mf=release][data-id=g0]',state='detached')
+    board.click('.wish-bar [data-page=gifts]')
+    board.wait_for_selector('[data-placement=tree] [data-id=g0]')
+    assert 'Watercolor paint set' in board.evaluate('holidayShoppingPage()')
     assert not errors,errors
     print('PASS published, share payload, clipboard, view, anonymous tabs, multiple claims, name edit, stale duplicate, scoped undo, update and retained claims.')
 finally:

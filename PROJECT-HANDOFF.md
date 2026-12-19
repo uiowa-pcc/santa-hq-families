@@ -1,6 +1,10 @@
 # Santa HQ release handoff
 
-Updated December 16, 2026 (Central Time).
+Updated December 19, 2026 (Central Time).
+
+## Gift Sort · v195
+
+Rollback point a94340e. Private sync supplies household claim IDs only, excluded from shared and locked views. Board and Compare group reserved wishes under Claimed by relatives. Shopping and Christmas Morning exclude these gifts. Wish cards omit placement during a claim. No migration, binding change or gift rewrite. All 18 Worker checks passed, including household and locked access checks. Mobile Chromium with fictional lists verified claims, duplicate prevention, guest undo, owner release and restoration of current and legacy placement. No physical iPhone or private household tested.
 
 ## Wish status correction · v194
 

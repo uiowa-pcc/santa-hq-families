@@ -1759,7 +1759,10 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
       .flatMap(r=>(r.entries||[]).filter(e=>!e.private&&!e.projected&&!e.ref).map(e=>r.key+'|'+e.id)));
     const kindnessReports=reportable.size?(await db.prepare(`SELECT json_extract(data,'$.kindnessReport') AS report FROM records
       WHERE household_id=? AND kind='mail' AND id LIKE 'kindness-%' AND deleted=0`).bind(family).all()).results.map(row=>row.report).filter(id=>reportable.has(id)):[];
-    return json(accessEnabled?{records,access:grant,revision,kindnessReports}:{records,kindnessReports});
+    // Claim ownership stays in sharing. Only IDs go to the private gift view.
+    const claimedGiftIds=(!accessEnabled||includePrivate)&&url.searchParams.get('view')!=='shared'
+      ?(await db.prepare('SELECT gift_id FROM public_claims WHERE household_id=? ORDER BY gift_id').bind(family).all()).results.map(c=>c.gift_id):[];
+    return json(accessEnabled?{records,access:grant,revision,kindnessReports,claimedGiftIds}:{records,kindnessReports,claimedGiftIds});
   }
   if(path==='/api/private/gift-metadata'&&method==='POST'){
     const {id:giftId,expected,title,image}=await bodyJSON(request);

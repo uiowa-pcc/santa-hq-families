@@ -126,7 +126,7 @@ async function load(){if(current.loading)return;
  const saved=[...(r.list?.children||[]).map(c=>String(c.id)),...[...(r.list?.ideas||[]),...(r.list?.bag||[])].map(x=>x.recipient)];
  const first=valid.find(id=>eligible('ideas').some(g=>g.kid===id))||valid[0];
  chosen=new Set(r.list?saved.filter(id=>valid.includes(id)):first?[first]:[]);
- current.shareId=r.shareId||'';current.includeProductPhotos=r.list?.includeProductPhotos===true;current.includePrices=r.list?.includePrices===true;current.claims=r.claims||[];current.ideas=(r.list?.ideas||[]).map(x=>x.id);current.bag=(r.list?.bag||[]).map(x=>x.id);current.loaded=true;current.error='';current.dirty=false;if(appState.page==='family')render()}
+ current.shareId=r.shareId||'';current.includeProductPhotos=r.list?.includeProductPhotos===true;current.includePrices=r.list?.includePrices===true;current.claims=r.claims||[];appState.claimedGiftIds=new Set(current.claims.map(c=>c.gift_id));current.ideas=(r.list?.ideas||[]).map(x=>x.id);current.bag=(r.list?.bag||[]).map(x=>x.id);current.loaded=true;current.error='';current.dirty=false;if(appState.page==='family')render()}
  catch(err){if(scope!==session)return;current.error=err.message;current.loaded=false;if(appState.page==='family')render()}
  finally{if(scope===session)current.loading=false}
 }
@@ -200,7 +200,7 @@ document.addEventListener('click',async e=>{const previewTab=e.target.closest('#
    try{
     const latest=await window.SantaFamilies.api('/api/family/list');
     if(scope!==session||appState.page!=='family'||!btn.isConnected)return;
-    current.claims=latest.claims||[];
+    current.claims=latest.claims||[];appState.claimedGiftIds=new Set(current.claims.map(c=>c.gift_id));
    }catch{if(scope===session)showToast('Could not check claims. Try again.');return}
    finally{btn.disabled=false}
   }
@@ -261,6 +261,6 @@ document.addEventListener('click',async e=>{const previewTab=e.target.closest('#
    await load();if(scope===session){render();document.querySelector('[data-mf=share]')?.focus({preventScroll:true});window.scrollTo(0,0)}
   }catch(err){if(scope===session){current.error=err.message;render();showToast(err.message)}}finally{if(scope===session)publishing=false;btn.disabled=false}
  }
- if(act==='release'){const scope=session;try{await window.SantaFamilies.api('/api/family/release',{giftId:btn.dataset.id});if(scope!==session)return;current.claims=current.claims.filter(c=>c.gift_id!==btn.dataset.id);render();showToast('Gift claim released')}catch(err){showToast(err.message)}}
+ if(act==='release'){const scope=session;try{await window.SantaFamilies.api('/api/family/release',{giftId:btn.dataset.id});if(scope!==session)return;current.claims=current.claims.filter(c=>c.gift_id!==btn.dataset.id);appState.claimedGiftIds?.delete(btn.dataset.id);render();showToast('Gift claim released')}catch(err){showToast(err.message)}}
 });
 })();

@@ -2632,8 +2632,14 @@ function studioIcon(name){
  return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name]}</svg>`;
 }
 
+// A relative's reservation affects sorting only. Keep saved placement for undo.
+function relativeClaim(g){return !!appState.claimedGiftIds?.has(String(g.id))}
+function sortedPlacement(g){return relativeClaim(g)?'claimed':giftPlacement(g)}
+function sortLabels(gifts){
+ return gifts.some(relativeClaim)?{...giftPileLabels,claimed:'Claimed by relatives'}:giftPileLabels;
+}
 function morningConfirmed(g){
- return isLocked(g)&&giftRecipientGroup(g)!=='unassigned';
+ return !relativeClaim(g)&&isLocked(g)&&giftRecipientGroup(g)!=='unassigned';
 }
 
 function studioRecipient(k){
@@ -2652,8 +2658,8 @@ function giftRecipientLabel(g){
  return recipient==='both'&&childIds().length&&!configuredAdults().length?'Shared · '+configuredChildren().map(child=>child.name).join(' + '):studioRecipient(recipient);
 }
 function giftPlacementGroups(gifts,renderGroup){
- return Object.entries(giftPileLabels).map(([place,label])=>{
-  const items=gifts.filter(g=>giftPlacement(g)===place);
+ return Object.entries(sortLabels(gifts)).map(([place,label])=>{
+  const items=gifts.filter(g=>sortedPlacement(g)===place);
   return items.length?renderGroup(place,label,items):'';
  }).join('');
 }
@@ -2667,11 +2673,11 @@ function giftRecipientGroups(gifts,renderGroup){
 
 function studioTile(g,compare=false){
  const id=escapeHTML(g.id),name=escapeHTML(g.name);
- const status=bought(g)?'Purchased':g.status==='To buy'?'To buy':'Idea';
+ const status=relativeClaim(g)?'Claimed':bought(g)?'Purchased':g.status==='To buy'?'To buy':'Idea';
  const confirmed=morningConfirmed(g),price=savedPrice(g)===null?'':giftPriceLabel(g);
  const meta=[price,escapeHTML(giftRecipientLabel(g))].filter(Boolean).join(' · ');
  const icon=status==='Purchased'?ico('check'):status==='To buy'?ico('bag'):'';
- return `<article class="studio-tile" data-gift-tile data-sq-card="${id}" data-confirmed="${confirmed}" data-stage="${status}">
+ return `<article class="studio-tile" data-gift-tile ${relativeClaim(g)?'':'data-sq-card="'+id+'"'} data-confirmed="${confirmed}" data-stage="${status}">
   <button type="button" class="studio-tile-main" data-gift-tile-body data-action="board-details" data-id="${id}" aria-label="Open ${name}" aria-describedby="studio-meta-${id}">
    <span class="studio-photo" data-gift-visual aria-hidden="true">${itemThumbnail(g)}</span>
    <strong>${name}</strong>
@@ -2688,7 +2694,7 @@ function giftPlannerIdeas(){
  const recipients=giftViewRecipients(appState.gifts);
  const current=recipients.includes(active)?active:'all';
  const matches=g=>current==='all'||giftRecipientGroup(g)===current;
- const visiblePlacement=appState.gifts.filter(g=>studioBoardPile==='all'||giftPlacement(g)===studioBoardPile);
+ const visiblePlacement=appState.gifts.filter(g=>studioBoardPile==='all'||sortedPlacement(g)===studioBoardPile);
  const gifts=visiblePlacement.filter(matches)
   .sort((a,b)=>Number(morningConfirmed(b))-Number(morningConfirmed(a))||(Number(a.planOrder)||0)-(Number(b.planOrder)||0));
  return `<div class="studio-board">
@@ -2715,7 +2721,7 @@ function giftPlannerIdeas(){
   <div class="studio-recipients studio-placement-tabs" role="group" aria-label="Gift placement">
    ${[['all','All placements'],...Object.entries(giftPileLabels)].map(([place,label])=>`<button type="button" data-action="studio-board-pile" data-place="${place}" aria-pressed="${place===studioBoardPile}">${label}</button>`).join('')}
   </div>
-  ${giftPlacementGroups(gifts,(place,label,items)=>`<section class="studio-placement-group" data-placement="${place}"><h2>${label}</h2><div class="studio-placement-piles">${giftRecipientGroups(items,(kid,pile)=>`<div class="studio-recipient-pile" data-recipient="${escapeHTML(kid)}">${current==='all'?`<h3>${escapeHTML(studioRecipient(kid))}</h3>`:''}<div class="studio-gallery" data-gift-pile data-sq-zone="${escapeHTML(kid)}" data-sq-place="${place}">${pile.map(g=>studioTile(g)).join('')}</div></div>`)}</div></section>`)||(appState.gifts.length?'<p class="studio-empty">No gifts in this view.</p>':'<p class="studio-empty">Save a gift idea now and choose a recipient later, or make a list in Other Gifts.</p>')}
+  ${giftPlacementGroups(gifts,(place,label,items)=>`<section class="studio-placement-group" data-placement="${place}"><h2>${label}</h2><div class="studio-placement-piles">${giftRecipientGroups(items,(kid,pile)=>`<div class="studio-recipient-pile" data-recipient="${escapeHTML(kid)}">${current==='all'?`<h3>${escapeHTML(studioRecipient(kid))}</h3>`:''}<div class="studio-gallery" data-gift-pile ${place==='claimed'?'':'data-sq-zone="'+escapeHTML(kid)+'" data-sq-place="'+place+'"'}>${pile.map(g=>studioTile(g)).join('')}</div></div>`)}</div></section>`)||(appState.gifts.length?'<p class="studio-empty">No gifts in this view.</p>':'<p class="studio-empty">Save a gift idea now and choose a recipient later, or make a list in Other Gifts.</p>')}
   <div class="studio-drop-dock" data-gift-dock aria-hidden="true">
    <div>${Object.entries(giftPileLabels).map(([place,label])=>`<span data-sq-zone="${current==='all'?'current':current}" data-sq-place="${place}">${label}</span>`).join('')}</div>
    <div>${recipients.filter(k=>k!==current).map(k=>`<span data-sq-zone="${k}">${escapeHTML(studioRecipient(k))}</span>`).join('')}</div>
@@ -2757,6 +2763,10 @@ function openBoardGift(id){
  const g=appState.gifts.find(gift=>gift.id===id);
  if(!g)return;
  const link=safeLink(g.link);
+ if(relativeClaim(g)){
+  modalOpen(escapeHTML(g.name),`<div class="gift-detail-body">${itemThumbnail(g,{className:'gift-detail-photo'})}<p>${escapeHTML(giftRecipientLabel(g))} · Claimed by relatives</p>${g.notes?`<p>${escapeHTML(g.notes)}</p>`:''}${link?`<a href="${escapeHTML(link)}" target="_blank" rel="noopener noreferrer">Open product link</a>`:''}</div>`,`<button class="secondary" data-action="edit" data-id="${escapeHTML(id)}">Edit details</button><button class="primary" data-action="nav" data-page="family" onclick="modalClose()">Share List</button>`);
+  return;
+ }
  const {place,eligible,label:confirmLabel}=boardConfirmation(g);
  const confirmed=morningConfirmed(g);
  const moves=Object.entries(giftPileLabels).filter(([place])=>place!==giftPlacement(g));
@@ -2909,8 +2919,8 @@ function giftPlannerCompare(confirmedOnly=false,showControls=false){
  const children=householdGiftIds();
  const recipients=giftViewRecipients(gifts);
  const section=(place,label)=>{
-  const lists=recipients.map(kid=>gifts.filter(g=>giftRecipientGroup(g)===kid&&giftPlacement(g)===place).sort((a,b)=>(Number(a.planOrder)||0)-(Number(b.planOrder)||0)));
-  const lane=(kid,index)=>`<div class="studio-lane" data-gift-pile data-sq-zone="${escapeHTML(kid)}" data-sq-place="${place}">
+  const lists=recipients.map(kid=>gifts.filter(g=>giftRecipientGroup(g)===kid&&sortedPlacement(g)===place).sort((a,b)=>(Number(a.planOrder)||0)-(Number(b.planOrder)||0)));
+  const lane=(kid,index)=>`<div class="studio-lane" data-gift-pile ${place==='claimed'?'':'data-sq-zone="'+escapeHTML(kid)+'" data-sq-place="'+place+'"'}>
    <h3 class="studio-lane-label">${escapeHTML(studioRecipient(kid))}</h3>
    ${lists[index].map(g=>studioTile(g,true)).join('')||'<span class="studio-lane-empty">Empty</span>'}
   </div>`;
@@ -2925,7 +2935,7 @@ function giftPlannerCompare(confirmedOnly=false,showControls=false){
   return `<div class="studio-person">${childChoiceIcon(kid)}<strong>${escapeHTML(kidName(kid))}</strong><small>${confirmed.length} confirmed${confirmed.some(g=>savedPrice(g)!==null)?' · '+money(total):''}</small></div>`;
  }).join('');
  const controls=showControls?`<div class="studio-compare-tools"><div class="studio-compare-filter" role="group" aria-label="Compare gift filter">${[[false,'All Gifts'],[true,'Confirmed Only']].map(([only,label])=>`<button type="button" data-action="compare-scope" data-confirmed-only="${only}" aria-pressed="${confirmedOnly===only}">${label}</button>`).join('')}</div><small>★ Confirmed · ✓ Purchased</small></div>`:'';
- return `<div class="studio-compare">${controls}<div class="studio-compare-scroll" tabindex="0" aria-label="Gift comparison columns"><div class="studio-compare-track" style="--lanes:${Math.max(1,children.length)}"><div class="studio-people">${people}</div>${Object.entries(giftPileLabels).filter(([place])=>!confirmedOnly||place!=='undecided').map(([place,label])=>section(place,label)).join('')}</div></div></div>`;
+ return `<div class="studio-compare">${controls}<div class="studio-compare-scroll" tabindex="0" aria-label="Gift comparison columns"><div class="studio-compare-track" style="--lanes:${Math.max(1,children.length)}"><div class="studio-people">${people}</div>${Object.entries(sortLabels(gifts)).filter(([place])=>!confirmedOnly||place!=='undecided').map(([place,label])=>section(place,label)).join('')}</div></div></div>`;
 }
 
 function listRow(g,mode){const isWrap=mode==='wrapping';let next=isWrap?'Wrapped':'Bought';return `<div class="shopping-row"><div class="shopping-thumb">${itemThumbnail(g)}</div><div class="shopping-detail"><strong>${escapeHTML(g.name)}</strong><small>${escapeHTML(kidName(g.kid))} · ${escapeHTML(g.category)} ${g.store?'· '+escapeHTML(g.store):''}</small>${g.storage&&isWrap?`<div class="quiet">Hiding spot: ${escapeHTML(g.storage)}</div>`:''}</div><div class="shop-pricing">${giftPriceLabel(g)}</div><div class="shopping-actions">${g.link&&safeLink(g.link)?`<button class="icon-btn" title="View product" data-action="open-link" data-id="${g.id}">${ico('external')}</button>`:''}<button class="small-action" data-action="next" data-next="${next}" data-id="${g.id}">${ico('check')} ${isWrap?'Wrapped!':'Bought!'}</button><button class="icon-btn" title="Edit" data-action="edit" data-id="${g.id}">${ico('edit')}</button></div></div>`}
@@ -3797,7 +3807,7 @@ function shoppingGiftRow(g){
 function holidayShoppingPage(){
  const plan=holidayPlan(),recipient=appState.shoppingRecipient||'all',tab=appState.shoppingTab||'open',isPurchased=tab==='purchased';
  const locked=window.Surprises?.enabled()&&!window.Surprises.unlocked();
- const all=(locked?[]:[...appState.gifts,...otherGiftItems()]).filter(g=>g.status==='To buy'||bought(g));
+ const all=(locked?[]:[...appState.gifts,...otherGiftItems()]).filter(g=>!relativeClaim(g)&&(g.status==='To buy'||bought(g)));
  const recipientGifts=all.filter(g=>recipient==='all'||(g.otherRecipientId||giftRecipientGroup(g))===recipient);
  const gifts=recipientGifts.filter(g=>bought(g)===isPurchased).sort((a,b)=>kidName(a.kid).localeCompare(kidName(b.kid))||a.name.localeCompare(b.name));
  const supplies=recipient==='all'?plan.shoppingItems.filter(i=>!!i.done===isPurchased):[];
@@ -4451,8 +4461,8 @@ function holidayAction(action,el){const kind=el.dataset.kind,id=el.dataset.id;
 <script>boot();</script>
 <link rel="stylesheet" href="./christmas-memories.css" data-christmas-memories><script src="./calendar-core.js"></script><script src="./calendar-ui.js"></script><script src="./family-media-drafts.js"></script><script src="./christmas-memory-capture.js"></script><script src="./christmas-memory-exports.js"></script><script src="./christmas-memories.js"></script><script src="./near-planner.js"></script><script src="./tradition-tools.js"></script><script src="./tradition-catalog.js"></script><script src="./tradition-planners.js"></script><script src="./scan-list.js"></script><script src="./christmas-plans.js"></script>
 <link rel="stylesheet" href="./surprise-workshop.css">
-<script src="./family-sync.js"></script>
-<script type="module" src="./family-hq.js?v=194"></script>
+<script src="./family-sync.js?v=195"></script>
+<script type="module" src="./family-hq.js?v=195"></script>
 <script src="./kid-view-recording-fix.js?v=20261122"></script>
 <script src="./north-pole-adventure.js?v=20261123-magic-window-v4"></script>
 <script src="./hunt-print.js?v=20261201-category-order"></script>
