@@ -1740,7 +1740,7 @@ body.gift-dragging .gift-drop-dock>div{display:flex;gap:5px;flex-wrap:wrap}body.
 @media(max-width:760px){.app #content[data-page="gifts"] .ws-hero{min-height:74px;padding:10px 13px;gap:4px}.app #content[data-page="gifts"] .ws-hero .ws-sub{display:none}.app #content[data-page="gifts"] .ws-hero .ws-kicker{font-size:9px}.app #content[data-page="gifts"] .ws-hero .ws-art{width:43px;height:43px}.app #content[data-page="gifts"] .ws-hero .ws-art svg{width:25px;height:25px}.app #content[data-page="gifts"] .ws-hero .christmas-workspace-title{gap:3px}.app #content[data-page="gifts"] .ws-hero .plain-btn{font-size:11px;min-height:29px;padding:5px 9px}.app #content[data-page="gifts"] .ws-switch button{min-height:38px!important;padding:7px!important}.app #content[data-page="gifts"] .ws-metric{padding:0 8px}.app #content[data-page="gifts"] .ws-metric svg{display:none}.app #content[data-page="gifts"] .gift-board-tabs button{min-height:38px}.app #content .gift-confirm-hint{line-height:1.3;margin:1px 2px!important}body.gift-dragging .app #content .gift-drop-dock{bottom:calc(78px + env(safe-area-inset-bottom));padding:8px;gap:4px}}
 </style><style>#fullAmazonLookup[hidden],[data-action="quick-full-lookup"][hidden],#recipientQuickPhoto[hidden]{display:none!important} .addlink,.dw-quick-link{flex-wrap:wrap} .addlink input,.dw-quick-link input{min-width:150px;flex:1 1 160px}</style>
 <style>.unified-gift-link{gap:8px!important}.unified-gift-link .gift-lookup-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.unified-gift-link .gift-lookup-row:has(>button[hidden]+button[hidden]){display:none}.unified-gift-link .gift-lookup-row select{width:100%;min-width:0;font-size:13px;padding:10px 9px;border:1px solid #e7d4df;border-radius:12px;background:#fff;color:#66364d}.unified-gift-link .gift-lookup-row button{white-space:nowrap;min-height:43px}.unified-gift-link .link-status{line-height:1.5;font-size:11px;color:#795b6b}.unified-gift-link [data-lookup-photo] img{width:68px;height:68px;object-fit:contain;border-radius:12px;background:white}.unified-gift-link [hidden]{display:none!important}@media(max-width:350px){.unified-gift-link .gift-lookup-row{grid-template-columns:1fr}}</style>
-<link rel="stylesheet" href="./family-guide.css?v=193"><link rel="stylesheet" href="./parent-finish.css"><style>.studio-placement-piles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px}.studio-placement-piles .studio-gallery{grid-template-columns:repeat(auto-fill,minmax(min(100%,144px),1fr))}.studio-placement-piles:has(>.studio-recipient-pile:only-child) .studio-gallery{grid-template-columns:repeat(auto-fill,minmax(min(100%,170px),1fr))}.studio-recipient-pile{margin:0 0 10px}.studio-recipient-pile>h3,.pp-shop-section [data-recipient]>h3{font-size:.94rem;margin:7px 0 5px}.pp-morning-gifts [data-recipient]>h5{margin:5px 0}</style><link rel="stylesheet" href="./mega-finale.css"></head>
+<link rel="stylesheet" href="./family-guide.css?v=197"><link rel="stylesheet" href="./parent-finish.css"><style>.studio-placement-piles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px}.studio-placement-piles .studio-gallery{grid-template-columns:repeat(auto-fill,minmax(min(100%,144px),1fr))}.studio-placement-piles:has(>.studio-recipient-pile:only-child) .studio-gallery{grid-template-columns:repeat(auto-fill,minmax(min(100%,170px),1fr))}.studio-recipient-pile{margin:0 0 10px}.studio-recipient-pile>h3,.pp-shop-section [data-recipient]>h3{font-size:.94rem;margin:7px 0 5px}.pp-morning-gifts [data-recipient]>h5{margin:5px 0}</style><link rel="stylesheet" href="./mega-finale.css"></head>
 <body><section id="familyGate" role="region" aria-label="Family account sign in"></section>
 <header id="studioShell" class="studio-masthead" aria-label="Santa HQ"></header>
 <div class="app"><aside class="sidebar">
@@ -3165,13 +3165,14 @@ function traditionsPage(){
  const sorted=items.slice().sort((a,b)=>Number(a.priority??1)-Number(b.priority??1)||String(a.name).localeCompare(String(b.name)));
  const unscheduled=sorted.filter(t=>!t.done&&!t.date),scheduled=sorted.filter(t=>!t.done&&t.date),done=sorted.filter(t=>t.done);
  const plan=holidayPlan();
- return `<div class="pp-page pp-planner"><header class="pp-title"><h1>Christmas Plans</h1><button class="pp-primary" type="button" data-action="tradition-new">+ Tradition</button></header>
+ return `<div class="pp-page pp-planner"><header class="pp-title"><h1>Christmas To-Dos</h1><button class="pp-primary" type="button" data-action="tradition-new">+ Tradition</button></header>
+ <section class="pp-checklist"><div class="pp-section-title"><h2>Holiday to-dos</h2><button type="button" class="pp-text" data-action="holiday-add" data-kind="todos">+ Add task</button></div>${holidayListHTML(plan.todos.filter(t=>t.kind!=='thank-you'),'todos')}</section>${thankYouSection()}
  <div class="pp-planner-spread">${plannerCalendar(items)}<section class="pp-collection" aria-labelledby="pp-traditions"><h2 id="pp-traditions">Christmas bucket list</h2>
  ${unscheduled.length?`<h3>Ready to plan</h3><div class="pp-tradition-list">${unscheduled.map(traditionCard).join('')}</div>`:items.length?'':'<p>Add a favorite tradition to get started.</p>'}
  ${scheduled.length?`<h3>Scheduled</h3><div class="pp-tradition-list">${scheduled.map(traditionCard).join('')}</div>`:''}
  ${done.length?`<details class="pp-drawer"><summary>Completed traditions <span>${done.length}</span></summary><div class="pp-tradition-list">${done.map(traditionCard).join('')}</div></details>`:''}
  <details class="pp-drawer"><summary>Ideas for your list</summary><div class="pp-ideas">${traditionExamples.map((name,i)=>`<button type="button" data-action="tradition-example" data-id="${i}">+ ${escapeHTML(name)}</button>`).join('')}</div></details></section></div>
- <section class="pp-checklist"><div class="pp-section-title"><h2>Holiday to-dos</h2><button type="button" class="pp-text" data-action="holiday-add" data-kind="todos">+ Add task</button></div>${holidayListHTML(plan.todos,'todos')}</section></div>`;
+</div>`;
 }
 
 function openTradition(item={},suggestedName='',initialDate=''){
@@ -3272,7 +3273,7 @@ function enhanceWorkspace(content){
  const decor=document.createElement('div');decor.className='ws-art';decor.setAttribute('aria-hidden','true');decor.innerHTML=art?`<img src="./art/${art}.svg" alt="">`:ico(theme);const image=decor.querySelector('img');if(image)image.addEventListener('error',()=>{decor.innerHTML=ico(theme)},{once:true});wrap.append(decor);
  const tabs=content.querySelector('.wb-view-switch,.cp-switch');if(tabs){wrap.after(tabs);tabs.classList.add('ws-switch');const tabIcons={overview:'check',traditions:'calendar',shopping:'bag',hunt:'star'};for(const button of tabs.querySelectorAll('button')){const icon=tabIcons[button.dataset.view];if(icon)button.insertAdjacentHTML('afterbegin',ico(icon));}}
  let values=[];
- if(page==='traditions'&&appState.holidayView==='overview'){const plan=holidayPlan();values=[['check',plan.todos.filter(t=>!t.done).length,'To-dos left'],['calendar',plan.eve.filter(t=>!t.done).length,'Christmas prep left'],['bag',plan.shoppingItems.filter(i=>!i.done).length+appState.gifts.filter(g=>g.status==='To buy').length,'To pick up']];}
+ if(page==='traditions'&&appState.holidayView==='overview'){const plan=holidayPlan();values=[['check',plan.todos.filter(t=>!t.done&&t.kind!=='thank-you').length+thankYouRows().filter(t=>!t.done).length,'To-dos left'],['calendar',plan.eve.filter(t=>!t.done).length,'Christmas prep left'],['bag',plan.shoppingItems.filter(i=>!i.done).length+appState.gifts.filter(g=>g.status==='To buy').length,'To pick up']];}
  if(values.length){const summary=document.createElement('div');summary.className='ws-metrics';summary.setAttribute('aria-label','Planning summary');summary.innerHTML=values.map(([i,n,label])=>`<div class="ws-metric">${ico(i)}<div><b>${n}</b><small>${label}</small></div></div>`).join('');(tabs||wrap).after(summary);}
 }
 
@@ -3689,6 +3690,51 @@ function holidayPlan(){
  return {...raw,todos:Array.isArray(raw.todos)?raw.todos:[],eve:Array.isArray(raw.eve)?raw.eve:CHRISTMAS_EVE_DEFAULTS.map(t=>({...t})),shoppingItems:Array.isArray(raw.shoppingItems)?raw.shoppingItems:[]};
 }
 function holidayWrite(plan){settings.holidayPlans=plan;saveSettingsLocal();render();}
+function thankYouVisible(){return !appState.kidActive&&(!window.Surprises?.enabled()||window.Surprises.unlocked());}
+function thankYouRows(){
+ if(!thankYouVisible())return [];
+ const saved=holidayPlan().todos.filter(t=>t.kind==='thank-you');
+ const byId=new Map(saved.map(t=>[t.id,t]));
+ const rows=saved.filter(t=>!t.autoClaim||t.done);
+ for(const c of appState.thankYouClaims||[]){
+  const id='ty-claim-'+String(c.gift_id)+'-'+String(c.created_at),g=appState.gifts.find(g=>String(g.id)===String(c.gift_id));
+  const old=byId.get(id);
+  const row={id,kind:'thank-you',autoClaim:true,private:true,visibility:'private',name:g?.name||c.giftName||'Gift',from:c.name||'',recipient:kidName(g?.kid||c.recipient),done:!!old?.done};
+  const index=rows.findIndex(t=>t.id===id);
+  if(index>=0)rows[index]=row;else rows.push(row);
+ }
+ return rows;
+}
+function thankYouSection(){
+ const locked=!thankYouVisible(),rows=thankYouRows(),open=rows.filter(t=>!t.done),done=rows.filter(t=>t.done);
+ const row=t=>`<div class="cp-item ${t.done?'is-done':''}"><input type="checkbox" class="cp-check" data-action="holiday-thank-toggle" data-id="${escapeHTML(t.id)}" aria-label="${t.done?'Reopen':'Mark thank-you sent for'} ${escapeHTML(t.name)}" ${t.done?'checked':''}><div class="cp-item-main"><div class="cp-task-name">${escapeHTML(t.name)}</div><div class="cp-detail">${[t.from?'From '+t.from:'',t.recipient?'For '+t.recipient:'',t.autoClaim&&!t.done?'Claimed on wish list':''].filter(Boolean).map(escapeHTML).join(' · ')}</div></div>${t.autoClaim?'':`<details class="task-options"><summary aria-label="Thank-you options">···</summary><div class="task-options-menu"><button type="button" data-action="holiday-thank-edit" data-id="${escapeHTML(t.id)}">Edit</button><button type="button" data-action="holiday-thank-delete" data-id="${escapeHTML(t.id)}">Remove</button></div></details>`}</div>`;
+ return `<section class="pp-checklist" id="thankYous"><div class="pp-section-title"><h2>Thank Yous${!locked&&open.length?' · '+open.length+' to send':''}</h2>${locked?'': '<button type="button" class="pp-text" data-action="holiday-thank-add">+ Add gift</button>'}</div>${locked?'<p>Unlock grown-up access to see private thank-you reminders.</p><button type="button" class="secondary" data-action="holiday-thank-unlock">Unlock</button>':`<p>Gifts claimed on your shared wish list appear here automatically. Check off each thank-you when it’s sent.</p><div class="cp-list">${open.map(row).join('')||'<div class="cp-empty">No thank-yous waiting.</div>'}${done.length?`<details class="completed-drawer"><summary>Sent <span>${done.length}</span></summary><div>${done.map(row).join('')}</div></details>`:''}</div>`}</section>`;
+}
+function thankYouAction(action,id){
+ if(action==='holiday-thank-unlock'||!thankYouVisible()){window.Surprises?.request();return;}
+ const plan=holidayPlan(),row=thankYouRows().find(t=>t.id===id);
+ if(action==='holiday-thank-toggle'&&row){
+  const activeClaim=(appState.thankYouClaims||[]).some(c=>'ty-claim-'+String(c.gift_id)+'-'+String(c.created_at)===id);
+  const next={...row,autoClaim:row.autoClaim&&activeClaim,done:!row.done,private:true,visibility:'private'};
+  plan.todos=plan.todos.filter(t=>t.id!==id);
+  plan.todos.push(next);
+  holidayWrite(plan);return;
+ }
+ if(action==='holiday-thank-delete'&&row&&!row.autoClaim){
+  if(window.Surprises?.enabled()&&!window.Surprises.adult()){window.Surprises.request('admin');return;}
+  if(confirm('Remove this thank-you reminder?')){plan.todos=plan.todos.filter(t=>t.id!==id);holidayWrite(plan);}return;
+ }
+ if(action==='holiday-thank-edit'&&(!row||row.autoClaim))return;
+ if(action!=='holiday-thank-add'&&action!=='holiday-thank-edit')return;
+ modalOpen(row?'Edit thank-you':'Add a gift to thank-yous',`<form id="thankYouForm" class="cp-modal-form"><label>Gift<input name="name" required maxlength="160" value="${escapeHTML(row?.name||'')}" placeholder="e.g. Rainbow science kit"></label><label>From<input name="from" maxlength="100" value="${escapeHTML(row?.from||'')}" placeholder="e.g. Grandma"></label><label>For (optional)<input name="recipient" maxlength="70" value="${escapeHTML(row?.recipient||'')}"></label></form>`,'<button type="button" class="secondary" data-action="close">Cancel</button><button type="submit" class="primary" form="thankYouForm">Save gift</button>');
+ document.getElementById('thankYouForm').onsubmit=e=>{
+  e.preventDefault();if(!thankYouVisible())return;
+  const data=Object.fromEntries(new FormData(e.currentTarget)),name=String(data.name||'').trim();if(!name)return;
+  const current=holidayPlan(),next={id:row?.id||makeId(),kind:'thank-you',private:true,visibility:'private',name:name.slice(0,160),from:String(data.from||'').trim().slice(0,100),recipient:String(data.recipient||'').trim().slice(0,70),done:!!row?.done};
+  current.todos=current.todos.filter(t=>t.id!==next.id).concat(next);modalClose();holidayWrite(current);showToast('Thank-you reminder saved');
+ };
+ document.querySelector('#thankYouForm [name=name]')?.focus();
+}
 function holidayTaskMarkup(task,kind){
  const done=!!task.done,details=[],plan=holidayPlan();
  if(kind==='todos'&&task.date)details.push('Due '+new Date(task.date+'T12:00:00').toLocaleDateString(undefined,{month:'short',day:'numeric'}));
@@ -4307,6 +4353,7 @@ function saveHolidaySupply(e){
 function openHolidayEditor(kind,id,phase){const plan=holidayPlan(),task=(plan[kind]||[]).find(t=>t.id===id),isEve=kind==='eve';const html=`<form id="holidayTaskForm" class="cp-modal-form"><input type="hidden" name="kind" value="${kind}"><input type="hidden" name="taskId" value="${escapeHTML(task?.id||'')}"><label>What needs doing?<input name="name" maxlength="100" required autofocus placeholder="e.g. Put cookies out for Santa" value="${escapeHTML(task?.name||'')}"></label>${isEve?`<label>When?<select name="phase"><option value="eve" ${(task?.phase||phase)!=='morning'?'selected':''}>Christmas Eve</option><option value="morning" ${(task?.phase||phase)==='morning'?'selected':''}>Christmas morning</option></select></label>`:`<div class="cp-row"><label>Due date (optional)<input name="date" type="date" value="${escapeHTML(task?.date||'')}"></label><label>Who’s handling it?<select name="owner">${['Anyone','Me','Another caregiver'].map(v=>`<option value="${v}" ${v===(task?.owner||'Anyone')?'selected':''}>${v}</option>`).join('')}</select></label></div>`}${thumbnailChoiceField(task,"","bag")}${window.Surprises?.enabled()?window.santaVisibility((task?.visibility||(task?'private':'family')),!window.Surprises.unlocked()):''}</form>`;modalOpen(task?'Edit checklist item':'Add to checklist',html,'<button type="button" class="secondary" data-action="close">Cancel</button><button type="submit" class="primary" form="holidayTaskForm">Save</button>');document.querySelector('#holidayTaskForm [name=name]')?.focus();}
 function saveHolidayTask(e){e.preventDefault();const form=e.target,values=Object.fromEntries(new FormData(form)),name=String(values.name||'').trim().slice(0,100),kind=values.kind;if(!name||!['todos','eve'].includes(kind))return;if(window.Surprises?.enabled()&&values.visibility==='private'&&!window.Surprises.unlocked()){window.Surprises.request();return}const plan=holidayPlan(),items=plan[kind];let task=items.find(x=>x.id===values.taskId);if(task){task.name=name;}else{task={id:makeId(),name,done:false};items.push(task)}task.illustration=validThumbnailChoice(values.illustration);if(kind==='eve'){task.phase=values.phase==='morning'?'morning':'eve'}else{task.date=/^\d{4}-\d{2}-\d{2}$/.test(values.date||'')?values.date:'';task.owner=['Me','Another caregiver'].includes(values.owner)?values.owner:'Anyone'}if(window.Surprises?.enabled())task.visibility=values.visibility==='family'?'family':'private';modalClose();holidayWrite(plan);showToast('Checklist updated');}
 function holidayAction(action,el){const kind=el.dataset.kind,id=el.dataset.id;
+ if(action.startsWith('holiday-thank-')){thankYouAction(action,id);return}
  if(action==='holiday-view'){appState.holidayView=el.dataset.view;render();if(el.closest('.pp-page,.pp-nav'))window.scrollTo(0,0);if(el.dataset.phase)document.getElementById('pp-phase-'+el.dataset.phase)?.scrollIntoView({block:'start'});if(appState.holidayView==='hunt'){void loadUploadedHuntCharacters();void loadHuntHQRounds();}return}
  if(action==='holiday-add'){openHolidayEditor(kind,undefined,el.dataset.phase);return}
  if(action==='holiday-shopping-tab'){appState.shoppingTab=el.dataset.tab;render();document.querySelector('.pp-segments [aria-pressed=true]')?.focus();return}
@@ -4461,8 +4508,8 @@ function holidayAction(action,el){const kind=el.dataset.kind,id=el.dataset.id;
 <script>boot();</script>
 <link rel="stylesheet" href="./christmas-memories.css" data-christmas-memories><script src="./calendar-core.js"></script><script src="./calendar-ui.js"></script><script src="./family-media-drafts.js"></script><script src="./christmas-memory-capture.js"></script><script src="./christmas-memory-exports.js"></script><script src="./christmas-memories.js"></script><script src="./near-planner.js"></script><script src="./tradition-tools.js"></script><script src="./tradition-catalog.js"></script><script src="./tradition-planners.js"></script><script src="./scan-list.js"></script><script src="./christmas-plans.js"></script>
 <link rel="stylesheet" href="./surprise-workshop.css">
-<script src="./family-sync.js?v=195"></script>
-<script type="module" src="./family-hq.js?v=195"></script>
+<script src="./family-sync.js?v=196"></script>
+<script type="module" src="./family-hq.js?v=197"></script>
 <script src="./kid-view-recording-fix.js?v=20261122"></script>
 <script src="./north-pole-adventure.js?v=20261123-magic-window-v4"></script>
 <script src="./hunt-print.js?v=20261201-category-order"></script>

@@ -1759,10 +1759,17 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
       .flatMap(r=>(r.entries||[]).filter(e=>!e.private&&!e.projected&&!e.ref).map(e=>r.key+'|'+e.id)));
     const kindnessReports=reportable.size?(await db.prepare(`SELECT json_extract(data,'$.kindnessReport') AS report FROM records
       WHERE household_id=? AND kind='mail' AND id LIKE 'kindness-%' AND deleted=0`).bind(family).all()).results.map(row=>row.report).filter(id=>reportable.has(id)):[];
-    // Claim ownership stays in sharing. Only IDs go to the private gift view.
-    const claimedGiftIds=(!accessEnabled||includePrivate)&&url.searchParams.get('view')!=='shared'
-      ?(await db.prepare('SELECT gift_id FROM public_claims WHERE household_id=? ORDER BY gift_id').bind(family).all()).results.map(c=>c.gift_id):[];
-    return json(accessEnabled?{records,access:grant,revision,kindnessReports,claimedGiftIds}:{records,kindnessReports,claimedGiftIds});
+    // Thank-yous use only current claims on published wishlist items, in the private view.
+    const claims=(!accessEnabled||includePrivate)&&url.searchParams.get('view')!=='shared'
+      ?(await db.prepare('SELECT gift_id,name,created_at FROM public_claims WHERE household_id=? ORDER BY gift_id').bind(family).all()).results:[];
+    const claimedGiftIds=claims.map(c=>c.gift_id);
+    const published=claims.length?await db.prepare('SELECT data FROM public_lists WHERE household_id=?').bind(family).first():null;
+    const ideas=new Map((published?JSON.parse(published.data).ideas||[]:[]).map(g=>[String(g.id),g]));
+    const thankYouClaims=claims.flatMap(c=>{
+      const gift=ideas.get(String(c.gift_id));
+      return gift?[{gift_id:c.gift_id,name:c.name,created_at:c.created_at,giftName:gift.name,recipient:gift.recipient}]:[];
+    });
+    return json(accessEnabled?{records,access:grant,revision,kindnessReports,claimedGiftIds,thankYouClaims}:{records,kindnessReports,claimedGiftIds,thankYouClaims});
   }
   if(path==='/api/private/gift-metadata'&&method==='POST'){
     const {id:giftId,expected,title,image}=await bodyJSON(request);

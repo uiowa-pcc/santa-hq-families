@@ -1,12 +1,12 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer"><title>Family gift guide · Santa HQ</title><link rel="stylesheet" href="./family-guide.css?v=193"></head>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer"><title>Christmas wish lists · Santa HQ</title><link rel="stylesheet" href="./family-guide.css?v=197"></head>
 <body class="fg-public"><main class="fg-shell"><header class="fg-brand"><img src="./peppermint-art/santa-hq-wordmark.webp" alt="Santa HQ"></header>
-<div id="area">Opening your gift guide…</div><p id="guide-status" role="status"></p></main>
-<dialog id="claim-dialog"><form><h2>Claim this gift</h2><p>Only list managers see your name. This browser remembers it for this list.</p><label>First name <input name="name" pattern=".*\S.*" required maxlength="60" autocomplete="given-name"></label><div class="fg-actions"><button type="button" data-cancel-claim>Cancel</button><button class="fg-shop">Claim gift</button></div></form></dialog>
+<div id="area">Opening your wish lists…</div><p id="guide-status" role="status"></p></main>
+<dialog id="claim-dialog"><form><h2>Claim this gift</h2><p>Claiming tells other relatives that you plan to buy this gift. It does not place an order. Only list managers see your name.</p><label>First name <input name="name" pattern=".*\S.*" required maxlength="60" autocomplete="given-name"></label><div class="fg-actions"><button type="button" data-cancel-claim>Cancel</button><button class="fg-shop">Confirm claim</button></div></form></dialog>
 <script src="./item-thumbnails.js"></script><script type="module">
-import { guideMarkup } from './family-guide-view.js';
+import { guideMarkup, jumpToGuideRecipient } from './family-guide-view.js?v=197';
 const id=new URLSearchParams(location.hash.slice(1)).get('list')||'';
 const area=document.querySelector('#area'),dialog=document.querySelector('#claim-dialog'),status=document.querySelector('#guide-status');
-let list,claims=new Set(),selected='',pending='',availableOnly=false;
+let list,claims=new Set(),pending='';
 async function request(route,data){
  const response=await fetch(route,{method:data?'POST':'GET',credentials:'omit',cache:'no-store',headers:data?{'Content-Type':'application/json'}:{},...(data?{body:JSON.stringify(data)}:{})});
  const result=await response.json();if(!response.ok)throw Error(result.error||'Unable to load this guide');return result;
@@ -28,7 +28,14 @@ function saved(gift){
 let versions={},loading=0;
 function draw(){
  const mine=new Set([...claims].filter(g=>versions[g]&&saved(g)?.version===versions[g]));
- area.innerHTML=guideMarkup(list,claims,selected,false,availableOnly,mine);
+ const disclosures=new Map([...area.querySelectorAll('[data-guide-disclosure]')].map(el=>[el.dataset.guideDisclosure,el.open]));
+ const focused=document.activeElement;
+ const kind=['guideChild','guideClaim','guideUndo'].find(key=>focused?.dataset?.[key]!==undefined);
+ const focusedId=kind?focused.dataset[kind]:null,scroll=window.scrollY;
+ area.innerHTML=guideMarkup(list,claims,'',false,false,mine);
+ for(const el of area.querySelectorAll('[data-guide-disclosure]'))if(disclosures.has(el.dataset.guideDisclosure))el.open=disclosures.get(el.dataset.guideDisclosure);
+ if(kind){[...area.querySelectorAll('[data-guide-child],[data-guide-claim],[data-guide-undo]')].find(el=>el.dataset[kind]===focusedId)?.focus({preventScroll:true})}
+ window.scrollTo(0,scroll);
 }
 async function load(){
  const seq=++loading;
@@ -37,7 +44,6 @@ async function load(){
  const updated=new Set((info.claims||[]).map(c=>c.gift_id));
  if(list&&JSON.stringify(list)===JSON.stringify(info.list)&&JSON.stringify([...claims])===JSON.stringify([...updated])&&JSON.stringify(versions)===JSON.stringify(info.versions||{}))return;
  list=info.list;claims=updated;versions=info.versions||{};
- if(!claims.size)availableOnly=false;
  draw();
 }
 function message(text){status.textContent=text;clearTimeout(message.timer);message.timer=setTimeout(()=>status.textContent='',5500)}
@@ -49,16 +55,12 @@ async function undo(gift,button){
   loading++;remember(gift,null);claims.delete(gift);draw();[...area.querySelectorAll('[data-guide-claim]')].find(el=>el.dataset.guideClaim===gift)?.focus();message('Claim removed. This gift is available again.');
  }catch(err){message(err.message);button.disabled=false;try{await load()}catch{}}
 }
-area.addEventListener('change',event=>{
- if(!event.target.matches('[data-guide-available]'))return;
- availableOnly=event.target.checked;draw();area.querySelector('[data-guide-available]')?.focus();
-});
 area.addEventListener('click',event=>{
  const tab=event.target.closest('[data-guide-child]'),claim=event.target.closest('[data-guide-claim]');
  const removal=event.target.closest('[data-guide-undo]');
  if(removal)void undo(removal.dataset.guideUndo,removal);
- if(tab){availableOnly=false;selected=tab.dataset.guideChild;draw();area.querySelector('[aria-pressed=true]')?.focus()}
- if(claim){pending=claim.dataset.guideClaim;dialog.querySelector('input').value=lastName;dialog.querySelector('h2').textContent='Claim '+claim.closest('article').querySelector('h3').textContent+'?';dialog.showModal();if(lastName)dialog.querySelector('.fg-shop').focus()}
+ if(tab){jumpToGuideRecipient(area,tab.dataset.guideChild);return}
+ if(claim){pending=claim.dataset.guideClaim;dialog.querySelector('input').value=lastName;dialog.querySelector('h2').textContent='Claim '+claim.closest('article').querySelector('h3').textContent+'?';dialog.showModal();if(lastName)dialog.querySelector('.fg-shop').focus();else dialog.querySelector('input').focus()}
 });
 dialog.querySelector('[data-cancel-claim]').onclick=()=>dialog.close();
 dialog.querySelector('form').onsubmit=async event=>{
@@ -68,7 +70,7 @@ dialog.querySelector('form').onsubmit=async event=>{
   const result=await request('/api/public/claim',{share:id,giftId:gift,name});
   lastName=name;
   try{localStorage.setItem(nameKey,name)}catch{}
-  loading++;remember(gift,result);versions[gift]=result.version;claims.add(gift);availableOnly=false;dialog.close();draw();message('Gift claimed. Thank you!');
+  loading++;remember(gift,result);versions[gift]=result.version;claims.add(gift);dialog.close();draw();message('Gift claimed! It’s now marked as covered.');
   [...area.querySelectorAll('[data-guide-undo]')].find(el=>el.dataset.guideUndo===gift)?.focus()}
  catch(error){dialog.close();message(error.message);try{await load()}catch{}}
  finally{button.disabled=false}

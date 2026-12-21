@@ -1,5 +1,5 @@
 import { projectGuide, interestsFor, colorsFor, palette, artKeys, splitEntries } from './family-guide-data.js';
-import { guideMarkup, guideAvatar, guideArt } from './family-guide-view.js';
+import { guideMarkup, guideAvatar, guideArt, jumpToGuideRecipient } from './family-guide-view.js?v=197';
 /* Santa HQ sharing: publish explicitly selected gifts and shopping links for available ideas. */
 (function(){
 'use strict';
@@ -182,7 +182,7 @@ document.addEventListener('change',async e=>{
  current.dirty=true;refreshGuide();const count=document.querySelector('.mf-publish-bar b');if(count){const d=draft(),total=d.ideas.length+d.bag.length;count.textContent=total+' selected';document.querySelector('.mf-publish-bar button').disabled=!total&&!current.shareId&&!projection().profiles.length}
  if(target.dataset.mfType==='bag')target.closest('details').querySelector('summary').textContent='Already bought · '+draft().bag.length+' shared';
 });
-document.addEventListener('click',async e=>{const previewTab=e.target.closest('#mf-live-guide [data-guide-child]');if(previewTab){guideChild=previewTab.dataset.guideChild;refreshGuide();document.querySelector('#mf-live-guide [aria-pressed=true]')?.focus();return}const btn=e.target.closest('[data-mf]');if(!btn)return;const act=btn.dataset.mf;
+document.addEventListener('click',async e=>{const previewTab=e.target.closest('#mf-live-guide [data-guide-child]');if(previewTab){jumpToGuideRecipient(document.querySelector('#mf-live-guide'),previewTab.dataset.guideChild);return}const btn=e.target.closest('[data-mf]');if(!btn)return;const act=btn.dataset.mf;
  if(act==='retry'){await load();return}
  if(act==='recipient'){
   const id=btn.dataset.id;
@@ -261,6 +261,6 @@ document.addEventListener('click',async e=>{const previewTab=e.target.closest('#
    await load();if(scope===session){render();document.querySelector('[data-mf=share]')?.focus({preventScroll:true});window.scrollTo(0,0)}
   }catch(err){if(scope===session){current.error=err.message;render();showToast(err.message)}}finally{if(scope===session)publishing=false;btn.disabled=false}
  }
- if(act==='release'){const scope=session;try{await window.SantaFamilies.api('/api/family/release',{giftId:btn.dataset.id});if(scope!==session)return;current.claims=current.claims.filter(c=>c.gift_id!==btn.dataset.id);appState.claimedGiftIds?.delete(btn.dataset.id);render();showToast('Gift claim released')}catch(err){showToast(err.message)}}
+ if(act==='release'){const scope=session;try{await window.SantaFamilies.api('/api/family/release',{giftId:btn.dataset.id});if(scope!==session)return;current.claims=current.claims.filter(c=>c.gift_id!==btn.dataset.id);appState.claimedGiftIds?.delete(btn.dataset.id);appState.thankYouClaims=(appState.thankYouClaims||[]).filter(c=>c.gift_id!==btn.dataset.id);render();showToast('Gift claim released')}catch(err){showToast(err.message)}}
 });
 })();
