@@ -211,3 +211,53 @@
 .fg-bag>p,.fg-bag>.fg-placement{margin:12px 16px}
 .fg-bag ul{padding-left:20px;overflow-wrap:anywhere}
 @media(max-width:350px){.fg-guide .fg-covered{font-size:13px;gap:3px}.fg-covered .fg-bag-icon{width:22px}}
+
+/* Relatives see every recipient on one page, with clear jump controls.
+   Parent preview uses the same layout and gift states. */
+.fg-recipient-guide .fg-list-heading{margin:0 0 12px}
+.fg-recipient-guide .fg-list-heading h1{font-size:clamp(27px,5.8vw,40px);margin:0 0 6px}
+.fg-list-heading p{margin:0;font-size:15px;line-height:1.45;max-width:62ch}
+.fg-recipient-guide .fg-jump-nav{display:flex;align-items:center;gap:6px;padding:8px 0;margin:0 0 14px;background:#fdfaf6;border-bottom:1px solid #e4ddd3}
+.fg-public .fg-jump-sticky{position:sticky;top:0;z-index:5}
+.fg-jump-label{font-size:13px;font-weight:750;color:#466557}
+.fg-jump-nav button{white-space:normal;display:flex;align-items:center;justify-content:center;gap:4px;border:1px solid #c0d7ca;background:#fff;color:#12503e}
+.fg-jump-nav button small{font-size:12px;font-weight:600}
+.fg-recipient{margin:0 0 26px;padding-bottom:20px;border-bottom:1px solid #e4ddd3;scroll-margin-top:120px;outline:none}
+.fg-recipient .fg-intro h2{font-size:clamp(23px,5.8vw,34px);margin:0}
+.fg-recipient-count{font-weight:700;color:#12503e}
+.fg-recipient .fg-about{margin:4px 0 12px}
+.fg-recipient .fg-about>summary{color:#415e50}
+.fg-recipient .fg-wishes,.fg-recipient .fg-my-claims{margin:10px 0 15px}
+.fg-recipient .fg-wishes>h3,.fg-recipient .fg-my-claims>h3{font-size:20px;margin:0 0 9px}
+.fg-recipient .fg-gift{padding:10px;border:1px solid #e9ddd6;border-radius:16px;background:#fffdf9;gap:8px}
+.fg-recipient .fg-gift-info{min-width:0}
+.fg-recipient .fg-gift h3{margin:0 0 4px}
+.fg-recipient .fg-gift-meta{margin:0;font-size:14px}
+.fg-recipient .fg-actions{gap:6px}
+.fg-recipient .fg-actions .fg-claim:not(:disabled){background:#ad1538;color:#fff}
+.fg-recipient .fg-actions .fg-store{background:#e5f2ea;color:#153e33}
+.fg-recipient .fg-actions>*{flex:1 1 auto;min-height:44px}
+.fg-recipient .fg-covered{border-radius:10px;padding:6px 8px;font-size:14px}
+.fg-recipient .fg-my-claims{padding:12px;border:1px solid #cbded4;border-radius:17px;background:#f1f8f1}
+.fg-recipient .fg-claimed .fg-product{border-radius:12px}
+.fg-recipient .fg-already-covered{margin:12px 0 0}
+.fg-recipient .fg-covered-list{padding:0 12px 10px}
+.fg-recipient .fg-covered-list h3{font-size:16px;margin:8px 0 5px}
+.fg-recipient .fg-covered-list ul{list-style:none;padding:0;margin:0}
+.fg-recipient .fg-covered-list li{display:flex;align-items:flex-start;gap:8px;padding:5px 0}
+.fg-recipient .fg-covered-list .fg-covered{display:inline-flex;flex:none;width:24px;height:24px;padding:0;border-radius:50%;font-size:13px}
+.fg-recipient .fg-empty{color:#58665c;margin:8px 0}
+@media(max-width:600px){
+ .fg-recipient-guide .fg-jump-nav{gap:6px}
+ .fg-jump-label{flex:0 0 100%}
+ .fg-recipient .fg-gallery{grid-template-columns:minmax(0,1fr);gap:9px}
+ .fg-recipient .fg-gift{display:grid;grid-template-columns:minmax(64px,88px) minmax(0,1fr);gap:8px 12px;align-items:start}
+ .fg-recipient .fg-gift>.fg-product{grid-column:1;grid-row:1;aspect-ratio:1;object-fit:contain}
+ .fg-recipient .fg-gift-info{grid-column:2;grid-row:1;align-self:center}
+ .fg-recipient .fg-gift h3{font-size:17px}
+ .fg-recipient .fg-gift .fg-actions{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin:0}
+ .fg-recipient .fg-gift .fg-actions>*{width:100%;min-width:0;font-size:14px;white-space:normal;overflow-wrap:anywhere}
+ .fg-recipient .fg-gift .fg-actions>:only-child{grid-column:1/-1}
+ .fg-recipient .fg-my-claims{padding:9px}
+}
+#guide-status:not(:empty){top:auto;bottom:18px;z-index:10}

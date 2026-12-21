@@ -1,6 +1,7 @@
 import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
+import {guideMarkup,jumpToGuideRecipient} from '../family-guide-view.js';
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
 const slice=(source,start,end)=>source.slice(source.indexOf(start),source.indexOf(end,source.indexOf(start)));
 const E=value=>String(value??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;');
@@ -32,20 +33,40 @@ const E=value=>String(value??'').replaceAll('&','&amp;').replaceAll('<','&lt;').
  console.log('PASS: auto claim reminders, completion/reopen, retained completed history, private manual reminders and locked view.');
 }
 {
- const src=read('family-hq.js');
- const current={ideas:['a','b'],bag:[],shareId:'',claims:[],loaded:true,error:'',includeProductPhotos:false,includePrices:false};
- const appState={gifts:[{id:'a',kid:'1',name:'Puzzle',status:'Idea'},{id:'b',kid:'2',name:'Blocks',status:'Idea'}]};
- const ctx=vm.createContext({E,current,appState,location:{origin:'https://santa.test'},safeLink:()=>'',ico:()=>'',householdGiftRecipients:()=>[{id:'1',name:'Poppy'},{id:'2',name:'Finn'}],configuredChildren:()=>[],settings:{},projectGuide:()=>({profiles:[]}),publishedMode:false,mobilePreview:false,editingProfile:false,chosen:new Set(['1']),options:()=>({})});
- vm.runInContext(slice(src,'function eligible(type)','function editFamilyGift(')+slice(src,'function people(){','async function load()'),ctx);
- assert.equal(vm.runInContext('draft().ideas.join(",")',ctx),'a');
- const markup=()=>vm.runInContext('sharingPage()',ctx);
- assert.match(markup(),/Select all|Clear all/);assert(!markup().includes('Blocks'));
- assert.match(markup(),/Preview list/);
- current.shareId='stable-share';ctx.publishedMode=true;
- assert.match(markup(),/Your wish list is ready/);assert.match(markup(),/Share List/);assert.match(markup(),/Copy Link/);assert.match(markup(),/View Shared List/);assert(!markup().includes('Choose gifts to share'));
- ctx.publishedMode=false;ctx.mobilePreview=true;
- assert.match(markup(),/Update &amp; share/);assert.match(markup(),/Updating keeps the same link/);
- console.log('PASS: wishlist explicit recipient selection, preview, share-ready screen and stable link update.');
+ globalThis.thumbnailKey=()=> 'gift';
+ const list={
+  children:[{id:'1',name:'Poppy',icon:'elf-lilac-girl'},{id:'2',name:'Finn',icon:'elf-green-boy'}],
+  profiles:[{id:'1',guideInterests:[{label:'Skating'}],guideColors:[{label:'Lavender'}],clothingSize:'6'}],
+  ideas:[
+   {id:'p1',recipient:'1',name:'Watercolors',link:'https://example.org/paint',price:18},
+   {id:'p2',recipient:'1',name:'Storybook',link:'https://example.org/book'},
+   {id:'f1',recipient:'2',name:'Blocks'},
+   {id:'s1',recipient:'both',name:'Family game'}
+  ],
+  bag:[{id:'p1',recipient:'1',name:'Watercolors'},{id:'b1',recipient:'1',name:'Holiday pajamas'}]
+ };
+ const render=(claims=[],mine=[],preview=false)=>guideMarkup(list,new Set(claims),'2',preview,false,new Set(mine));
+ const html=render();
+ assert.match(html,/Poppy’s wish list/);assert.match(html,/Finn’s wish list/);assert.match(html,/Shared gifts/);
+ assert.equal((html.match(/data-guide-recipient=/g)||[]).length,3);
+ assert.equal((html.match(/data-guide-child=/g)||[]).length,3);
+ assert.match(html,/No account needed/);assert.match(html,/Favorites &amp; sizes/);assert.match(html,/Skating/);
+ assert.match(html,/data-guide-claim="p1"/);assert.match(html,/data-guide-claim="f1"/);assert.match(html,/data-guide-claim="s1"/);
+ assert.equal((html.match(/data-guide-gift-id="p1"/g)||[]).length,1); // stale duplicate bag entry ignored
+ assert.match(html,/In Santa’s Bag/);assert.match(html,/Holiday pajamas/);
+ const claimed=render(['p1','f1'],['p1']);
+ assert.match(claimed,/Your claimed gifts \(1\)/);
+ assert.match(claimed,/data-guide-undo="p1"/);assert.match(claimed,/You claimed this/);
+ assert(!claimed.includes('data-guide-undo="f1"'));
+ assert(!claimed.includes('data-guide-claim="p1"'));assert(!claimed.includes('data-guide-claim="f1"'));
+ assert.match(claimed,/Claimed by someone else/);assert.match(claimed,/Already covered/);
+ assert.match(claimed,/href="https:\/\/example.org\/paint"/); // own claim still supports purchase
+ assert.equal((claimed.match(/data-guide-gift-id="p1"/g)||[]).length,1);
+ assert.match(render([],[],true),/data-guide-claim="p1" disabled/);
+ const focused=[];
+ const root={querySelectorAll:()=>[{dataset:{guideRecipient:'2'},scrollIntoView:args=>focused.push(args.block),focus:args=>focused.push(args.preventScroll)}],querySelector:()=>null};
+ jumpToGuideRecipient(root,'2');assert.deepEqual(focused,['start',true]);
+ console.log('PASS: all recipient lists visible, jump navigation, claim ownership, separate already-covered gifts, deduplication and faithful disabled parent preview.');
 }
 {
  const src=read('hunt.js');

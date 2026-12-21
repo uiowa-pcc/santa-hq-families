@@ -1,5 +1,5 @@
 import { projectGuide, interestsFor, colorsFor, palette, artKeys, splitEntries } from './family-guide-data.js';
-import { guideMarkup, guideAvatar, guideArt } from './family-guide-view.js';
+import { guideMarkup, guideAvatar, guideArt, jumpToGuideRecipient } from './family-guide-view.js?v=197';
 /* Santa HQ sharing: publish explicitly selected gifts and shopping links for available ideas. */
 (function(){
 'use strict';
@@ -7,7 +7,7 @@ if(typeof render!=='function'||!window.SantaFamilies)return;
 const E=v=>escapeHTML(String(v??''));
 const current={ideas:[],bag:[],shareId:'',claims:[],loaded:false,loading:false,dirty:false,error:'',includeProductPhotos:false,includePrices:false};
 function eligible(type){return appState.gifts.filter(g=>!g.otherGiftKind&&(type==='ideas'?['Idea','To buy'].includes(g.status):['Bought','Ordered','Arrived','Wrapped'].includes(g.status)))}
-function giftButton(g,type){const selected=current[type].includes(g.id);return `<div class="mf-item"><label class="mf-item-choice"><input type="checkbox" data-mf-type="${type}" data-mf-id="${E(g.id)}" ${selected?'checked':''} aria-label="Share ${E(g.name)}"><span><strong>${E(g.name)}</strong><small>${current.claims.some(c=>String(c.gift_id)===String(g.id))?'Claimed by a relative':type==='ideas'&&safeLink(g.link)?'Shop link included':''}</small></span></label><button type="button" class="mf-edit" data-mf="edit" data-id="${E(g.id)}" aria-label="Edit ${E(g.name)}">${ico('edit')}<span>Edit</span></button></div>`}
+function giftButton(g,type){const selected=current[type].includes(g.id);return `<div class="mf-item"><label class="mf-item-choice"><input type="checkbox" data-mf-type="${type}" data-mf-id="${E(g.id)}" ${selected?'checked':''} aria-label="Share ${E(g.name)}"><span><strong>${E(g.name)}</strong><small>${E(g.status==='Idea'?'Idea':g.status)}${type==='ideas'&&safeLink(g.link)?' · Shop link':''}</small></span></label><button type="button" class="mf-edit" data-mf="edit" data-id="${E(g.id)}" aria-label="Edit ${E(g.name)}">${ico('edit')}<span>Edit</span></button></div>`}
 function editFamilyGift(id){
  const g=appState.gifts.find(x=>x.id===id);if(!g)return;
 
@@ -68,7 +68,7 @@ function writeChild(patch){
  settings.children=children;
  syncLegacyChildren();saveSettingsLocal();current.dirty=true;
 }
-let chosen=new Set(),editingProfile=false,session=0,publishing=false,publishedMode=false;
+let chosen=new Set(),editingProfile=false,session=0,publishing=false;
 function people(){
  const rows=householdGiftRecipients().map(c=>[String(c.id),c.name]);
  for(const [id,name] of [['both','Shared gifts'],['unassigned','Other gifts']]){
@@ -93,31 +93,29 @@ function sharingPage(){
  const groups=type=>people().map(([id,name])=>{
   const gifts=eligible(type).filter(g=>String(g.kid)===id);
   if(!chosen.has(id)||!gifts.length)return '';
-  return `<section class="mf-recipient-group"><div class="wish-group-head"><h3>${E(name)}</h3>${type==='ideas'?`<button type="button" class="secondary" data-mf="select-group" data-id="${E(id)}">${gifts.every(g=>current.ideas.includes(g.id))?'Clear all':'Select all'}</button>`:''}</div><div class="mf-items">${gifts.map(g=>giftButton(g,type)).join('')}</div></section>`;
+  return `<section class="mf-recipient-group"><h3>${E(name)}</h3><div class="mf-items">${gifts.map(g=>giftButton(g,type)).join('')}</div></section>`;
  }).join('');
  const unique=people(),ideas=groups('ideas'),bag=groups('bag');
  const controls=link?`<div class="mf-link-row" role="group" aria-label="Published list"><button type="button" class="primary" data-mf="share">Share List</button><button type="button" class="secondary" data-mf="copy">Copy Link</button><a class="secondary" href="${E(link)}" target="_blank" rel="noopener noreferrer">View Shared List</a></div>`:'';
- const claims= current.claims.length?`<details class="wish-extra mf-claims"><summary>Claimed gifts · ${current.claims.length}</summary>${current.claims.map(c=>`<div class="mf-claim"><span>${E(appState.gifts.find(g=>g.id===c.gift_id)?.name||'Gift idea')} · ${E(c.name)}</span><button class="secondary" data-mf="release" data-id="${E(c.gift_id)}">Release</button></div>`).join('')}</details>`:'';
- if(link&&publishedMode&&!mobilePreview)return `<div class="mf-wrap wish-builder"><div class="wish-bar"><h1>Share a wish list</h1><button class="secondary" data-action="nav" data-page="gifts">Gifts</button></div>${warning}<section class="wish-ready"><img src="./peppermint-art/wrapped-gifts.webp" alt=""><h2>Your wish list is ready!</h2><p>Send the link to family and friends. They can claim gifts without a Santa HQ account.</p>${controls}<button class="secondary wish-edit-link" data-mf="edit-list">Edit wish list</button></section>${claims}</div>`;
- if(mobilePreview)return `<div class="mf-wrap wish-builder">${warning}<div class="wish-bar"><button class="secondary" data-mf="preview">Edit list</button><button class="primary" data-mf="publish">${link?'Update &amp; share':'Publish &amp; share'}</button></div>
- <p class="mf-copy">This is what relatives will see after you publish. Anyone with the link can see the published list. ${link?'Updating keeps the same link.':''}</p>
+ if(mobilePreview)return `<div class="mf-wrap wish-builder">${warning}<div class="wish-bar"><button class="secondary" data-mf="preview">Edit list</button><button class="primary" data-mf="publish">${link?'Update list':'Create link'}</button></div>
+ <p class="mf-copy">Anyone with the link can see this preview. ${link?'Updating keeps the same link.':''}</p>
  ${current.claims.some(c=>!data.ideas.includes(c.gift_id))?'<p class="mf-notice">Updating will release claims on gifts you removed.</p>':''}
  <div id="mf-live-guide"></div></div>`;
  return `<div class="mf-wrap wish-builder">
  <div class="wish-bar"><h1>Share a wish list</h1><button class="secondary" data-action="nav" data-page="gifts">Gifts</button></div>
- ${warning}${link?'<button class="secondary" data-mf="cancel-edit">Back to sharing</button>':''}
+ ${warning}${controls}
  ${overdue?'<p class="mf-notice">Gifts that changed stage or recipient are left out. Review before updating.</p>':''}
- <h2>Choose who the list is for</h2>
+ <h2>Who’s on the list?</h2>
  <div class="fg-tabs" role="group" aria-label="Recipients">${unique.map(([id,name])=>`<button data-mf="recipient" data-id="${E(id)}" aria-pressed="${chosen.has(id)}">${chosen.has(id)?'✓ ':''}${E(name)}</button>`).join('')}</div>
- <h2>Choose gifts to share</h2><p class="mf-copy">Check only the gifts you want relatives to see.</p>
+ <h2>Choose gifts</h2>
  ${ideas||`<p>${chosen.size?'No gift ideas for this selection.':'Choose a recipient above.'}</p>`}
  ${bag?`<details class="wish-extra" ${data.bag.length?'open':''}><summary>Already bought · ${data.bag.length} shared</summary><p>Only check gifts you’re happy to reveal by name.</p>${bag}</details>`:''}
  <details class="wish-extra" ${current.includePrices||current.includeProductPhotos?'open':''}><summary>Prices &amp; product photos</summary>
  <label class="fg-check"><input id="mf-share-prices" type="checkbox" ${current.includePrices?'checked':''}> Show saved prices</label>
  <label class="fg-check"><input type="checkbox" id="mf-share-product-photos" ${current.includeProductPhotos?'checked':''}> Show web product photos</label><small>Retailers may receive image requests. Uploaded gift photos stay private.</small></details>
  ${configuredChildren().length?`<details class="wish-extra" id="profileOptions" ${editingProfile?'open':''}><summary>Personalize profiles</summary>${favoritesCards()}</details>`:''}
- <div class="mf-publish-bar"><div><b aria-live="polite">${total} selected</b><small>${link?'Updates use the same link':'Only checked gifts are shared'}</small></div><button class="primary" data-mf="preview" ${!total&&!link&&!projection().profiles.length?'disabled':''}>Preview list</button></div>
-  ${claims}
+ <div class="mf-publish-bar"><div><b aria-live="polite">${total} selected</b><small>${link?'Updates use the same link':'Only checked gifts are shared'}</small></div><button class="primary" data-mf="preview" ${!total&&!link&&!projection().profiles.length?'disabled':''}>Preview &amp; share</button></div>
+  ${current.claims.length?`<section class="settings-card mf-claims"><h3>Claimed by relatives</h3>${current.claims.map(c=>`<div class="mf-claim"><span>${E(appState.gifts.find(g=>g.id===c.gift_id)?.name||'Gift idea')} · ${E(c.name)}</span><button class="secondary" data-mf="release" data-id="${E(c.gift_id)}">Release</button></div>`).join('')}</section>`:''}
  </div>`;
 }
 async function load(){if(current.loading)return;
@@ -128,11 +126,11 @@ async function load(){if(current.loading)return;
  const saved=[...(r.list?.children||[]).map(c=>String(c.id)),...[...(r.list?.ideas||[]),...(r.list?.bag||[])].map(x=>x.recipient)];
  const first=valid.find(id=>eligible('ideas').some(g=>g.kid===id))||valid[0];
  chosen=new Set(r.list?saved.filter(id=>valid.includes(id)):first?[first]:[]);
- current.shareId=r.shareId||'';publishedMode=!!current.shareId;current.includeProductPhotos=r.list?.includeProductPhotos===true;current.includePrices=r.list?.includePrices===true;current.claims=r.claims||[];appState.claimedGiftIds=new Set(current.claims.map(c=>c.gift_id));current.ideas=(r.list?.ideas||[]).map(x=>x.id);current.bag=(r.list?.bag||[]).map(x=>x.id);current.loaded=true;current.error='';current.dirty=false;if(appState.page==='family')render()}
+ current.shareId=r.shareId||'';current.includeProductPhotos=r.list?.includeProductPhotos===true;current.includePrices=r.list?.includePrices===true;current.claims=r.claims||[];appState.claimedGiftIds=new Set(current.claims.map(c=>c.gift_id));current.ideas=(r.list?.ideas||[]).map(x=>x.id);current.bag=(r.list?.bag||[]).map(x=>x.id);current.loaded=true;current.error='';current.dirty=false;if(appState.page==='family')render()}
  catch(err){if(scope!==session)return;current.error=err.message;current.loaded=false;if(appState.page==='family')render()}
  finally{if(scope===session)current.loading=false}
 }
-const resetSharing=()=>{session++;chosen.clear();editingProfile=false;publishing=false;document.querySelectorAll('[data-mf-touched]').forEach(el=>delete el.dataset.mfTouched);current.ideas=[];current.bag=[];publishedMode=false;current.shareId='';current.includeProductPhotos=false;current.includePrices=false;childId='';guideChild='';mobilePreview=false;previewAvailable=false;current.claims=[];current.loaded=false;current.loading=false;current.dirty=false;current.error=''};
+const resetSharing=()=>{session++;chosen.clear();editingProfile=false;publishing=false;document.querySelectorAll('[data-mf-touched]').forEach(el=>delete el.dataset.mfTouched);current.ideas=[];current.bag=[];current.shareId='';current.includeProductPhotos=false;current.includePrices=false;childId='';guideChild='';mobilePreview=false;previewAvailable=false;current.claims=[];current.loaded=false;current.loading=false;current.dirty=false;current.error=''};
 window.addEventListener('santa-family-changed',resetSharing);
 window.addEventListener('santa-surprises-locked',resetSharing);
 const base=render;
@@ -143,8 +141,6 @@ render=function(){
  document.title='Santa HQ • Share a wish list';if(!current.loaded&&!current.loading&&!current.error)setTimeout(load,0);
 };
 const css=document.createElement('style');css.textContent=`
-.wish-ready{max-width:540px;margin:18px auto;padding:22px 16px;text-align:center;background:linear-gradient(150deg,#fff9f4,#fbecef);border:1px solid #e8cbd4;border-radius:22px}.wish-ready>img{width:92px;height:92px;object-fit:contain}.wish-ready h2{margin:7px 0}.wish-ready p{margin:6px auto 16px;max-width:350px}.app .wish-builder .wish-ready .mf-link-row{justify-content:center;border:0;background:transparent;padding:0;display:grid;grid-template-columns:1fr 1fr}.app .wish-builder .wish-ready .mf-link-row .primary{grid-column:1/-1;min-height:48px}.app .wish-builder .wish-ready .mf-link-row .secondary{min-height:44px;text-align:center;display:grid;place-items:center}.app .wish-builder .wish-ready .mf-link-row a{grid-column:auto}.wish-edit-link{margin-top:15px}.wish-group-head{display:flex;align-items:center;justify-content:space-between;gap:8px}.wish-group-head .secondary{font-size:12px;min-height:40px;padding:6px 12px}.mf-item small:empty{display:none}
-
 .mf-wrap{max-width:920px;margin:auto}.mf-safety{display:flex;align-items:flex-start;gap:12px;border:1px solid #e8e4f5;background:#f4f0ff;border-radius:17px;padding:14px 17px;margin:6px 0 19px;color:#68618f}.mf-safety svg{height:21px;width:21px;flex:none}.mf-safety p{margin:0;font-size:12px;line-height:1.6}.mf-choice-card{margin:12px 0}.mf-choice-title{display:flex;align-items:center;justify-content:space-between;gap:8px}.mf-choice-title h3{margin:0}.mf-choice-title span{font-size:11px;color:#8784a6;font-weight:800}.mf-choice-card>p{margin:5px 0 14px}.mf-recipient-group{border-top:1px solid #eeeef5;padding:11px 0}.mf-recipient-group h4{margin:3px 0 8px;font-size:12px;color:#655bac}.mf-items{display:grid;grid-template-columns:1fr 1fr;gap:8px}.mf-item{display:flex;align-items:center;gap:10px;background:#fdfcff;border:1px solid #eceaf8;border-radius:12px;padding:11px;cursor:pointer;min-width:0}.mf-item input{width:18px;height:18px;accent-color:#6256cb;flex:none}.mf-item span{display:grid;gap:2px;min-width:0}.mf-item strong{font-size:12px;overflow-wrap:anywhere}.mf-item small{font-size:11px;color:#83849c}.mf-publish-bar{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:17px 0;margin:9px 0;border-top:1px solid #e8e8f2}.mf-publish-bar>div{display:grid;gap:3px}.mf-publish-bar small,.mf-link-row small{display:block;color:#898ca0;font-size:11px}.mf-link-row{display:flex;flex-wrap:wrap;align-items:center;gap:9px;border:1px solid #e8e7f4;border-radius:16px;background:#fff;padding:14px}.mf-link-row>div{flex:1;min-width:170px}.mf-link-row .secondary{padding:10px 12px;text-decoration:none}.mf-error,.mf-notice{padding:11px 14px;border-radius:12px;background:#fff5e6;color:#87623c;font-size:12px}.mf-claim{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 0;border-bottom:1px solid #ececf3}.mf-claims{margin-top:16px}.mf-claim .secondary{padding:8px 10px}.mf-empty{color:#9895a3}@media(max-width:660px){.mf-items{grid-template-columns:1fr}.mf-choice-card{padding:16px}.mf-publish-bar{align-items:flex-start;flex-wrap:wrap}}
 
 .mf-profile-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px;margin:16px 0}.mf-profile{border:1px solid #ebe7f5;border-radius:17px;padding:15px;background:#fdfcff;min-width:0}.mf-profile h4{display:flex;align-items:center;gap:8px;margin:0 0 12px;font:800 17px 'Outfit',sans-serif}.mf-profile .kid-symbol{font-size:23px}.mf-profile-field{display:grid;gap:5px;margin-bottom:10px;color:#645b79;font-size:12px;font-weight:800}.mf-profile-field textarea{width:100%;border:1px solid #dedbea;border-radius:10px;padding:10px;font:500 13px 'DM Sans',sans-serif;background:#fff;resize:vertical;min-height:68px;color:#2a304b}.mf-profile-field input[type="text"]{box-sizing:border-box;width:100%;min-width:0;min-height:44px;border:1px solid #dedbea;border-radius:10px;padding:10px;font:500 14px 'DM Sans',sans-serif;background:#fff;color:#2a304b}.mf-profile-field input:focus,.mf-profile-field textarea:focus{outline:2px solid #8b75c9;outline-offset:1px}.mf-legacy-notes{margin:0 0 12px;color:#645b79;font-size:12px}.mf-legacy-notes summary{cursor:pointer;margin-bottom:9px}.mf-profile-optin{display:flex;align-items:flex-start;gap:8px;color:#50437d;font-size:12px;font-weight:800;cursor:pointer}.mf-profile-optin input{width:18px;height:18px;accent-color:#6656c5;flex:none}.mf-private-hint{color:#8d7993;font-size:11px;line-height:1.5;margin:0 0 8px}@media(max-width:670px){.mf-profile-grid{grid-template-columns:1fr}}
@@ -184,22 +180,10 @@ document.addEventListener('change',async e=>{
   current[type]=box.checked?[...new Set([...current[type],id])]:current[type].filter(x=>x!==id);
  }
  current.dirty=true;refreshGuide();const count=document.querySelector('.mf-publish-bar b');if(count){const d=draft(),total=d.ideas.length+d.bag.length;count.textContent=total+' selected';document.querySelector('.mf-publish-bar button').disabled=!total&&!current.shareId&&!projection().profiles.length}
- if(target.dataset.mfType==='ideas'){const group=target.closest('.mf-recipient-group'),button=group?.querySelector('[data-mf=select-group]');if(button)button.textContent=[...group.querySelectorAll('[data-mf-type=ideas]')].every(box=>box.checked)?'Clear all':'Select all'}
  if(target.dataset.mfType==='bag')target.closest('details').querySelector('summary').textContent='Already bought · '+draft().bag.length+' shared';
 });
-document.addEventListener('click',async e=>{const previewTab=e.target.closest('#mf-live-guide [data-guide-child]');if(previewTab){guideChild=previewTab.dataset.guideChild;refreshGuide();document.querySelector('#mf-live-guide [aria-pressed=true]')?.focus();return}const btn=e.target.closest('[data-mf]');if(!btn)return;const act=btn.dataset.mf;
+document.addEventListener('click',async e=>{const previewTab=e.target.closest('#mf-live-guide [data-guide-child]');if(previewTab){jumpToGuideRecipient(document.querySelector('#mf-live-guide'),previewTab.dataset.guideChild);return}const btn=e.target.closest('[data-mf]');if(!btn)return;const act=btn.dataset.mf;
  if(act==='retry'){await load();return}
- if(act==='edit-list'){publishedMode=false;mobilePreview=false;render();return}
- if(act==='cancel-edit'){
-  if(current.dirty&&!confirm('Discard unpublished list selections? Profile and gift detail edits are saved separately.'))return;
-  mobilePreview=false;await load();render();return
- }
- if(act==='select-group'){
-  const ids=eligible('ideas').filter(g=>String(g.kid)===btn.dataset.id).map(g=>g.id);
-  const all=ids.every(id=>current.ideas.includes(id));
-  current.ideas=all?current.ideas.filter(id=>!ids.includes(id)):[...new Set([...current.ideas,...ids])];
-  current.dirty=true;render();return
- }
  if(act==='recipient'){
   const id=btn.dataset.id;
   if(chosen.has(id))chosen.delete(id);else chosen.add(id);
@@ -273,7 +257,7 @@ document.addEventListener('click',async e=>{const previewTab=e.target.closest('#
    if(scope!==session||appState.page!=='family'||!mobilePreview||JSON.stringify(projection())!==expected)throw Error('The list changed. Review it again.');
    const data=await window.SantaFamilies.api('/api/family/publish',{...selection,previewHash});
    if(scope!==session)return;
-   current.shareId=data.shareId;publishedMode=true;mobilePreview=false;current.dirty=false;current.error='';
+   current.shareId=data.shareId;mobilePreview=false;current.dirty=false;current.error='';
    await load();if(scope===session){render();document.querySelector('[data-mf=share]')?.focus({preventScroll:true});window.scrollTo(0,0)}
   }catch(err){if(scope===session){current.error=err.message;render();showToast(err.message)}}finally{if(scope===session)publishing=false;btn.disabled=false}
  }
