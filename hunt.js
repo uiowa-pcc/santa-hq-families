@@ -14,7 +14,13 @@ const isDecemberMega = seed=>/^mega-v[34]-/.test(String(seed||''));
 const isUniqueMega = seed=>String(seed||'').startsWith('mega-v4-');
 const DEC_REPLACEMENTS = {"Pink or purple lights": "Orange lights", "Lights spelling a word": "PEACE in lights", "Toy soldier": "Light-up rocking horse", "Light-up candy cottage": "Lighted bicycle"};
 const DEC_UNIQUE_HINTS = {"Orange lights": "Find a display glowing orange.", "PEACE in lights": "Find the word PEACE spelled with lights.", "Light-up rocking horse": "Spot an illuminated rocking horse decoration.", "Lighted bicycle": "Find a bicycle decorated with holiday lights.", "Two colors together": "Find a display using exactly two colors, not three or more.", "Rainbow lights": "Find a display with at least three different colors.", "Giant ornament": "Find one oversized glowing ornament, not an ornament cluster.", "Giant Christmas Light Bulbs": "Look for oversized Christmas light bulbs in a yard or on a house.", "Big light-up gift": "Find a single illuminated wrapped present.", "Light-up gift stack": "Find several illuminated presents stacked together.", "Candy cane": "Find a single candy cane decoration.", "Candy cane pathway": "Find multiple candy canes lining a path.", "Snowman": "Find a generic snowman, not a named character.", "Reindeer": "Find an ordinary reindeer without a red nose.", "Santa sleigh": "Find a sleigh displayed without a team of reindeer.", "Reindeer pulling a sleigh": "Find reindeer attached to a sleigh.", "Holiday projector": "Find projected holiday pictures or shapes, rather than just laser dots.", "Laser light dots": "Find a pattern of tiny projected light dots, not pictures.", "Music-synced lights": "Find lights timed to a song.", "Singing Christmas display": "Find a decoration that appears to sing, with a moving mouth or singing figure.", "Dancing light tree": "Find a tree-shaped display with animated patterns.", "Chasing light pattern": "Find lights that travel in sequence.", "Color-changing lights": "Find bulbs changing their colors over time.", "Twinkling lights": "Find lights that sparkle independently, rather than chasing in sequence.", "Light-up lollipop": "Find a candy decoration on a stick.", "Peppermint swirl": "Find a round peppermint decoration without a stick."};
-function decemberCards(characters=[],seed=''){
+// These two easier clues occupy the original slots and keep their category and rarity.
+const PRACTICAL_CLUES = {
+ 'Holly leaves': {name:'Candy cane striped lights',hint:'Find red and white lights arranged in candy cane stripes on a post, railing or tree.'},
+ 'Christmas village': {name:'Lights around a garage door',hint:'Find a garage door outlined with Christmas lights.'}
+};
+const practicalClue=c=>Object.hasOwn(PRACTICAL_CLUES,c.name)?{...c,...PRACTICAL_CLUES[c.name]}:c;
+function decemberCards(characters=[],seed='',historical=false){
  const unique=isUniqueMega(seed);
  const defaults=['Mickey Mouse','Winnie-the-Pooh','The Grinch','Snoopy','Olaf'];
  const names=DEC_BASE.map((name,i)=>i>=20&&i<=24?(characters[i-20]||defaults[i-20]):(unique?(DEC_REPLACEMENTS[name]||name):name));
@@ -27,7 +33,7 @@ function decemberCards(characters=[],seed=''){
  }
  if(cards[119]?.name==='Peace Sign')cards[119].hint='Look for a circle of lights with a line down the middle and two branches pointing down.';
  if(unique)for(const card of cards)if(DEC_UNIQUE_HINTS[card.name])card.hint=DEC_UNIQUE_HINTS[card.name];
- return cards;
+ return historical?cards:cards.map((card,i)=>i===73||i===113?practicalClue(card):card);
 }
 
 const CLUES=[
@@ -130,7 +136,7 @@ function generate(seed,mode){
  let r=rng(seed);const shuffle=items=>{for(let i=items.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[items[i],items[j]]=[items[j],items[i]]}return items};
  if(mode==='mega'&&isDecemberMega(seed)){
   const old=[...cards,...MEGA_NEW.map((c,i)=>({...c,photo:null,id:16+i}))];
-  return decemberCards(state.hunt?.characters,seed).map((c,i)=>{const original=old[i];
+  return decemberCards(state.hunt?.characters,seed,state.hunt?.oldPracticalFinds).map((c,i)=>{const original=old[i];
    if(i===119&&state.hunt?.oldSpiral)c={...c,name:'Lights in a spiral',hint:'A swirl or wrap of twinkles'};
    if(i===86&&state.hunt?.oldCatalog)c={...c,name:'Christmas Ball Cluster',hint:'Find a group of ornaments displayed together.'};
    return {...original,...c,id:i,photo:i<16&&c.name===original.name?original.photo:null,type:i<16?original.type:c.category==='Characters'?'character':c.category==='Animals & creatures'?'character':c.category==='Colors & styles'?'lights':c.category==='Words, music & effects'?'effect':'decor',hint:c.hint||(i>=20&&i<=24?'Find '+c.name+' in a holiday light display.':original?.hint||'Spot '+c.name.toLowerCase()+' in a holiday display.'),icon:original?.icon||'✦'}});
@@ -175,7 +181,7 @@ function cardFromClue(c,i){const original=CLUES.find(x=>slugFor(x[0])===slugFor(
 function competitionClues(hunt){
  if(hunt.mode==='standalone')return Array.isArray(hunt.clues)?hunt.clues:[];
  if(hunt.mode==='mega'){
-   if(isDecemberMega(hunt.seed))return decemberCards(hunt.characters,hunt.seed);
+   if(isDecemberMega(hunt.seed))return decemberCards(hunt.characters,hunt.seed,hunt.oldPracticalFinds);
    const names=[...CLUES.map(x=>x[0]),...MEGA_NEW.map(x=>x.name)];
    (hunt.characters||[]).forEach((name,i)=>{if(i<5)names[20+i]=name});
    return names.map(name=>({name}));
@@ -340,7 +346,13 @@ function applyRoomData(data){
   [...state.found].sort(),[...state.directFound].sort(),[...state.megaFound].sort(),state.nightFound,state.completionYears]);
  const scoresKey=()=>JSON.stringify([state.leaders,state.nightLeaders,state.hunt?.ended,state.activeNightId,state.playerId]);
  const before=boardKey(),previousScores=scoresKey();
- state.hunt=data.hunt||state.hunt;syncHuntClock();state.finale=data.finale;state.awards=data.awards||[];state.leaders=data.leaders||[];state.nights=Array.isArray(data.nights)?data.nights:[];state.nightLeaders=data.nightLeaders||{};
+ const previousHunt=state.hunt;
+ state.hunt=data.hunt||state.hunt;
+ if(state.hunt.oldPracticalFinds!==previousHunt.oldPracticalFinds||state.hunt.practicalFindStart!==previousHunt.practicalFindStart){
+  if(isDecemberMega(state.hunt.seed))state.megaPicks=generate(state.hunt.seed,state.hunt.mode);
+  else if(state.hunt.mode==='standalone')state.megaPicks=state.hunt.clues.map(cardFromClue);
+ }
+ syncHuntClock();state.finale=data.finale;state.awards=data.awards||[];state.leaders=data.leaders||[];state.nights=Array.isArray(data.nights)?data.nights:[];state.nightLeaders=data.nightLeaders||{};
  if(state.token&&!data.myProgress){const listed=state.leaders.some(entry=>entry.id===state.playerId);clearPlayer();errors(listed?'Resume your hunt using your team name and PIN.':'This entry is no longer in the competition.');}
  if(data.myProgress){
    state.teamProfile=data.teamProfile;
@@ -367,7 +379,7 @@ $('nightNav')?.addEventListener('click',event=>{const b=event.target.closest('[d
 const stickerRarities={common:['Common','●'],uncommon:['Uncommon','✦'],rare:['Rare','◆'],legendary:['Legendary','✶']};
 const coordinatedFinds=new Set(['peace-sign','giant-christmas-light-bulbs','christmas-tree','glowing-star','candy-cane','santa-claus','snowman','reindeer','holiday-wreath','big-light-up-gift','christmas-elf','icicle-lights','colorful-roof','gingerbread-person','penguin','glowing-snowflake','santa-sleigh','pink-or-purple-lights',
  'giant-inflatable','giant-ornament','nativity-scene','light-up-mailbox','music-synced-lights','holiday-projector','chasing-light-pattern','light-tunnel-or-arch',
- 'light-up-bell','light-up-snow-globe','giant-bow','christmas-stocking','mistletoe','holly-leaves','peppermint-swirl','orange-lights']);
+ 'light-up-bell','light-up-snow-globe','giant-bow','christmas-stocking','mistletoe','holly-leaves','candy-cane-striped-lights','lights-around-a-garage-door','peppermint-swirl','orange-lights']);
 const cameraMarker='<span class="sticker-camera" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="3"/></svg></span>';
 function card(c,i,hidden=false){
  const slug=slugFor(c.name);
@@ -836,7 +848,7 @@ function clearPlayer(){
  window.MegaAwards.reset();
  $('photoViewer').hidden=true;$('photoViewerImg').removeAttribute('src');
  latestRoom=null;galleryDirty=false;
- clearQuickStatus();quickAlbumOpen=false;quickMode='suggestions';$('quickSearch').value='';$('quickCategory').value='';
+ clearQuickStatus();quickRemaining=false;quickAlbumOpen=false;quickMode='suggestions';$('quickSearch').value='';$('quickCategory').value='';
  if(captureDraft){hideCapture();captureDraft=null;}
  restoredCaptureScope='';
  if(room){try{localStorage.setItem(joinedKey,JSON.stringify(joinedHunts().filter(entry=>entry.id!==room)))}catch{}}
@@ -1038,7 +1050,7 @@ async function openClueAlbum(index,othersOnly=false){
  await Promise.allSettled(matching.map(photo=>cacheHuntPhoto(photo.id)));
  if(!dialog.open||!valid()||$('clueAlbumTitle').textContent!==(othersOnly?clue.name+' · Others’ finds':clue.name))return;
  const stillShared=visiblePhotos().filter(photo=>matching.some(old=>old.id===photo.id));
- $('clueAlbumPhotos').innerHTML=stillShared.length?stillShared.map(photo=>{const url=state.photoUrls[photo.captureId||photo.id];return `<figure>${url?`<img data-album-photo="${safe(photo.id)}" src="${safe(url)}" alt="Find shared by ${safe(photoTeamName(photo))}" loading="lazy">`:'<p>Photo unavailable.</p>'}<figcaption>${safe(photoTeamName(photo))}${clue.name==='Giant Christmas Light Bulbs'&&photo.createdAt<state.hunt.bulbStart?' · Christmas Ball Cluster':clue.name==='Peace Sign'&&photo.createdAt<state.hunt.peaceStart?' · Lights in a spiral':''}</figcaption></figure>`}).join(''):'<p>No photos shared for this light yet.</p>';
+ $('clueAlbumPhotos').innerHTML=stillShared.length?stillShared.map(photo=>{const url=state.photoUrls[photo.captureId||photo.id];return `<figure>${url?`<img data-album-photo="${safe(photo.id)}" src="${safe(url)}" alt="Find shared by ${safe(photoTeamName(photo))}" loading="lazy">`:'<p>Photo unavailable.</p>'}<figcaption>${safe(photoTeamName(photo))}${clue.name==='Giant Christmas Light Bulbs'&&photo.createdAt<state.hunt.bulbStart?' · Christmas Ball Cluster':clue.name==='Peace Sign'&&photo.createdAt<state.hunt.peaceStart?' · Lights in a spiral':photo.createdAt<state.hunt.practicalFindStart&&clue.name==='Candy cane striped lights'?' · Holly leaves':photo.createdAt<state.hunt.practicalFindStart&&clue.name==='Lights around a garage door'?' · Christmas village':''}</figcaption></figure>`}).join(''):'<p>No photos shared for this light yet.</p>';
  $('clueAlbumPhotos').scrollLeft=0;
 }
 $('huntBoard').addEventListener('click',event=>{
@@ -1519,6 +1531,7 @@ $('resetBtn').addEventListener('click',()=>{if(waiting()||state.hunt?.archived||
 $('shareBtn').addEventListener('click',async()=>{const url=room?location.origin+location.pathname+'#room='+room:location.href;try{if(navigator.share){await navigator.share({title:'Santa HQ Christmas lights hunt',url,text:'Join our Christmas lights hunt!'});return}await navigator.clipboard.writeText(url);$('shareBtn').textContent='Link copied!';setTimeout(()=>$('shareBtn').textContent='Share hunt',2200)}catch(e){if(e.name!=='AbortError')prompt('Copy the hunt link:',url)}});
 window.addEventListener('online',()=>{if(room){sendProgress();refresh()}});
 window.addEventListener('offline',()=>{if(room)setHuntConnection(false)});
+let quickRemaining=false;
 let quickMode='suggestions', quickAlbumOpen=false, quickUndo=null, quickUndoTimer, quickJoinMode='join';
 let quickSuggestions={key:'',slots:[],offset:0};
 let quickGroupScope='';
@@ -1537,6 +1550,8 @@ const quickAliases={
  'peace-sign':'peace symbol circle',
  'giant-christmas-light-bulbs':'jumbo oversized big outdoor yard giant christmas lights bulbs',
  'peppermint-swirl':'mint candy round red white',
+ 'candy-cane-striped-lights':'peppermint striped red white light post railing column',
+ 'lights-around-a-garage-door':'garage frame outline doorway house lights',
  'candy-cane':'striped candy red white cane'
 };
 function quickMatches(clue,query){
@@ -1603,6 +1618,10 @@ function renderQuickHunt(){
  const available=personalIndices();
  const ids=available;
  const count=available.filter(i=>state.found.has(i)).length;
+ const remaining=available.length-count;
+ $('quickShowAll').setAttribute('aria-pressed',String(!quickRemaining));
+ $('quickShowRemaining').setAttribute('aria-pressed',String(quickRemaining));
+ $('quickRemainingCount').textContent=remaining;
  const goal=!activeNight()&&!personalBoard()&&isDecemberMega(state.hunt.seed)?100:available.length;
  patchHuntMarkup($('quickProgress'),count+' found <small>Goal: '+goal+'</small>');
  const query=$('quickSearch').value.trim();
@@ -1612,8 +1631,8 @@ function renderQuickHunt(){
  const bonusTile=bonusMatch?`<li class="quick-tile${f.nominated?' is-found':''}"><button type="button" class="quick-collect" data-finale-bonus><span class="quick-sticker"><img src="./village-art/find-bonus-camera.webp" alt="">${f.nominated?'<span class="quick-check" aria-label="Nominated">✓</span>':''}</span><strong>${safe(bonus.title)}</strong></button></li>`:'';
  // Keep the bonus outside picks, scoring and persisted clue indices.
  const category=$('quickCategory').value;
- const filteredBonus=bonusMatch&&(!category||category==='unique-bonus');
- const eligible=i=>state.picks[i]&&quickMatches(state.picks[i],query)&&(!category||quickGroupFor(state.picks[i])===category);
+ const filteredBonus=bonusMatch&&(!category||category==='unique-bonus')&&(!quickRemaining||!f.nominated);
+ const eligible=i=>state.picks[i]&&(!quickRemaining||!state.found.has(i))&&quickMatches(state.picks[i],query)&&(!category||quickGroupFor(state.picks[i])===category);
  const shown=ids.filter(eligible);
  if(query){
   const exact=slugFor(query);
@@ -1622,9 +1641,9 @@ function renderQuickHunt(){
  $('quickNext').hidden=true;
  $('quickAll').hidden=true;
  $('quickHeading').hidden=true;
- $('editLightHint').hidden=false;
+ $('editLightHint').hidden=!(shown.length||filteredBonus);
  $('quickEmpty').hidden=!!shown.length||!!filteredBonus;
- $('quickEmpty').textContent='No matching lights. Try a different category or search.';
+ $('quickEmpty').textContent=quickRemaining&&!remaining?'You found every clue! Switch to All lights to revisit your finds.':quickRemaining?'No remaining clues match. Search again or switch to All lights.':'No matching lights. Try a different category or search.';
  const justFound=quickUndo&&quickUndo.board===state.activeNightId&&quickUndo.celebrate?quickUndo.index:-1;
  const tile=i=>{
   const clue=state.picks[i],found=state.found.has(i),rarity=stickerRarities[clue.tier]?.[0];
@@ -1633,12 +1652,18 @@ function renderQuickHunt(){
  const groups=DEC_GROUPS.map(([id,title])=>({id,title,all:ids.filter(i=>state.picks[i]&&quickGroupFor(state.picks[i])===id),shown:shown.filter(i=>quickGroupFor(state.picks[i])===id)})).filter(g=>g.shown.length);
  if(filteredBonus)groups.push({id:'unique-bonus',title:'Most Unique Find',all:[],shown:[],bonus:true});
  const host=$('quickResults'),scope=JSON.stringify([state.hunt.seed,state.playerId,state.activeNightId,personalBoard()?.theme||'',query,category]);
- if(quickGroupScope){quickGroupStates.set(quickGroupScope,new Set([...host.querySelectorAll('[data-quick-group][open]')].map(d=>d.dataset.quickGroup)));if(quickGroupStates.size>40)quickGroupStates.delete(quickGroupStates.keys().next().value)}
+ if(quickGroupScope){
+  // A completed category disappears in Remaining, but retain its open state for All lights.
+  const previous=new Set(quickGroupStates.get(quickGroupScope)||[]);
+  for(const section of host.querySelectorAll('[data-quick-group]')){if(section.open)previous.add(section.dataset.quickGroup);else previous.delete(section.dataset.quickGroup)}
+  quickGroupStates.set(quickGroupScope,previous);
+  if(quickGroupStates.size>40)quickGroupStates.delete(quickGroupStates.keys().next().value);
+ }
  quickGroupScope=scope;
  const expanded=quickGroupStates.get(scope)||new Set(query||category||groups.length===1?groups.map(g=>g.id):[]);
  const markup=groups.map(g=>{
   const done=g.all.filter(i=>state.found.has(i)).length;
-  return `<li class="quick-category"><details data-quick-group="${g.id}"${expanded.has(g.id)?' open':''}><summary><span class="quick-chapter-art"><img src="./village-art/${g.bonus?'find-bonus-camera':chapterArtwork[g.id]}.webp" alt="" loading="lazy"></span><span class="quick-chapter-title"><strong>${safe(g.title)}</strong><small>${g.bonus?'Bonus award · '+(f.nominated?'Nominated':'Choose a photo'):query?g.shown.length+' matching':done+' of '+g.all.length+' found'}</small></span><span class="quick-chapter-chevron" aria-hidden="true"></span></summary><ul class="quick-results">${g.shown.map(tile).join('')}${g.bonus?bonusTile:''}</ul></details></li>`;
+  return `<li class="quick-category"><details data-quick-group="${g.id}"${expanded.has(g.id)?' open':''}><summary><span class="quick-chapter-art"><img src="./village-art/${g.bonus?'find-bonus-camera':chapterArtwork[g.id]}.webp" alt="" loading="lazy"></span><span class="quick-chapter-title"><strong>${safe(g.title)}</strong><small>${g.bonus?'Bonus award · '+(f.nominated?'Nominated':'Choose a photo'):query?g.shown.length+(quickRemaining?' left matching':' matching'):quickRemaining?g.shown.length+' left':done+' of '+g.all.length+' found'}</small></span><span class="quick-chapter-chevron" aria-hidden="true"></span></summary><ul class="quick-results">${g.shown.map(tile).join('')}${g.bonus?bonusTile:''}</ul></details></li>`;
  }).join('');
  if(renderedHuntMarkup.get($('quickResults'))!==markup){
   const focusedSlot=focusedRow==null?-1:[...$('quickResults').querySelectorAll('[data-quick-find]')].indexOf(focus);
@@ -1685,6 +1710,8 @@ $('quickJoinModes').onclick=event=>{
 };
 $('quickCategory').replaceChildren(new Option('All lights',''),...DEC_GROUPS.map(([id,title])=>new Option(title,id)));
 $('quickCategory').onchange=renderQuickHunt;
+$('quickShowAll').onclick=()=>{quickRemaining=false;renderQuickHunt()};
+$('quickShowRemaining').onclick=()=>{quickRemaining=true;renderQuickHunt()};
 $('quickSearch').oninput=renderQuickHunt;
 $('simpleFeedOpen').onclick=()=>{if(['mega','standalone'].includes(state.hunt?.mode))setMegaView('photos');else $('momentsEntryOpen').click()};
 $('quickNext').onclick=()=>{

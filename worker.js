@@ -490,7 +490,13 @@ const isDecemberMega = seed=>/^mega-v[34]-/.test(String(seed||''));
 const isUniqueMega = seed=>String(seed||'').startsWith('mega-v4-');
 const DEC_REPLACEMENTS = {"Pink or purple lights": "Orange lights", "Lights spelling a word": "PEACE in lights", "Toy soldier": "Light-up rocking horse", "Light-up candy cottage": "Lighted bicycle"};
 const DEC_UNIQUE_HINTS = {"Orange lights": "Find a display glowing orange.", "PEACE in lights": "Find the word PEACE spelled with lights.", "Light-up rocking horse": "Spot an illuminated rocking horse decoration.", "Lighted bicycle": "Find a bicycle decorated with holiday lights.", "Two colors together": "Find a display using exactly two colors, not three or more.", "Rainbow lights": "Find a display with at least three different colors.", "Giant ornament": "Find one oversized glowing ornament, not an ornament cluster.", "Giant Christmas Light Bulbs": "Look for oversized Christmas light bulbs in a yard or on a house.", "Big light-up gift": "Find a single illuminated wrapped present.", "Light-up gift stack": "Find several illuminated presents stacked together.", "Candy cane": "Find a single candy cane decoration.", "Candy cane pathway": "Find multiple candy canes lining a path.", "Snowman": "Find a generic snowman, not a named character.", "Reindeer": "Find an ordinary reindeer without a red nose.", "Santa sleigh": "Find a sleigh displayed without a team of reindeer.", "Reindeer pulling a sleigh": "Find reindeer attached to a sleigh.", "Holiday projector": "Find projected holiday pictures or shapes, rather than just laser dots.", "Laser light dots": "Find a pattern of tiny projected light dots, not pictures.", "Music-synced lights": "Find lights timed to a song.", "Singing Christmas display": "Find a decoration that appears to sing, with a moving mouth or singing figure.", "Dancing light tree": "Find a tree-shaped display with animated patterns.", "Chasing light pattern": "Find lights that travel in sequence.", "Color-changing lights": "Find bulbs changing their colors over time.", "Twinkling lights": "Find lights that sparkle independently, rather than chasing in sequence.", "Light-up lollipop": "Find a candy decoration on a stick.", "Peppermint swirl": "Find a round peppermint decoration without a stick."};
-function decemberCards(characters=[],seed=''){
+// These two easier clues occupy the original slots and keep their category and rarity.
+const PRACTICAL_CLUES = {
+ 'Holly leaves': {name:'Candy cane striped lights',hint:'Find red and white lights arranged in candy cane stripes on a post, railing or tree.'},
+ 'Christmas village': {name:'Lights around a garage door',hint:'Find a garage door outlined with Christmas lights.'}
+};
+const practicalClue=c=>Object.hasOwn(PRACTICAL_CLUES,c.name)?{...c,...PRACTICAL_CLUES[c.name]}:c;
+function decemberCards(characters=[],seed='',historical=false){
  const unique=isUniqueMega(seed);
  const defaults=['Mickey Mouse','Winnie-the-Pooh','The Grinch','Snoopy','Olaf'];
  const names=DEC_BASE.map((name,i)=>i>=20&&i<=24?(characters[i-20]||defaults[i-20]):(unique?(DEC_REPLACEMENTS[name]||name):name));
@@ -503,7 +509,7 @@ function decemberCards(characters=[],seed=''){
  }
  if(cards[119]?.name==='Peace Sign')cards[119].hint='Look for a circle of lights with a line down the middle and two branches pointing down.';
  if(unique)for(const card of cards)if(DEC_UNIQUE_HINTS[card.name])card.hint=DEC_UNIQUE_HINTS[card.name];
- return cards;
+ return historical?cards:cards.map((card,i)=>i===73||i===113?practicalClue(card):card);
 }
 
   const publicHuntMode = room => String(room.seed||'').startsWith('mega-v')?'mega':room.mode;
@@ -582,6 +588,18 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
     if(existing)return existing.active_from;
     await db.prepare("INSERT OR IGNORE INTO mega_catalog_versions(version,active_from) VALUES('peace-sign',?)").bind(Date.now()).run();
     return (await read()).active_from;
+  }
+  async function practicalFindCutover(){
+    const read=()=>db.prepare("SELECT active_from FROM mega_catalog_versions WHERE version='practical-finds'").first();
+    try{
+      const existing=await read();if(existing)return existing.active_from;
+      await db.prepare("INSERT OR IGNORE INTO mega_catalog_versions(version,active_from) VALUES('practical-finds',?)").bind(Date.now()).run();
+      return (await read()).active_from;
+    }catch(e){
+      if(!/no such table: mega_catalog_versions/.test(e.message))throw e;
+      // Older databases without the version table still get stable historical labels.
+      return Date.parse('2026-12-22T03:03:00Z');
+    }
   }
   const peaceClue=c=>c.name==='Lights in a spiral'?{...c,name:'Peace Sign',hint:'Look for a circle of lights with a line down the middle and two branches pointing down.'}:c;
   async function catalogStart(){
@@ -1002,7 +1020,10 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
       const oldCatalog=!!bulbStart&&(room.expires_at<=bulbStart||collection?.archived_at>0&&collection.archived_at<bulbStart);
       const peaceStart=isDecemberMega(room.seed)||collection?.kind==='standalone'?await peaceCutover():undefined;
       const oldSpiral=!!peaceStart&&(room.expires_at<=peaceStart||collection?.archived_at>0&&collection.archived_at<peaceStart);
+      const practicalFindStart=isDecemberMega(room.seed)||collection?.kind==='standalone'?await practicalFindCutover():undefined;
+      const oldPracticalFinds=!!practicalFindStart&&(room.expires_at<=practicalFindStart||collection?.archived_at>0&&collection.archived_at<practicalFindStart);
       const visibleHunt=huntPublic(room,collection);
+      if(!oldPracticalFinds)visibleHunt.clues=visibleHunt.clues.map(practicalClue);
       if(!oldSpiral)visibleHunt.clues=visibleHunt.clues.map(peaceClue);
       const profiles=new Map();
       if(collection?.play_mode!=='solo'){
@@ -1031,6 +1052,7 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
           await ensureHuntHQTables(db);
           nights=await listNights(huntId,oldCatalog);
           if(!oldSpiral)for(const night of nights)night.clues=night.clues.map(peaceClue);
+          if(!oldPracticalFinds)for(const night of nights)night.clues=night.clues.map(c=>c.megaIndex===73||c.megaIndex===113||!Number.isInteger(c.megaIndex)?practicalClue(c):c);
           const progress=await db.prepare(`SELECT n.id AS night_id,p.player_id,p.found_json,hp.nickname,hp.updated_at FROM hunt_night_progress p JOIN hunt_nights n ON n.id=p.night_id JOIN hunt_players hp ON hp.id=p.player_id WHERE n.hunt_id=?`).bind(huntId).all();
           for(const row of progress.results||[]){(nightLeaders[row.night_id]??=[]).push({id:row.player_id,...display(row.player_id,row.nickname),score:safeFound(row.found_json,8).length,...(authPlayer?{finds:safeFound(row.found_json,8)}:{}),updatedAt:row.updated_at})}
           for(const rows of Object.values(nightLeaders))rows.sort((a,b)=>b.score-a.score||a.updatedAt-b.updatedAt);
@@ -1074,7 +1096,7 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
         nominated:authPlayer?rules.nominations[authPlayer.id]:undefined,resolved:!!rules.results.unique}:null;
       const manager=isDecemberMega(room.seed)&&collection?.play_mode!=='solo'?await familyIdentity():null;
       const awardHost=!!manager&&manager.household_id===room.household_id&&manager.role==='owner'&&(!accessEnabled||adult)&&!kids;
-      return json({hunt:{...visibleHunt,awardHost,peaceStart,oldSpiral,bulbStart,oldCatalog},finale,awards:rules?Object.values(rules.results):megaEnded(room,now)&&collection?.play_mode!=='solo'?finaleAwards(room,(rows.results||[]).map(p=>({...p,...display(p.id,p.nickname)}))):[],leaders:collection?.play_mode==='solo'?[]:leaders,nights,nightLeaders:collection?.play_mode==='solo'?{}:nightLeaders,myProgress,access,teamProfile,momentsActivity});
+      return json({hunt:{...visibleHunt,awardHost,peaceStart,oldSpiral,bulbStart,oldCatalog,practicalFindStart,oldPracticalFinds},finale,awards:rules?Object.values(rules.results):megaEnded(room,now)&&collection?.play_mode!=='solo'?finaleAwards(room,(rows.results||[]).map(p=>({...p,...display(p.id,p.nickname)}))):[],leaders:collection?.play_mode==='solo'?[]:leaders,nights,nightLeaders:collection?.play_mode==='solo'?{}:nightLeaders,myProgress,access,teamProfile,momentsActivity});
     }
     if(method==='POST'&&['resume','account','access','adventure'].includes(action)){
       await ensureHuntAccess();
@@ -1651,6 +1673,7 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
     if(mode==='mega'){const aliases={'bumble':'The Abominable Snow Monster','gingerbread-man':'Gingerbread person','winnie-the-pooh-and-piglet':'Winnie-the-Pooh'};characters=characters.map(name=>aliases[decSlug(name)]||name.trim());}
     const huntId=hex(bytes(16)),raw=hex(bytes(16)),now=Date.now();
     if(mode==='mega'&&characters.some(c=>DEC_BASE.filter(Boolean).some(n=>decSlug(c)===decSlug(DEC_REPLACEMENTS[n]||n))||DEC_EXTRA.some(([n,category])=>category!=='Characters'&&n!=='Rudolph'&&decSlug(c)===decSlug(DEC_REPLACEMENTS[n]||n))))return error('Choose characters that are not already fixed Mega clues.');
+    if(mode==='mega'&&characters.some(c=>Object.values(PRACTICAL_CLUES).some(v=>decSlug(c)===decSlug(v.name))))return error('Choose characters that are not already fixed Mega clues.');
     if(mode==='mega'&&new Set(characters.map(decSlug)).size!==5)return error('Choose five distinct characters.');
     if(mode==='mega'||mode==='standalone')await ensureHuntHQTables(db);
     if(mode==='mega'&&photoMode){try{await ensureDecemberPhotoCapacity(db)}catch(e){console.error('December Mega photo setup:',e);return error('Photo Hunt setup could not complete safely. Your existing photos were not intentionally changed. Contact the site administrator.',503)}}

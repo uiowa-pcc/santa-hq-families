@@ -71,10 +71,10 @@ const E=value=>String(value??'').replaceAll('&','&amp;').replaceAll('<','&lt;').
 {
  const src=read('hunt.js'),html=read('hunt.html'),css=read('hunt-play.css');
  const elements=new Map(),details=[];
- const $=id=>{if(!elements.has(id))elements.set(id,{hidden:false,dataset:{},value:'',textContent:'',contains:()=>false,querySelectorAll:sel=>id==='quickResults'?(sel.includes('[open]')?details.filter(d=>d.open):sel==='[data-quick-group]'?details:[]):[]});return elements.get(id)};
+ const $=id=>{if(!elements.has(id))elements.set(id,{hidden:false,dataset:{},value:'',textContent:'',setAttribute(k,v){this[k]=v},contains:()=>false,querySelectorAll:sel=>id==='quickResults'?(sel.includes('[open]')?details.filter(d=>d.open):sel==='[data-quick-group]'?details:[]):[]});return elements.get(id)};
  const state={playerId:'team',nickname:'Test team',hunt:{mode:'mega',seed:'test'},found:new Set(),picks:[{name:'Snowman',group:'workshop',category:'Characters'},{name:'Red lights',group:'colors',category:'Colors & styles'},{name:'Candy cane',group:'festive-decor',category:'Christmas decorations'}]};
  const patchHuntMarkup=(host,markup)=>{host.markup=markup;if(host!==$("quickResults"))return;details.splice(0,details.length,...[...markup.matchAll(/data-quick-group="([^"]+)"( open)?/g)].map(m=>({dataset:{quickGroup:m[1]},open:!!m[2]})))};
- const ctx=vm.createContext({$,state,megaView:'play',quickAlbumOpen:false,quickUndo:null,quickGroupScope:'',quickGroupStates:new Map(),DEC_GROUPS:[['workshop','Santa’s Workshop'],['colors','Color Quest'],['festive-decor','Christmas Classics & Candy'],['light-show','Light Show']],chapterArtwork:{workshop:'toy',colors:'observatory','festive-decor':'bakery','light-show':'bandstand'},document:{body:{classList:{toggle(){}}},activeElement:{}},waiting:()=>false,canCapture:()=>true,renderPrivateMoments(){},isDecemberMega:()=>false,activeNight:()=>null,personalBoard:()=>null,personalIndices:()=>[0,1,2],patchHuntMarkup,availableBonus:()=>state.finale?.items[0]||null,quickMatches:(c,q)=>c.name.toLowerCase().includes(q.toLowerCase()),decGroupFor:c=>c.group,slugFor:s=>s.toLowerCase(),stickerRarities:{},photoForClue:()=>null,safe:E,captureClueArt:()=> 'sample',renderedHuntMarkup:new Map()});
+ const ctx=vm.createContext({$,state,megaView:'play',quickAlbumOpen:false,quickRemaining:false,quickUndo:null,quickGroupScope:'',quickGroupStates:new Map(),DEC_GROUPS:[['workshop','Santa’s Workshop'],['colors','Color Quest'],['festive-decor','Christmas Classics & Candy'],['light-show','Light Show']],chapterArtwork:{workshop:'toy',colors:'observatory','festive-decor':'bakery','light-show':'bandstand'},document:{body:{classList:{toggle(){}}},activeElement:{}},waiting:()=>false,canCapture:()=>true,renderPrivateMoments(){},isDecemberMega:()=>false,activeNight:()=>null,personalBoard:()=>null,personalIndices:()=>[0,1,2],patchHuntMarkup,availableBonus:()=>state.finale?.items[0]||null,quickMatches:(c,q)=>c.name.toLowerCase().includes(q.toLowerCase()),decGroupFor:c=>c.group,slugFor:s=>s.toLowerCase(),stickerRarities:{},photoForClue:()=>null,safe:E,captureClueArt:()=> 'sample',renderedHuntMarkup:new Map()});
  vm.runInContext(slice(src,'function quickGroupFor(clue){','function showQuickStatus('),ctx);
  const draw=()=>vm.runInContext('renderQuickHunt()',ctx);
  draw();assert.equal($('quickResults').markup.match(/data-quick-find/g).length,3);
@@ -99,6 +99,29 @@ const E=value=>String(value??'').replaceAll('&','&amp;').replaceAll('<','&lt;').
  state.finale.nominated=true;draw();assert.match($('quickResults').markup,/Bonus award · Nominated/);
  $('quickSearch').value='';state.finale=null;draw();assert(! $('quickResults').markup.includes('data-quick-group="unique-bonus"'));
  assert.match(src,/includeBonus&&!selected\?`<section class="album-category" data-bonus-category/);
+
+ // Remaining is an in-place, personal progress filter, not a different board.
+ assert.match(html,/id="quickShowRemaining"[^>]*aria-pressed="false"/);
+ assert.match(html,/id="quickShowAll"[^>]*aria-pressed="true"/);
+ ctx.quickRemaining=true;draw();
+ assert.equal($('quickRemainingCount').textContent,2);
+ assert.equal($('quickShowRemaining')['aria-pressed'],'true');
+ assert.equal($('quickShowAll')['aria-pressed'],'false');
+ assert(! $('quickResults').markup.includes('Snowman'));
+ assert(! $('quickResults').markup.includes('Santa’s Workshop'));
+ assert.match($('quickResults').markup,/1 left/);
+ $('quickSearch').value='red';draw();assert.equal(details.length,1);assert(details[0].open);
+ $('quickSearch').value='snow';draw();assert.equal($('quickEmpty').hidden,false);
+ assert.match($('quickEmpty').textContent,/No remaining clues match/);
+ $('quickSearch').value='';draw();
+ state.found.add(1);draw();assert.equal($('quickRemainingCount').textContent,1);assert(! $('quickResults').markup.includes('Red lights'));
+ state.found.delete(1);draw();assert.equal($('quickRemainingCount').textContent,2);assert.match($('quickResults').markup,/Red lights/);
+ state.found.add(1);state.found.add(2);draw();assert.equal($('quickRemainingCount').textContent,0);assert.match($('quickEmpty').textContent,/You found every clue/);
+ state.finale={items:[{id:'unique',title:'Most Unique Find'}],nominated:false};draw();assert.equal(details.length,1);assert.equal(details[0].dataset.quickGroup,'unique-bonus');
+ state.finale.nominated=true;draw();assert.equal(details.length,0);
+ ctx.quickRemaining=false;draw();assert.equal(($('quickResults').markup.match(/data-quick-find/g)||[]).length,3);assert(details[0].open);assert.equal($('quickShowAll')['aria-pressed'],'true');
+ assert.match($('quickResults').markup,/1 of 1 found/);
+ console.log('PASS: one-tap Remaining filter, live count, search, auto-removal, undo, completed categories, bonus nomination and All lights recovery.');
  console.log('PASS: Most Unique Find occupies its own final expandable category, preserves nomination state, is searchable, and never enters regular clue counts.');
  console.log('PASS: expandable illustrated categories, progress, retained open section, search auto-expansion and illustrated photo-feed entry.');
 }
@@ -166,4 +189,30 @@ const E=value=>String(value??'').replaceAll('&','&amp;').replaceAll('<','&lt;').
  reset();start(0);state.activeNightId='night2';select();assert.deepEqual(log,['native picker']);assert.equal(ctx.captureDraft,null);assert(!captureSheet.open);
  state.activeNightId='night1';reset();start(0);picker.files=[{type:'text/plain'}];vm.runInContext("cluePhotoPicked($('cluePhotoPicker'))",ctx);assert.equal(ctx.captureDraft,null);
  console.log('PASS: one direct native image picker, cancel without collection, correct preselected clue, preview only after selection, saved drafts retained, stale context rejected.');
+}
+
+{
+ // Catalogue versions share exact stable indices, category and rarity with every other clue unchanged.
+ for(const file of ['hunt.js','worker.js']){
+  const src=read(file),ctx=vm.createContext({});
+  vm.runInContext(slice(src,'const DEC_BASE =','function decemberCards')+slice(src,'function decemberCards','\n}\n')+'\n}',ctx);
+  for(const seed of ['mega-v3-example','mega-v4-example']){
+   const original=vm.runInContext('decemberCards([], '+JSON.stringify(seed)+', true)',ctx);
+   const active=vm.runInContext('decemberCards([], '+JSON.stringify(seed)+', false)',ctx);
+   assert.equal(active.length,125);
+   assert.equal(new Set(active.map(c=>c.name.toLowerCase())).size,125);
+   assert.equal(original[73].name,'Holly leaves');
+   assert.equal(active[73].name,'Candy cane striped lights');
+   assert.equal(original[113].name,'Christmas village');
+   assert.equal(active[113].name,'Lights around a garage door');
+   for(let i=0;i<125;i++){
+    assert.equal(active[i].category,original[i].category);
+    assert.equal(active[i].tier,original[i].tier);
+    if(i!==73&&i!==113)assert.equal(JSON.stringify(active[i]),JSON.stringify(original[i]));
+   }
+  }
+ }
+ assert.match(read('hunt-print.html'),/"name":"Candy cane striped lights"/);
+ assert.match(read('hunt-print.html'),/"name":"Lights around a garage door"/);
+ console.log('PASS: active and historical 125-clue catalogues differ at exactly the two stable slots, keeping rarity and categories; printable samples updated.');
 }
