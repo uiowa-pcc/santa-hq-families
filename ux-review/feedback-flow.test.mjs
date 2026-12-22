@@ -141,3 +141,29 @@ const E=value=>String(value??'').replaceAll('&','&amp;').replaceAll('<','&lt;').
  assert(!/my.jpg|private.jpg|different.jpg|revoked.jpg/.test($('clueAlbumPhotos').innerHTML));
  console.log('PASS: others’ clue album excludes your team, private, unrelated and newly unshared photos.');
 }
+{
+ const src=read('hunt.js'),html=read('hunt.html');
+ const nativePicker=html.match(/<input id="cluePhotoPicker"[^>]+>/)?.[0];
+ assert(nativePicker?.includes('accept="image/*"'));
+ assert(!/\b(?:capture|multiple)\b/.test(nativePicker)); // iOS chooses camera or library, not a forced camera or multi-picker
+ assert(html.indexOf('id="cluePhotoPicker"')<html.indexOf('id="photoComposer"'));
+ const state={token:'fictional',activeNightId:'night1',picks:[{name:'Snowman'},{name:'Candy cane'}],photoBusy:false};
+ const log=[],opener={isConnected:true,focus:()=>log.push('focus')};
+ const picker={value:'',files:[],click:()=>log.push('native picker')},toast={hidden:false};
+ const captureSheet={open:false,showModal(){this.open=true;log.push('preview')}};
+ const photo={type:'image/jpeg',name:'fictional-photo.jpg'};
+ const ctx=vm.createContext({state,captureSheet,$:id=>id==='cluePhotoPicker'?picker:toast,pendingCluePhoto:null,captureDraft:null,captureStatus:'',captureScroll:0,captureOpener:null,scrollY:10,document:{activeElement:opener},canCapture:()=>true,canShareCapture:()=>true,captureScope:()=> 'fictional-room',drawCapture:()=>log.push('draw'),rememberCapture:()=>log.push('persist draft'),crypto:{randomUUID:()=> 'fake-id'}});
+ vm.runInContext(slice(src,'function openCaptureSheet(opener','function captureFeedback('),ctx);
+ vm.runInContext(slice(src,'function capturePicked(input,opener','async function resizeForHunt('),ctx);
+ const start=i=>vm.runInContext('openPhotoCapture('+i+')',ctx);
+ const select=()=>{picker.files=[photo];vm.runInContext("cluePhotoPicked($('cluePhotoPicker'))",ctx)};
+ const reset=()=>{captureSheet.open=false;ctx.captureDraft=null;picker.files=[];log.length=0};
+ start(1);assert.deepEqual(log,['native picker']);assert.equal(captureSheet.open,false);assert.equal(ctx.captureDraft,null);
+ vm.runInContext("cancelCluePhotoPick($('cluePhotoPicker'))",ctx);assert.equal(ctx.pendingCluePhoto,null);assert.equal(ctx.captureDraft,null);assert(!captureSheet.open);
+ reset();start(1);select();assert.deepEqual(log,['native picker','preview','draw','persist draft']);assert.equal(ctx.captureDraft.known,1);assert.equal(ctx.captureDraft.items[0].indices[0],1);assert.equal(ctx.captureDraft.items[0].file.name,photo.name);assert.equal(ctx.captureDraft.shared,false);
+ // A saved photo draft is resumed, never discarded or overwritten by tapping another clue.
+ captureSheet.open=false;log.length=0;start(0);assert.deepEqual(log,['preview','draw']);assert.equal(ctx.captureDraft.known,1);assert.match(ctx.captureStatus,/saved photo draft first/);
+ reset();start(0);state.activeNightId='night2';select();assert.deepEqual(log,['native picker']);assert.equal(ctx.captureDraft,null);assert(!captureSheet.open);
+ state.activeNightId='night1';reset();start(0);picker.files=[{type:'text/plain'}];vm.runInContext("cluePhotoPicked($('cluePhotoPicker'))",ctx);assert.equal(ctx.captureDraft,null);
+ console.log('PASS: one direct native image picker, cancel without collection, correct preselected clue, preview only after selection, saved drafts retained, stale context rejected.');
+}
