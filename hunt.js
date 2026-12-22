@@ -473,14 +473,14 @@ function renderDecemberGroups(){
  }).join('')}</div>`:''}
 
  ${groups.map(group=>{
-  const camera=includeBonus&&group.key==='light-show';
-  const shown=camera||group.entries.some(matches);
+  const shown=group.entries.some(matches);
   return `<section class="album-category" ${onIndex||!shown||(selected&&selected!==group)?'hidden':''}>
    ${selected?'':`<h3>${safe(group.title)}</h3>`}
-   <div class="album-canvas">${group.entries.map(item=>card(item.c,item.i,!matches(item))).join('')}${camera?`<article class="find sticker album-sticker ${state.finale.nominated?'found':''}"><button type="button" class="sticker-tap" data-finale-bonus><span class="sticker-art"><img src="./village-art/find-bonus-camera.webp" alt=""></span><strong>${safe(bonus.title)}</strong>${state.finale.nominated?'<span class="sticker-check">✓</span>':''}</button></article>`:''}</div>
+   <div class="album-canvas">${group.entries.map(item=>card(item.c,item.i,!matches(item))).join('')}</div>
   </section>`;
  }).join('')}
- ${!onIndex&&!entries.some(x=>(!selected||decGroupFor(x.c)===selected.key)&&matches(x))?`<p class="album-empty">${filtered?'No lights match these filters.':'No lights in this collection.'}</p>`:''}`);
+ ${includeBonus&&!selected?`<section class="album-category" data-bonus-category><h3>Most Unique Find</h3><div class="album-canvas"><article class="find sticker album-sticker ${state.finale.nominated?'found':''}"><button type="button" class="sticker-tap" data-finale-bonus><span class="sticker-art"><img src="./village-art/find-bonus-camera.webp" alt=""></span><strong>${safe(bonus.title)}</strong>${state.finale.nominated?'<span class="sticker-check">✓</span>':''}</button></article></div></section>`:''}
+ ${!onIndex&&!(includeBonus&&!selected)&&!entries.some(x=>(!selected||decGroupFor(x.c)===selected.key)&&matches(x))?`<p class="album-empty">${filtered?'No lights match these filters.':'No lights in this collection.'}</p>`:''}`);
 }
 $('huntBoard').addEventListener('click',e=>{
  const b=e.target.closest('[data-album-page]');
@@ -1580,7 +1580,7 @@ function renderQuickHunt(){
  const bonusTile=bonusMatch?`<li class="quick-tile${f.nominated?' is-found':''}"><button type="button" class="quick-collect" data-finale-bonus><span class="quick-sticker"><img src="./village-art/find-bonus-camera.webp" alt="">${f.nominated?'<span class="quick-check" aria-label="Nominated">✓</span>':''}</span><strong>${safe(bonus.title)}</strong></button></li>`:'';
  // Keep the bonus outside picks, scoring and persisted clue indices.
  const category=$('quickCategory').value;
- const filteredBonus=bonusMatch&&(!category||category==='light-show');
+ const filteredBonus=bonusMatch&&(!category||category==='unique-bonus');
  const eligible=i=>state.picks[i]&&quickMatches(state.picks[i],query)&&(!category||quickGroupFor(state.picks[i])===category);
  const shown=ids.filter(eligible);
  if(query){
@@ -1598,14 +1598,15 @@ function renderQuickHunt(){
   const clue=state.picks[i],found=state.found.has(i),rarity=stickerRarities[clue.tier]?.[0];
   return `<li class="quick-tile${found?' is-found':''}${i===justFound?' just-collected':''}"><button class="quick-collect" type="button" data-quick-find="${i}" aria-label="${safe(clue.name)}${found?', collected':''}, find options"><span class="quick-sticker"><img src="${safe(captureClueArt(clue))}" alt="" loading="lazy">${found?'<span class="quick-check" aria-hidden="true">✓</span>':''}</span><strong>${safe(clue.name)}</strong>${rarity&&['rare','legendary'].includes(clue.tier)?'<small>'+rarity+'</small>':''}</button></li>`;
  };
- const groups=DEC_GROUPS.map(([id,title])=>({id,title,all:ids.filter(i=>state.picks[i]&&quickGroupFor(state.picks[i])===id),shown:shown.filter(i=>quickGroupFor(state.picks[i])===id),bonus:id==='light-show'&&filteredBonus})).filter(g=>g.shown.length||g.bonus);
+ const groups=DEC_GROUPS.map(([id,title])=>({id,title,all:ids.filter(i=>state.picks[i]&&quickGroupFor(state.picks[i])===id),shown:shown.filter(i=>quickGroupFor(state.picks[i])===id)})).filter(g=>g.shown.length);
+ if(filteredBonus)groups.push({id:'unique-bonus',title:'Most Unique Find',all:[],shown:[],bonus:true});
  const host=$('quickResults'),scope=JSON.stringify([state.hunt.seed,state.playerId,state.activeNightId,personalBoard()?.theme||'',query,category]);
  if(quickGroupScope){quickGroupStates.set(quickGroupScope,new Set([...host.querySelectorAll('[data-quick-group][open]')].map(d=>d.dataset.quickGroup)));if(quickGroupStates.size>40)quickGroupStates.delete(quickGroupStates.keys().next().value)}
  quickGroupScope=scope;
  const expanded=quickGroupStates.get(scope)||new Set(query||category||groups.length===1?groups.map(g=>g.id):[]);
  const markup=groups.map(g=>{
   const done=g.all.filter(i=>state.found.has(i)).length;
-  return `<li class="quick-category"><details data-quick-group="${g.id}"${expanded.has(g.id)?' open':''}><summary><span class="quick-chapter-art"><img src="./village-art/${chapterArtwork[g.id]}.webp" alt="" loading="lazy"></span><span class="quick-chapter-title"><strong>${safe(g.title)}</strong><small>${query?g.shown.length+' matching':done+' of '+g.all.length+' found'}</small></span><span class="quick-chapter-chevron" aria-hidden="true"></span></summary><ul class="quick-results">${g.shown.map(tile).join('')}${g.bonus?bonusTile:''}</ul></details></li>`;
+  return `<li class="quick-category"><details data-quick-group="${g.id}"${expanded.has(g.id)?' open':''}><summary><span class="quick-chapter-art"><img src="./village-art/${g.bonus?'find-bonus-camera':chapterArtwork[g.id]}.webp" alt="" loading="lazy"></span><span class="quick-chapter-title"><strong>${safe(g.title)}</strong><small>${g.bonus?'Bonus award · '+(f.nominated?'Nominated':'Choose a photo'):query?g.shown.length+' matching':done+' of '+g.all.length+' found'}</small></span><span class="quick-chapter-chevron" aria-hidden="true"></span></summary><ul class="quick-results">${g.shown.map(tile).join('')}${g.bonus?bonusTile:''}</ul></details></li>`;
  }).join('');
  if(renderedHuntMarkup.get($('quickResults'))!==markup){
   const focusedSlot=focusedRow==null?-1:[...$('quickResults').querySelectorAll('[data-quick-find]')].indexOf(focus);

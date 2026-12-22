@@ -74,7 +74,7 @@ const E=value=>String(value??'').replaceAll('&','&amp;').replaceAll('<','&lt;').
  const $=id=>{if(!elements.has(id))elements.set(id,{hidden:false,dataset:{},value:'',textContent:'',contains:()=>false,querySelectorAll:sel=>id==='quickResults'?(sel.includes('[open]')?details.filter(d=>d.open):sel==='[data-quick-group]'?details:[]):[]});return elements.get(id)};
  const state={playerId:'team',nickname:'Test team',hunt:{mode:'mega',seed:'test'},found:new Set(),picks:[{name:'Snowman',group:'workshop',category:'Characters'},{name:'Red lights',group:'colors',category:'Colors & styles'},{name:'Candy cane',group:'festive-decor',category:'Christmas decorations'}]};
  const patchHuntMarkup=(host,markup)=>{host.markup=markup;if(host!==$("quickResults"))return;details.splice(0,details.length,...[...markup.matchAll(/data-quick-group="([^"]+)"( open)?/g)].map(m=>({dataset:{quickGroup:m[1]},open:!!m[2]})))};
- const ctx=vm.createContext({$,state,megaView:'play',quickAlbumOpen:false,quickUndo:null,quickGroupScope:'',quickGroupStates:new Map(),DEC_GROUPS:[['workshop','Santa’s Workshop'],['colors','Color Quest'],['festive-decor','Christmas Classics & Candy'],['light-show','Light Show']],chapterArtwork:{workshop:'toy',colors:'observatory','festive-decor':'bakery','light-show':'bandstand'},document:{body:{classList:{toggle(){}}},activeElement:{}},waiting:()=>false,canCapture:()=>true,renderPrivateMoments(){},isDecemberMega:()=>false,activeNight:()=>null,personalBoard:()=>null,personalIndices:()=>[0,1,2],patchHuntMarkup,availableBonus:()=>null,quickMatches:(c,q)=>c.name.toLowerCase().includes(q.toLowerCase()),decGroupFor:c=>c.group,slugFor:s=>s.toLowerCase(),stickerRarities:{},photoForClue:()=>null,safe:E,captureClueArt:()=> 'sample',renderedHuntMarkup:new Map()});
+ const ctx=vm.createContext({$,state,megaView:'play',quickAlbumOpen:false,quickUndo:null,quickGroupScope:'',quickGroupStates:new Map(),DEC_GROUPS:[['workshop','Santa’s Workshop'],['colors','Color Quest'],['festive-decor','Christmas Classics & Candy'],['light-show','Light Show']],chapterArtwork:{workshop:'toy',colors:'observatory','festive-decor':'bakery','light-show':'bandstand'},document:{body:{classList:{toggle(){}}},activeElement:{}},waiting:()=>false,canCapture:()=>true,renderPrivateMoments(){},isDecemberMega:()=>false,activeNight:()=>null,personalBoard:()=>null,personalIndices:()=>[0,1,2],patchHuntMarkup,availableBonus:()=>state.finale?.items[0]||null,quickMatches:(c,q)=>c.name.toLowerCase().includes(q.toLowerCase()),decGroupFor:c=>c.group,slugFor:s=>s.toLowerCase(),stickerRarities:{},photoForClue:()=>null,safe:E,captureClueArt:()=> 'sample',renderedHuntMarkup:new Map()});
  vm.runInContext(slice(src,'function quickGroupFor(clue){','function showQuickStatus('),ctx);
  const draw=()=>vm.runInContext('renderQuickHunt()',ctx);
  draw();assert.equal($('quickResults').markup.match(/data-quick-find/g).length,3);
@@ -87,6 +87,19 @@ const E=value=>String(value??'').replaceAll('&','&amp;').replaceAll('<','&lt;').
  assert.match(html,/id="simpleFeedOpen"[^>]*aria-describedby="simpleFeedStatus"/);assert.match(html,/feed-illustration[\s\S]*find-bonus-camera\.webp/);
  assert.match(css,/#simpleFeedOpen \.feed-copy/);
  assert.match(src,/\$\('captureMarkWithoutPhoto'\)\.hidden=true/);
+ // Bonus remains separate from all regular clue categories/counts, including search.
+ state.finale={items:[{id:'unique',title:'Most Unique Find'}],nominated:false};
+ draw();
+ assert.equal(details.at(-1).dataset.quickGroup,'unique-bonus');
+ assert.equal(($('quickResults').markup.match(/data-finale-bonus/g)||[]).length,1);
+ assert.equal(($('quickResults').markup.match(/data-quick-find/g)||[]).length,3);
+ assert.match($('quickResults').markup,/Bonus award · Choose a photo/);
+ assert.match($('quickResults').markup,/data-quick-group="unique-bonus"[\s\S]*find-bonus-camera\.webp/);
+ $('quickSearch').value='unique';draw();assert.equal(details.length,1);assert.equal(details[0].dataset.quickGroup,'unique-bonus');assert(details[0].open);assert.equal($('quickEmpty').hidden,true);
+ state.finale.nominated=true;draw();assert.match($('quickResults').markup,/Bonus award · Nominated/);
+ $('quickSearch').value='';state.finale=null;draw();assert(! $('quickResults').markup.includes('data-quick-group="unique-bonus"'));
+ assert.match(src,/includeBonus&&!selected\?`<section class="album-category" data-bonus-category/);
+ console.log('PASS: Most Unique Find occupies its own final expandable category, preserves nomination state, is searchable, and never enters regular clue counts.');
  console.log('PASS: expandable illustrated categories, progress, retained open section, search auto-expansion and illustrated photo-feed entry.');
 }
 {
