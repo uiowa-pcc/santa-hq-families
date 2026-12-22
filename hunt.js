@@ -1045,7 +1045,7 @@ $('huntBoard').addEventListener('click',event=>{
  const button=event.target.closest('[data-clue-album]');
  if(button)openClueAlbum(Number(button.dataset.clueAlbum));
 });
-let captureDraft=null,restoredCaptureScope='',captureOpener=null,captureScroll=0,previewObject='',captureStatus='',captureWriting=Promise.resolve(),toastTimer;
+let captureDraft=null,pendingCluePhoto=null,restoredCaptureScope='',captureOpener=null,captureScroll=0,previewObject='',captureStatus='',captureWriting=Promise.resolve(),toastTimer;
 const captureSheet=$('photoComposer');
 const captureScope=()=>room&&state.playerId?room+':'+state.playerId:'';
 let huntMemoryScope='';
@@ -1084,18 +1084,47 @@ function hideCapture(){
  (captureOpener?.isConnected?captureOpener:document.querySelector(`[data-spot="${captureDraft?.items[0]?.indices[0]??captureDraft?.known}"] :is(summary, button)`))?.focus({preventScroll:true});
  window.scrollTo({top:captureScroll,behavior:'instant'});
 }
-function openCaptureSheet(){
- if(!captureSheet.open){captureScroll=scrollY;captureOpener=document.activeElement;captureSheet.showModal()}
+function openCaptureSheet(opener=null){
+ if(!captureSheet.open){captureScroll=scrollY;captureOpener=opener?.isConnected?opener:document.activeElement;captureSheet.showModal()}
  drawCapture();
 }
 function openPhotoCapture(index=null,teamPhoto=false){
- if(!canCapture())return;
+ if(!canCapture()||state.photoBusy)return;
  $('huntCaptureToast').hidden=true;
- if(!captureDraft?.items.length){
-  captureDraft={scope:captureScope(),night:state.activeNightId,known:index,teamPhoto:teamPhoto&&canShareCapture(),items:[],shared:teamPhoto?canShareCapture():false};
-  captureStatus='';
+ // Never overwrite a saved, unconfirmed photo. Resume it instead.
+ if(captureDraft?.items.length){
+  pendingCluePhoto=null;
+  if(index!=null&&(!captureDraft.items[0].indices.includes(index)||captureDraft.night!==state.activeNightId))captureStatus='Finish or discard your saved photo draft first.';
+  openCaptureSheet();return;
  }
+ if(index!=null&&!teamPhoto&&state.picks[index]){
+  // A single image input with no forced capture mode lets the phone present
+  // its own camera/photo library menu directly in the user-click gesture.
+  const picker=$('cluePhotoPicker');
+  pendingCluePhoto={scope:captureScope(),token:state.token,night:state.activeNightId,index,name:state.picks[index].name,opener:document.activeElement};
+  picker.value='';
+  picker.click();
+  return;
+ }
+ pendingCluePhoto=null;
+ captureDraft={scope:captureScope(),night:state.activeNightId,known:index,teamPhoto:teamPhoto&&canShareCapture(),items:[],shared:teamPhoto?canShareCapture():false};
+ captureStatus='';
  openCaptureSheet();
+}
+function cluePhotoPicked(input){
+ const pick=pendingCluePhoto;
+ pendingCluePhoto=null;
+ if(!pick||!canCapture()||state.photoBusy||pick.scope!==captureScope()||pick.token!==state.token||pick.night!==state.activeNightId||pick.name!==state.picks[pick.index]?.name||![...input.files].some(file=>file.type.startsWith('image/'))){input.value='';return}
+ // A restored draft may have arrived while the OS picker was open.
+ if(captureDraft?.items.length){input.value='';captureStatus='Finish or discard your saved photo draft first.';openCaptureSheet(pick.opener);return}
+ captureDraft={scope:pick.scope,night:pick.night,known:pick.index,teamPhoto:false,items:[],shared:false};
+ captureStatus='';
+ capturePicked(input,pick.opener);
+}
+function cancelCluePhotoPick(input){
+ const opener=pendingCluePhoto?.opener;
+ pendingCluePhoto=null;input.value='';
+ opener?.isConnected&&opener.focus({preventScroll:true});
 }
 function captureFeedback(text,pending=false){
  clearTimeout(toastTimer);
@@ -1214,14 +1243,15 @@ function drawCapture(){
  if(!$('captureCluePicker').hidden)renderCaptureClues();
  if(hasPhoto&&!captureDraft.teamPhoto&&item.indices.length)void refreshCrossChoices();
 }
-function capturePicked(input){
+function capturePicked(input,opener=null){
+ if(!captureDraft||!canCapture()||state.photoBusy||captureDraft.scope!==captureScope()||captureDraft.night!==state.activeNightId){input.value='';return}
  const files=[...input.files].filter(f=>f.type.startsWith('image/')).slice(0,captureDraft.teamPhoto||captureDraft.known!=null?1:6);
  input.value='';if(!files.length)return;
  const previous=captureDraft.items[0],indices=previous?.indices||(captureDraft.known==null?[]:[captureDraft.known]);
  const incoming=files.map((file,i)=>({id:crypto.randomUUID().replaceAll('-',''),file,indices:i===0?[...indices]:[]}));
  captureDraft.items.splice(0,previous?1:0,...incoming);
  captureStatus='';
- drawCapture();
+ if(captureSheet.open)drawCapture();else openCaptureSheet(opener);
  void rememberCapture();
 }
 async function resizeForHunt(file){
@@ -1367,6 +1397,8 @@ $('captureCameraButton').onclick=()=>$('captureCamera').click();
 $('captureLibraryButton').onclick=()=>$('photoCapture').click();
 $('captureCamera').onchange=e=>capturePicked(e.target);
 $('photoCapture').onchange=e=>capturePicked(e.target);
+$('cluePhotoPicker').onchange=e=>cluePhotoPicked(e.target);
+$('cluePhotoPicker').addEventListener('cancel',e=>cancelCluePhotoPick(e.target));
 $('capturePickClue').onclick=()=>{
  const picker=$('captureCluePicker');
  picker.hidden=!picker.hidden;
