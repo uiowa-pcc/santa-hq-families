@@ -112,16 +112,15 @@ window.mountHuntMoments=({$,state,room,safe,slugFor,coordinatedFinds,teamIcon,ph
  function updateEntry(){
   const available=!!(room&&state.playerId&&state.token&&state.hunt?.playMode!=='solo'&&!waiting());
   const opened=available&&['mega','standalone'].includes(state.hunt.mode)&&document.body.dataset.megaView==='photos';
-  const inAlbum=['mega','standalone'].includes(state.hunt?.mode);
-  entry.hidden=!available||opened||inAlbum;
+  entry.hidden=true;
   if(!available&&recent)recent.hidden=true;
-  intro.hidden=!available||opened||inAlbum||!!readFlag('intro');
+  intro.hidden=true;
   const unseen=available&&updateRecent();
   $('momentsActivityDot').hidden=$('momentsActivityLabel').hidden=!unseen;
   const nav=document.querySelector('#megaMenu [data-mega-view=photos]');
   nav?.setAttribute('aria-label',unseen?'Photo Feed, new activity':'Photo Feed');
-  $('simpleFeedEntry').hidden=!available||opened||!inAlbum;
-  $('simpleFeedStatus').textContent=unseen?'New activity! See photos and posts':'See friends’ finds and share photos';
+  $('simpleFeedEntry').hidden=!available||opened;
+  $('simpleFeedStatus').textContent=unseen?'New photos & posts to explore':'See friends’ finds & share yours';
   $('simpleFeedEntry').classList.toggle('has-new',!!unseen);
   if(nav?.querySelector('.friends-nav-dot'))nav.querySelector('.friends-nav-dot').hidden=!unseen;
  }

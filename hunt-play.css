@@ -199,3 +199,67 @@ body.hunt-bottom-nav .quick-category details[open] summary:after{content:'−'}
 
 /* Feedback: clear social entry, one searchable sticker grid. */
 .simple-feed-entry{margin:10px 0}.simple-feed-entry button{width:100%;display:grid;grid-template-columns:1fr auto;text-align:left;align-items:center;gap:2px 12px;min-height:58px;background:#fff5f6;border:1px solid #d9a4af;border-radius:14px;color:#842746;padding:10px 13px;font:inherit;cursor:pointer}.simple-feed-entry strong{font-size:15px}.simple-feed-entry span:first-of-type{grid-column:1;font-size:12px;color:#6e4652}.simple-feed-entry span:last-of-type{grid-column:2;grid-row:1/3;font-size:26px}.simple-feed-entry.has-new button{background:#f8dde6;border-color:#ad365a}.quick-category-label{display:flex;align-items:center;gap:8px;width:100%;font-size:13px;font-weight:700}.quick-category-label select{flex:1;min-width:0;padding:8px;border:1px solid #b9d4c8;background:white;border-radius:10px;color:#254f42;font:inherit;min-height:44px}.moments-browse{font-size:13px;margin:10px 0}.moments-browse summary{cursor:pointer}.moments .moments-compose{background:#f6e1e8;border:1px solid #c68198}.moments .moments-compose button:first-of-type{color:#7a2346;font-weight:800}.simple-feed-entry[hidden],#quickAll[hidden],#quickHeading[hidden],#huntCaptureAgain[hidden],#quickPhoto[hidden],#huntCaptureShortcut[hidden]{display:none!important}
+
+/* A single illustrated invitation into the hunt's social album. */
+#simpleFeedEntry{margin:10px 0 12px}
+#simpleFeedOpen{position:relative;isolation:isolate;width:100%;display:grid;grid-template-columns:64px minmax(0,1fr) 30px;gap:11px;align-items:center;min-height:77px;padding:8px 11px 8px 9px;border:1px solid #dadfce;border-radius:19px;background:linear-gradient(115deg,#f9f8ed,#f0f7f1);box-shadow:0 3px 9px #2847340b;text-align:left;color:#264a3d;overflow:hidden}
+#simpleFeedOpen .feed-illustration{grid-column:1;grid-row:1;display:grid;place-items:center;width:64px;height:59px;border-radius:13px;background:#fffaf3;border:1px solid #e7dcd0;transform:rotate(-3deg)}
+.feed-illustration img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 2px 2px #34564316)}
+#simpleFeedOpen .feed-copy{grid-column:2;grid-row:1;display:grid;gap:4px;color:#23493b;min-width:0}
+#simpleFeedOpen .feed-copy strong{font:800 19px/1.06 Outfit,system-ui;letter-spacing:-.035em}
+#simpleFeedOpen #simpleFeedStatus{grid-column:auto;grid-row:auto;font:600 12px/1.25 DM Sans,system-ui;color:#526a5d;max-width:100%;overflow-wrap:normal}
+#simpleFeedOpen .feed-arrow{grid-column:3;grid-row:1;display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:#fff;color:#8d2948;border:1px solid #e8c3ca;font:700 25px/1 system-ui;padding-bottom:3px}
+.simple-feed-entry.has-new #simpleFeedOpen{background:linear-gradient(115deg,#fff3ed,#faf6ed);border-color:#ce91a0}
+.simple-feed-entry.has-new #simpleFeedOpen .feed-arrow{background:#9b3050;color:white;border-color:#9b3050}
+.simple-feed-entry.has-new #simpleFeedOpen .feed-copy strong::after{content:'';display:inline-block;width:7px;height:7px;vertical-align:top;margin:1px 0 0 5px;background:#b43b58;border-radius:50%}
+#simpleFeedOpen:hover{border-color:#91b7a4}
+#simpleFeedOpen:active{transform:translateY(1px)}
+@media(max-width:360px){#simpleFeedOpen{grid-template-columns:50px minmax(0,1fr) 26px;gap:8px;min-height:70px;padding:8px}#simpleFeedOpen .feed-illustration{width:50px;height:50px}#simpleFeedOpen .feed-copy strong{font-size:17px}#simpleFeedOpen #simpleFeedStatus{font-size:11px}#simpleFeedOpen .feed-arrow{width:26px;height:26px}}
+/* The category list is the hunt, not a separate view or filter menu. */
+#quickHunt .quick-suggestions:has(.quick-category-label[hidden]){display:none}
+#quickResults{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:8px;padding:0!important;list-style:none}
+#quickResults .quick-category{grid-column:auto;min-width:0;list-style:none}
+#quickResults .quick-category>details{margin:0;padding:0;background:#fffdf9;border:1px solid #d7e5d9;border-radius:16px;overflow:hidden}
+#quickResults .quick-category>details[open]{background:#fcfdf9;border-color:#aecbbc}
+#quickResults .quick-category>details>summary{display:grid;grid-template-columns:47px minmax(0,1fr) 22px;gap:10px;align-items:center;min-height:64px;padding:7px 11px 7px 8px;border:0;border-radius:15px;list-style:none;cursor:pointer;text-align:left;color:#234e3e;background:transparent}
+#quickResults .quick-category summary::-webkit-details-marker{display:none}
+#quickResults .quick-category summary::after{content:none}
+.quick-chapter-art{display:grid;place-items:center;width:47px;height:47px;background:#eef6ec;border:1px solid #dfe9da;border-radius:11px}
+.quick-category:nth-child(3n+2) .quick-chapter-art{background:#fbf0f3;border-color:#f1dfe5}
+.quick-category:nth-child(3n) .quick-chapter-art{background:#fff5e6;border-color:#f1e6d5}
+.quick-chapter-art img{width:100%;height:100%;object-fit:contain;padding:2px}
+.quick-chapter-title{min-width:0;display:grid;gap:3px}
+.quick-chapter-title strong{font:800 clamp(14px,4vw,17px)/1.12 Outfit,system-ui;overflow-wrap:anywhere}
+#quickResults .quick-chapter-title small{margin:0;font:600 12px/1.25 DM Sans,system-ui;color:#5c7668}
+.quick-chapter-chevron{width:9px;height:9px;justify-self:center;border-right:2px solid #50745e;border-bottom:2px solid #50745e;transform:rotate(45deg);transition:transform .15s}
+.quick-category details[open] .quick-chapter-chevron{transform:rotate(225deg)}
+#quickResults .quick-category>details>.quick-results{padding:7px 7px 9px;margin:0;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;border-top:1px solid #e6efe5}
+#quickResults .quick-category>details:not([open])>.quick-results{display:none!important}
+#quickResults .quick-collect{min-height:104px}
+#quickResults .quick-collect .quick-sticker{height:clamp(48px,15vw,84px)}
+#editLightHint{margin:5px 2px 9px;color:#5b7064;font:600 12px/1.35 DM Sans,system-ui}
+@media(min-width:640px){#quickResults .quick-category>details>.quick-results{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:360px){#quickResults .quick-category>details>summary{grid-template-columns:39px minmax(0,1fr) 16px;gap:8px;min-height:58px;padding:7px 8px}.quick-chapter-art{width:39px;height:39px}#quickResults .quick-category>details>.quick-results{padding:5px;gap:5px}#quickResults .quick-collect{min-height:91px;font-size:11px}}
+/* One small, accessible action sheet: only the three clue actions are primary. */
+#editLight:has(.clue-sheet-actions){padding:14px;width:min(92vw,390px);max-height:calc(100dvh - 36px);border:1px solid #d5e3d8;background:#fffdfa;text-align:left;box-shadow:0 12px 50px #142e2440}
+#editLight .clue-sheet-head{display:grid;grid-template-columns:64px minmax(0,1fr) 36px;align-items:center;gap:10px;margin-bottom:12px}
+#editLight .clue-sheet-head>img{width:64px;height:64px;object-fit:contain;background:#edf5eb;border-radius:13px;padding:4px}
+#editLight .clue-sheet-head>div{display:block;margin:0}
+#editLight .clue-sheet-head h2{font:800 20px/1.1 Outfit,system-ui;color:#284d3e;margin:0 0 4px;overflow-wrap:anywhere}
+#editLight .clue-sheet-head p{font:600 12px/1.3 DM Sans,system-ui;color:#5b7163;margin:0}
+#editLight .clue-sheet-head [data-close]{display:grid;place-items:center;width:36px;min-height:36px;margin:0;align-self:start;padding:0;background:#f6f3ed;color:#466353;border:1px solid #e1e4d9;border-radius:50%;font:500 24px/1 system-ui}
+#editLight .clue-sheet-actions{display:grid;gap:8px;margin:0}
+#editLight .clue-sheet-actions>button{display:grid;grid-template-columns:38px minmax(0,1fr);gap:10px;align-items:center;text-align:left;min-height:58px;width:100%;padding:8px 11px;margin:0;border:1px solid #c9dfd1;border-radius:14px;background:#f0f7f1;color:#294d3d}
+#editLight .clue-sheet-actions>button[data-add]:not(:disabled){background:#a62d4e;color:#fff;border-color:#a62d4e}
+#editLight .clue-sheet-actions>button[data-others]{background:#fffaf2;border-color:#eadac3}
+#editLight .clue-sheet-actions>button:disabled{color:#5f6d65;opacity:.68;cursor:default}
+#editLight .clue-sheet-actions>button strong{font:800 15px/1.15 Outfit,system-ui}
+#editLight .clue-sheet-actions>button small{display:block;font:600 11px/1.25 DM Sans,system-ui;margin-top:3px}
+#editLight .clue-sheet-icon{display:grid;place-items:center;width:38px;height:38px;background:#ffffffb8;border-radius:11px;color:#315c49}
+#editLight [data-add]:not(:disabled) .clue-sheet-icon{background:#ffffff23;color:white}
+#editLight .clue-sheet-icon svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#editLight .clue-saved-photos{margin-top:10px;padding:0 8px;border:1px solid #e4e7de;border-radius:12px}
+#editLight .clue-saved-photos summary{padding:11px 3px;font:700 13px/1.2 DM Sans,system-ui;color:#526d5c;cursor:pointer}
+#editLight .clue-saved-photos>div{padding-bottom:6px;margin:0 0 6px;border-top:1px solid #e4e7de}
+#editLight .clue-saved-photos button{font:700 12px/1 DM Sans,system-ui;min-height:36px}
+#editLight button:focus-visible,#quickResults summary:focus-visible{outline:3px solid #c68a47;outline-offset:2px}

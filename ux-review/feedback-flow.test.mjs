@@ -69,16 +69,62 @@ const E=value=>String(value??'').replaceAll('&','&amp;').replaceAll('<','&lt;').
  console.log('PASS: all recipient lists visible, jump navigation, claim ownership, separate already-covered gifts, deduplication and faithful disabled parent preview.');
 }
 {
- const src=read('hunt.js');
- const elements=new Map();
- const $=id=>{if(!elements.has(id))elements.set(id,{hidden:false,dataset:{},value:'',textContent:'',contains:()=>false,querySelectorAll:()=>[]});return elements.get(id)};
- const state={playerId:'team',nickname:'Test team',hunt:{mode:'mega',seed:'test'},found:new Set(),picks:[{name:'Snowman',group:'workshop'},{name:'Red lights',group:'colors'},{name:'Candy cane',group:'festive-decor'}]};
- const ctx=vm.createContext({$,state,megaView:'play',quickAlbumOpen:false,quickUndo:null,document:{body:{classList:{toggle(){}}},activeElement:{}},waiting:()=>false,canCapture:()=>true,renderPrivateMoments(){},isDecemberMega:()=>false,activeNight:()=>null,personalBoard:()=>null,personalIndices:()=>[0,1,2],patchHuntMarkup:(host,markup)=>host.markup=markup,availableBonus:()=>null,quickMatches:(c,q)=>c.name.toLowerCase().includes(q.toLowerCase()),decGroupFor:c=>c.group,slugFor:s=>s.toLowerCase(),stickerRarities:{},photoForClue:()=>null,safe:E,captureClueArt:()=> 'sample',renderedHuntMarkup:new Map()});
- vm.runInContext(slice(src,'function renderQuickHunt(){','function showQuickStatus('),ctx);
+ const src=read('hunt.js'),html=read('hunt.html'),css=read('hunt-play.css');
+ const elements=new Map(),details=[];
+ const $=id=>{if(!elements.has(id))elements.set(id,{hidden:false,dataset:{},value:'',textContent:'',contains:()=>false,querySelectorAll:sel=>id==='quickResults'?(sel.includes('[open]')?details.filter(d=>d.open):sel==='[data-quick-group]'?details:[]):[]});return elements.get(id)};
+ const state={playerId:'team',nickname:'Test team',hunt:{mode:'mega',seed:'test'},found:new Set(),picks:[{name:'Snowman',group:'workshop',category:'Characters'},{name:'Red lights',group:'colors',category:'Colors & styles'},{name:'Candy cane',group:'festive-decor',category:'Christmas decorations'}]};
+ const patchHuntMarkup=(host,markup)=>{host.markup=markup;if(host!==$("quickResults"))return;details.splice(0,details.length,...[...markup.matchAll(/data-quick-group="([^"]+)"( open)?/g)].map(m=>({dataset:{quickGroup:m[1]},open:!!m[2]})))};
+ const ctx=vm.createContext({$,state,megaView:'play',quickAlbumOpen:false,quickUndo:null,quickGroupScope:'',quickGroupStates:new Map(),DEC_GROUPS:[['workshop','Santa’s Workshop'],['colors','Color Quest'],['festive-decor','Christmas Classics & Candy'],['light-show','Light Show']],chapterArtwork:{workshop:'toy',colors:'observatory','festive-decor':'bakery','light-show':'bandstand'},document:{body:{classList:{toggle(){}}},activeElement:{}},waiting:()=>false,canCapture:()=>true,renderPrivateMoments(){},isDecemberMega:()=>false,activeNight:()=>null,personalBoard:()=>null,personalIndices:()=>[0,1,2],patchHuntMarkup,availableBonus:()=>null,quickMatches:(c,q)=>c.name.toLowerCase().includes(q.toLowerCase()),decGroupFor:c=>c.group,slugFor:s=>s.toLowerCase(),stickerRarities:{},photoForClue:()=>null,safe:E,captureClueArt:()=> 'sample',renderedHuntMarkup:new Map()});
+ vm.runInContext(slice(src,'function quickGroupFor(clue){','function showQuickStatus('),ctx);
  const draw=()=>vm.runInContext('renderQuickHunt()',ctx);
  draw();assert.equal($('quickResults').markup.match(/data-quick-find/g).length,3);
+ assert.equal(details.length,3);assert(!details.some(d=>d.open));
+ assert.match($('quickResults').markup,/Santa’s Workshop/);assert.match($('quickResults').markup,/0 of 1 found/);
+ details[0].open=true;state.found.add(0);draw();assert(details[0].open);assert(!details[1].open);assert.match($('quickResults').markup,/1 of 1 found/);
  assert.equal($('quickNext').hidden,true);assert.equal($('quickAll').hidden,true);assert.equal($('quickPhoto').hidden,true);
- $('quickCategory').value='colors';draw();assert.match($('quickResults').markup,/Red lights/);assert(! $('quickResults').markup.includes('Snowman'));
- $('quickCategory').value='';$('quickSearch').value='snow';draw();assert.match($('quickResults').markup,/Snowman/);assert(! $('quickResults').markup.includes('Red lights'));
- console.log('PASS: one sticker grid, single category selection, search and removal of alternate photo shortcut.');
+ $('quickSearch').value='snow';draw();assert.match($('quickResults').markup,/Snowman/);assert(! $('quickResults').markup.includes('Red lights'));assert(details[0].open);
+ $('quickSearch').value='';draw();assert(details[0].open);assert(!details[1].open);
+ assert.match(html,/id="simpleFeedOpen"[^>]*aria-describedby="simpleFeedStatus"/);assert.match(html,/feed-illustration[\s\S]*find-bonus-camera\.webp/);
+ assert.match(css,/#simpleFeedOpen \.feed-copy/);
+ assert.match(src,/\$\('captureMarkWithoutPhoto'\)\.hidden=true/);
+ console.log('PASS: expandable illustrated categories, progress, retained open section, search auto-expansion and illustrated photo-feed entry.');
+}
+{
+ const src=read('hunt.js'),calls=[];
+ const state={playerId:'team',token:'fictional',hunt:{mode:'mega',playMode:'competition'},found:new Set(),directFound:new Set(),picks:[{name:'Snowman',hint:'A snowy friend'}],photoMode:true};
+ let dialog=null,allowed=true;
+ const elements=new Map();
+ const $=id=>id==='editLight'?dialog:elements.get(id)||{textContent:''};
+ const document={createElement(){const d={open:false,innerHTML:'',setAttribute(){},showModal(){this.open=true},close(){this.open=false;this.onclose()},remove(){dialog=null},querySelectorAll(){return []}};return d},body:{append(d){dialog=d}}};
+ const ctx=vm.createContext({state,$,document,room:'fictional-room',safe:E,activeNight:()=>null,captureScope:()=> 'fictional-scope',waiting:()=>false,canCapture:()=>allowed,ownedCluePhotos:()=>[],captureClueArt:()=> 'sample',openClueAlbum:(i,others)=>calls.push(['others',i,others]),openPhotoCapture:i=>calls.push(['photo',i]),collectSticker:i=>{calls.push(['collect',i]);state.found.add(i);state.directFound.add(i)},toggleFind:i=>{calls.push(['remove',i]);state.found.delete(i)},clearQuickStatus(){},changePhoto(){}});
+ vm.runInContext(slice(src,'function editLight(index){',"$('quickResults').onclick"),ctx);
+ const open=()=>{vm.runInContext('playSticker(0)',ctx);assert(dialog?.open);return dialog.innerHTML};
+ const click=attr=>{const d=dialog;d.onclick({target:{closest:()=>({disabled:false,hasAttribute:key=>key===attr,dataset:{}})}})};
+ let markup=open();assert.match(markup,/Add with photo/);assert.match(markup,/Add without photo/);assert.match(markup,/View others’ finds/);
+ assert.equal((markup.match(/data-(add|check|others) /g)||[]).length,3);
+ click('data-add');assert.deepEqual(calls.pop(),['photo',0]);assert(!state.found.has(0));
+ open();click('data-others');assert.deepEqual(calls.pop(),['others',0,true]);assert(!state.found.has(0));
+ open();click('data-check');assert.deepEqual(calls.pop(),['collect',0]);assert(state.found.has(0));
+ markup=open();assert.match(markup,/Remove checkmark/);click('data-check');assert.deepEqual(calls.pop(),['remove',0]);assert(!state.found.has(0));
+ allowed=false;state.photoMode=false;markup=open();assert.match(markup,/data-add disabled/);assert.match(markup,/Photos aren’t enabled for this hunt/);dialog.close();
+ state.hunt.ended=true;markup=open();assert.match(markup,/data-check disabled/);assert(!markup.includes('data-others disabled'));dialog.close();
+ state.hunt.playMode='solo';state.hunt.ended=false;markup=open();assert.match(markup,/data-others disabled/);dialog.close();
+ console.log('PASS: clue actions route independently to photo capture, manual collect/removal and others-only album; classic, solo and archived restrictions preserved.');
+}
+{
+ const src=read('hunt.js'),elements=new Map();
+ const $=id=>{if(!elements.has(id))elements.set(id,{textContent:'',innerHTML:'',open:false,showModal(){this.open=true}});return elements.get(id)};
+ const own={id:'own',playerId:'me',clueIndex:0,shared:true,createdAt:1};
+ const other={id:'other',playerId:'friend',clueIndex:0,shared:true,createdAt:2};
+ const privatePhoto={id:'private',playerId:'friend',clueIndex:0,shared:false,createdAt:3};
+ const different={id:'different',playerId:'friend',clueIndex:1,shared:true,createdAt:4};
+ const revoked={id:'revoked',playerId:'friend',clueIndex:0,shared:true,createdAt:5};
+ const state={playerId:'me',token:'fictional',hunt:{playMode:'competition'},picks:[{name:'Snowman'}],photos:[own,other,privatePhoto,different,revoked],photoUrls:{own:'my.jpg',other:'friend.jpg',private:'private.jpg',different:'different.jpg',revoked:'revoked.jpg'},leaders:[{id:'me',nickname:'Our team',finds:[0]},{id:'friend',nickname:'Elf team',finds:[0]}],found:new Set([0])};
+ const ctx=vm.createContext({$,state,room:'fictional',safe:E,activeNight:()=>null,captureScope:()=> 'fictional',photoTeamName:p=>state.leaders.find(t=>t.id===p.playerId)?.nickname,cacheHuntPhoto:async id=>{if(id==='revoked')revoked.shared=false}});
+ vm.runInContext(slice(src,'function cluePhotos(index){',"$('huntBoard').addEventListener('click',event=>"),ctx);
+ await vm.runInContext('openClueAlbum(0,true)',ctx);
+ assert.equal($('clueAlbumTeams').textContent,'Found by Elf team');
+ assert.match($('clueAlbumPhotos').innerHTML,/friend.jpg/);
+ assert(!/my.jpg|private.jpg|different.jpg|revoked.jpg/.test($('clueAlbumPhotos').innerHTML));
+ console.log('PASS: others’ clue album excludes your team, private, unrelated and newly unshared photos.');
 }
