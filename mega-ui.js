@@ -234,3 +234,68 @@ modal.onclick=e=>{
  });
 };
 })();
+
+/* Final-days character changes: one focused host dialog, available from Manage Hunt or Tools. */
+(()=>{
+ const esc=x=>String(x??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+ let room='',options=null,busy=false;
+ const modal=document.createElement('dialog');
+ modal.className='mf-dialog final-days-swaps';
+ modal.setAttribute('aria-labelledby','swap-character-title');
+ document.body.append(modal);
+ const style=document.createElement('style');
+ style.textContent='.final-days-swaps{width:min(440px,calc(100% - 28px));max-height:85dvh;border:0;border-radius:22px;padding:22px;background:#fffdf6;color:#233f36;box-shadow:0 18px 60px #132b2352}.final-days-swaps::backdrop{background:#17362c99}.final-days-swaps h2{font-size:24px;margin:0 0 8px;line-height:1.15}.final-days-swaps p{font-size:14px;line-height:1.5;margin:8px 0 15px}.final-days-swaps label{display:grid;gap:6px;font-weight:750;margin:14px 0;font-size:14px}.final-days-swaps select,.final-days-swaps input{width:100%;min-height:46px;font:inherit;padding:10px;border:1px solid #acbcb1;border-radius:12px;background:white;color:#233f36;box-sizing:border-box}.final-days-swaps .swap-submit{background:#235945;color:white;border:0;border-radius:12px;min-height:48px;width:100%;font:inherit;font-weight:800;cursor:pointer}.final-days-swaps button:disabled{opacity:.5}.final-days-swaps .swap-close{border:0;background:transparent;color:#235945;font:inherit;font-weight:750;min-height:44px;text-decoration:underline;width:100%;cursor:pointer}.final-days-swaps .swap-note{padding:12px;border-radius:12px;background:#e9f2e8;color:#274438;font-size:13px}.final-days-swaps [hidden]{display:none!important}';
+ document.head.append(style);
+ const request=async body=>{
+  const result=await fetch('/api/hunts/'+room+'/manage',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const data=await result.json();if(!result.ok)throw Error(data.error||'Could not update the hunt.');return data;
+ };
+ const header='<h2 id="swap-character-title">Swap unfound characters</h2><p>Make the last few days a little more magical. Choose a character nobody has found yet and replace it with something you can spot nearby.</p>';
+ const close='<button type="button" class="swap-close" data-swap-close>Done</button>';
+ function render(message=''){
+  const list=options?.eligible||[];
+  modal.innerHTML=header+(options?.reason?'<div class="swap-note">'+esc(options.reason)+'</div>':!list.length?'<div class="swap-note">All characters are protected by existing finds or photos.</div>':
+  '<div class="swap-note"><strong>'+list.length+' available to swap</strong> · '+options.protectedCount+' protected by finds or photos. The 125-clue board and every score stay the same.</div>'+
+  '<form><label>Character to replace<select name="old" required><option value="">Choose an unfound character</option>'+list.map(c=>'<option value="'+c.index+'">'+esc(c.name)+'</option>').join('')+'</select></label>'+
+  '<label>New character<select name="replacement" required><option value="">Choose a replacement</option>'+options.suggestions.map(n=>'<option>'+esc(n)+'</option>').join('')+'<option value="__custom">Enter my own character…</option></select></label>'+
+  '<label data-swap-custom hidden>Character name<input name="custom" maxlength="40" placeholder="e.g. Christmas gnome"></label>'+
+  '<button type="submit" class="swap-submit">Swap character</button></form>')+
+  '<p role="status" aria-live="polite" data-swap-status>'+esc(message)+'</p>'+close;
+ }
+ async function open(id){
+  if(!/^[a-f0-9]{32}$/.test(id)||busy)return;
+  room=id;options=null;busy=true;
+  modal.innerHTML=header+'<p role="status">Checking which characters can be swapped…</p>'+close;
+  if(!modal.open)modal.showModal();
+  try{options=await request({action:'swap-options'});render();}
+  catch(e){modal.innerHTML=header+'<p role="alert">'+esc(e.message)+'</p>'+close;}
+  finally{busy=false;}
+ }
+ modal.addEventListener('cancel',e=>{if(busy)e.preventDefault()});
+ modal.addEventListener('click',e=>{if(e.target.closest('[data-swap-close]')&&!busy)modal.close()});
+ modal.addEventListener('change',e=>{
+  if(e.target.name!=='replacement')return;
+  const custom=modal.querySelector('[data-swap-custom]'),input=custom.querySelector('input');
+  custom.hidden=e.target.value!=='__custom';input.required=!custom.hidden;if(!custom.hidden)input.focus();
+ });
+ modal.addEventListener('submit',async e=>{
+  e.preventDefault();if(busy)return;
+  const form=e.target,selected=options.eligible.find(c=>c.index===Number(form.elements.old.value));
+  const name=(form.elements.replacement.value==='__custom'?form.elements.custom.value:form.elements.replacement.value).trim();
+  if(!selected||!name)return;
+  if(!confirm('Replace '+selected.name+' with '+name+' for everyone in this hunt?'))return;
+  busy=true;form.querySelector('button').disabled=true;
+  modal.querySelector('[data-swap-status]').textContent='Saving replacement…';
+  try{
+   options=await request({action:'swap-character',index:selected.index,expectedName:selected.name,name,revision:options.revision});
+   render(selected.name+' was replaced with '+name+'. Choose another character if you’d like.');
+   window.dispatchEvent(new Event('hunt-characters-changed'));
+  }catch(e){
+   try{options=await request({action:'swap-options'});render(e.message)}catch{modal.querySelector('[data-swap-status]').textContent=e.message;form.querySelector('button').disabled=false}
+  }finally{busy=false;}
+ });
+ document.addEventListener('click',e=>{
+  const button=e.target.closest('[data-character-swaps]');
+  if(button){e.preventDefault();void open(button.dataset.characterSwaps)}
+ });
+})();

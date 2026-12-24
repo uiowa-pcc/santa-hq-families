@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<script src="./mega-ui.js" defer></script>
+<script src="./mega-ui.js?v=final-days-1" defer></script>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#fbf8ff"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>Santa HQ · Your Christmas, all in one place</title>
@@ -3888,7 +3888,7 @@ const HUNT_CHARACTER_LIBRARY=[
  'Max (The Grinch)','Cindy Lou Who','Scooby-Doo','Elsa','Anna','The Abominable Snow Monster',
  'Buddy the Elf','Pikachu','Peppa Pig','Elmo','Oscar the Grouch',
  'Kermit the Frog','SpongeBob SquarePants','Patrick Star','Mario','Yoshi',
- 'The Nutcracker','The Polar Express train','Donald Duck',
+ 'The Nutcracker','Christmas gnome','Donald Duck',
  'Goofy','Pluto','Chase (PAW Patrol)',
  'Marshall (PAW Patrol)','Tigger','Eeyore','Simba'
 ];
@@ -3897,6 +3897,7 @@ const HUNT_DEFAULT_CHARACTERS=['Mickey Mouse','Winnie-the-Pooh','The Grinch','Sn
 // Fixed decorations are picture replacements; every OTHER named photo becomes
 // a selectable character, including names not in the built-in suggestion list.
 const HUNT_FIXED_PHOTO_SLUGS=new Set([
+ 'the-polar-express-train','polar-express-train',
  'christmas-tree','glowing-star','candy-cane','santa-claus','snowman','reindeer',
  'holiday-wreath','big-light-up-gift','christmas-elf','icicle-lights','colorful-roof',
  'gingerbread-person','penguin','glowing-snowflake','santa-sleigh','pink-or-purple-lights',
@@ -4088,6 +4089,7 @@ function huntHQCards(plan){
   ${progress&&clueCount?`<p class="cp-small-note">On this device · ${clueCount===125?`${new Set(progress.found||[]).size} found · goal ${new Set(progress.found||[]).size>=100?'complete!':'100'}`:huntProgressText(progress.found,clueCount)}</p>`:''}
   <div class="cp-hunt-actions"><button type="button" class="secondary" data-action="holiday-hunt-open" data-hunt="${h.id}">${h.ended?'View awards & results':h.archived?'View memories':h.startAt>Date.now()?'Open waiting room':'Open hunt'} ↗</button><button type="button" class="secondary" data-action="holiday-hunt-copy" data-hunt="${h.id}">Copy link</button></div>
   <details class="cp-hunt-manage" data-room="${h.id}"><summary>Manage hunt</summary><div class="cp-hunt-actions">${h.playMode!=='solo'?`<button type="button" class="secondary" data-action="holiday-hunt-players" data-hunt="${h.id}">Manage players &amp; teams</button>`:''}<button type="button" class="secondary" data-action="holiday-hunt-rename" data-hunt="${h.id}">Rename</button><button type="button" class="secondary" data-action="holiday-hunt-${h.archived?'restore':'archive'}" data-hunt="${h.id}">${h.archived?'Restore':'Archive'}</button><button type="button" class="secondary cp-hunt-danger" data-action="holiday-hunt-delete" data-hunt="${h.id}" aria-label="Permanently delete ${title}">Delete</button></div>
+  ${mega&&clueCount===125&&active?`<button type="button" class="btn secondary" data-character-swaps="${h.id}">Swap unfound characters</button>`:''}
   ${mega&&clueCount===125&&h.playMode!=='solo'&&(active||h.ended&&h.configured)?`<button type="button" class="btn secondary" data-hunt-scores="${h.id}">Scores &amp; awards</button>`:''}
   ${mega?`<div style="margin:12px 0;padding:12px;border:1px solid #ddd8c8;border-radius:12px;background:#faf8f0"><strong>${h.ended?'The hunt is over':active?'Hunt finale':'Hunt is read-only'}</strong><p class="cp-small-note">${h.ended?'Final scores and awards are available through the hunt link.':h.endAt?'Ends at midnight after '+escapeHTML(huntLocalDate(h.endAt))+' (your local time).':'No scheduled end date.'}</p>${active?`<div class="cp-hq-creation"><label>End date (optional)<input type="date" data-hunt-deadline="${h.id}" value="${escapeHTML(huntLocalDate(h.endAt))}"></label></div><div class="cp-hunt-actions"><button class="secondary" data-action="holiday-hunt-deadline" data-hunt="${h.id}">Save end date</button><button class="secondary cp-hunt-danger" data-action="holiday-hunt-end" data-hunt="${h.id}">End Mega Hunt</button></div>`:''}</div>`:''}
   ${mega&&active?`<div class="cp-hq-create"><label>Add a shared themed challenge<select data-hq-theme="${h.id}">${[...HUNT_NIGHT_CHOICES,['random','Surprise Me']].map(([id,name])=>`<option value="${id}">${escapeHTML(name)}</option>`).join('')}</select></label><button type="button" class="primary" data-action="holiday-hunt-night-create" data-hunt="${h.id}">+ Group challenge</button><a class="secondary" href="${escapeHTML(holidayHuntLink(h.id))}">Play a personal theme inside Mega ↗</a><p class="cp-small-note">Optional 8-clue adventures make Mega more manageable and add variety. Matching finds count toward Mega only once.</p></div>`:''}
