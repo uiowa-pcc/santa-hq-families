@@ -899,26 +899,64 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
     return json({s:visible(s,me),photoMode:huntOptions(room).photoMode,host,me,ended,revision:revision+Number(write),teams:teams.map(({id,name,photos})=>({id,name,photos:me?photos:photos.filter(p=>p.id===s.nominations[id]).map(({id})=>({id}))}))});
   }
 
-  // Lock a character if any team has recorded it, including private photos and
-  // linked mini-hunts. This query is also embedded in the update itself.
-  async function swapProtection(huntId){
-    await ensureHuntHQTables(db);
-    const schema=await db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name IN ('hunt_photos','hunt_night_photos','hunt_captures','hunt_capture_clues')").all();
+  // Read each source separately; never apply SQLite JSON path functions to old
+  // clue objects or progress strings. Capture an exact, ordered snapshot of
+  // every source used so the eventual seed write can verify the same data
+  // atomically, even if another team records a find or photo during a swap.
+  async function swapProtection(huntId,room){
+    const schema=await db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name IN ('hunt_players','hunt_nights','hunt_night_progress','hunt_direct_progress','hunt_photos','hunt_night_photos','hunt_captures','hunt_capture_clues','hunt_moment_finds')").all();
     if(!Array.isArray(schema.results))throw Error('Find protection schema unavailable');
     const tables=new Set(schema.results.map(r=>r.name));
-    const parts=[
-      'SELECT CAST(j.value AS INTEGER) AS idx FROM hunt_players p,json_each(p.found_json) j WHERE p.hunt_id=?',
-      'SELECT CAST(j.value AS INTEGER) FROM hunt_direct_progress d JOIN hunt_players p ON p.id=d.player_id,json_each(d.found_json) j WHERE p.hunt_id=?',
-      "SELECT CAST(json_extract(c.value,'$.megaIndex') AS INTEGER) FROM hunt_night_progress p JOIN hunt_nights n ON n.id=p.night_id,json_each(p.found_json) j JOIN json_each(n.clues_json) c ON CAST(c.key AS INTEGER)=CAST(j.value AS INTEGER) WHERE n.hunt_id=? AND json_type(c.value,'$.megaIndex')='integer'"
-    ];
-    if(tables.has('hunt_photos'))parts.push('SELECT clue_index FROM hunt_photos WHERE hunt_id=?');
-    if(tables.has('hunt_night_photos'))parts.push("SELECT CAST(json_extract(c.value,'$.megaIndex') AS INTEGER) FROM hunt_night_photos p JOIN hunt_nights n ON n.id=p.night_id JOIN json_each(n.clues_json) c ON CAST(c.key AS INTEGER)=p.clue_index WHERE p.hunt_id=? AND json_type(c.value,'$.megaIndex')='integer'");
+    if(!['hunt_players','hunt_nights','hunt_night_progress','hunt_direct_progress','hunt_night_photos'].every(t=>tables.has(t)))throw Error('Hunt progress protection schema incomplete');
     if(tables.has('hunt_captures')!==tables.has('hunt_capture_clues'))throw Error('Photo protection schema incomplete');
-    if(tables.has('hunt_captures')){
-      parts.push("SELECT a.clue_index FROM hunt_capture_clues a JOIN hunt_captures p ON p.id=a.capture_id WHERE p.hunt_id=? AND coalesce(a.night_id,'')=''");
-      parts.push("SELECT CAST(json_extract(c.value,'$.megaIndex') AS INTEGER) FROM hunt_capture_clues a JOIN hunt_captures p ON p.id=a.capture_id JOIN hunt_nights n ON n.id=a.night_id JOIN json_each(n.clues_json) c ON CAST(c.key AS INTEGER)=a.clue_index WHERE p.hunt_id=? AND json_type(c.value,'$.megaIndex')='integer'");
-    }
-    return {sql:parts.join(' UNION '),args:parts.map(()=>huntId)};
+    const sources=[
+      ['players','id,found_json','SELECT id,found_json FROM hunt_players WHERE hunt_id=? ORDER BY id'],
+      ['direct','player_id,found_json','SELECT d.player_id,d.found_json FROM hunt_direct_progress d JOIN hunt_players p ON p.id=d.player_id WHERE p.hunt_id=? ORDER BY d.player_id'],
+      ['nights','id,clues_json','SELECT id,clues_json FROM hunt_nights WHERE hunt_id=? ORDER BY id'],
+      ['nightProgress','night_id,player_id,found_json','SELECT p.night_id,p.player_id,p.found_json FROM hunt_night_progress p JOIN hunt_nights n ON n.id=p.night_id WHERE n.hunt_id=? ORDER BY p.night_id,p.player_id'],
+      ['nightPhotos','id,night_id,clue_index','SELECT id,night_id,clue_index FROM hunt_night_photos WHERE hunt_id=? ORDER BY id']
+    ];
+    if(tables.has('hunt_photos'))sources.push(['photos','id,clue_index','SELECT id,clue_index FROM hunt_photos WHERE hunt_id=? ORDER BY id']);
+    if(tables.has('hunt_captures'))sources.push(['captures','id,night_id,clue_index','SELECT a.id,a.night_id,a.clue_index FROM hunt_capture_clues a JOIN hunt_captures c ON c.id=a.capture_id WHERE c.hunt_id=? ORDER BY a.id']);
+    if(tables.has('hunt_moment_finds'))sources.push(['moments','player_id,source,clue','SELECT player_id,source,clue FROM hunt_moment_finds WHERE hunt_id=? ORDER BY player_id,source,clue']);
+    const array=(value,label)=>{
+      let result;try{result=JSON.parse(value)}catch{throw Error('Invalid '+label+' data')}
+      if(!Array.isArray(result))throw Error('Invalid '+label+' data');
+      return result;
+    };
+    const snapshots=await Promise.all(sources.map(async ([key,columns,query])=>{
+      const sql='SELECT json_group_array(json_array('+columns+')) AS snapshot FROM ('+query+')';
+      try{
+        const row=await db.prepare(sql).bind(huntId).first();
+        if(typeof row?.snapshot!=='string')throw Error('Snapshot unavailable');
+        return {key,sql,snapshot:row.snapshot,rows:array(row.snapshot,key)};
+      }catch(e){throw Error(key+' protection unavailable: '+e.message)}
+    }));
+    const rows=Object.fromEntries(snapshots.map(({key,rows})=>[key,rows]));
+    const found=new Set(),cards=decemberCards(huntOptions(room).characters,room.seed);
+    const protect=value=>{
+      const index=typeof value==='string'&&/^\d+$/.test(value)?Number(value):value;
+      if(Number.isInteger(index)&&index>=0&&index<125)found.add(index);
+    };
+    const nights=new Map(rows.nights.map(([id,clues])=>[id,array(clues,'themed clues')]));
+    const protectNight=(id,index)=>{
+      const clue=nights.get(id)?.[index];
+      if(clue==null)return;
+      if(Number.isInteger(clue?.megaIndex)||typeof clue?.megaIndex==='string'&&/^\d+$/.test(clue.megaIndex))protect(clue.megaIndex);
+      else {
+        // Older themed clues may be plain strings or lack an explicit link.
+        // A matching character name is conservatively protected as well.
+        const name=typeof clue==='string'?clue:clue?.name;
+        if(typeof name==='string')cards.forEach((card,i)=>{if(card.category==='Characters'&&decSlug(card.name)===decSlug(name))protect(i)});
+      }
+    };
+    for(const [,json] of [...rows.players,...rows.direct])for(const index of array(json,'finds'))protect(index);
+    for(const [id,,json] of rows.nightProgress)for(const index of array(json,'themed finds'))protectNight(id,index);
+    for(const [,index] of rows.photos||[])protect(index);
+    for(const [,id,index] of rows.nightPhotos)protectNight(id,index);
+    for(const [,id,index] of rows.captures||[])id?protectNight(id,index):protect(index);
+    for(const [,id,index] of rows.moments||[])id?protectNight(id,index):protect(index);
+    return {found,snapshots};
   }
   const SWAP_SUGGESTIONS=['Christmas gnome','Christmas teddy bear','Christmas moose','Christmas mouse','Christmas llama','Christmas puppy','Christmas kitten','Christmas yeti','Christmas fairy','Christmas princess','Christmas superhero','Christmas robot','Christmas monster','Christmas dragon','Christmas unicorn','Christmas penguin','Christmas fox','Christmas owl','Christmas bunny','Christmas squirrel','Christmas dinosaur','Christmas raccoon','Christmas hedgehog','Christmas cow','Christmas sheep','Christmas horse','Christmas flamingo','Christmas koala','Christmas sloth','Christmas monkey','Christmas seal','Christmas walrus','Christmas shark','Christmas octopus','Christmas turtle','Christmas frog','Christmas butterfly','Frosty the Snowman','Zero (Nightmare Before Christmas)','The Mandalorian','Pikachu','Peppa Pig','Elmo','Oscar the Grouch','Kermit the Frog','SpongeBob SquarePants','Patrick Star','Mario','Yoshi','Chase (PAW Patrol)','Marshall (PAW Patrol)','Simba','Rapunzel','Piglet'];
   const swapCardAllowed=card=>card?.category==='Characters';
@@ -929,11 +967,10 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
     if(room.expires_at-now>3*86400000)return 'Character swaps unlock during the final 72 hours of the hunt.';
     return '';
   }
-  async function swapList(huntId,room,collection,now){
+  async function swapList(huntId,room,collection,now,protection){
     const reason=swapWindow(room,collection,now);
     if(reason)return {eligible:[],suggestions:[],reason};
-    const protection=await swapProtection(huntId);
-    const found=new Set((await db.prepare(protection.sql).bind(...protection.args).all()).results.map(r=>r.idx));
+    const {found}=protection||await swapProtection(huntId,room);
     const cards=decemberCards(huntOptions(room).characters,room.seed);
     const eligible=cards.flatMap((card,index)=>swapCardAllowed(card)&&!found.has(index)?[{index,name:card.name}]:[]);
     const used=new Set(cards.map(c=>decSlug(c.name)));
@@ -943,7 +980,10 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
     const data=swapPayload(room.seed);
     data.clueSwaps={...characterSwaps(room.seed),[index]:{name,revision:catalogRevision(room.seed)+1}};
     const seed=String(room.seed).split('~')[0]+'~'+encodeURIComponent(JSON.stringify(data));
-    const result=await db.prepare(`UPDATE hunts SET seed=? WHERE id=? AND seed=? AND expires_at=? AND expires_at>? AND NOT EXISTS (SELECT 1 FROM hunt_collections WHERE hunt_id=? AND archived_at IS NOT NULL) AND NOT EXISTS (SELECT 1 FROM (${protection.sql}) AS blocked WHERE idx=?)`).bind(seed,huntId,room.seed,room.expires_at,now,huntId,...protection.args,index).run();
+    if(!protection||protection.found.has(index))return null;
+    const checks=protection.snapshots.map(s=>' AND ('+s.sql+')=?').join('');
+    const args=protection.snapshots.flatMap(s=>[huntId,s.snapshot]);
+    const result=await db.prepare(`UPDATE hunts SET seed=? WHERE id=? AND seed=? AND expires_at=? AND expires_at>? AND NOT EXISTS (SELECT 1 FROM hunt_collections WHERE hunt_id=? AND archived_at IS NOT NULL)`+checks).bind(seed,huntId,room.seed,room.expires_at,now,huntId,...args).run();
     return result.meta?.changes?seed:null;
   }
   const manageRoute=path.match(/^\/api\/hunts\/([a-f0-9]{32})\/manage$/);
@@ -956,9 +996,10 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
     if(body.action==='swap-options'||body.action==='swap-character'){
       if(owner.role!=='owner'||kids)return error('Only the hosting family owner can swap characters.',403);
       const collection=await collectionFor(huntId),now=Date.now();
-      let options;
+      let options,protection;
       try{
-        options=await swapList(huntId,room,collection,now);
+        if(!swapWindow(room,collection,now))protection=await swapProtection(huntId,room);
+        options=await swapList(huntId,room,collection,now,protection);
       }catch(e){
         console.warn('Character swap protection unavailable:',e?.message||String(e));
         return error('Character swaps are temporarily unavailable. Existing finds and the hunt are safe; try again later.',503);
@@ -969,10 +1010,12 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
       if(!Number.isInteger(index)||!options.eligible.some(c=>c.index===index&&c.name===body.expectedName)||body.revision!==options.revision)return error('That character has changed or already been found. Refresh the list.',409);
       if(!name||name.length>40||/[<>\x00-\x1f]/.test(name)||!decSlug(name)||isPolarTrain(name))return error('Choose a different character name (up to 40 characters).',400);
       if(decemberCards(huntOptions(room).characters,room.seed).some(c=>decSlug(c.name)===decSlug(name)))return error('That find is already on the board.',409);
-      const seed=await writeCharacterSwap(huntId,room,index,name,await swapProtection(huntId),Date.now());
-      if(!seed)return error('The hunt changed or someone found this character. Refresh the list.',409);
+      let seed;
+      try{seed=await writeCharacterSwap(huntId,room,index,name,protection,Date.now());}
+      catch(e){console.warn('Character swap save unavailable:',e?.message||String(e));return error('Could not save the replacement. Your existing finds are safe. Please try again.',503)}
+      if(!seed)return error('The hunt changed or someone recorded a find or photo. Review the refreshed list and try again.',409);
       room.seed=seed;
-      return json({ok:true,...await swapList(huntId,room,collection,Date.now())});
+      return json({ok:true,...await swapList(huntId,room,collection,Date.now(),protection)});
     }
     if(body.action==='players'||body.action==='remove-player'){
       if(owner.role!=='owner')return error('Only the hosting family owner can manage competition entries.',403);
