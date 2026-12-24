@@ -20,6 +20,16 @@ const PRACTICAL_CLUES = {
  'Christmas village': {name:'Lights around a garage door',hint:'Find a garage door outlined with Christmas lights.'}
 };
 const practicalClue=c=>Object.hasOwn(PRACTICAL_CLUES,c.name)?{...c,...PRACTICAL_CLUES[c.name]}:c;
+// The catalogue seed keeps immutable slot IDs and a revision for each host replacement.
+function swapPayload(seed){
+ try{return JSON.parse(decodeURIComponent(String(seed).split('~')[1]||''))||{}}catch{return {}}
+}
+function characterSwaps(seed){return swapPayload(seed).clueSwaps||{}}
+function catalogRevision(seed){return Math.max(0,...Object.values(characterSwaps(seed)).map(s=>Number(s.revision)||0))}
+function staleClues(seed,indices,revision,clues){
+ const swaps=characterSwaps(seed),seen=Number(revision)||0;
+ return [...new Set(indices)].filter(i=>(swaps[clues?clues[i]?.megaIndex:i]?.revision||0)>seen);
+}
 function decemberCards(characters=[],seed='',historical=false){
  const unique=isUniqueMega(seed);
  const defaults=['Mickey Mouse','Winnie-the-Pooh','The Grinch','Snoopy','Olaf'];
@@ -33,7 +43,13 @@ function decemberCards(characters=[],seed='',historical=false){
  }
  if(cards[119]?.name==='Peace Sign')cards[119].hint='Look for a circle of lights with a line down the middle and two branches pointing down.';
  if(unique)for(const card of cards)if(DEC_UNIQUE_HINTS[card.name])card.hint=DEC_UNIQUE_HINTS[card.name];
- return historical?cards:cards.map((card,i)=>i===73||i===113?practicalClue(card):card);
+ // Apply only after the original deck and reserves are assigned; no other slot moves.
+ const swaps=characterSwaps(seed);
+ return cards.map((card,i)=>{
+  const revised=swaps[i];
+  if(revised&&typeof revised.name==='string'&&card.category==='Characters')return {...card,name:revised.name,hint:'Find '+revised.name+' as an illuminated holiday decoration.'};
+  return !historical&&(i===73||i===113)?practicalClue(card):card;
+ });
 }
 
 const CLUES=[
@@ -217,7 +233,7 @@ async function uploadToOtherHunt(item,blob,uploadId){
  const selected=main[0]||nights[0];if(!selected)return;
  // Credentials from a DIFFERENT hunt are required to post to it; invites alone are insufficient.
  if(target.photoMode){
-  const form=new FormData();form.append('photo',blob,'hunt-photo.jpg');form.append('clueIndex',String(selected.index));form.append('uploadId',uploadId);
+  const form=new FormData();form.append('photo',blob,'hunt-photo.jpg');form.append('clueIndex',String(selected.index));form.append('uploadId',uploadId);form.append('catalogRevision',String(target.catalogRevision||0));
   if(selected.nightId)form.append('nightId',selected.nightId);
   form.append('shared','0');
   const r=await fetch('/api/hunts/'+record.id+'/photos/upload',{method:'POST',headers:{Authorization:'Bearer '+record.token},body:form});
@@ -226,13 +242,13 @@ async function uploadToOtherHunt(item,blob,uploadId){
  if(main.length){
   const found=new Set(data.myProgress.direct||data.myProgress.found||[]);
   found.add(main[0].index);
-  const result=await api('/api/hunts/'+record.id+'/progress',{playerToken:record.token,add:[main[0].index],remove:[]});
+  const result=await api('/api/hunts/'+record.id+'/progress',{playerToken:record.token,add:[main[0].index],remove:[],catalogRevision:target.catalogRevision||0});
   if(!result.ok)throw Error('Could not count the other hunt');
  }
  // A matching mini hunt in a different Mega competition also earns its nightly point.
  for(const night of nights){
   const found=new Set(data.myProgress.nights?.[night.nightId]||[]);found.add(night.index);
-  await api('/api/hunts/'+record.id+'/nights/'+night.nightId+'/progress',{playerToken:record.token,add:[night.index],remove:[]});
+  await api('/api/hunts/'+record.id+'/nights/'+night.nightId+'/progress',{playerToken:record.token,add:[night.index],remove:[],catalogRevision:target.catalogRevision||0});
  }
 }
 const waiting=()=>!!state.hunt?.pending&&!state.hunt?.archived&&!state.hunt?.ended;
@@ -348,7 +364,7 @@ function applyRoomData(data){
  const before=boardKey(),previousScores=scoresKey();
  const previousHunt=state.hunt;
  state.hunt=data.hunt||state.hunt;
- if(state.hunt.oldPracticalFinds!==previousHunt.oldPracticalFinds||state.hunt.practicalFindStart!==previousHunt.practicalFindStart){
+ if(state.hunt.seed!==previousHunt.seed||state.hunt.oldPracticalFinds!==previousHunt.oldPracticalFinds||state.hunt.practicalFindStart!==previousHunt.practicalFindStart){
   if(isDecemberMega(state.hunt.seed))state.megaPicks=generate(state.hunt.seed,state.hunt.mode);
   else if(state.hunt.mode==='standalone')state.megaPicks=state.hunt.clues.map(cardFromClue);
  }
@@ -377,7 +393,7 @@ async function fetchRoom(signal){
 $('nightNav')?.addEventListener('change',e=>{if(e.target.id==='personalTheme')personalChoice=e.target.value});
 $('nightNav')?.addEventListener('click',event=>{const b=event.target.closest('[data-night-id]');if(b){state.personalActive=false;store();setMegaView('play');quickAlbumOpen=false;quickMode='suggestions';$('quickSearch').value='';$('quickCategory').value='';switchNight(b.dataset.nightId||'');return}if(event.target.closest('[data-personal-start]')){startPersonal(personalChoice);return}if(event.target.closest('[data-personal-resume]')){state.personalActive=true;store();setMegaView('play');switchNight('')}});
 const stickerRarities={common:['Common','●'],uncommon:['Uncommon','✦'],rare:['Rare','◆'],legendary:['Legendary','✶']};
-const coordinatedFinds=new Set(['peace-sign','giant-christmas-light-bulbs','christmas-tree','glowing-star','candy-cane','santa-claus','snowman','reindeer','holiday-wreath','big-light-up-gift','christmas-elf','icicle-lights','colorful-roof','gingerbread-person','penguin','glowing-snowflake','santa-sleigh','pink-or-purple-lights',
+const coordinatedFinds=new Set(['christmas-gnome','peace-sign','giant-christmas-light-bulbs','christmas-tree','glowing-star','candy-cane','santa-claus','snowman','reindeer','holiday-wreath','big-light-up-gift','christmas-elf','icicle-lights','colorful-roof','gingerbread-person','penguin','glowing-snowflake','santa-sleigh','pink-or-purple-lights',
  'giant-inflatable','giant-ornament','nativity-scene','light-up-mailbox','music-synced-lights','holiday-projector','chasing-light-pattern','light-tunnel-or-arch',
  'light-up-bell','light-up-snow-globe','giant-bow','christmas-stocking','mistletoe','holly-leaves','candy-cane-striped-lights','lights-around-a-garage-door','peppermint-swirl','orange-lights']);
 const cameraMarker='<span class="sticker-camera" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="3"/></svg></span>';
@@ -677,6 +693,8 @@ function renderHuntShortcut(){
 }
 function renderBoard(){
  window.huntMoments?.updateEntry();
+ const swapButton=$('huntCharacterSwaps');
+ if(swapButton){swapButton.hidden=!state.hunt?.characterSwapHost||state.hunt?.archived||state.hunt?.ended;swapButton.dataset.characterSwaps=room||'';}
  const competitive=!!room&&state.hunt?.playMode!=='solo';
  $('huntEntryTitle').textContent=competitive?(state.hunt?.title||'Join the lights hunt'):'Get ready to hunt';
  $('huntEntryHelp').hidden=!competitive;
@@ -843,7 +861,7 @@ function renderLeaders(){
  $('leaderText').textContent=state.hunt?.ended?`Final standings · ${leaderNames.join(' & ')} · ${high} finds`:high>=goal&&goal===100?`🏆 ${leaderNames.join(' & ')} reached Legend status · ${high} finds!`:high>=goal?`🏆 ${leaderNames.join(' & ')} finished!`:winners.length===1?`🏆 ${leaderNames[0]} is leading with ${high} finds!`:`🏆 It's a tie at ${high} finds: ${leaderNames.join(' & ')}`;
  patchHuntMarkup($('leaderboard'),`<ol class="album-score-list">${leaders.map((p,i)=>`<li class="album-score ${p.id===state.playerId?'is-you':''}"><span class="album-place">${i+1}</span><div><strong>${standingsName(p)}${p.id===state.playerId?' (you)':''}</strong><progress max="${maximum}" value="${Math.min(p.score,maximum)}" aria-label="${p.score} of ${maximum} finds"></progress></div><span class="album-score-value">${p.score}<small>finds</small></span></li>`).join('')}</ol>`);
 }
-async function api(path,body){const response=await fetch(path,{method:body?'POST':'GET',credentials:'same-origin',headers:body?{'Content-Type':'application/json'}:{},...(body?{body:JSON.stringify(body)}:{})});let data={};try{data=await response.json()}catch{}if(!response.ok)throw Object.assign(Error(data.error||'Could not connect to the hunt'),{status:response.status});return data}
+async function api(path,body){const response=await fetch(path,{method:body?'POST':'GET',credentials:'same-origin',headers:body?{'Content-Type':'application/json'}:{},...(body?{body:JSON.stringify(body)}:{})});let data={};try{data=await response.json()}catch{}if(!response.ok)throw Object.assign(Error(data.error||'Could not connect to the hunt'),{status:response.status,staleIndices:data.staleIndices});return data}
 function clearPlayer(){
  window.MegaAwards.reset();
  $('photoViewer').hidden=true;$('photoViewerImg').removeAttribute('src');
@@ -893,7 +911,7 @@ window.addEventListener('blur',()=>{heldPointers.clear();scheduleHuntSync()});
 function queueProgress(add,remove,nightId=state.activeNightId||''){
  if(waiting()||!room||!state.token)return;
  progressRevision++;
- (state.pendingOps??=[]).push({nightId,add,remove});store();
+ (state.pendingOps??=[]).push({nightId,add,remove,catalogRevision:state.hunt?.catalogRevision||0});store();
 }
 function setHuntConnection(online){
  state.offline=!online;
@@ -903,6 +921,7 @@ function setHuntConnection(online){
  const status=online?'':'Offline · finds will sync when connected';
  if(note.textContent!==status)note.textContent=status;
 }
+window.addEventListener('hunt-characters-changed',()=>{void refresh()});
 async function refresh(){
  if(!room||document.hidden||state.saving||state.refreshing||state.photoBusy)return;
  if(state.pendingOps?.length){await sendProgress();return;}
@@ -923,7 +942,8 @@ async function sendProgress(){
  state.saving=true;let ok=true;
  try{while(state.pendingOps.length){
    const op=state.pendingOps[0];const target=op.nightId?'/api/hunts/'+room+'/nights/'+op.nightId+'/progress':'/api/hunts/'+room+'/progress';
-   await api(target,{playerToken:state.token,add:op.add,remove:op.remove});state.pendingOps.shift();store();errors('');
+   try{await api(target,{playerToken:state.token,add:op.add,remove:op.remove,catalogRevision:op.catalogRevision||0});state.pendingOps.shift();store();}
+   catch(e){if(!e.staleIndices?.length)throw e;op.add=op.add.filter(i=>!e.staleIndices.includes(i));op.remove=op.remove.filter(i=>!e.staleIndices.includes(i));if(!op.add.length&&!op.remove.length)state.pendingOps.shift();store();errors('A character was replaced. Check the updated clue before marking it. Other finds will still sync.');}
  }}catch(e){
   if(e.status===401){
    try{const current=await fetchRoom();if(!current.myProgress){applyRoomData(current);return;}}catch{}
@@ -1260,7 +1280,7 @@ function capturePicked(input,opener=null){
  const files=[...input.files].filter(f=>f.type.startsWith('image/')).slice(0,captureDraft.teamPhoto||captureDraft.known!=null?1:6);
  input.value='';if(!files.length)return;
  const previous=captureDraft.items[0],indices=previous?.indices||(captureDraft.known==null?[]:[captureDraft.known]);
- const incoming=files.map((file,i)=>({id:crypto.randomUUID().replaceAll('-',''),file,indices:i===0?[...indices]:[]}));
+ const incoming=files.map((file,i)=>({id:crypto.randomUUID().replaceAll('-',''),file,indices:i===0?[...indices]:[],catalogRevision:state.hunt?.catalogRevision||0}));
  captureDraft.items.splice(0,previous?1:0,...incoming);
  captureStatus='';
  if(captureSheet.open)drawCapture();else openCaptureSheet(opener);
@@ -1287,7 +1307,7 @@ function sendHuntPhoto(url,form,report){
   xhr.open('POST',url);xhr.timeout=60000;xhr.responseType='json';
   xhr.setRequestHeader('Authorization',photoAuth().Authorization);
   xhr.upload.onprogress=event=>{if(event.lengthComputable)report(Math.min(100,Math.round(event.loaded/event.total*100)))};
-  xhr.onload=()=>xhr.status>=200&&xhr.status<300?resolve(xhr.response):reject(Error(xhr.response?.error||'Could not upload the photo.'));
+  xhr.onload=()=>xhr.status>=200&&xhr.status<300?resolve(xhr.response):reject(Object.assign(Error(xhr.response?.error||'Could not upload the photo.'),{staleIndices:xhr.response?.staleIndices}));
   xhr.onerror=xhr.ontimeout=()=>reject(Error('The upload was interrupted. Your photo is still here. Try again when you have a connection.'));
   xhr.send(form);
  });
@@ -1308,7 +1328,7 @@ async function uploadPhoto(){
   item.attempted=true;
   const savedChoices=state.crossCandidates.filter((c,i)=>$('otherHuntChoices').querySelector('[data-cross-index="'+i+'"]')?.checked);
   await rememberCapture();
-  const form=new FormData();form.append('photo',blob,'hunt-photo.jpg');form.append('uploadId',item.id);
+  const form=new FormData();form.append('photo',blob,'hunt-photo.jpg');form.append('uploadId',item.id);form.append('catalogRevision',String(item.catalogRevision||0));
   if(draft.teamPhoto||!item.indices.length){
    if(draft.shared)form.append('teamPhoto','1');
    else form.append('privateMoment','1');
@@ -1378,6 +1398,11 @@ async function uploadPhoto(){
    if(failures.length)captureFeedback('Saved here. Could not copy to '+failures.join(', ')+'.');
   })();
  }catch(error){
+  if(error.staleIndices?.length){
+   item.attempted=false;item.indices=[];draft.known=null;item.id=crypto.randomUUID().replaceAll('-','');item.route=null;
+   try{const fresh=await fetchRoom();applyRoomData(fresh);item.catalogRevision=state.hunt?.catalogRevision||0;}catch{}
+   await rememberCapture();drawCapture();
+  }
   captureStatus=(item.attempted?'Retry · ':'')+error.message;
   $('photoUploadStatus').textContent=captureStatus;
  }finally{
@@ -1423,6 +1448,7 @@ $('captureClueResults').onclick=event=>{
  if(!button||state.photoBusy||captureDraft.items[0].attempted)return;
  const item=captureDraft.items[0],index=Number(button.dataset.captureClue);
  const firstSelection=!item.indices.length;
+ if(firstSelection)item.catalogRevision=state.hunt?.catalogRevision||0;
  if(item.indices.length){
   if(item.indices.includes(index))item.indices=item.indices.filter(i=>i!==index);
   else if(item.indices.length<6)item.indices.push(index);

@@ -496,6 +496,16 @@ const PRACTICAL_CLUES = {
  'Christmas village': {name:'Lights around a garage door',hint:'Find a garage door outlined with Christmas lights.'}
 };
 const practicalClue=c=>Object.hasOwn(PRACTICAL_CLUES,c.name)?{...c,...PRACTICAL_CLUES[c.name]}:c;
+// The catalogue seed keeps immutable slot IDs and a revision for each host replacement.
+function swapPayload(seed){
+ try{return JSON.parse(decodeURIComponent(String(seed).split('~')[1]||''))||{}}catch{return {}}
+}
+function characterSwaps(seed){return swapPayload(seed).clueSwaps||{}}
+function catalogRevision(seed){return Math.max(0,...Object.values(characterSwaps(seed)).map(s=>Number(s.revision)||0))}
+function staleClues(seed,indices,revision,clues){
+ const swaps=characterSwaps(seed),seen=Number(revision)||0;
+ return [...new Set(indices)].filter(i=>(swaps[clues?clues[i]?.megaIndex:i]?.revision||0)>seen);
+}
 function decemberCards(characters=[],seed='',historical=false){
  const unique=isUniqueMega(seed);
  const defaults=['Mickey Mouse','Winnie-the-Pooh','The Grinch','Snoopy','Olaf'];
@@ -509,7 +519,13 @@ function decemberCards(characters=[],seed='',historical=false){
  }
  if(cards[119]?.name==='Peace Sign')cards[119].hint='Look for a circle of lights with a line down the middle and two branches pointing down.';
  if(unique)for(const card of cards)if(DEC_UNIQUE_HINTS[card.name])card.hint=DEC_UNIQUE_HINTS[card.name];
- return historical?cards:cards.map((card,i)=>i===73||i===113?practicalClue(card):card);
+ // Apply only after the original deck and reserves are assigned; no other slot moves.
+ const swaps=characterSwaps(seed);
+ return cards.map((card,i)=>{
+  const revised=swaps[i];
+  if(revised&&typeof revised.name==='string'&&card.category==='Characters')return {...card,name:revised.name,hint:'Find '+revised.name+' as an illuminated holiday decoration.'};
+  return !historical&&(i===73||i===113)?practicalClue(card):card;
+ });
 }
 
   const publicHuntMode = room => String(room.seed||'').startsWith('mega-v')?'mega':room.mode;
@@ -662,9 +678,12 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
       const b=await bodyJSON(request),clues=JSON.parse(night.clues_json||'[]');
       const delta=progressDelta(b,clues.length);if(!delta)return error('Refresh your hunt to install the latest progress update.',409);
       const token=String(b.playerToken||''),player=await huntPlayer(huntId,token);if(!player)return error('Join the ongoing competition first.',401);
+      const stale=staleClues(room.seed,[...b.add,...b.remove],b.catalogRevision,clues);
+      if(stale.length)return json({error:'A character changed. Check the new clue before marking it.',staleIndices:stale},409);
       // Protect existing Mega progress when this player first switches to themed nights.
       await recomputeMegaPlayer(huntId,player.id,now);
-      await db.prepare(`INSERT INTO hunt_night_progress(night_id,player_id,found_json,updated_at) VALUES(?,?,?,?) ON CONFLICT(night_id,player_id) DO UPDATE SET found_json=${deltaSQL('hunt_night_progress.found_json')},updated_at=excluded.updated_at`).bind(nightId,player.id,delta[1],now,...delta).run();
+      const written=await db.prepare(`INSERT INTO hunt_night_progress(night_id,player_id,found_json,updated_at) SELECT ?,?,?,? WHERE EXISTS (SELECT 1 FROM hunts WHERE id=? AND seed=?) ON CONFLICT(night_id,player_id) DO UPDATE SET found_json=${deltaSQL('hunt_night_progress.found_json')},updated_at=excluded.updated_at`).bind(nightId,player.id,delta[1],now,huntId,room.seed,...delta).run();
+      if(!written.meta.changes)return error('The board changed. Retry to sync your finds.',409);
       const saved=await db.prepare('SELECT found_json FROM hunt_night_progress WHERE night_id=? AND player_id=?').bind(nightId,player.id).first(),found=safeFound(saved?.found_json,clues.length);
       const megaFound=await recomputeMegaPlayer(huntId,player.id,now);
       return json({ok:true,score:found.length,megaScore:megaFound.length});
@@ -838,6 +857,66 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
     return json({s:visible(s,me),photoMode:huntOptions(room).photoMode,host,me,ended,revision:revision+Number(write),teams:teams.map(({id,name,photos})=>({id,name,photos:me?photos:photos.filter(p=>p.id===s.nominations[id]).map(({id})=>({id}))}))});
   }
 
+  // Lock a character if any team has recorded it, including private photos and
+  // linked mini-hunts. This query is also embedded in the update itself.
+  async function swapProtection(huntId){
+    await ensureHuntHQTables(db);
+    const tables=new Set((await db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all()).results.map(r=>r.name));
+    const parts=[
+      'SELECT CAST(j.value AS INTEGER) AS idx FROM hunt_players p,json_each(p.found_json) j WHERE p.hunt_id=?',
+      'SELECT CAST(j.value AS INTEGER) FROM hunt_direct_progress d JOIN hunt_players p ON p.id=d.player_id,json_each(d.found_json) j WHERE p.hunt_id=?',
+      "SELECT CAST(json_extract(c.value,'$.megaIndex') AS INTEGER) FROM hunt_night_progress p JOIN hunt_nights n ON n.id=p.night_id,json_each(p.found_json) j JOIN json_each(n.clues_json) c ON CAST(c.key AS INTEGER)=CAST(j.value AS INTEGER) WHERE n.hunt_id=? AND json_type(c.value,'$.megaIndex')='integer'"
+    ];
+    if(tables.has('hunt_photos'))parts.push('SELECT clue_index FROM hunt_photos WHERE hunt_id=?');
+    if(tables.has('hunt_night_photos'))parts.push("SELECT json_extract(n.clues_json,'$['||p.clue_index||'].megaIndex') FROM hunt_night_photos p JOIN hunt_nights n ON n.id=p.night_id WHERE p.hunt_id=?");
+    if(tables.has('hunt_captures')&&tables.has('hunt_capture_clues'))parts.push("SELECT CASE WHEN a.night_id='' THEN a.clue_index ELSE json_extract(n.clues_json,'$['||a.clue_index||'].megaIndex') END FROM hunt_capture_clues a JOIN hunt_captures p ON p.id=a.capture_id LEFT JOIN hunt_nights n ON n.id=a.night_id WHERE p.hunt_id=?");
+    return {sql:parts.join(' UNION '),args:parts.map(()=>huntId)};
+  }
+  const SWAP_SUGGESTIONS=['Christmas gnome','Christmas teddy bear','Christmas moose','Christmas mouse','Christmas llama','Christmas puppy','Christmas kitten','Christmas yeti','Christmas fairy','Christmas princess','Christmas superhero','Christmas robot','Christmas monster','Christmas dragon','Christmas unicorn','Christmas penguin','Christmas fox','Christmas owl','Christmas bunny','Christmas squirrel','Christmas dinosaur','Christmas raccoon','Christmas hedgehog','Christmas cow','Christmas sheep','Christmas horse','Christmas flamingo','Christmas koala','Christmas sloth','Christmas monkey','Christmas seal','Christmas walrus','Christmas shark','Christmas octopus','Christmas turtle','Christmas frog','Christmas butterfly','Frosty the Snowman','Zero (Nightmare Before Christmas)','The Mandalorian','Pikachu','Peppa Pig','Elmo','Oscar the Grouch','Kermit the Frog','SpongeBob SquarePants','Patrick Star','Mario','Yoshi','Chase (PAW Patrol)','Marshall (PAW Patrol)','Simba','Rapunzel','Piglet'];
+  const isPolarTrain=name=>['the-polar-express-train','polar-express-train'].includes(decSlug(name));
+  const swapCardAllowed=card=>card?.category==='Characters';
+  function swapWindow(room,collection,now){
+    if(!isDecemberMega(room.seed)||collection?.archived_at||megaEnded(room,now))return 'Character swaps are available in active 125-clue Mega Hunts.';
+    if(megaPending(room,now))return 'The hunt must have started.';
+    if(!megaEndAt(room))return 'Set an end date in Manage hunt to unlock final-days swaps.';
+    if(room.expires_at-now>3*86400000)return 'Character swaps unlock during the final 72 hours of the hunt.';
+    return '';
+  }
+  async function swapList(huntId,room,collection,now){
+    const reason=swapWindow(room,collection,now);
+    if(reason)return {eligible:[],suggestions:[],reason};
+    const protection=await swapProtection(huntId);
+    const found=new Set((await db.prepare(protection.sql).bind(...protection.args).all()).results.map(r=>r.idx));
+    const cards=decemberCards(huntOptions(room).characters,room.seed);
+    const eligible=cards.flatMap((card,index)=>swapCardAllowed(card)&&!found.has(index)?[{index,name:card.name}]:[]);
+    const used=new Set(cards.map(c=>decSlug(c.name)));
+    return {eligible,protectedCount:cards.filter(swapCardAllowed).length-eligible.length,suggestions:SWAP_SUGGESTIONS.filter(n=>!used.has(decSlug(n))),revision:catalogRevision(room.seed)};
+  }
+  async function writeCharacterSwap(huntId,room,index,name,protection,now){
+    const data=swapPayload(room.seed);
+    data.clueSwaps={...characterSwaps(room.seed),[index]:{name,revision:catalogRevision(room.seed)+1}};
+    const seed=String(room.seed).split('~')[0]+'~'+encodeURIComponent(JSON.stringify(data));
+    const result=await db.prepare(`WITH blocked AS (${protection.sql}) UPDATE hunts SET seed=? WHERE id=? AND seed=? AND expires_at=? AND expires_at>? AND NOT EXISTS (SELECT 1 FROM hunt_collections WHERE hunt_id=? AND archived_at IS NOT NULL) AND NOT EXISTS (SELECT 1 FROM blocked WHERE idx=?)`).bind(...protection.args,seed,huntId,room.seed,room.expires_at,now,huntId,index).run();
+    return result.meta.changes?seed:null;
+  }
+  // Replace the retired elective on active decks only if nobody has earned it.
+  // Archived and already-found Polar Express clues remain intact.
+  async function retirePolarTrain(huntId,room,collection,now){
+    if(!isDecemberMega(room.seed)||!allowChanges(room,collection,now))return;
+    const cards=decemberCards(huntOptions(room).characters,room.seed);
+    const index=cards.findIndex(c=>isPolarTrain(c.name)&&swapCardAllowed(c));
+    if(index<0)return;
+    const used=new Set(cards.map(c=>decSlug(c.name)));
+    const name=SWAP_SUGGESTIONS.find(n=>!used.has(decSlug(n)));
+    if(!name)return;
+    const seed=await writeCharacterSwap(huntId,room,index,name,await swapProtection(huntId),now);
+    if(seed)room.seed=seed;
+    else{
+      const latest=await db.prepare('SELECT seed FROM hunts WHERE id=?').bind(huntId).first();
+      if(latest)room.seed=latest.seed;
+    }
+  }
+
   const manageRoute=path.match(/^\/api\/hunts\/([a-f0-9]{32})\/manage$/);
   if(manageRoute&&method==='POST'){
     const owner=await familyIdentity();if(!owner)return error('Sign in to manage your hunts.',401);
@@ -845,6 +924,22 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
     if(!room||room.household_id!==owner.household_id)return error('Hunt not found in your family.',404);
     const body=await bodyJSON(request);
     if(accessEnabled&&!adult)return error('Verify your grown-up account to manage this competition.',403);
+    if(body.action==='swap-options'||body.action==='swap-character'){
+      if(owner.role!=='owner'||kids)return error('Only the hosting family owner can swap characters.',403);
+      const collection=await collectionFor(huntId),now=Date.now();
+      await retirePolarTrain(huntId,room,collection,now);
+      const options=await swapList(huntId,room,collection,now);
+      if(body.action==='swap-options')return json(options);
+      if(options.reason)return error(options.reason,409);
+      const index=body.index,name=typeof body.name==='string'?body.name.trim().replace(/\s+/g,' '):'';
+      if(!Number.isInteger(index)||!options.eligible.some(c=>c.index===index&&c.name===body.expectedName)||body.revision!==options.revision)return error('That character has changed or already been found. Refresh the list.',409);
+      if(!name||name.length>40||/[<>\x00-\x1f]/.test(name)||!decSlug(name)||isPolarTrain(name))return error('Choose a different character name (up to 40 characters).',400);
+      if(decemberCards(huntOptions(room).characters,room.seed).some(c=>decSlug(c.name)===decSlug(name)))return error('That find is already on the board.',409);
+      const seed=await writeCharacterSwap(huntId,room,index,name,await swapProtection(huntId),Date.now());
+      if(!seed)return error('The hunt changed or someone found this character. Refresh the list.',409);
+      room.seed=seed;
+      return json({ok:true,...await swapList(huntId,room,collection,Date.now())});
+    }
     if(body.action==='players'||body.action==='remove-player'){
       if(owner.role!=='owner')return error('Only the hosting family owner can manage competition entries.',403);
       if(body.action==='players'){
@@ -1016,6 +1111,7 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
       return json({teamProfile:{name,members,avatar,shareMembers}});
     }
     if(method==='GET'&&!action){
+      await retirePolarTrain(huntId,room,collection,now);
       const bulbStart=isDecemberMega(room.seed)?await catalogStart():undefined;
       const oldCatalog=!!bulbStart&&(room.expires_at<=bulbStart||collection?.archived_at>0&&collection.archived_at<bulbStart);
       const peaceStart=isDecemberMega(room.seed)||collection?.kind==='standalone'?await peaceCutover():undefined;
@@ -1053,6 +1149,8 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
           nights=await listNights(huntId,oldCatalog);
           if(!oldSpiral)for(const night of nights)night.clues=night.clues.map(peaceClue);
           if(!oldPracticalFinds)for(const night of nights)night.clues=night.clues.map(c=>c.megaIndex===73||c.megaIndex===113||!Number.isInteger(c.megaIndex)?practicalClue(c):c);
+          const swaps=characterSwaps(room.seed);
+          for(const night of nights)night.clues=night.clues.map(c=>swaps[c.megaIndex]?{...c,name:swaps[c.megaIndex].name,hint:'Find '+swaps[c.megaIndex].name+' as an illuminated holiday decoration.'}:c);
           const progress=await db.prepare(`SELECT n.id AS night_id,p.player_id,p.found_json,hp.nickname,hp.updated_at FROM hunt_night_progress p JOIN hunt_nights n ON n.id=p.night_id JOIN hunt_players hp ON hp.id=p.player_id WHERE n.hunt_id=?`).bind(huntId).all();
           for(const row of progress.results||[]){(nightLeaders[row.night_id]??=[]).push({id:row.player_id,...display(row.player_id,row.nickname),score:safeFound(row.found_json,8).length,...(authPlayer?{finds:safeFound(row.found_json,8)}:{}),updatedAt:row.updated_at})}
           for(const rows of Object.values(nightLeaders))rows.sort((a,b)=>b.score-a.score||a.updatedAt-b.updatedAt);
@@ -1094,9 +1192,10 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
       }
       const finale=rules?{mode:rules.mode,revision:custom.revision,items:rules.items,phase:rules.phase,updated:rules.updated,
         nominated:authPlayer?rules.nominations[authPlayer.id]:undefined,resolved:!!rules.results.unique}:null;
-      const manager=isDecemberMega(room.seed)&&collection?.play_mode!=='solo'?await familyIdentity():null;
-      const awardHost=!!manager&&manager.household_id===room.household_id&&manager.role==='owner'&&(!accessEnabled||adult)&&!kids;
-      return json({hunt:{...visibleHunt,awardHost,peaceStart,oldSpiral,bulbStart,oldCatalog,practicalFindStart,oldPracticalFinds},finale,awards:rules?Object.values(rules.results):megaEnded(room,now)&&collection?.play_mode!=='solo'?finaleAwards(room,(rows.results||[]).map(p=>({...p,...display(p.id,p.nickname)}))):[],leaders:collection?.play_mode==='solo'?[]:leaders,nights,nightLeaders:collection?.play_mode==='solo'?{}:nightLeaders,myProgress,access,teamProfile,momentsActivity});
+      const manager=isDecemberMega(room.seed)?await familyIdentity():null;
+      const characterSwapHost=!!manager&&manager.household_id===room.household_id&&manager.role==='owner'&&(!accessEnabled||adult)&&!kids;
+      const awardHost=characterSwapHost&&collection?.play_mode!=='solo';
+      return json({hunt:{...visibleHunt,awardHost,characterSwapHost,catalogRevision:catalogRevision(room.seed),peaceStart,oldSpiral,bulbStart,oldCatalog,practicalFindStart,oldPracticalFinds},finale,awards:rules?Object.values(rules.results):megaEnded(room,now)&&collection?.play_mode!=='solo'?finaleAwards(room,(rows.results||[]).map(p=>({...p,...display(p.id,p.nickname)}))):[],leaders:collection?.play_mode==='solo'?[]:leaders,nights,nightLeaders:collection?.play_mode==='solo'?{}:nightLeaders,myProgress,access,teamProfile,momentsActivity});
     }
     if(method==='POST'&&['resume','account','access','adventure'].includes(action)){
       await ensureHuntAccess();
@@ -1175,7 +1274,10 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
       if(publicHuntMode(room)==='mega'){
         await ensureHuntHQTables(db);
         await db.prepare('INSERT OR IGNORE INTO hunt_direct_progress(player_id,found_json,updated_at) SELECT id,found_json,? FROM hunt_players WHERE id=? AND hunt_id=?').bind(now,player.id,huntId).run();
-        await db.prepare(`UPDATE hunt_direct_progress SET found_json=${deltaSQL('found_json')},updated_at=? WHERE player_id=?`).bind(...delta,now,player.id).run();
+        const stale=staleClues(room.seed,[...b.add,...b.remove],b.catalogRevision);
+        if(stale.length)return json({error:'A character changed. Check the new clue before marking it.',staleIndices:stale},409);
+        const written=await db.prepare(`UPDATE hunt_direct_progress SET found_json=${deltaSQL('found_json')},updated_at=? WHERE player_id=? AND EXISTS (SELECT 1 FROM hunts WHERE id=? AND seed=?)`).bind(...delta,now,player.id,huntId,room.seed).run();
+        if(!written.meta.changes)return error('The board changed. Retry to sync your finds.',409);
         const union=await recomputeMegaPlayer(huntId,player.id,now);
         return json({ok:true,score:union.length});
       }
@@ -1341,6 +1443,8 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
     if(old)return acknowledgement(old);
     if(megaPending(room,now))return pendingError();
     if(!allowChanges(room,collection,now))return error('This hunt is archived or has ended.',409);
+    const stale=staleClues(room.seed,targets.filter(t=>!t.nightId).map(t=>t.index),form.get('catalogRevision'));
+    if(stale.length)return json({error:'A character changed. Choose the correct clue for your photo again.',staleIndices:stale},409);
     let indices=targets.map(t=>t.index);
     if(!teamPhoto&&nightId){
       const night=await db.prepare('SELECT clues_json FROM hunt_nights WHERE id=? AND hunt_id=?').bind(nightId,huntId).first();
@@ -1358,8 +1462,8 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
     const objectKey=`${room.household_id}/hunt/${huntId}/capture-${await digest(player.id+':'+requestId+':'+fingerprint)}.jpg`;
     await env.MEDIA.put(objectKey,buffer,{onlyIf:{etagDoesNotMatch:'*'},httpMetadata:{contentType:'image/jpeg'}});
     const statements=[db.prepare(`INSERT OR IGNORE INTO hunt_captures(id,hunt_id,player_id,request_id,fingerprint,object_key,shared,team_photo,created_at)
-      SELECT ?,?,?,?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM hunt_players WHERE id=? AND hunt_id=? AND ?<(SELECT expires_at FROM hunts WHERE id=?) AND NOT EXISTS (SELECT 1 FROM hunt_collections WHERE hunt_id=? AND archived_at IS NOT NULL))`)
-      .bind(captureId,huntId,player.id,requestId,fingerprint,objectKey,shared?1:0,teamPhoto?1:0,now,player.id,huntId,Date.now(),huntId,huntId)];
+      SELECT ?,?,?,?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM hunt_players WHERE id=? AND hunt_id=? AND ?<(SELECT expires_at FROM hunts WHERE id=?) AND NOT EXISTS (SELECT 1 FROM hunt_collections WHERE hunt_id=? AND archived_at IS NOT NULL) AND EXISTS (SELECT 1 FROM hunts WHERE id=? AND seed=?))`)
+      .bind(captureId,huntId,player.id,requestId,fingerprint,objectKey,shared?1:0,teamPhoto?1:0,now,player.id,huntId,Date.now(),huntId,huntId,huntId,room.seed)];
     if(caption)statements.push(db.prepare(`INSERT INTO hunt_capture_captions(capture_id,caption)
       SELECT ?,? WHERE EXISTS (SELECT 1 FROM hunt_captures WHERE id=?)`).bind(captureId,caption,captureId));
     for(const target of targets){
@@ -1374,7 +1478,7 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
     const saved=await receipt();
     if(!saved||saved.fingerprint!==fingerprint){
       await env.MEDIA.delete(objectKey).catch(()=>{});
-      if(!saved)return error('The hunt closed before the photo could be saved.',409);
+      if(!saved)return error('The hunt changed before the photo could be saved. Retry your photo.',409);
     }
     return acknowledgement(saved);
   }
@@ -1452,6 +1556,7 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
         const clues=JSON.parse(night.clues_json||'[]');
         if(!Number.isInteger(clue)||clue<0||clue>=clues.length||Number.isInteger(clues[clue].megaIndex))return error('Only bonus finds need a separate nightly photo.',400);
       }else if(!teamPhoto&&(!Number.isInteger(clue)||clue<0||clue>=maximum))return error('Choose a valid hunt clue.',400);
+      if(!teamPhoto&&!night&&staleClues(room.seed,[clue],fd.get('catalogRevision')).length)return json({error:'A character changed. Choose the correct clue for your photo again.',staleIndices:[clue]},409);
       if(!file||typeof file.arrayBuffer!=='function'||file.type!=='image/jpeg')return error('Choose a supported JPEG photo.',415);
       if(!file.size||file.size>2*1024*1024)return error('Photo must be smaller than 2 MB.',413);
       const buffer=await file.arrayBuffer(),magic=new Uint8Array(buffer.slice(0,4));
@@ -1474,10 +1579,12 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
           VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(night_id,player_id,clue_index)
           DO UPDATE SET id=excluded.id,object_key=excluded.object_key,shared=excluded.shared,created_at=excluded.created_at`)
           .bind(newId,huntId,nightId,player.id,clue,objectKey,share?1:0,now).run();
-        else await db.prepare(`INSERT INTO hunt_photos(id,hunt_id,player_id,clue_index,object_key,shared,created_at)
-          VALUES(?,?,?,?,?,?,?) ON CONFLICT(hunt_id,player_id,clue_index)
+        else {const written=await db.prepare(`INSERT INTO hunt_photos(id,hunt_id,player_id,clue_index,object_key,shared,created_at)
+          SELECT ?,?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM hunts WHERE id=? AND seed=?) ON CONFLICT(hunt_id,player_id,clue_index)
           DO UPDATE SET id=excluded.id,object_key=excluded.object_key,shared=excluded.shared,created_at=excluded.created_at`)
-          .bind(newId,huntId,player.id,clue,objectKey,share?1:0,now).run();
+          .bind(newId,huntId,player.id,clue,objectKey,share?1:0,now,huntId,room.seed).run();
+          if(!written.meta.changes){await env.MEDIA.delete(objectKey);return error('The hunt changed. Retry your photo.',409)}
+        }
       }catch(e){await env.MEDIA.delete(objectKey);throw e}
       if(previous)await env.MEDIA.delete(previous.object_key);
       return json({ok:true,photoId:newId,clueIndex:clue,shared:share});
