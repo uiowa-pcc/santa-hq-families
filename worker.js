@@ -1229,8 +1229,8 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
       const finale=rules?{mode:rules.mode,revision:custom.revision,items:rules.items,phase:rules.phase,updated:rules.updated,
         nominated:authPlayer?rules.nominations[authPlayer.id]:undefined,resolved:!!rules.results.unique}:null;
       const manager=isDecemberMega(room.seed)?await familyIdentity():null;
-      const characterSwapHost=!!manager&&manager.household_id===room.household_id&&manager.role==='owner'&&(!accessEnabled||adult)&&!kids;
-      const awardHost=characterSwapHost&&collection?.play_mode!=='solo';
+      const characterSwapHost=!!manager&&manager.household_id===room.household_id&&manager.role==='owner'&&!kids;
+      const awardHost=characterSwapHost&&(!accessEnabled||adult)&&collection?.play_mode!=='solo';
       return json({hunt:{...visibleHunt,awardHost,characterSwapHost,catalogRevision:catalogRevision(room.seed),peaceStart,oldSpiral,bulbStart,oldCatalog,practicalFindStart,oldPracticalFinds},finale,awards:rules?Object.values(rules.results):megaEnded(room,now)&&collection?.play_mode!=='solo'?finaleAwards(room,(rows.results||[]).map(p=>({...p,...display(p.id,p.nickname)}))):[],leaders:collection?.play_mode==='solo'?[]:leaders,nights,nightLeaders:collection?.play_mode==='solo'?{}:nightLeaders,myProgress,access,teamProfile,momentsActivity});
     }
     if(method==='POST'&&['resume','account','access','adventure'].includes(action)){
