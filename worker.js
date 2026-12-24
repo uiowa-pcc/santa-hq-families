@@ -861,15 +861,21 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
   // linked mini-hunts. This query is also embedded in the update itself.
   async function swapProtection(huntId){
     await ensureHuntHQTables(db);
-    const tables=new Set((await db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all()).results.map(r=>r.name));
+    const schema=await db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name IN ('hunt_photos','hunt_night_photos','hunt_captures','hunt_capture_clues')").all();
+    if(!Array.isArray(schema.results))throw Error('Find protection schema unavailable');
+    const tables=new Set(schema.results.map(r=>r.name));
     const parts=[
       'SELECT CAST(j.value AS INTEGER) AS idx FROM hunt_players p,json_each(p.found_json) j WHERE p.hunt_id=?',
       'SELECT CAST(j.value AS INTEGER) FROM hunt_direct_progress d JOIN hunt_players p ON p.id=d.player_id,json_each(d.found_json) j WHERE p.hunt_id=?',
       "SELECT CAST(json_extract(c.value,'$.megaIndex') AS INTEGER) FROM hunt_night_progress p JOIN hunt_nights n ON n.id=p.night_id,json_each(p.found_json) j JOIN json_each(n.clues_json) c ON CAST(c.key AS INTEGER)=CAST(j.value AS INTEGER) WHERE n.hunt_id=? AND json_type(c.value,'$.megaIndex')='integer'"
     ];
     if(tables.has('hunt_photos'))parts.push('SELECT clue_index FROM hunt_photos WHERE hunt_id=?');
-    if(tables.has('hunt_night_photos'))parts.push("SELECT json_extract(n.clues_json,'$['||p.clue_index||'].megaIndex') FROM hunt_night_photos p JOIN hunt_nights n ON n.id=p.night_id WHERE p.hunt_id=?");
-    if(tables.has('hunt_captures')&&tables.has('hunt_capture_clues'))parts.push("SELECT CASE WHEN a.night_id='' THEN a.clue_index ELSE json_extract(n.clues_json,'$['||a.clue_index||'].megaIndex') END FROM hunt_capture_clues a JOIN hunt_captures p ON p.id=a.capture_id LEFT JOIN hunt_nights n ON n.id=a.night_id WHERE p.hunt_id=?");
+    if(tables.has('hunt_night_photos'))parts.push("SELECT CAST(json_extract(c.value,'$.megaIndex') AS INTEGER) FROM hunt_night_photos p JOIN hunt_nights n ON n.id=p.night_id JOIN json_each(n.clues_json) c ON CAST(c.key AS INTEGER)=p.clue_index WHERE p.hunt_id=? AND json_type(c.value,'$.megaIndex')='integer'");
+    if(tables.has('hunt_captures')!==tables.has('hunt_capture_clues'))throw Error('Photo protection schema incomplete');
+    if(tables.has('hunt_captures')){
+      parts.push("SELECT a.clue_index FROM hunt_capture_clues a JOIN hunt_captures p ON p.id=a.capture_id WHERE p.hunt_id=? AND coalesce(a.night_id,'')=''");
+      parts.push("SELECT CAST(json_extract(c.value,'$.megaIndex') AS INTEGER) FROM hunt_capture_clues a JOIN hunt_captures p ON p.id=a.capture_id JOIN hunt_nights n ON n.id=a.night_id JOIN json_each(n.clues_json) c ON CAST(c.key AS INTEGER)=a.clue_index WHERE p.hunt_id=? AND json_type(c.value,'$.megaIndex')='integer'");
+    }
     return {sql:parts.join(' UNION '),args:parts.map(()=>huntId)};
   }
   const SWAP_SUGGESTIONS=['Christmas gnome','Christmas teddy bear','Christmas moose','Christmas mouse','Christmas llama','Christmas puppy','Christmas kitten','Christmas yeti','Christmas fairy','Christmas princess','Christmas superhero','Christmas robot','Christmas monster','Christmas dragon','Christmas unicorn','Christmas penguin','Christmas fox','Christmas owl','Christmas bunny','Christmas squirrel','Christmas dinosaur','Christmas raccoon','Christmas hedgehog','Christmas cow','Christmas sheep','Christmas horse','Christmas flamingo','Christmas koala','Christmas sloth','Christmas monkey','Christmas seal','Christmas walrus','Christmas shark','Christmas octopus','Christmas turtle','Christmas frog','Christmas butterfly','Frosty the Snowman','Zero (Nightmare Before Christmas)','The Mandalorian','Pikachu','Peppa Pig','Elmo','Oscar the Grouch','Kermit the Frog','SpongeBob SquarePants','Patrick Star','Mario','Yoshi','Chase (PAW Patrol)','Marshall (PAW Patrol)','Simba','Rapunzel','Piglet'];
@@ -896,8 +902,8 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
     const data=swapPayload(room.seed);
     data.clueSwaps={...characterSwaps(room.seed),[index]:{name,revision:catalogRevision(room.seed)+1}};
     const seed=String(room.seed).split('~')[0]+'~'+encodeURIComponent(JSON.stringify(data));
-    const result=await db.prepare(`WITH blocked AS (${protection.sql}) UPDATE hunts SET seed=? WHERE id=? AND seed=? AND expires_at=? AND expires_at>? AND NOT EXISTS (SELECT 1 FROM hunt_collections WHERE hunt_id=? AND archived_at IS NOT NULL) AND NOT EXISTS (SELECT 1 FROM blocked WHERE idx=?)`).bind(...protection.args,seed,huntId,room.seed,room.expires_at,now,huntId,index).run();
-    return result.meta.changes?seed:null;
+    const result=await db.prepare(`UPDATE hunts SET seed=? WHERE id=? AND seed=? AND expires_at=? AND expires_at>? AND NOT EXISTS (SELECT 1 FROM hunt_collections WHERE hunt_id=? AND archived_at IS NOT NULL) AND NOT EXISTS (SELECT 1 FROM (${protection.sql}) AS blocked WHERE idx=?)`).bind(seed,huntId,room.seed,room.expires_at,now,huntId,...protection.args,index).run();
+    return result.meta?.changes?seed:null;
   }
   // Replace the retired elective on active decks only if nobody has earned it.
   // Archived and already-found Polar Express clues remain intact.
@@ -927,8 +933,14 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
     if(body.action==='swap-options'||body.action==='swap-character'){
       if(owner.role!=='owner'||kids)return error('Only the hosting family owner can swap characters.',403);
       const collection=await collectionFor(huntId),now=Date.now();
-      await retirePolarTrain(huntId,room,collection,now);
-      const options=await swapList(huntId,room,collection,now);
+      let options;
+      try{
+        await retirePolarTrain(huntId,room,collection,now);
+        options=await swapList(huntId,room,collection,now);
+      }catch(e){
+        console.warn('Character swap protection unavailable:',e?.message||String(e));
+        return error('Character swaps are temporarily unavailable. Existing finds and the hunt are safe; try again later.',503);
+      }
       if(body.action==='swap-options')return json(options);
       if(options.reason)return error(options.reason,409);
       const index=body.index,name=typeof body.name==='string'?body.name.trim().replace(/\s+/g,' '):'';
@@ -1111,7 +1123,12 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
       return json({teamProfile:{name,members,avatar,shareMembers}});
     }
     if(method==='GET'&&!action){
-      await retirePolarTrain(huntId,room,collection,now);
+      // Catalogue maintenance is optional. Keep serving the established seed if
+      // a production schema, lock, or temporary database write blocks retirement.
+      // Never infer zero finds or bypass the protection query on failure.
+      try{await retirePolarTrain(huntId,room,collection,now)}
+      catch(e){console.warn('Optional hunt catalogue update deferred:',e?.message||String(e))}
+
       const bulbStart=isDecemberMega(room.seed)?await catalogStart():undefined;
       const oldCatalog=!!bulbStart&&(room.expires_at<=bulbStart||collection?.archived_at>0&&collection.archived_at<bulbStart);
       const peaceStart=isDecemberMega(room.seed)||collection?.kind==='standalone'?await peaceCutover():undefined;
