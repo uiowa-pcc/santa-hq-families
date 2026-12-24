@@ -238,7 +238,7 @@ modal.onclick=e=>{
 /* Final-days character changes: one focused host dialog, available from Manage Hunt or Tools. */
 (()=>{
  const esc=x=>String(x??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
- let room='',options=null,busy=false;
+ let room='',options=null,busy=false,pending=null;
  const modal=document.createElement('dialog');
  modal.className='mf-dialog final-days-swaps';
  modal.setAttribute('aria-labelledby','swap-character-title');
@@ -246,12 +246,22 @@ modal.onclick=e=>{
  const style=document.createElement('style');
  style.textContent='.final-days-swaps{width:min(440px,calc(100% - 28px));max-height:85dvh;border:0;border-radius:22px;padding:22px;background:#fffdf6;color:#233f36;box-shadow:0 18px 60px #132b2352}.final-days-swaps::backdrop{background:#17362c99}.final-days-swaps h2{font-size:24px;margin:0 0 8px;line-height:1.15}.final-days-swaps p{font-size:14px;line-height:1.5;margin:8px 0 15px}.final-days-swaps label{display:grid;gap:6px;font-weight:750;margin:14px 0;font-size:14px}.final-days-swaps select,.final-days-swaps input{width:100%;min-height:46px;font:inherit;padding:10px;border:1px solid #acbcb1;border-radius:12px;background:white;color:#233f36;box-sizing:border-box}.final-days-swaps .swap-submit{background:#235945;color:white;border:0;border-radius:12px;min-height:48px;width:100%;font:inherit;font-weight:800;cursor:pointer}.final-days-swaps button:disabled{opacity:.5}.final-days-swaps .swap-close{border:0;background:transparent;color:#235945;font:inherit;font-weight:750;min-height:44px;text-decoration:underline;width:100%;cursor:pointer}.final-days-swaps .swap-note{padding:12px;border-radius:12px;background:#e9f2e8;color:#274438;font-size:13px}.final-days-swaps [hidden]{display:none!important}';
  document.head.append(style);
- const request=async body=>{
-  const result=await fetch('/api/hunts/'+room+'/manage',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-  const data=await result.json();if(!result.ok)throw Error(data.error||'Could not update the hunt.');return data;
+ const post=async (path,body)=>{
+  const result=await fetch(path,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const data=await result.json();if(!result.ok)throw Object.assign(Error(data.error||'Could not update the hunt.'),{status:result.status});return data;
  };
+ const request=body=>post('/api/hunts/'+room+'/manage',body);
+ const needsVerification=e=>e.status===403&&/Verify your grown-up account/i.test(e.message);
  const header='<h2 id="swap-character-title">Swap unfound characters</h2><p>Make the last few days a little more magical. Choose a character nobody has found yet and replace it with something you can spot nearby.</p>';
  const close='<button type="button" class="swap-close" data-swap-close>Done</button>';
+ function verify(message=''){
+  modal.innerHTML='<h2 id="swap-character-title">Grown-up verification</h2><p>Verify your Santa HQ account to swap characters. Use your account password (not your hunt team PIN).</p><form data-swap-verify><label>Account password<input name="password" type="password" autocomplete="current-password" maxlength="128" required></label><button type="submit" class="swap-submit">Verify &amp; continue</button></form><p role="status" aria-live="polite" data-swap-status>'+esc(message)+'</p>'+close;
+  modal.querySelector('input')?.focus();
+ }
+ function showError(e){
+  if(needsVerification(e)){verify();return;}
+  modal.innerHTML=header+'<p role="alert">'+esc(e.message)+'</p>'+(e.status===401?'<p><a href="./">Sign in to your hosting family account</a>, then reopen the hunt.</p>':'')+close;
+ }
  function render(message=''){
   const list=options?.eligible||[];
   modal.innerHTML=header+(options?.reason?'<div class="swap-note">'+esc(options.reason)+'</div>':!list.length?'<div class="swap-note">All characters are protected by existing finds or photos.</div>':
@@ -261,14 +271,23 @@ modal.onclick=e=>{
   '<label data-swap-custom hidden>Character name<input name="custom" maxlength="40" placeholder="e.g. Christmas gnome"></label>'+
   '<button type="submit" class="swap-submit">Swap character</button></form>')+
   '<p role="status" aria-live="polite" data-swap-status>'+esc(message)+'</p>'+close;
+  if(pending){
+   const form=modal.querySelector('form');
+   if(form&&list.some(c=>c.index===pending.index&&c.name===pending.expectedName)){
+    form.elements.old.value=String(pending.index);
+    if(options.suggestions.includes(pending.name))form.elements.replacement.value=pending.name;
+    else{form.elements.replacement.value='__custom';form.elements.custom.value=pending.name;modal.querySelector('[data-swap-custom]').hidden=false;form.elements.custom.required=true;}
+   }
+   pending=null;
+  }
  }
  async function open(id){
   if(!/^[a-f0-9]{32}$/.test(id)||busy)return;
-  room=id;options=null;busy=true;
+  room=id;options=null;pending=null;busy=true;
   modal.innerHTML=header+'<p role="status">Checking which characters can be swapped…</p>'+close;
   if(!modal.open)modal.showModal();
   try{options=await request({action:'swap-options'});render();}
-  catch(e){modal.innerHTML=header+'<p role="alert">'+esc(e.message)+'</p>'+close;}
+  catch(e){showError(e);}
   finally{busy=false;}
  }
  modal.addEventListener('cancel',e=>{if(busy)e.preventDefault()});
@@ -280,7 +299,26 @@ modal.onclick=e=>{
  });
  modal.addEventListener('submit',async e=>{
   e.preventDefault();if(busy)return;
-  const form=e.target,selected=options.eligible.find(c=>c.index===Number(form.elements.old.value));
+  const form=e.target;
+  if(form.hasAttribute('data-swap-verify')){
+   busy=true;form.querySelector('button').disabled=true;
+   modal.querySelector('[data-swap-status]').textContent='Verifying account…';
+   let verified=false;
+   try{
+    await post('/api/access/verify',{password:form.elements.password.value});
+    verified=true;
+    form.elements.password.value='';
+    options=await request({action:'swap-options'});
+    render(pending?'Verified! Review your selection and tap Swap character to save.':'');
+    void window.SantaFamilies?.refresh?.();
+   }catch(e){
+    form.elements.password.value='';
+    if(verified)showError(e);
+    else{modal.querySelector('[data-swap-status]').textContent=e.message;form.querySelector('button').disabled=false;form.elements.password.focus();}
+   }finally{busy=false;}
+   return;
+  }
+  const selected=options?.eligible.find(c=>c.index===Number(form.elements.old.value));
   const name=(form.elements.replacement.value==='__custom'?form.elements.custom.value:form.elements.replacement.value).trim();
   if(!selected||!name)return;
   if(!confirm('Replace '+selected.name+' with '+name+' for everyone in this hunt?'))return;
@@ -291,7 +329,11 @@ modal.onclick=e=>{
    render(selected.name+' was replaced with '+name+'. Choose another character if you’d like.');
    window.dispatchEvent(new Event('hunt-characters-changed'));
   }catch(e){
-   try{options=await request({action:'swap-options'});render(e.message)}catch{modal.querySelector('[data-swap-status]').textContent=e.message;form.querySelector('button').disabled=false}
+   if(needsVerification(e)){pending={index:selected.index,expectedName:selected.name,name};verify('Your verification expired. Verify again to continue.');}
+   else{
+    try{options=await request({action:'swap-options'});render(e.message)}
+    catch(refreshError){if(needsVerification(refreshError)){pending={index:selected.index,expectedName:selected.name,name};verify();}else{modal.querySelector('[data-swap-status]').textContent=e.message;form.querySelector('button').disabled=false;}}
+   }
   }finally{busy=false;}
  });
  document.addEventListener('click',e=>{
