@@ -31,8 +31,9 @@ window.mountHuntMoments=({$,state,room,safe,slugFor,coordinatedFinds,teamIcon,ph
     (state.hunt.mode==='standalone'||(source?card.megaIndex:index)===119);
   const historical=state.hunt?.mode==='mega'&&(source?card?.megaIndex:index)===86&&
     (state.hunt.oldCatalog||at<state.hunt.bulbStart);
+  const priorTrain=(state.hunt.trainReplacements||[]).find(r=>r.index===(source?card?.megaIndex:index)&&at<r.activeFrom);
   const earlierName=at<state.hunt.practicalFindStart?{'Candy cane striped lights':'Holly leaves','Lights around a garage door':'Christmas village'}[card?.name]:'';
-  return {ref:(source||'')+':'+index,name:earlierName|| (spiral?'Lights in a spiral':historical?'Christmas Ball Cluster':card?.name||'Holiday lights'),tier:card?.tier||''};
+  return {ref:(source||'')+':'+index,name:priorTrain?.original||earlierName|| (spiral?'Lights in a spiral':historical?'Christmas Ball Cluster':card?.name||'Holiday lights'),tier:card?.tier||''};
  }
  function feed(){
   if(!data)return [];
