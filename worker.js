@@ -506,7 +506,10 @@ function staleClues(seed,indices,revision,clues){
  const swaps=characterSwaps(seed),seen=Number(revision)||0;
  return [...new Set(indices)].filter(i=>(swaps[clues?clues[i]?.megaIndex:i]?.revision||0)>seen);
 }
-function decemberCards(characters=[],seed='',historical=false){
+const POLAR_TRAIN_START=Date.parse('2026-12-24T02:50:00Z');
+const isPolarTrain=name=>['the-polar-express-train','polar-express-train'].includes(decSlug(name));
+const POLAR_REPLACEMENTS=['Christmas gnome','Christmas teddy bear','Christmas moose','Christmas mouse','Christmas llama','Christmas yeti','Christmas fairy'];
+function decemberCards(characters=[],seed='',historical=false,keepPolarTrain=false){
  const unique=isUniqueMega(seed);
  const defaults=['Mickey Mouse','Winnie-the-Pooh','The Grinch','Snoopy','Olaf'];
  const names=DEC_BASE.map((name,i)=>i>=20&&i<=24?(characters[i-20]||defaults[i-20]):(unique?(DEC_REPLACEMENTS[name]||name):name));
@@ -521,11 +524,24 @@ function decemberCards(characters=[],seed='',historical=false){
  if(unique)for(const card of cards)if(DEC_UNIQUE_HINTS[card.name])card.hint=DEC_UNIQUE_HINTS[card.name];
  // Apply only after the original deck and reserves are assigned; no other slot moves.
  const swaps=characterSwaps(seed);
- return cards.map((card,i)=>{
+ const visible=cards.map((card,i)=>{
   const revised=swaps[i];
   if(revised&&typeof revised.name==='string'&&card.category==='Characters')return {...card,name:revised.name,hint:'Find '+revised.name+' as an illuminated holiday decoration.'};
   return !historical&&(i===73||i===113)?practicalClue(card):card;
  });
+ // One built-in replacement, after all reserve assignments. Found IDs and the
+ // category/rarity stay exactly the same; no catalogue DB write is required.
+ if(!keepPolarTrain){
+  const names=new Set(visible.map(c=>decSlug(c.name)));
+  for(const [index,card] of visible.entries()){
+   if(card.category!=='Characters'||!isPolarTrain(card.name))continue;
+   const name=POLAR_REPLACEMENTS.find(n=>!names.has(decSlug(n)));
+   if(!name)continue;
+   names.add(decSlug(name));
+   visible[index]={...card,name,hint:'Find '+name+' as an illuminated holiday decoration.'};
+  }
+ }
+ return visible;
 }
 
   const publicHuntMode = room => String(room.seed||'').startsWith('mega-v')?'mega':room.mode;
@@ -550,6 +566,32 @@ function decemberCards(characters=[],seed='',historical=false){
     }catch{return {photoMode:false,characters:[]}}
   };
   const huntPublic=(room,collection)=>({id:room.id,mode:publicMode(room,collection),seed:room.seed,expiresAt:room.expires_at,title:collection?.title|| (publicHuntMode(room)==='mega'?'Mega Lights Hunt':'Christmas Lights Hunt'),theme:collection?.theme||'',playMode:collection?.play_mode||'competition',archived:!!collection?.archived_at||megaEnded(room),ended:megaEnded(room),startAt:megaStartAt(room),pending:megaPending(room)&&!collection?.archived_at,serverNow:Date.now(),endAt:megaEndAt(room),clues:collection?.kind==='standalone'?JSON.parse(collection.clues_json||'[]'):[],...huntOptions(room),clueCount:collection?.kind==='standalone'?JSON.parse(collection.clues_json||'[]').length:(publicHuntMode(room)==='mega'?(isDecemberMega(room.seed)?125:30):room.mode==='family'?16:9)});
+  function publicPolarTrain(room,collection,visibleHunt){
+    if(!isDecemberMega(room.seed))return;
+    if(room.expires_at<=POLAR_TRAIN_START||collection?.archived_at>0&&collection.archived_at<POLAR_TRAIN_START)return;
+    const characters=huntOptions(room).characters;
+    // Only legacy decks that actually selected Polar Express need this overlay.
+    if(!characters.some(isPolarTrain))return;
+    const cards=decemberCards(characters,room.seed,false),originalSwaps=characterSwaps(room.seed);
+    const data=swapPayload(room.seed),swaps={...originalSwaps};
+    const replacements=[];
+    for(let i=0;i<characters.length;i++){
+      const original=characters[i],index=i+20,card=cards[index];
+      if(!isPolarTrain(original)||!card||isPolarTrain(card.name))continue;
+      replacements.push({index,original,name:card.name,activeFrom:POLAR_TRAIN_START});
+      if(!originalSwaps[index]||isPolarTrain(originalSwaps[index]?.name)){
+        // A virtual revision-zero change works with both the current client
+        // and already-open v202 clients. Changing the display characters also
+        // supports older cached clients. Neither modifies the saved seed.
+        swaps[index]={name:card.name,revision:0};
+        visibleHunt.characters[i]=card.name;
+      }
+    }
+    if(replacements.length){
+      visibleHunt.seed=String(room.seed).split('~')[0]+'~'+encodeURIComponent(JSON.stringify({...data,clueSwaps:swaps}));
+      visibleHunt.trainReplacements=replacements;
+    }
+  }
   function finaleAwards(room,rows){
     const modern=isDecemberMega(room.seed),cards=modern?decemberCards(huntOptions(room).characters,room.seed):[];
     const scores=rows.map(p=>{const found=safeFound(p.found_json,modern?125:30);return {nickname:p.nickname,avatar:p.avatar,total:found.length,rare:found.filter(i=>['rare','legendary'].includes(cards[i]?.tier)).length,variety:new Set(found.map(i=>cards[i]).filter(Boolean).map(decGroupFor)).size}});
@@ -879,7 +921,6 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
     return {sql:parts.join(' UNION '),args:parts.map(()=>huntId)};
   }
   const SWAP_SUGGESTIONS=['Christmas gnome','Christmas teddy bear','Christmas moose','Christmas mouse','Christmas llama','Christmas puppy','Christmas kitten','Christmas yeti','Christmas fairy','Christmas princess','Christmas superhero','Christmas robot','Christmas monster','Christmas dragon','Christmas unicorn','Christmas penguin','Christmas fox','Christmas owl','Christmas bunny','Christmas squirrel','Christmas dinosaur','Christmas raccoon','Christmas hedgehog','Christmas cow','Christmas sheep','Christmas horse','Christmas flamingo','Christmas koala','Christmas sloth','Christmas monkey','Christmas seal','Christmas walrus','Christmas shark','Christmas octopus','Christmas turtle','Christmas frog','Christmas butterfly','Frosty the Snowman','Zero (Nightmare Before Christmas)','The Mandalorian','Pikachu','Peppa Pig','Elmo','Oscar the Grouch','Kermit the Frog','SpongeBob SquarePants','Patrick Star','Mario','Yoshi','Chase (PAW Patrol)','Marshall (PAW Patrol)','Simba','Rapunzel','Piglet'];
-  const isPolarTrain=name=>['the-polar-express-train','polar-express-train'].includes(decSlug(name));
   const swapCardAllowed=card=>card?.category==='Characters';
   function swapWindow(room,collection,now){
     if(!isDecemberMega(room.seed)||collection?.archived_at||megaEnded(room,now))return 'Character swaps are available in active 125-clue Mega Hunts.';
@@ -905,24 +946,6 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
     const result=await db.prepare(`UPDATE hunts SET seed=? WHERE id=? AND seed=? AND expires_at=? AND expires_at>? AND NOT EXISTS (SELECT 1 FROM hunt_collections WHERE hunt_id=? AND archived_at IS NOT NULL) AND NOT EXISTS (SELECT 1 FROM (${protection.sql}) AS blocked WHERE idx=?)`).bind(seed,huntId,room.seed,room.expires_at,now,huntId,...protection.args,index).run();
     return result.meta?.changes?seed:null;
   }
-  // Replace the retired elective on active decks only if nobody has earned it.
-  // Archived and already-found Polar Express clues remain intact.
-  async function retirePolarTrain(huntId,room,collection,now){
-    if(!isDecemberMega(room.seed)||!allowChanges(room,collection,now))return;
-    const cards=decemberCards(huntOptions(room).characters,room.seed);
-    const index=cards.findIndex(c=>isPolarTrain(c.name)&&swapCardAllowed(c));
-    if(index<0)return;
-    const used=new Set(cards.map(c=>decSlug(c.name)));
-    const name=SWAP_SUGGESTIONS.find(n=>!used.has(decSlug(n)));
-    if(!name)return;
-    const seed=await writeCharacterSwap(huntId,room,index,name,await swapProtection(huntId),now);
-    if(seed)room.seed=seed;
-    else{
-      const latest=await db.prepare('SELECT seed FROM hunts WHERE id=?').bind(huntId).first();
-      if(latest)room.seed=latest.seed;
-    }
-  }
-
   const manageRoute=path.match(/^\/api\/hunts\/([a-f0-9]{32})\/manage$/);
   if(manageRoute&&method==='POST'){
     const owner=await familyIdentity();if(!owner)return error('Sign in to manage your hunts.',401);
@@ -935,7 +958,6 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
       const collection=await collectionFor(huntId),now=Date.now();
       let options;
       try{
-        await retirePolarTrain(huntId,room,collection,now);
         options=await swapList(huntId,room,collection,now);
       }catch(e){
         console.warn('Character swap protection unavailable:',e?.message||String(e));
@@ -1123,12 +1145,6 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
       return json({teamProfile:{name,members,avatar,shareMembers}});
     }
     if(method==='GET'&&!action){
-      // Catalogue maintenance is optional. Keep serving the established seed if
-      // a production schema, lock, or temporary database write blocks retirement.
-      // Never infer zero finds or bypass the protection query on failure.
-      try{await retirePolarTrain(huntId,room,collection,now)}
-      catch(e){console.warn('Optional hunt catalogue update deferred:',e?.message||String(e))}
-
       const bulbStart=isDecemberMega(room.seed)?await catalogStart():undefined;
       const oldCatalog=!!bulbStart&&(room.expires_at<=bulbStart||collection?.archived_at>0&&collection.archived_at<bulbStart);
       const peaceStart=isDecemberMega(room.seed)||collection?.kind==='standalone'?await peaceCutover():undefined;
@@ -1136,6 +1152,9 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
       const practicalFindStart=isDecemberMega(room.seed)||collection?.kind==='standalone'?await practicalFindCutover():undefined;
       const oldPracticalFinds=!!practicalFindStart&&(room.expires_at<=practicalFindStart||collection?.archived_at>0&&collection.archived_at<practicalFindStart);
       const visibleHunt=huntPublic(room,collection);
+      // Read-only catalogue overlay; never let optional maintenance break hunt loading.
+      try{publicPolarTrain(room,collection,visibleHunt)}
+      catch(e){console.warn('Polar Express display update deferred:',e?.message||String(e))}
       if(!oldPracticalFinds)visibleHunt.clues=visibleHunt.clues.map(practicalClue);
       if(!oldSpiral)visibleHunt.clues=visibleHunt.clues.map(peaceClue);
       const profiles=new Map();
@@ -1166,7 +1185,7 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
           nights=await listNights(huntId,oldCatalog);
           if(!oldSpiral)for(const night of nights)night.clues=night.clues.map(peaceClue);
           if(!oldPracticalFinds)for(const night of nights)night.clues=night.clues.map(c=>c.megaIndex===73||c.megaIndex===113||!Number.isInteger(c.megaIndex)?practicalClue(c):c);
-          const swaps=characterSwaps(room.seed);
+          const swaps=characterSwaps(visibleHunt.seed);
           for(const night of nights)night.clues=night.clues.map(c=>swaps[c.megaIndex]?{...c,name:swaps[c.megaIndex].name,hint:'Find '+swaps[c.megaIndex].name+' as an illuminated holiday decoration.'}:c);
           const progress=await db.prepare(`SELECT n.id AS night_id,p.player_id,p.found_json,hp.nickname,hp.updated_at FROM hunt_night_progress p JOIN hunt_nights n ON n.id=p.night_id JOIN hunt_players hp ON hp.id=p.player_id WHERE n.hunt_id=?`).bind(huntId).all();
           for(const row of progress.results||[]){(nightLeaders[row.night_id]??=[]).push({id:row.player_id,...display(row.player_id,row.nickname),score:safeFound(row.found_json,8).length,...(authPlayer?{finds:safeFound(row.found_json,8)}:{}),updatedAt:row.updated_at})}
