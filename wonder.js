@@ -1,4 +1,4 @@
-import {worlds, seasonalSpotlight, winterIdeas} from './wonder-worlds.js?v=1';
+import {worlds, seasonalSpotlight} from './wonder-worlds.js?v=2';
 import {styleOptions,validStyle,getStyle,saveStyle} from './wonder-themes.js?v=2';
 const byId=id=>document.getElementById(id);
 const make=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt)e.textContent=txt;return e};
@@ -77,18 +77,3 @@ function renderSeason(date=new Date()){
 }
 byId('back-today').addEventListener('click',()=>showWorld(activeWorld,false));
 renderSeason();
-function drawIdeas(filter='All'){
- const entries=winterIdeas.filter(i=>filter==='All'||i.kind===filter);
- const cards=entries.map(idea=>{
-  const card=make('article','idea');
-  const copy=make('div','idea-copy');copy.append(make('h3','',idea.name),make('p','',idea.description));
-  card.append(copy,make('p','idea-meta',idea.kind+' · '+idea.time));return card;
- });
- byId('winter-ideas').replaceChildren(...cards);
-}
-byId('winter-filters').addEventListener('click',event=>{
- const filter=event.target.closest('button[data-filter]');if(!filter)return;
- for(const b of byId('winter-filters').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b===filter));
- drawIdeas(filter.dataset.filter);
-});
-drawIdeas();

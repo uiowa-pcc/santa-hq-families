@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en" data-style="cozy">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f8f4ea">
+<title>Winter Wonders · Wonder HQ</title>
+<meta name="description" content="Collect little winter memories in your family adventure passport.">
+<link rel="stylesheet" href="./wonder.css?v=5"><link rel="stylesheet" href="./winter.css?v=1">
+</head>
+<body class="winter-page">
+<header class="winter-masthead">
+  <div class="winter-edge" aria-hidden="true"></div>
+  <div class="winter-shell winter-top">
+    <a class="winter-back" href="./wonder.html" aria-label="Back to all seasons">‹ <span>All seasons</span></a>
+    <a class="winter-wordmark" href="./wonder.html" aria-label="Wonder HQ home">wonder<span>HQ</span></a>
+    <label class="winter-year-label"><span class="sr-only">Winter season year</span><select id="winter-year" aria-label="Winter season year"></select></label>
+  </div>
+</header>
+<main class="winter-shell winter-main">
+  <section class="winter-welcome" aria-labelledby="winter-title">
+    <div class="winter-cover-art" aria-hidden="true"></div>
+    <div class="winter-welcome-copy"><p class="winter-issue" id="winter-issue">Winter 2027</p><h1 id="winter-title">Winter<br>Wonders</h1><p>Collect little memories, one adventure at a time.</p><a class="winter-hero-button" href="#winter-passport">Open my passport <span aria-hidden="true">→</span></a></div>
+  </section>
+  <section id="winter-passport" class="winter-passport" aria-labelledby="winter-passport-title">
+    <div class="winter-passport-heading">
+      <div class="winter-passport-badge" aria-hidden="true">✳</div>
+      <div class="winter-passport-title-wrap"><p class="winter-issue" id="winter-passport-year">Winter 2027</p><h2 id="winter-passport-title">Adventure Passport</h2></div>
+      <span class="winter-count" id="winter-count" aria-live="polite">0 / 8</span>
+    </div>
+    <div class="winter-progress-track" id="winter-progress" role="progressbar" aria-label="Stamps collected" aria-valuemin="0" aria-valuemax="8" aria-valuenow="0"><span id="winter-progress-fill"></span></div>
+    <p class="winter-progress-caption" id="winter-progress-caption">Pick an adventure and collect a stamp when you’ve done it.</p>
+    <div class="winter-tools">
+      <div class="winter-segments" id="winter-status-filter" role="group" aria-label="Filter by collection status">
+        <button type="button" data-state="all" aria-pressed="true">All</button><button type="button" data-state="needed" aria-pressed="false">To collect</button><button type="button" data-state="collected" aria-pressed="false">Collected</button>
+      </div>
+      <button type="button" class="winter-surprise" id="winter-surprise">✦ Surprise me</button>
+    </div>
+    <label class="winter-kind-filter"><span>Find an adventure</span><select id="winter-kind"><option value="all">All types</option><option value="At home">At home</option><option value="Outdoors">Outdoors</option><option value="Going out">Going out</option></select></label>
+    <div class="winter-stamps" id="winter-stamps" aria-live="polite"></div>
+    <div class="winter-print-row"><span id="winter-save-status" role="status">Passport progress saves on this device.</span><button class="winter-print" type="button" id="winter-print">Print passport</button></div>
+  </section>
+  <section id="winter-plans" class="winter-plans" aria-labelledby="winter-plans-title">
+    <div class="winter-plans-heading"><h2 id="winter-plans-title">Our winter plans</h2><span class="winter-rule" aria-hidden="true"></span></div>
+    <div id="winter-planned-list"></div>
+    <p id="winter-plan-empty" class="winter-empty">Choose an adventure above and pick a day to start planning.</p>
+  </section>
+  <section class="winter-print-sheet" aria-label="Printable complete passport"><h1 id="winter-print-title">Winter Adventure Passport</h1><div id="winter-print-gallery" class="winter-print-gallery"></div></section>
+</main>
+<footer class="winter-shell winter-footer"><a href="./wonder.html">Explore Wonder HQ →</a></footer>
+<dialog class="winter-dialog" id="winter-dialog" aria-labelledby="winter-dialog-title">
+  <div class="winter-dialog-inner">
+    <button type="button" class="winter-dialog-close" id="winter-close" aria-label="Close adventure">×</button>
+    <div class="winter-dialog-art" id="winter-dialog-art" aria-hidden="true"></div>
+    <div class="winter-dialog-info">
+      <p class="winter-issue" id="winter-dialog-meta"></p><h2 id="winter-dialog-title"></h2><p id="winter-dialog-desc"></p><p class="winter-supplies"><strong>What you need:</strong> <span id="winter-dialog-supplies"></span></p>
+      <p id="winter-dialog-collected" class="winter-collected-message" hidden></p>
+      <button type="button" class="winter-action" id="winter-collect">Collect this stamp</button>
+      <form id="winter-plan-form" class="winter-plan-form">
+        <label for="winter-plan-date">Choose a day <span>(optional)</span></label>
+        <div class="winter-form-row"><input type="date" id="winter-plan-date" required><button type="submit" class="winter-plan-save">Save plan</button></div>
+        <button type="button" class="winter-unplan" id="winter-unplan" hidden>Remove from plans</button>
+      </form>
+      <p id="winter-dialog-status" class="winter-dialog-status" role="status"></p>
+    </div>
+  </div>
+</dialog>
+<script type="module" src="./winter.js?v=1"></script>
+</body>
+</html>

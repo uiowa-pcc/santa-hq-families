@@ -5,7 +5,7 @@ Working name: Wonder HQ. Christmas remains Santa HQ. One origin, one existing fa
 ## In this review
 - A new additive /wonder.html hub; the existing / and /index.html continue to open Santa HQ.
 - Local-calendar-month seasonal spotlight; all eight worlds remain shown, and available worlds always have real destinations. Planned worlds are informational, not fake buttons.
-- A small, public January Winter Wonders activity sampler with category filters. No progress is stored or synced yet.
+- A dedicated Winter Wonders world at /winter.html: illustrated eight-stamp adventure passport, type and collection-status filters, surprise suggestion, optional date planning, collect/undo, year selection, and printable passport. Progress is stored locally by winter season year, not synced to accounts.
 - Existing Christmas More menu links to the seasonal directory. Existing hunt, share, kid, gift, calendar, and authentication URLs are unchanged.
 - Existing offline service worker adds the new app shell and fonts and preserves its rule never to cache API responses.
 - No database migrations, API changes, production data access, or family profile writes.
@@ -25,6 +25,11 @@ Working name: Wonder HQ. Christmas remains Santa HQ. One origin, one existing fa
 - Selecting a stamp opens a real preview; the detail panel is collapsed by default to avoid duplicating the poster. Ready destinations remain functional, future ones remain planned.
 - The theme still changes umbrella brand colors while seasonal artwork is protected.
 
+## Winter Wonders experience
+- Eight original illustrated stamps, adventure instructions, supplies, and a simple plan list. December–March planning windows use the ending year as the winter issue. Each issue is independent.
+- Local storage is optional; if blocked, changes remain usable for the current visit. No account or calendar changes.
+- Print a complete passport with all artwork and collection status.
+
 ## Release approach
 This review branch is intentionally excluded from Worker deployment. Review name, landing page, and January direction. When approved, run full existing build and regression suite with real browser, then release additively before considering any change to the default launch route or installed PWA identity. Preserve deep links even after changing the homepage.
 
@@ -32,4 +37,4 @@ This review branch is intentionally excluded from Worker deployment. Review name
 Build shared year-round plans, birthdays, memories and adventure passport incrementally using the existing household authorization boundary and separate seasonal/year-specific records. Do not copy Christmas-specific data into another world or repurpose existing Christmas-only storage. Build each seasonal experience near its actual use period.
 
 ## Tests
-Run `node --test wonder-worlds.test.mjs wonder-dom.test.mjs`. Browser and full Worker integration checks must be completed before production deployment.
+Run `node --test wonder-worlds.test.mjs wonder-dom.test.mjs winter-passport.test.mjs winter-dom.test.mjs`. Browser and full Worker integration checks must be completed before production deployment.
