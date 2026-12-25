@@ -20,6 +20,11 @@ Working name: Wonder HQ. Christmas remains Santa HQ. One origin, one existing fa
 - The stamp buttons show a real preview of each season; only ready destinations have action links. Personal style choices change the broader graphic pattern and colors without changing seasonal artwork.
 - The Fraunces font files are distributed under the included SIL OFL.
 
+## Illustrated hero update
+- The approved visual direction is now the interface itself: every season has a complete original illustrated stationery cover, with a live title, status label and accessible action layered over the artwork. A large centered brand wordmark and compact season stamps echo the concept, and the Up Next banner integrates its imagery.
+- Selecting a stamp opens a real preview; the detail panel is collapsed by default to avoid duplicating the poster. Ready destinations remain functional, future ones remain planned.
+- The theme still changes umbrella brand colors while seasonal artwork is protected.
+
 ## Release approach
 This review branch is intentionally excluded from Worker deployment. Review name, landing page, and January direction. When approved, run full existing build and regression suite with real browser, then release additively before considering any change to the default launch route or installed PWA identity. Preserve deep links even after changing the homepage.
 

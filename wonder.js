@@ -33,9 +33,9 @@ byId('open-style').addEventListener('click',()=>dialog.showModal());
 byId('close-style').addEventListener('click',()=>dialog.close());
 byId('done-style').addEventListener('click',()=>dialog.close());
 dialog.addEventListener('click',e=>{if(e.target===dialog)dialog.close()});
-function showWorld(world){
+function showWorld(world,reveal=true){
  const detail=byId('season-detail');
- detail.dataset.theme=world.theme;detail.dataset.art=artFor(world);
+ detail.dataset.theme=world.theme;detail.dataset.art=artFor(world);detail.hidden=!reveal;
  byId('detail-season').textContent=world.season+' · '+(world.ready?'Available':'Planned');
  byId('detail-title').textContent=world.title;
  byId('detail-description').textContent=world.description;
@@ -51,10 +51,10 @@ function renderSeason(date=new Date()){
  byId('current-month').textContent=new Intl.DateTimeFormat('en-US',{month:'long',year:'numeric'}).format(date);
  const spotlight=byId('spotlight');spotlight.dataset.theme=active.theme;spotlight.dataset.art=artFor(active);
  byId('spotlight-season').textContent=active.season+' · '+(active.ready?'In season':'Planned world');
- byId('postcard-season').textContent=active.season;
+ spotlight.dataset.titleSize=active.title.length<=9?'short':active.title.length<=15?'medium':'long';
  byId('spotlight-title').textContent=active.title;byId('spotlight-description').textContent=active.description;
  const action=byId('spotlight-action');action.href=active.ready?active.href:'#worlds';
- action.textContent=active.ready?active.cta+' →':'Explore the seasonal worlds →';
+ action.textContent=active.ready?active.cta+' →':'Explore the seasons →';
  byId('spotlight-fallback').hidden=active.id==='santa';
  const nextCard=byId('next-card');nextCard.dataset.art=artFor(next);nextCard.dataset.theme=next.theme;
  byId('next-title').textContent=next.title;byId('next-description').textContent=next.description;
@@ -70,12 +70,12 @@ function renderSeason(date=new Date()){
   const stamp=make('span','stamp-frame');
   const art=make('span','stamp-art season-art');art.setAttribute('aria-hidden','true');
   stamp.append(art,make('span','stamp-month',shortMonths[world.id]));
-  card.append(stamp,make('span','stamp-name',world.title));
+  card.append(stamp);
   card.addEventListener('click',()=>showWorld(world));byId('world-grid').append(card);
  }
- showWorld(active);
+ showWorld(active,false);
 }
-byId('back-today').addEventListener('click',()=>showWorld(activeWorld));
+byId('back-today').addEventListener('click',()=>showWorld(activeWorld,false));
 renderSeason();
 function drawIdeas(filter='All'){
  const entries=winterIdeas.filter(i=>filter==='All'||i.kind===filter);

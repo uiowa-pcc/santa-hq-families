@@ -6,64 +6,61 @@
 <meta name="theme-color" content="#fbf8f1">
 <meta name="description" content="A home for your family's seasons, celebrations and little adventures.">
 <title>Wonder HQ · Your year of wonder</title>
-<link rel="stylesheet" href="./wonder.css?v=3">
+<link rel="stylesheet" href="./wonder.css?v=4">
 </head>
 <body>
 <header class="masthead">
   <div class="brand-edging" aria-hidden="true"></div>
   <div class="shell top">
-    <a class="brand" href="./wonder.html" aria-label="Wonder HQ home">
-      <span class="brand-mark" aria-hidden="true"><span>✳</span></span>
-      <span class="wordmark">wonder<span class="brand-hq">HQ</span></span>
-    </a>
-    <nav class="nav" aria-label="Main navigation"><a href="#home">Home</a><a href="#worlds">Seasons</a><a href="#winter">Ideas</a></nav>
-    <button class="personalize" id="open-style" type="button"><span class="style-swatches" aria-hidden="true"><i></i><i></i><i></i></span><span>My style</span></button>
+    <a class="brand" href="./wonder.html" aria-label="Wonder HQ home"><span class="wordmark">wonder<span class="brand-hq">HQ</span></span><span class="brand-spark" aria-hidden="true">✦</span></a>
+    <nav class="nav" aria-label="Main navigation">
+      <a href="#worlds">Seasons</a><span class="nav-line" aria-hidden="true"></span>
+      <button class="personalize" id="open-style" type="button">My style <span class="style-swatches" aria-hidden="true"><i></i><i></i><i></i></span></button>
+    </nav>
   </div>
 </header>
 <main class="shell" id="home">
-  <div class="welcome">
-    <div class="welcome-copy"><p class="date-label" id="current-month">December 2026</p><h1>Your year of <em>wonder<span>.</span></em></h1></div>
-    <a class="santa-shortcut" href="./index.html"><span>Santa HQ</span><span aria-hidden="true">↗</span></a>
+  <div class="feature-layout">
+    <section class="current-world" aria-label="Current season">
+      <p id="current-month" class="sr-only">December 2026</p>
+      <section id="spotlight" class="spotlight" data-theme="santa" data-art="santa" aria-labelledby="spotlight-title" aria-describedby="spotlight-description">
+        <div class="poster-art" aria-hidden="true"></div>
+        <div class="poster-top">
+          <p id="spotlight-season" class="poster-label">December · In season</p>
+          <h1 id="spotlight-title">Santa HQ</h1>
+        </div>
+        <p id="spotlight-description" class="sr-only">Your Christmas plans, gifts, traditions, Santa adventures and lights hunts.</p>
+        <a id="spotlight-action" class="poster-cta" href="./index.html"><span>Enter Santa HQ</span><span aria-hidden="true">→</span></a>
+      </section>
+      <a id="spotlight-fallback" class="quiet-link current-fallback" href="./index.html" hidden>Open Santa HQ instead →</a>
+    </section>
+    <div class="season-sidebar">
+      <section class="worlds" id="worlds" aria-labelledby="worlds-heading">
+        <div class="section-head stamp-heading">
+          <span class="gold-rule" aria-hidden="true"></span>
+          <h2 id="worlds-heading">The year in seasons</h2>
+          <span class="gold-rule" aria-hidden="true"></span>
+        </div>
+        <div class="world-grid" id="world-grid" role="group" aria-label="Explore seasonal worlds"></div>
+        <article class="season-detail" id="season-detail" data-theme="santa" data-art="santa" aria-live="polite" hidden>
+          <div class="detail-art season-art" aria-hidden="true"></div>
+          <div class="detail-copy"><p class="eyebrow" id="detail-season">December · Available</p><h3 id="detail-title">Santa HQ</h3><p id="detail-description">Your Christmas plans, gifts, traditions, Santa adventures and lights hunts.</p></div>
+          <div class="detail-action"><a class="text-link" href="./index.html" id="detail-action">Enter Santa HQ →</a><span class="quiet" id="detail-planned" hidden>Planned</span></div>
+          <button class="back-today" id="back-today" type="button">Close preview</button>
+        </article>
+      </section>
+      <aside id="next-card" class="next-card" data-art="winter" data-theme="winter" aria-labelledby="next-title">
+        <div class="next-art season-art" aria-hidden="true"></div>
+        <p class="next-ribbon">Up next</p>
+        <div class="next-copy">
+          <h2 id="next-title">Winter Wonders</h2>
+          <p id="next-description" class="sr-only">Snow-day discoveries and cozy little adventures.</p>
+          <a id="next-action" href="#winter" class="text-link">Explore winter ideas →</a>
+          <p id="next-planned" class="quiet" hidden>Planned</p>
+        </div>
+      </aside>
+    </div>
   </div>
-  <section id="spotlight" class="spotlight" data-theme="santa" data-art="santa" aria-labelledby="spotlight-title">
-    <div class="season-frame">
-      <div class="hero-copy">
-        <p id="spotlight-season" class="eyebrow">December · In season</p>
-        <h2 id="spotlight-title">Santa HQ</h2>
-        <p id="spotlight-description">Your Christmas plans, gifts, traditions, Santa adventures and lights hunts.</p>
-      </div>
-      <div class="postcard">
-        <div class="hero-art season-art" aria-hidden="true"></div>
-        <div class="postcard-footer" aria-hidden="true"><span id="postcard-season">December</span><span class="postcard-divider"></span><span>Wonder HQ</span></div>
-      </div>
-      <div class="hero-actions">
-        <a id="spotlight-action" class="primary" href="./index.html">Enter Santa HQ <span aria-hidden="true">→</span></a>
-        <a id="spotlight-fallback" class="quiet-link" href="./index.html" hidden>Open Santa HQ instead →</a>
-      </div>
-    </div>
-  </section>
-  <section class="worlds" id="worlds" aria-labelledby="worlds-heading">
-    <div class="section-head">
-      <div><h2 id="worlds-heading">The year in seasons</h2><p>Choose a world to explore.</p></div>
-      <a class="reset-season" id="back-today" href="#spotlight">Today <span aria-hidden="true">↗</span></a>
-    </div>
-    <div class="world-grid" id="world-grid" role="group" aria-label="Explore seasonal worlds"></div>
-    <article class="season-detail" id="season-detail" data-theme="santa" data-art="santa" aria-live="polite">
-      <div class="detail-art season-art" aria-hidden="true"></div>
-      <div class="detail-copy"><p class="eyebrow" id="detail-season">December · Available</p><h3 id="detail-title">Santa HQ</h3><p id="detail-description">Your Christmas plans, gifts, traditions, Santa adventures and lights hunts.</p></div>
-      <div class="detail-action"><a class="text-link" href="./index.html" id="detail-action">Enter Santa HQ →</a><span class="quiet" id="detail-planned" hidden>Planned</span></div>
-    </article>
-  </section>
-  <aside id="next-card" class="next-card" data-art="winter" data-theme="winter" aria-labelledby="next-title">
-    <div class="next-copy">
-      <p class="eyebrow">Up next</p>
-      <h2 id="next-title">Winter Wonders</h2>
-      <p id="next-description">Snow-day discoveries and cozy little adventures.</p>
-      <a id="next-action" href="#winter" class="text-link">Explore winter ideas →</a>
-      <p id="next-planned" class="quiet" hidden>Planned</p>
-    </div>
-    <div class="next-photo"><div class="next-art season-art" aria-hidden="true"></div></div>
-  </aside>
   <section class="winter-panel" id="winter" aria-labelledby="winter-heading">
     <div class="section-head">
       <div><p class="eyebrow">Winter Wonders</p><h2 id="winter-heading">A little winter magic</h2><p>Simple things to do together.</p></div>
@@ -86,6 +83,6 @@
     <div class="dialog-bottom"><p id="style-status" role="status">Your selection is saved on this device.</p><button type="button" id="done-style" class="primary">Done</button></div>
   </div>
 </dialog>
-<script type="module" src="./wonder.js?v=3"></script>
+<script type="module" src="./wonder.js?v=4"></script>
 </body>
 </html>
