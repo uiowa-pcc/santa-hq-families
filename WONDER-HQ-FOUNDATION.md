@@ -1,0 +1,20 @@
+# Wonder HQ · phase 1 review
+
+Working name: Wonder HQ. Christmas remains Santa HQ. One origin, one existing family/account system, with no account re-registration.
+
+## In this review
+- A new additive /wonder.html hub; the existing / and /index.html continue to open Santa HQ.
+- Local-calendar-month seasonal spotlight; all eight worlds remain shown, and available worlds always have real destinations. Planned worlds are informational, not fake buttons.
+- A small, public January Winter Wonders activity sampler with category filters. No progress is stored or synced yet.
+- Existing Christmas More menu links to the seasonal directory. Existing hunt, share, kid, gift, calendar, and authentication URLs are unchanged.
+- Existing offline service worker adds the new app shell and fonts and preserves its rule never to cache API responses.
+- No database migrations, API changes, production data access, or family profile writes.
+
+## Release approach
+This review branch is intentionally excluded from Worker deployment. Review name, landing page, and January direction. When approved, run full existing build and regression suite with real browser, then release additively before considering any change to the default launch route or installed PWA identity. Preserve deep links even after changing the homepage.
+
+## Subsequent phases
+Build shared year-round plans, birthdays, memories and adventure passport incrementally using the existing household authorization boundary and separate seasonal/year-specific records. Do not copy Christmas-specific data into another world or repurpose existing Christmas-only storage. Build each seasonal experience near its actual use period.
+
+## Tests
+Run `node --test wonder-worlds.test.mjs wonder-dom.test.mjs`. Browser and full Worker integration checks must be completed before production deployment.

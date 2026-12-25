@@ -7,11 +7,11 @@
 import { readFile, access, copyFile, mkdir, writeFile, readdir } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
-if (['lights-hunt-play-preview', 'santa-hq-usability-fixes', 'memories-stables-voice-preview', 'reindeer-care-preview', 'hunt-worksheet-review','hunt-print-friends-preview','plans-device-review','smart-import-release','family-reliability-review','calendar-release','calendar-production-candidate','simplicity-final-review','calendar-first-review','day-and-other-gifts-review','planning-gifts-device-review','welcoming-onboarding-review','adult-gift-recipients-review','mega-finale-review'].includes(process.env.WORKERS_CI_BRANCH)) {
+if (['lights-hunt-play-preview', 'santa-hq-usability-fixes', 'memories-stables-voice-preview', 'reindeer-care-preview', 'hunt-worksheet-review','hunt-print-friends-preview','plans-device-review','smart-import-release','family-reliability-review','calendar-release','calendar-production-candidate','simplicity-final-review','calendar-first-review','day-and-other-gifts-review','planning-gifts-device-review','welcoming-onboarding-review','adult-gift-recipients-review','mega-finale-review','wonder-hq-foundation-review'].includes(process.env.WORKERS_CI_BRANCH)) {
   throw new Error('Review branches are intentionally excluded from Worker deployment.');
 }
 
-const websiteFiles = ['scan-list.js','calendar-core.js','calendar-ui.js',
+const websiteFiles = ['wonder.html','wonder.css','wonder.js','wonder-worlds.js','scan-list.js','calendar-core.js','calendar-ui.js',
   'index.html', 'parent-finish.css', 'santa-hq-design.css', 'santa-hq-details.css', 'gift-studio.css', 'hunt-stickers.css', 'sticker-art/mega-album.webp', 'sticker-art/neighborhood.webp', 'sticker-art/animals.webp',
   'peppermint-art/cartoon-shop-windows.webp',
   ...['calendar-and-cocoa', 'christmas-lantern', 'north-pole-doorway', 'peppermint-and-candy-canes', 'peppermint-pinwheel', 'santa-hq-wordmark', 'santa-with-peppermint-cocoa', 'shopping-bag', 'snowy-north-pole-landscape', 'wrapped-gifts'].map(name => `peppermint-art/${name}.webp`), 'santa-home.webp', 'kid-santa-new.webp', 'kid-view-recording-fix.js', 'north-pole-adventure.js', 'family.html', 'family-hq.js', 'family-sync.js', 'sw.js', 'hunt.html', 'hunt.js', 'hunt-photos.webp', 'elf-avatars.webp'

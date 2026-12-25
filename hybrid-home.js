@@ -147,7 +147,7 @@ function villageDashboard(){
 function villageMore(){
  return '<section><h1 class="heading hv-title">More</h1><div class="hv-more">'+[
   ['Lights & Hunts','hunts'],...(childIds().length?[['Santa Mail','mail'],['Kids View','kids']]:[]),['Profiles & sharing','family'],['Account settings','settings']
- ].map(([label,action])=>villageButton(label,action)).join('')+'</div></section>';
+ ].map(([label,action])=>villageButton(label,action)).join('')+'<a class="hv-world-link" href="./wonder.html">Explore seasonal worlds <span aria-hidden="true">›</span></a></div></section>';
 }
 function villageOpenPlanner(page,key='',date='',event='',series=''){
  if(date)christmasPlanView.date=date;

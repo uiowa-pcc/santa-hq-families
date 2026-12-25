@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f9f7f0">
+  <meta name="description" content="Explore a year of seasonal family adventures, from Santa HQ to Winter Wonders.">
+  <title>Wonder HQ · A year of family magic</title>
+  <link rel="stylesheet" href="./wonder.css?v=1">
+</head>
+<body>
+  <header class="shell top">
+    <a class="brand" href="./wonder.html" aria-label="Wonder HQ home"><span class="brand-mark" aria-hidden="true">✳</span><span>Wonder<span class="hq">HQ</span></span></a>
+    <a class="santa-link" href="./index.html">Santa HQ <span aria-hidden="true">↗</span></a>
+  </header>
+  <main class="shell">
+    <div class="welcome">
+      <h1>A little magic, every season.</h1>
+      <p>Make memories, discover adventures and celebrate together.</p>
+    </div>
+    <section id="spotlight" class="spotlight" data-theme="santa" aria-labelledby="spotlight-title">
+      <div class="hero-copy">
+        <p id="spotlight-season" class="eyebrow">December · In season</p>
+        <h2 id="spotlight-title">Santa HQ</h2>
+        <p id="spotlight-description">Your Christmas plans, gifts, traditions, Santa adventures and lights hunts.</p>
+        <a id="spotlight-action" class="primary" href="./index.html">Enter Santa HQ <span aria-hidden="true">→</span></a>
+        <a id="spotlight-fallback" class="text-link" href="./index.html" hidden>Open Santa HQ instead →</a>
+      </div>
+      <div class="hero-art" aria-hidden="true"><span id="spotlight-mark">✦</span></div>
+    </section>
+    <section class="worlds" id="worlds" aria-labelledby="worlds-heading">
+      <div class="section-head"><h2 id="worlds-heading">Explore the year</h2><p>Past favorites are always here.</p></div>
+      <div id="world-grid" class="world-grid"></div>
+    </section>
+    <section class="winter-panel" id="winter" aria-labelledby="winter-heading">
+      <div class="section-head"><div><p class="eyebrow">Winter Wonders</p><h2 id="winter-heading">A little winter adventure</h2></div><a class="text-link" href="#worlds">All seasons ↑</a></div>
+      <p class="winter-intro">Simple ideas for making ordinary winter days feel special.</p>
+      <div class="filters" id="winter-filters" aria-label="Filter winter ideas">
+        <button type="button" aria-pressed="true" data-filter="All">All ideas</button>
+        <button type="button" aria-pressed="false" data-filter="At home">At home</button>
+        <button type="button" aria-pressed="false" data-filter="Outdoors">Outdoors</button>
+        <button type="button" aria-pressed="false" data-filter="Going out">Going out</button>
+      </div>
+      <div id="winter-ideas" class="ideas" aria-live="polite"></div>
+    </section>
+    <noscript><p>Santa HQ is available year-round. Enable JavaScript to explore the seasonal directory.</p></noscript>
+  </main>
+  <footer class="shell foot"><span>Wonder HQ</span><span>One home for your family's seasonal adventures.</span></footer>
+  <script type="module" src="./wonder.js?v=1"></script>
+</body>
+</html>
