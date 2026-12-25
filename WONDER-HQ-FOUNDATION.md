@@ -30,6 +30,11 @@ Working name: Wonder HQ. Christmas remains Santa HQ. One origin, one existing fa
 - Local storage is optional; if blocked, changes remain usable for the current visit. No account or calendar changes.
 - Print a complete passport with all artwork and collection status.
 
+## Love & Kindness experience
+- A dedicated February destination, with six illustrated missions split into kindness and family fun, heart progress, surprise suggestion, completion/undo, optional date planning and independent yearly records.
+- An editable Love Note Studio with three stationery options and four starting templates, including a blank option; print one personalized note. Note text is not stored or transmitted.
+- Progress is device-local; cross-device family sync and existing calendar integration are intentionally pending.
+
 ## Release approach
 This review branch is intentionally excluded from Worker deployment. Review name, landing page, and January direction. When approved, run full existing build and regression suite with real browser, then release additively before considering any change to the default launch route or installed PWA identity. Preserve deep links even after changing the homepage.
 
@@ -37,4 +42,4 @@ This review branch is intentionally excluded from Worker deployment. Review name
 Build shared year-round plans, birthdays, memories and adventure passport incrementally using the existing household authorization boundary and separate seasonal/year-specific records. Do not copy Christmas-specific data into another world or repurpose existing Christmas-only storage. Build each seasonal experience near its actual use period.
 
 ## Tests
-Run `node --test wonder-worlds.test.mjs wonder-dom.test.mjs winter-passport.test.mjs winter-dom.test.mjs`. Browser and full Worker integration checks must be completed before production deployment.
+Run `node --test wonder-worlds.test.mjs wonder-dom.test.mjs winter-passport.test.mjs winter-dom.test.mjs love-club.test.mjs love-dom.test.mjs`. Browser and full Worker integration checks must be completed before production deployment.

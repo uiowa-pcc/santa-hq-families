@@ -1,7 +1,7 @@
 // Public seasonal catalog. No household IDs, data migrations, or app-state writes.
 export const worlds = Object.freeze([
   {id:'winter',title:'Winter Wonders',months:[1],season:'January',mark:'❄',theme:'winter',ready:true,href:'./winter.html',description:'Snow-day discoveries, cozy nights and little winter adventures.',cta:'Enter Winter Wonders'},
-  {id:'love',title:'Love & Kindness',months:[2],season:'February',mark:'♡',theme:'love',ready:false,description:'Love notes, kindness missions and Valentine surprises.'},
+  {id:'love',title:'Love & Kindness',months:[2],season:'February',mark:'♡',theme:'love',ready:true,href:'./love.html',cta:'Enter Love & Kindness',description:'Love notes, kindness missions and Valentine surprises.'},
   {id:'spring',title:'Spring Magic',months:[3,4],season:'March – April',mark:'✿',theme:'spring',ready:false,description:'Egg hunts, garden discoveries and Easter Bunny magic.'},
   {id:'summer',title:'Summer Adventure Club',months:[5,6,7,8],season:'May – August',mark:'☀',theme:'summer',ready:false,description:'Outdoor quests, road trips and an adventure passport.'},
   {id:'autumn',title:'Autumn Adventures',months:[9],season:'September',mark:'✦',theme:'autumn',ready:false,description:'Apple orchards, changing leaves and cozy family outings.'},

@@ -56,9 +56,10 @@ test('season rendering, real links, personalized style and winter destination',a
    assert.equal(byId('season-detail').hidden,true);
    assert.equal(root.dataset.style,'daydream');
  }
- assert.equal(byId('spotlight-action').href,'#worlds');
+ assert.equal(byId('spotlight-action').href,'./love.html');
  vm.runInContext('renderSeason(new Date(2027,0,15))',context);
  assert.equal(byId('spotlight-action').href,'./winter.html');
+ assert.equal(byId('next-action').href,'./love.html');
  vm.runInContext('renderSeason(new Date(2026,11,25))',context);
  assert.equal(byId('next-action').href,'./winter.html');
  byId('world-grid').children.find(el=>el.dataset.art==='winter').handlers.click();
