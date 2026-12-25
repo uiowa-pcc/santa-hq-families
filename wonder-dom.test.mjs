@@ -4,28 +4,47 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import vm from 'node:vm';
 import {worlds,seasonalSpotlight,winterIdeas} from './wonder-worlds.js';
+import {styleOptions,validStyle,getStyle,saveStyle,styleStorageKey} from './wonder-themes.js';
 class Element{
- constructor(tag){this.tag=tag;this.children=[];this.dataset={};this.attrs={};this.handlers={}}
+ constructor(tag){this.tag=tag;this.children=[];this.dataset={};this.attrs={};this.handlers={};this.style={setProperty(){}}}
  append(...children){this.children.push(...children)}
  replaceChildren(...children){this.children=children}
  setAttribute(name,value){this.attrs[name]=value}
  addEventListener(name,callback){this.handlers[name]=callback}
  querySelectorAll(){return this.children}
  closest(){return this}
+ showModal(){this.open=true}
+ close(){this.open=false}
 }
-test('season rendering, available links and winter filters',async()=>{
+test('season rendering, real links, personalized style and winter filters',async()=>{
  const ids=new Map(),byId=id=>{if(!ids.has(id))ids.set(id,new Element(id));return ids.get(id)};
  const filter=byId('winter-filters');
  for(const name of ['All','At home','Outdoors','Going out']){const b=new Element('button');b.dataset.filter=name;filter.append(b)}
- const context=vm.createContext({worlds,seasonalSpotlight,winterIdeas,document:{getElementById:byId,createElement:tag=>new Element(tag)},Date});
- const source=(await readFile('wonder.js','utf8')).replace(/^import .*\n/,'');
+ const values=new Map();
+ const storage={getItem:k=>values.get(k),setItem:(k,v)=>values.set(k,v)};
+ const root=new Element('html');
+ const context=vm.createContext({worlds,seasonalSpotlight,winterIdeas,styleOptions,validStyle,getStyle,saveStyle,document:{documentElement:root,getElementById:byId,createElement:tag=>new Element(tag)},window:{localStorage:storage},Date,Intl});
+ const source=(await readFile('wonder.js','utf8')).replace(/^import .*\n/gm,'');
  vm.runInContext(source,context);
- for(const [month,title] of [[11,'Santa HQ'],[0,'Winter Wonders'],[1,'Love & Kindness']]){
+ assert.equal(root.dataset.style,'cozy');
+ assert.equal(byId('style-grid').children.length,6);
+ byId('style-grid').children[3].handlers.click();
+ assert.equal(root.dataset.style,'daydream');
+ assert.equal(storage.getItem(styleStorageKey),'daydream');
+ assert.equal(byId('style-grid').children[3].attrs['aria-pressed'],'true');
+ byId('open-style').handlers.click();
+ assert.equal(byId('style-dialog').open,true);
+ byId('done-style').handlers.click();
+ assert.equal(byId('style-dialog').open,false);
+ for(const [month,title,next] of [[11,'Santa HQ','Winter Wonders'],[0,'Winter Wonders','Love & Kindness'],[1,'Love & Kindness','Spring Magic']]){
    vm.runInContext('renderSeason(new Date(2027,'+month+',15))',context);
    assert.equal(byId('spotlight-title').textContent,title);
+   assert.equal(byId('next-title').textContent,next);
    assert.equal(byId('world-grid').children.length,8);
    assert.equal(byId('world-grid').children.filter(el=>el.tag==='a').length,2);
+   assert.equal(new Set(byId('world-grid').children.map(card=>card.dataset.art)).size,8);
    assert.ok(byId('world-grid').children.some(el=>el.href==='./index.html'));
+   assert.equal(root.dataset.style,'daydream');
  }
  assert.equal(byId('spotlight-action').href,'#worlds');
  assert.equal(byId('winter-ideas').children.length,5);
@@ -35,4 +54,10 @@ test('season rendering, available links and winter filters',async()=>{
  assert.equal(filter.children[0].attrs['aria-pressed'],'false');
  filter.handlers.click({target:filter.children[0]});
  assert.equal(byId('winter-ideas').children.length,5);
+});
+test('appearance handles invalid preference and blocked storage',()=>{
+ assert.equal(validStyle('not-real'),'cozy');
+ const blocked={getItem(){throw Error()},setItem(){throw Error()}};
+ assert.equal(getStyle(blocked),'cozy');
+ assert.equal(saveStyle(blocked,'daydream'),false);
 });
