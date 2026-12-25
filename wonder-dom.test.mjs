@@ -41,9 +41,19 @@ test('season rendering, real links, personalized style and winter filters',async
    assert.equal(byId('spotlight-title').textContent,title);
    assert.equal(byId('next-title').textContent,next);
    assert.equal(byId('world-grid').children.length,8);
-   assert.equal(byId('world-grid').children.filter(el=>el.tag==='a').length,2);
+   assert.equal(byId('world-grid').children.filter(el=>el.tag==='button').length,8);
    assert.equal(new Set(byId('world-grid').children.map(card=>card.dataset.art)).size,8);
-   assert.ok(byId('world-grid').children.some(el=>el.href==='./index.html'));
+   const santa=byId('world-grid').children.find(el=>el.dataset.art==='santa');santa.handlers.click();
+   assert.equal(byId('detail-title').textContent,'Santa HQ');
+   assert.equal(byId('detail-action').href,'./index.html');
+   assert.equal(byId('detail-action').hidden,false);
+   const halloween=byId('world-grid').children.find(el=>el.dataset.art==='halloween');halloween.handlers.click();
+   assert.equal(byId('detail-title').textContent,'Pumpkin Hollow');
+   assert.equal(byId('detail-action').hidden,true);
+   assert.equal(byId('detail-planned').hidden,false);
+   assert.equal(halloween.attrs['aria-pressed'],'true');
+   byId('back-today').handlers.click();
+   assert.equal(byId('detail-title').textContent,title);
    assert.equal(root.dataset.style,'daydream');
  }
  assert.equal(byId('spotlight-action').href,'#worlds');

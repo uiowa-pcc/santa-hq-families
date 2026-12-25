@@ -15,6 +15,11 @@ Working name: Wonder HQ. Christmas remains Santa HQ. One origin, one existing fa
 - Six personal appearance options, including a seasonal palette. The setting is device-local; no household profile records are accessed or written. World illustrations and dedicated seasonal palettes remain fixed regardless of the personal style.
 - Actual features are separate from planned worlds; no placeholder action links.
 
+## Art-directed postcard update
+- A bespoke Fraunces type system, patterned theme edging, a striped seasonal postcard feature, a selectable postage-stamp year navigator, and a distinct editorial Up Next section replace the previous equal-card grid.
+- The stamp buttons show a real preview of each season; only ready destinations have action links. Personal style choices change the broader graphic pattern and colors without changing seasonal artwork.
+- The Fraunces font files are distributed under the included SIL OFL.
+
 ## Release approach
 This review branch is intentionally excluded from Worker deployment. Review name, landing page, and January direction. When approved, run full existing build and regression suite with real browser, then release additively before considering any change to the default launch route or installed PWA identity. Preserve deep links even after changing the homepage.
 
