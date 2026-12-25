@@ -1,0 +1,53 @@
+@font-face{font-family:"Santa Caveat";src:url("./guide-fonts/caveat-regular.woff") format("woff");font-style:normal;font-weight:400;font-display:swap}
+.seasonal-notes .seasonal-note-copy{white-space:pre-wrap;overflow-wrap:anywhere;padding:13px 15px;background:#fffaf1;border:1px solid #ece1c7;border-radius:13px;max-height:14rem;overflow:auto;line-height:1.6;color:#254537}
+#seasonalNotesForm textarea{display:block;box-sizing:border-box;width:100%;min-height:190px;padding:12px;border:1px solid #cbbeb5;border-radius:12px;background:#fffdfa;color:#254537;resize:vertical;font:inherit}
+.seasonal-letter-card{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:15px;margin:14px 0;background:#fff5ed;border:1px solid #eed3c6;border-radius:17px;color:#173e35}
+.seasonal-letter-icon{display:grid;place-items:center;width:43px;height:43px;border-radius:12px;background:#fbe2e3;color:#971a38;font-size:26px;flex:none}
+.seasonal-letter-card>div:nth-child(2){flex:1;min-width:130px}
+.seasonal-letter-card h3{font:750 18px/1.15 Outfit,system-ui,sans-serif;margin:0 0 4px;color:#173e35}
+.seasonal-letter-card p{font-size:13px;line-height:1.35;margin:0;color:#456455}
+.seasonal-letter-card button{min-height:44px;white-space:nowrap}
+.seasonal-letter-instruction{margin:0 0 14px;color:#506459;font-size:14px}
+.north-pole-paper{box-sizing:border-box;padding:clamp(15px,4vw,32px);background:#fffdf6;color:#173c35;border:5px double #a62b3c;border-radius:3px;position:relative;box-shadow:0 8px 22px #2f43331a;text-align:left}
+.north-pole-letterhead{display:flex;align-items:center;justify-content:space-between;gap:10px;border-bottom:2px solid #9e273a;padding-bottom:13px;margin-bottom:17px}
+.north-pole-heading{min-width:0;flex:1;text-align:left}
+.north-pole-stars{font-size:14px;color:#b8964c;letter-spacing:.07em;line-height:1;margin-bottom:6px}
+.north-pole-office,.north-pole-address{font:700 10px/1.3 Georgia,serif;letter-spacing:.14em;color:#215745}
+.north-pole-letterhead h2{font:700 clamp(25px,5vw,40px)/1.1 Georgia,serif;letter-spacing:-.04em;color:#a42739;margin:3px 0 6px}
+.north-pole-seal{box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;align-items:center;flex:none;aspect-ratio:1;width:clamp(60px,14vw,90px);padding:7px;border:4px double #a62a3b;border-radius:50%;color:#a62a3b;font:700 clamp(7px,2vw,10px)/1.2 Georgia,serif;letter-spacing:.06em;text-align:center;transform:rotate(-9deg)}
+.north-pole-seal b{font-size:clamp(18px,5vw,30px);line-height:1.05;color:#b8964c}
+.north-pole-date{display:block;text-align:right;font:600 13px/1.2 Georgia,serif;color:#28604d;margin:0 0 16px}
+.north-pole-date-edit{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:6px;font:600 12px/1.3 system-ui,sans-serif;color:#215745;margin:0 0 12px}
+.north-pole-date-edit input{box-sizing:border-box;min-height:42px;max-width:100%;width:auto;border:1px solid #d8c9b5;border-radius:7px;padding:4px 7px;background:#fffdf6;color:#173c35;font:inherit}
+.north-pole-writing,.north-pole-signature{font:400 25px/1.28 "Santa Caveat","Bradley Hand","Segoe Print",cursive;color:#173c35}
+.north-pole-recipient{display:flex;align-items:center;gap:6px;margin:0 0 11px}
+.north-pole-recipient input,.north-pole-signature-edit input{min-width:0;border:0;border-bottom:1px dashed #aa9d83;border-radius:0;background:transparent;color:#173c35;font:inherit;padding:5px 2px;min-height:44px;width:100%}
+.north-pole-recipient input{flex:1}
+.north-pole-message{display:block;margin:0 0 12px}
+.north-pole-field-label{display:block;font:650 11px/1.3 system-ui,sans-serif;color:#52675a;margin:2px 0 4px}
+.north-pole-message textarea{box-sizing:border-box;width:100%;min-height:250px;border:1px dashed #cdbd9f;border-radius:8px;background:#fffdf6;color:#173c35;padding:9px;resize:vertical;font:inherit;line-height:1.29}
+.north-pole-signature-edit{display:block;margin:0 0 20px}
+.north-pole-signature-edit input,.north-pole-signature{font:400 36px/1.1 "Santa Caveat","Bradley Hand","Segoe Print",cursive;color:#a42639}
+.north-pole-letter-body p{margin:0 0 12px}
+.north-pole-letter-message{white-space:pre-wrap;overflow-wrap:anywhere;margin:0 0 14px}
+.north-pole-letter-body .north-pole-closing{margin:16px 0 2px}
+.north-pole-footer{border-top:1px solid #c9ac73;padding-top:11px;text-align:center;color:#215745;font:700 10px/1.4 Georgia,serif;letter-spacing:.05em;margin-top:18px}
+.north-pole-footer span{color:#b8964c;padding:0 5px}
+#santa-letter-print-root{display:none}
+@media(max-width:420px){.seasonal-letter-card{gap:9px}.seasonal-letter-card button{flex-basis:100%;text-align:right}.north-pole-paper{padding:14px}.north-pole-address{letter-spacing:.08em;font-size:9px}.north-pole-writing{font-size:23px}}
+@page north-pole-letter{size:letter portrait;margin:.48in}
+@media print{
+ body.santa-letter-printing{background:white!important;margin:0!important;padding:0!important;overflow:visible!important}
+ body.santa-letter-printing>*:not(#santa-letter-print-root){display:none!important}
+ body.santa-letter-printing #santa-letter-print-root{display:block!important;page:north-pole-letter;position:static!important;width:100%!important;height:auto!important;margin:0!important;padding:0!important;color:#173c35!important}
+ #santa-letter-print-root .north-pole-paper{display:flex;flex-direction:column;box-shadow:none!important;background:white!important;border:5px double #a62b3c;padding:.42in .46in;min-height:8.8in;max-width:none;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+ #santa-letter-print-root .north-pole-letterhead{margin-bottom:.22in;padding-bottom:.16in}
+ #santa-letter-print-root .north-pole-letterhead h2{font-size:36pt}
+ #santa-letter-print-root .north-pole-office,#santa-letter-print-root .north-pole-address{font-size:10pt}
+ #santa-letter-print-root .north-pole-seal{width:1.02in;font-size:9pt}
+ #santa-letter-print-root .north-pole-seal b{font-size:26pt}
+ #santa-letter-print-root .north-pole-date{font-size:12pt;margin-bottom:.24in}
+ #santa-letter-print-root .north-pole-writing{font-size:22pt;line-height:1.24}
+ #santa-letter-print-root .north-pole-signature{font-size:34pt}
+ #santa-letter-print-root .north-pole-footer{margin-top:auto;padding-top:.16in;font-size:9pt}
+}

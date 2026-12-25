@@ -339,6 +339,14 @@ export function mergeFamilyProfile(current,incoming,{unlocked,adult,preserveMiss
  for(const key of editorialLists)if(Object.hasOwn(newEd,key))results.holidayPlans.editorial[key]=patchList(key,oldEd[key],newEd[key],'key');
  if(Object.hasOwn(newEd,'nearZip')&&/^(?:\d{5})?$/.test(newEd.nearZip))results.holidayPlans.editorial.nearZip=newEd.nearZip;
  if(unlocked)for(const field of ['inspiration','pantry'])if(Array.isArray(newEd[field]))results.holidayPlans.editorial[field]=newEd[field];
+ // These grown-up drafts are never included in shared or Kids View projections.
+ if(unlocked&&typeof proposed.nextYearNotes==='string')results.holidayPlans.nextYearNotes=proposed.nextYearNotes.slice(0,8000);
+ if(unlocked&&Object.hasOwn(proposed,'santaLetter')){
+  const letter=object(proposed.santaLetter);
+  if(typeof letter.recipient==='string'&&typeof letter.message==='string'&&typeof letter.signature==='string'&&typeof letter.date==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(letter.date)){
+   results.holidayPlans.santaLetter={recipient:letter.recipient.slice(0,160),date:letter.date,message:letter.message.slice(0,1600),signature:letter.signature.slice(0,60)};
+  }
+ }
  if(unlocked&&adult)for(const field of ['hunt','hunts','year'])if(Object.hasOwn(proposed,field))results.holidayPlans[field]=proposed[field];
  if(!unlocked){
   const series=array(results.holidayPlans.editorial.series).filter(seriesShared);

@@ -1751,6 +1751,8 @@ body.gift-dragging .gift-drop-dock>div{display:flex;gap:5px;flex-wrap:wrap}body.
 <nav class="mobile-nav" id="mobileNav" aria-label="Main navigation"></nav><button class="mobile-add" aria-label="Add gift" id="mobileAdd">+</button>
 <div class="overlay" id="overlay" aria-hidden="true"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><div id="modalHeader" class="modal-header"></div><div class="modal-inner" id="modalBody"></div><div class="modal-footer" id="modalFooter"></div></div></div>
 <div class="toast" id="toast" role="status"></div><div id="kidPortal" class="kid-portal" hidden></div>
+<link rel="stylesheet" href="./santa-seasonal-tools.css?v=1">
+<script src="./santa-seasonal-tools.js?v=1"></script>
 <script src="./item-thumbnails.js"></script>
 <script>
 'use strict';
@@ -3166,7 +3168,7 @@ function traditionsPage(){
  const unscheduled=sorted.filter(t=>!t.done&&!t.date),scheduled=sorted.filter(t=>!t.done&&t.date),done=sorted.filter(t=>t.done);
  const plan=holidayPlan();
  return `<div class="pp-page pp-planner"><header class="pp-title"><h1>Christmas To-Dos</h1><button class="pp-primary" type="button" data-action="tradition-new">+ Tradition</button></header>
- <section class="pp-checklist"><div class="pp-section-title"><h2>Holiday to-dos</h2><button type="button" class="pp-text" data-action="holiday-add" data-kind="todos">+ Add task</button></div>${holidayListHTML(plan.todos.filter(t=>t.kind!=='thank-you'),'todos')}</section>${thankYouSection()}
+ <section class="pp-checklist"><div class="pp-section-title"><h2>Holiday to-dos</h2><button type="button" class="pp-text" data-action="holiday-add" data-kind="todos">+ Add task</button></div>${holidayListHTML(plan.todos.filter(t=>t.kind!=='thank-you'),'todos')}</section>${thankYouSection()}${window.SantaSeasonalTools.notesSection()}
  <div class="pp-planner-spread">${plannerCalendar(items)}<section class="pp-collection" aria-labelledby="pp-traditions"><h2 id="pp-traditions">Christmas bucket list</h2>
  ${unscheduled.length?`<h3>Ready to plan</h3><div class="pp-tradition-list">${unscheduled.map(traditionCard).join('')}</div>`:items.length?'':'<p>Add a favorite tradition to get started.</p>'}
  ${scheduled.length?`<h3>Scheduled</h3><div class="pp-tradition-list">${scheduled.map(traditionCard).join('')}</div>`:''}
@@ -3752,6 +3754,7 @@ function holidayListHTML(items,kind){const sorted=[...items].sort((a,b)=>Number(
 function holidayEvePage(){
  const items=holidayPlan().eve,confirmed=appState.gifts.filter(morningConfirmed);
  const phase=(id,title,date,art)=>`<section id="pp-phase-${id}" class="pp-phase pp-phase-${id}"><header><img src="./planner-art/${art}.webp" alt=""><div><time>${date}</time><h2>${title}</h2></div><button type="button" class="pp-text" data-action="holiday-add" data-kind="eve" data-phase="${id}">+ Step</button></header><button type="button" class="pp-text" data-memories-phase="${title}">Add a memory</button>
+ ${id==='eve'?window.SantaSeasonalTools.letterCard():''}
  ${holidayListHTML(items.filter(t=>(t.phase==='morning'?'morning':'eve')===id),'eve')}
  ${id==='morning'?`<section class="pp-morning-gifts"><h3>Confirmed gifts</h3>${giftPlacementGroups(confirmed,(place,label,items)=>`<div data-placement="${place}"><h4>${label}</h4>${giftRecipientGroups(items,(kid,pile)=>`<div data-recipient="${escapeHTML(kid)}"><h5>${escapeHTML(studioRecipient(kid))}</h5><ul>${pile.map(g=>`<li>${itemThumbnail(g,{className:"pp-task-image"})}<button class="pp-event-name" type="button" data-action="board-details" data-id="${escapeHTML(g.id)}">${escapeHTML(g.name)}</button></li>`).join('')}</ul></div>`)}</div>`)||'<p>No confirmed gifts yet.</p>'}<button class="pp-text" type="button" data-action="nav" data-page="morning">Open gift comparison ›</button></section>`:''}</section>`;
  return `<div class="pp-page"><header class="pp-title"><h1>Eve &amp; Morning</h1></header><div class="pp-phases">${phase('eve','Christmas Eve','December 24','eve')}${phase('morning','Christmas Morning','December 25','morning')}</div>
@@ -4356,6 +4359,8 @@ function openHolidayEditor(kind,id,phase){const plan=holidayPlan(),task=(plan[ki
 function saveHolidayTask(e){e.preventDefault();const form=e.target,values=Object.fromEntries(new FormData(form)),name=String(values.name||'').trim().slice(0,100),kind=values.kind;if(!name||!['todos','eve'].includes(kind))return;if(window.Surprises?.enabled()&&values.visibility==='private'&&!window.Surprises.unlocked()){window.Surprises.request();return}const plan=holidayPlan(),items=plan[kind];let task=items.find(x=>x.id===values.taskId);if(task){task.name=name;}else{task={id:makeId(),name,done:false};items.push(task)}task.illustration=validThumbnailChoice(values.illustration);if(kind==='eve'){task.phase=values.phase==='morning'?'morning':'eve'}else{task.date=/^\d{4}-\d{2}-\d{2}$/.test(values.date||'')?values.date:'';task.owner=['Me','Another caregiver'].includes(values.owner)?values.owner:'Anyone'}if(window.Surprises?.enabled())task.visibility=values.visibility==='family'?'family':'private';modalClose();holidayWrite(plan);showToast('Checklist updated');}
 function holidayAction(action,el){const kind=el.dataset.kind,id=el.dataset.id;
  if(action.startsWith('holiday-thank-')){thankYouAction(action,id);return}
+ if(action==='holiday-next-year-notes'){window.SantaSeasonalTools.notesEditor();return}
+ if(action==='holiday-santa-letter'){window.SantaSeasonalTools.letterEditor();return}
  if(action==='holiday-view'){appState.holidayView=el.dataset.view;render();if(el.closest('.pp-page,.pp-nav'))window.scrollTo(0,0);if(el.dataset.phase)document.getElementById('pp-phase-'+el.dataset.phase)?.scrollIntoView({block:'start'});if(appState.holidayView==='hunt'){void loadUploadedHuntCharacters();void loadHuntHQRounds();}return}
  if(action==='holiday-add'){openHolidayEditor(kind,undefined,el.dataset.phase);return}
  if(action==='holiday-shopping-tab'){appState.shoppingTab=el.dataset.tab;render();document.querySelector('.pp-segments [aria-pressed=true]')?.focus();return}
