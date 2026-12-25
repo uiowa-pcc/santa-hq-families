@@ -74,3 +74,9 @@
  .app-nav>a[aria-current=page]{background:transparent;border-bottom:3px solid var(--brand);border-radius:0;color:var(--brand)}
  .app-style{font-size:12px}
 }
+
+/* One restrained signature rule ties the planner, calendar, and season views together. */
+.chrome-inner{width:min(1040px,calc(100% - 48px))}
+.chrome-edging,.winter-page .chrome-edging,.love-page .chrome-edging,.spring-page .chrome-edging{width:min(1040px,calc(100% - 48px))}
+:root[data-style=cozy] .chrome-edging{background:linear-gradient(90deg,var(--brand) 0 88%,var(--accent) 88%);height:3px}
+@media(max-width:760px){.chrome-inner,.chrome-edging,.winter-page .chrome-edging,.love-page .chrome-edging,.spring-page .chrome-edging{width:min(580px,calc(100% - 32px))}.chrome-inner{min-height:61px}.app-nav>a[aria-current=page]{border-bottom:0;box-shadow:inset 0 3px 0 var(--brand)}.app-nav>a{padding-top:9px}}

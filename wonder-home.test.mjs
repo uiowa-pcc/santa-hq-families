@@ -23,13 +23,17 @@ test('home dashboard and calendar CRUD, yearly option, seasonal source completio
  const context=vm.createContext({...data,document:{getElementById:get,createElement:tag=>new Element(tag)},window:{localStorage:storage,confirm:()=>true,addEventListener:(name,cb)=>events[name]=cb,location},Date,Intl,Math});
  vm.runInContext((await readFile('wonder-home.js','utf8')).replace(/^import .*\n/gm,''),context);
  assert.equal(get('home-week').children.length,7);assert.equal(get('calendar-grid').children.length,42);
+ const tomorrow=get('home-week').children[1].dataset.date;get('home-week').children[1].handlers.click();
+ assert.equal(get('home-view').hidden,false);assert.equal(get('home-week').children[1].attrs['aria-pressed'],'true');assert.equal(get('home-week').children[0].attrs['aria-pressed'],'false');
+ get('home-add-today').handlers.click();assert.equal(get('home-plan-date').value,tomorrow);get('home-plan-dialog').close();
+ get('home-week').children[0].handlers.click();assert.equal(get('home-week').children[0].attrs['aria-pressed'],'true');
  get('home-add-today').handlers.click();assert.equal(get('home-plan-dialog').open,true);
  get('home-plan-idea').value='movie';get('home-plan-idea').handlers.change();assert.equal(get('home-plan-title').value,'Family movie night');
  get('home-plan-title').value='Family birthday';get('home-plan-type').value='Birthday';get('home-plan-repeat').checked=true;
  get('home-plan-date').value='2027-01-10';get('home-plan-form').handlers.submit({preventDefault(){}});
  assert.equal(data.readHomePlans(storage).length,1);assert.equal(data.readHomePlans(storage)[0].repeat,'yearly');
  vm.runInContext('openHomeCalendar("2027-01-10")',context);assert.equal(get('calendar-view').hidden,false);assert.equal(get('home-view').hidden,true);
- const plans=get('calendar-day-list').children;assert.equal(plans.length,2);
+ const plans=get('calendar-day-list').children;assert.equal(plans.length,2);assert.equal(plans.find(row=>row.dataset.source==='winter').dataset.icon,'cocoa');assert.equal(plans.find(row=>row.dataset.source==='home').dataset.icon,'gift');
  const seasonal=plans.find(row=>row.dataset.source==='winter');seasonal.children.at(-1).handlers.click();assert.equal(progress(readPassport(storage,2027)),1);
  get('calendar-day-list').children.find(row=>row.dataset.source==='winter').children.at(-1).handlers.click();assert.equal(progress(readPassport(storage,2027)),0);
  const currentSeason=get('calendar-day-list').children.find(row=>row.dataset.source==='winter');currentSeason.children[0].handlers.click();assert.equal(get('home-plan-home-fields').hidden,true);get('home-plan-date').value='2027-01-11';get('home-plan-form').handlers.submit({preventDefault(){}});assert.equal(readPassport(storage,2027)['cocoa-cafe'].planDate,'2027-01-11');
