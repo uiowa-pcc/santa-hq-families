@@ -40,6 +40,12 @@ Working name: Wonder HQ. Christmas remains Santa HQ. One origin, one existing fa
 - Parent tools: multiple Easter basket lists with completed items, editable/reorderable clue trails, printable child-facing clue cards, and an editable official Bunny letter. Parent entry has a spoiler warning, not account authorization or a separate PIN.
 - Progress, basket labels/items and clue trails are stored on this device only, scoped to the spring year. Letter text is not persisted or transmitted. No shared calendar integration yet.
 
+## Year-round home base
+- A redesigned neutral stationery dashboard with today, next seven days, upcoming plans and direct seasonal access. Appearance preferences remain device-local and season art is preserved.
+- One central monthly calendar with day agenda, recurring annual celebrations, editable custom activities/to-dos, category and date, completion/undo, and 30-day agenda filters. Feb 29 annual records occur Feb 28 in non-leap years. US holiday dates are reference markers, not family plans.
+- Source-owned Winter Wonders and Love & Kindness dates are projected into the same calendar, with direct move, completion, undo and date removal through the original record. No duplicate copying. Spring journal/baskets/clues are not calendar events.
+- This review does not connect family-account data, Santa HQ gift or Christmas calendar data, existing authorization or external calendars; those require separately tested shared backend integration. All new data remains device-local.
+
 ## Release approach
 This review branch is intentionally excluded from Worker deployment. Review name, landing page, and January direction. When approved, run full existing build and regression suite with real browser, then release additively before considering any change to the default launch route or installed PWA identity. Preserve deep links even after changing the homepage.
 
@@ -47,4 +53,4 @@ This review branch is intentionally excluded from Worker deployment. Review name
 Build shared year-round plans, birthdays, memories and adventure passport incrementally using the existing household authorization boundary and separate seasonal/year-specific records. Do not copy Christmas-specific data into another world or repurpose existing Christmas-only storage. Build each seasonal experience near its actual use period.
 
 ## Tests
-Run `node --test wonder-worlds.test.mjs wonder-dom.test.mjs winter-passport.test.mjs winter-dom.test.mjs love-club.test.mjs love-dom.test.mjs spring-data.test.mjs spring-dom.test.mjs`. Browser and full Worker integration checks must be completed before production deployment.
+Run `node --test wonder-worlds.test.mjs wonder-dom.test.mjs winter-passport.test.mjs winter-dom.test.mjs love-club.test.mjs love-dom.test.mjs spring-data.test.mjs spring-dom.test.mjs wonder-planner.test.mjs wonder-home.test.mjs`. Browser and full Worker integration checks must be completed before production deployment.
