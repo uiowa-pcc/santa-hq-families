@@ -1,0 +1,115 @@
+/* A spring seed-catalogue and magical woodland post-office. */
+.spring-page{--sp-paper:#f6f4e8;--sp-cream:#fffdf1;--sp-ink:#344c38;--sp-green:#43604a;--sp-deep:#294e3f;--sp-muted:#637262;--sp-sage:#d9e3cf;--sp-moss:#7d936f;--sp-line:#cdd5be;--sp-gold:#c6a66b;--sp-lilac:#ded7ec;--sp-pink:#efd0cf;background:var(--sp-paper);color:var(--sp-ink);min-height:100vh}
+.spring-shell{width:min(1040px,calc(100% - 36px));margin-inline:auto}
+.spring-edging{height:9px;background-color:#b8c9a9;background-image:linear-gradient(90deg,#4a6a494d 50%,transparent 50%),linear-gradient(#4a6a494d 50%,transparent 50%);background-size:17px 17px}
+.spring-top{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:15px 0 17px;gap:12px}.spring-back{font-size:13px;font-weight:700;justify-self:start;display:inline-flex;align-items:center;min-height:42px}.spring-wordmark{font:400 italic 42px/.95 var(--serif);letter-spacing:-.09em;color:var(--sp-deep);white-space:nowrap}.spring-wordmark span{font:700 25px/.95 var(--serif);letter-spacing:-.07em;margin-left:4px}.spring-year-control{justify-self:end}.spring-year-control select{background:var(--sp-cream);border:1px solid var(--sp-line);color:var(--sp-deep);border-radius:8px;min-height:40px;padding:9px 10px;font-size:13px;font-weight:700}
+.spring-cover{position:relative;isolation:isolate;display:grid;grid-template-columns:43% 57%;min-height:310px;background:var(--sp-cream);border:7px solid #fef9e9;outline:1px solid var(--sp-gold);outline-offset:-11px;overflow:hidden;box-shadow:0 7px 22px #324f3914}
+.spring-cover:after{content:'';position:absolute;inset:0;border:5px solid transparent;border-image:repeating-linear-gradient(90deg,#829970 0 6px,#d6dfc6 6px 12px,#fbf4db 12px 18px) 5;pointer-events:none}
+.spring-cover-art{grid-column:2;grid-row:1;background:url('./wonder-art/spring.webp') center/cover no-repeat;mask-image:linear-gradient(90deg,transparent 0%,black 20%);-webkit-mask-image:linear-gradient(90deg,transparent 0%,black 20%)}
+.spring-cover-copy{grid-column:1;grid-row:1;align-self:center;padding:30px 0 30px 37px;z-index:1}
+.spring-issue{font:800 11px/1.3 'DM Sans',sans-serif;letter-spacing:.15em;text-transform:uppercase;color:var(--sp-green);margin:0 0 6px}
+.spring-cover h1{font:700 clamp(52px,8.6vw,100px)/.83 var(--serif);letter-spacing:-.075em;margin:0 0 18px;color:var(--sp-deep)}.spring-cover h1 i{font-weight:400}.spring-cover-copy>p:not(.spring-issue){font:400 italic 22px/1.2 var(--serif);margin:0 0 16px;color:var(--sp-muted)}.spring-easter{display:inline-block;border-top:1px solid var(--sp-gold);padding:8px 0 0;font-size:12px;font-weight:750;color:var(--sp-green)}
+.spring-nav{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin:14px 0 25px;padding:3px 0;border-bottom:1px solid var(--sp-line)}
+.spring-nav button{border:0;border-bottom:3px solid transparent;padding:13px 5px;background:transparent;color:var(--sp-muted);font-size:14px;font-weight:750;min-height:42px}
+.spring-nav button[aria-pressed=true]{border-color:var(--sp-green);color:var(--sp-deep)}
+.spring-panel{padding-bottom:20px}
+.spring-bunny-feature{display:grid;grid-template-columns:39% 61%;background:#e1e6d5;border:1px solid #b9c6ac;box-shadow:inset 0 0 0 5px #f8f5e8;align-items:center;overflow:hidden}
+.spring-bunny-art{margin:14px;aspect-ratio:1;max-height:350px;background-position:center;background-size:cover;border:5px solid #fff8e4;box-shadow:0 3px 9px #28452e2a;transform:rotate(-1.4deg)}
+.spring-bunny-copy{padding:24px 28px 24px 18px}
+.spring-bunny-copy h2,.spring-journal-hero h2{font:700 clamp(35px,5.4vw,62px)/.95 var(--serif);letter-spacing:-.055em;color:var(--sp-deep);margin:0 0 12px}
+.spring-bunny-copy>p:not(.spring-issue),.spring-journal-hero p:not(.spring-issue){font-size:14px;color:var(--sp-muted);margin:0 0 16px;max-width:430px}
+.spring-primary,.spring-secondary{min-height:42px;border:1px solid var(--sp-deep);color:#fffbed;background:var(--sp-deep);border-radius:7px;padding:10px 15px;font:750 13px/1.25 'DM Sans',sans-serif;display:inline-flex;align-items:center;justify-content:center;gap:7px;cursor:pointer}
+.spring-primary:hover{background:#365e4e}.spring-secondary{background:var(--sp-cream);color:var(--sp-deep);border-color:#acbda0}
+.spring-text{border:0;background:none;padding:7px 3px;color:var(--sp-deep);text-decoration:underline;text-underline-offset:3px;font:700 12px/1.25 'DM Sans',sans-serif;cursor:pointer}
+.spring-page button:disabled{opacity:.48;cursor:not-allowed}
+.spring-quest{margin-top:26px}
+.spring-section-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}
+.spring-section-heading h2,.spring-section-heading h3{font:700 clamp(29px,4vw,44px)/1.04 var(--serif);letter-spacing:-.05em;color:var(--sp-deep);margin:0}
+.spring-count{font:700 26px/1 var(--serif);letter-spacing:-.05em;white-space:nowrap;color:var(--sp-green)}
+.spring-egg-progress{display:flex;gap:10px;margin:0 0 15px;align-items:center}
+.spring-egg{display:block;width:29px;height:37px;border:1.5px dashed #96a98a;border-radius:50% 50% 48% 48% / 63% 63% 37% 37%;background:#fffdf2;transform:rotate(-9deg)}
+.spring-egg[data-found=true]{border:1px solid #8f937f;background:repeating-linear-gradient(0deg,#fff6df85 0 4px,transparent 4px 10px),#dcb3c0;box-shadow:inset -2px -3px #8f786e20}
+.spring-egg[data-found=true][data-color=yellow]{background:repeating-linear-gradient(45deg,#fff9de 0 3px,transparent 3px 8px),#edd082}
+.spring-egg[data-found=true][data-color=blue]{background:radial-gradient(circle,#fff9e6 15%,transparent 18%) 0 0/8px 8px,#a7c7d4}
+.spring-egg[data-found=true][data-color=lilac]{background:repeating-linear-gradient(125deg,#f9f0e5 0 3px,transparent 3px 9px),#c7b7db}
+.spring-clue-card{padding:16px 18px;background:var(--sp-cream);border:1px solid var(--sp-line);box-shadow:inset 0 0 0 4px #edf0df;margin:0 0 15px}
+.spring-clue-label{color:var(--sp-green);font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.13em}
+#spring-egg-clue{font:400 italic 23px/1.24 var(--serif);letter-spacing:-.02em;margin:5px 0}
+#spring-egg-feedback{font-size:12px;font-weight:700;color:var(--sp-green);margin:4px 0 0;min-height:1.4em}
+.spring-egg-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:11px}
+.spring-egg-location{display:flex;flex-direction:column;align-items:stretch;text-align:left;background:transparent;border:0;padding:0;color:var(--sp-ink)}
+.spring-egg-location:disabled{opacity:1}.spring-egg-location:disabled .spring-tile-art{filter:saturate(.76)}
+.spring-tile-art{position:relative;display:block;aspect-ratio:1;background-position:center;background-size:cover;border:5px solid #fffdf0;outline:1px solid var(--sp-line);box-shadow:0 3px 8px #364a3320}
+.spring-found-seal{position:absolute;display:grid;place-items:center;width:38px;height:38px;bottom:5px;right:5px;border:2px solid #fff9e5;border-radius:50%;font-size:19px;font-weight:800;background:var(--sp-deep);color:#fff8dc}
+.spring-tile-title{font:700 17px/1.13 var(--serif);letter-spacing:-.03em;margin:8px 0 0}
+.spring-quest-footer{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:15px;font-size:11px;color:var(--sp-muted)}.spring-quest-footer>span{margin-left:auto}
+[data-spring-art=bunny-hq]{background-image:url('./wonder-art/spring-stamp-bunny-hq.webp')}
+[data-spring-art=egg-garden]{background-image:url('./wonder-art/spring-stamp-egg-garden.webp')}
+[data-spring-art=basket]{background-image:url('./wonder-art/spring-stamp-basket.webp')}
+[data-spring-art=bunny-letter]{background-image:url('./wonder-art/spring-stamp-bunny-letter.webp')}
+[data-spring-art=blossoms]{background-image:url('./wonder-art/spring-stamp-blossoms.webp')}
+[data-spring-art=robin]{background-image:url('./wonder-art/spring-stamp-robin.webp')}
+[data-spring-art=puddle]{background-image:url('./wonder-art/spring-stamp-puddle.webp')}
+[data-spring-art=seedlings]{background-image:url('./wonder-art/spring-stamp-seedlings.webp')}
+.spring-journal-hero{display:grid;grid-template-columns:1fr 37%;align-items:center;border:1px solid var(--sp-line);background:#e8e7d4;padding:22px;gap:15px}
+.spring-journal-art{aspect-ratio:1;background-position:center;background-size:cover;border:5px solid var(--sp-cream);transform:rotate(1.7deg);box-shadow:0 3px 9px #28452e2a}
+.spring-journal-heading{margin-top:24px}
+.spring-nature-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.spring-nature-card{display:grid;grid-template-columns:minmax(98px,38%) 1fr;background:var(--sp-cream);border:1px solid var(--sp-line);gap:12px;padding:8px;align-items:center}
+.spring-nature-art{background-size:cover;background-position:center;aspect-ratio:1;border:3px solid #f4f1df}
+.spring-nature-text{padding:6px 3px 6px 0}
+.spring-nature-text h3{font:700 21px/1.08 var(--serif);letter-spacing:-.035em;margin:0 0 6px}
+.spring-nature-text p{font-size:12px;line-height:1.4;color:var(--sp-muted);margin:0 0 8px}
+.spring-nature-text .spring-secondary{min-height:34px;padding:7px 9px;font-size:11px}
+.spring-nature-card[data-found=true]{outline:1px solid var(--sp-green)}.spring-nature-card[data-found=true] .spring-secondary{background:var(--sp-sage)}
+.spring-journal-footer{margin-top:16px;text-align:right}
+.spring-parent-heading{margin-bottom:18px}.spring-parent-heading h2{font:700 clamp(32px,5vw,49px)/1.02 var(--serif);letter-spacing:-.055em;margin:0 0 8px;color:var(--sp-deep)}.spring-parent-heading>p:not(.spring-issue){font-size:13px;color:var(--sp-muted);margin:0}
+.spring-parent-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px;margin:0 0 24px}
+.spring-parent-tabs button{display:flex;flex-direction:column;gap:7px;border:1px solid var(--sp-line);background:var(--sp-cream);color:var(--sp-deep);font:700 17px/1.2 var(--serif);letter-spacing:-.025em;padding:7px 7px 10px;min-width:0;text-align:center}
+.spring-parent-tabs button[aria-pressed=true]{outline:2px solid var(--sp-green);outline-offset:1px;background:#e8ecd9}
+.spring-parent-tabs button>span{display:block;width:100%;aspect-ratio:1.65;background-position:center;background-size:cover}
+.spring-tool{border:1px solid var(--sp-line);background:var(--sp-cream);padding:20px}
+.spring-tool .spring-section-heading h3{font-size:30px}
+.spring-small{font-size:12px;color:var(--sp-muted);line-height:1.45}
+.spring-inline-form{display:flex;gap:7px;align-items:stretch;margin:9px 0}
+.spring-page input:not([type=checkbox]),.spring-page select,.spring-page textarea{font:inherit;color:var(--sp-ink);border:1px solid var(--sp-line);background:#fffef9;border-radius:6px;min-height:40px;padding:9px;min-width:0}
+.spring-page input[type=checkbox]{accent-color:var(--sp-deep);width:19px;height:19px;flex-shrink:0}
+.spring-inline-form input{flex:1;min-width:0}
+.spring-basket-card{padding:13px 0;border-top:1px solid var(--sp-line);margin-top:8px}
+.spring-basket-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.spring-basket-heading h4,.spring-trail-copy h4,.spring-add-clue h4{font:700 23px/1.1 var(--serif);letter-spacing:-.04em;margin:0}
+.spring-basket-item{display:flex;align-items:center;justify-content:space-between;gap:10px;border-bottom:1px dashed var(--sp-line);min-height:40px}
+.spring-basket-item label{flex:1;display:flex;gap:8px;align-items:center;overflow-wrap:anywhere;font-size:14px}.spring-basket-item label:has(input:checked) span{text-decoration:line-through;color:var(--sp-muted)}
+.spring-basket-item .spring-text{font-size:20px;width:32px;text-decoration:none}
+.spring-empty{color:var(--sp-muted);font-size:13px;margin:15px 0 0}
+.spring-trail-tools{display:flex;justify-content:space-between;gap:8px;align-items:center;margin:13px 0}
+.spring-trail-card{display:grid;grid-template-columns:32px 1fr;gap:10px;padding:13px 0;border-top:1px solid var(--sp-line)}
+.spring-trail-number{height:30px;width:30px;background:var(--sp-sage);display:grid;place-items:center;border-radius:50%;font:700 17px/1 var(--serif);color:var(--sp-deep)}
+.spring-trail-copy h4{font-size:18px}.spring-trail-copy p{font:400 italic 17px/1.35 var(--serif);margin:5px 0;overflow-wrap:anywhere}
+.spring-trail-actions{grid-column:2;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.spring-trail-actions button{font-size:12px;min-height:33px}
+.spring-add-clue,.spring-letter-form{display:grid;gap:12px;margin-top:12px}
+.spring-add-clue{padding-top:16px;border-top:1px solid var(--sp-line)}
+.spring-add-clue label,.spring-letter-form label,.spring-dialog label{display:grid;gap:5px;font-size:12px;font-weight:700;color:var(--sp-deep)}
+.spring-page textarea{resize:vertical;line-height:1.4}
+.spring-letter-layout{display:grid;grid-template-columns:1.05fr .95fr;align-items:start;gap:22px}
+.spring-letter-stage{background:repeating-linear-gradient(45deg,#e7e4cf 0 9px,#f2eede 9px 18px);padding:13px;container-type:inline-size}
+.spring-letter-paper{color:#36523f;background:#fffdf1;border:7px double #a9b998;outline:1px solid #c7b079;outline-offset:-11px;box-shadow:0 3px 10px #3a49372b;min-height:360px;padding:23px 20px;overflow-wrap:anywhere}
+.spring-letter-header{display:flex;align-items:center;gap:10px;border-bottom:1px solid #bfaa74;padding-bottom:12px;margin-bottom:13px}
+.spring-letter-logo{display:block;width:56px;aspect-ratio:1;flex-shrink:0;background-position:center;background-size:cover;outline:1px solid #c7b079;border:3px solid #fff8e7;border-radius:50%}
+.spring-letter-header p{font-size:8px;font-weight:750;text-transform:uppercase;letter-spacing:.12em;margin:0}
+.spring-letter-header h4{font:700 21px/1.08 var(--serif);letter-spacing:-.045em;margin:1px 0}
+.spring-letter-header>div>span{font:400 italic 11px/1.1 var(--serif);color:#687863}
+.spring-letter-date{font-size:10px;text-align:right;color:#677662;margin:0 0 12px}
+.spring-letter-dear{font:700 17px/1.2 var(--serif);margin:0 0 10px}
+.spring-letter-message{font:400 italic 15px/1.5 var(--serif);margin:0 0 12px;white-space:pre-wrap}
+.spring-letter-signature{font:400 13px/1.35 var(--serif);margin:0}
+.spring-letter-signature i{font:400 italic 25px/1.12 var(--serif);letter-spacing:-.055em}
+.spring-letter-form{margin-top:0}
+.spring-footer{padding:18px 0 26px;border-top:1px solid var(--sp-line);text-align:center;font-size:13px;font-weight:700;color:var(--sp-deep)}
+.spring-dialog{background:#fffdf1;color:#344c38;width:min(460px,calc(100% - 26px));border:1px solid #a9b998;border-radius:13px;padding:22px;max-height:calc(100dvh - 26px);overflow:auto}.spring-dialog::backdrop{background:#2b46346b}.spring-dialog h2{font:700 29px/1.07 var(--serif);letter-spacing:-.045em;margin:0 0 10px}.spring-dialog p{margin:0 0 18px;font-size:14px}.spring-dialog form{display:grid;gap:12px}.spring-dialog-actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:10px}
+.spring-print-sheet{display:none}
+@media(min-width:780px){.spring-cover{min-height:380px}.spring-cover-copy{padding-left:52px}.spring-tile-title{font-size:20px}.spring-nature-text h3{font-size:24px}.spring-letter-message{font-size:17px}}
+@media(max-width:630px){.spring-shell{width:calc(100% - 28px)}.spring-top{padding:10px 0 13px;gap:7px}.spring-back{font-size:11px}.spring-wordmark{font-size:31px}.spring-wordmark span{font-size:20px}.spring-year-control select{font-size:11px;min-height:36px;padding:6px;max-width:68px}.spring-cover{grid-template-columns:51% 49%;min-height:209px;border-width:5px;outline-offset:-8px}.spring-cover-copy{padding:19px 0 19px 15px}.spring-cover h1{font-size:clamp(44px,12.2vw,64px);margin-bottom:12px}.spring-cover-copy>p:not(.spring-issue){font-size:15px;margin-bottom:9px}.spring-cover .spring-issue{font-size:9px;margin-bottom:7px}.spring-easter{font-size:9px;padding-top:6px}.spring-nav{margin:8px 0 19px;gap:3px}.spring-nav button{font-size:11px;padding:10px 2px}.spring-bunny-feature{grid-template-columns:40% 60%}.spring-bunny-art{margin:8px;border-width:3px}.spring-bunny-copy{padding:14px 12px 14px 8px}.spring-bunny-copy h2{font-size:27px;margin-bottom:7px}.spring-bunny-copy>p:not(.spring-issue){font-size:11px;line-height:1.4;margin-bottom:9px}.spring-bunny-copy .spring-issue{font-size:8px;letter-spacing:.1em}.spring-primary,.spring-secondary{font-size:11px;min-height:38px;padding:8px 10px}.spring-section-heading h2,.spring-section-heading h3{font-size:29px}.spring-count{font-size:25px}.spring-quest{margin-top:24px}.spring-egg-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 10px}.spring-tile-art{border-width:4px}.spring-tile-title{font-size:19px}.spring-clue-card{padding:13px 15px}.spring-egg{width:27px;height:34px}#spring-egg-clue{font-size:20px}.spring-journal-hero{padding:14px;gap:9px}.spring-journal-hero h2{font-size:34px}.spring-journal-hero p:not(.spring-issue){font-size:12px;margin:0}.spring-journal-art{border-width:3px}.spring-nature-grid{grid-template-columns:1fr;gap:10px}.spring-nature-card{grid-template-columns:32% 1fr;gap:9px;padding:7px}.spring-nature-text h3{font-size:20px}.spring-nature-text p{font-size:11px}.spring-parent-heading h2{font-size:32px}.spring-parent-tabs{gap:7px;margin-bottom:17px}.spring-parent-tabs button{font-size:13px;gap:6px;padding:4px 4px 8px}.spring-parent-tabs button>span{aspect-ratio:1}.spring-tool{padding:13px}.spring-tool .spring-section-heading h3{font-size:25px}.spring-letter-layout{grid-template-columns:1fr;gap:14px}.spring-letter-stage{padding:10px}.spring-letter-paper{padding:20px 16px}.spring-letter-form{gap:10px}.spring-letter-message{font-size:15px}.spring-text{font-size:11px}.spring-dialog{padding:17px}}
+@media(max-width:360px){.spring-shell{width:calc(100% - 20px)}.spring-cover{grid-template-columns:54% 46%}.spring-bunny-feature{grid-template-columns:36% 64%}.spring-bunny-copy h2{font-size:26px}.spring-bunny-copy .spring-primary{padding:7px}.spring-inline-form{gap:5px}}
+@media print{.spring-page{background:white!important;min-height:0}.spring-page .spring-masthead,.spring-page .spring-main,.spring-page .spring-footer,.spring-page .spring-dialog{display:none!important}.spring-page .spring-print-sheet{display:block!important;width:100%;margin:0;print-color-adjust:exact;-webkit-print-color-adjust:exact;color:#344c38}.spring-print-sheet>h1{font:700 28pt/1.1 var(--serif);text-align:center;letter-spacing:-.04em;margin:0 0 6mm}.spring-print-journal-grid,.spring-print-clue-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5mm}.spring-print-discovery,.spring-print-clue{border:1px solid #b5c4ad;break-inside:avoid;padding:4mm}.spring-print-discovery img{width:100%;aspect-ratio:1.5;object-fit:cover;display:block}.spring-print-discovery h2{font:700 16pt/1.1 var(--serif);margin:3mm 0 1mm}.spring-print-discovery p{font-size:10pt;margin:1mm 0}.spring-print-clue{position:relative;min-height:43mm;overflow-wrap:anywhere}.spring-print-clue img{width:25mm;aspect-ratio:1;float:right;margin:0 0 2mm 3mm}.spring-print-clue-number{font:800 9pt/1.2 'DM Sans',sans-serif;letter-spacing:.1em;text-transform:uppercase;color:#526c50}.spring-print-clue p{font:400 italic 14pt/1.3 var(--serif);margin:3mm 0}.spring-print-sheet[data-kind=letter]{width:min(100%,170mm);margin:8mm auto}.spring-print-sheet .spring-letter-paper{padding:10mm 11mm;box-shadow:none;min-height:175mm;break-inside:avoid}.spring-print-sheet .spring-letter-header h4{font-size:26pt}.spring-print-sheet .spring-letter-message{font-size:15pt;line-height:1.5}.spring-print-sheet .spring-letter-dear{font-size:16pt}.spring-print-sheet .spring-letter-signature i{font-size:25pt}}

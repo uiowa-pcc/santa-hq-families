@@ -13,6 +13,7 @@ test('only live destinations have links and Christmas always stays reachable',()
  assert.equal(worlds.find(w=>w.id==='santa').href,'./index.html');
  assert.equal(worlds.find(w=>w.id==='winter').href,'./winter.html');
  assert.equal(worlds.find(w=>w.id==='love').href,'./love.html');
+ assert.equal(worlds.find(w=>w.id==='spring').href,'./spring.html');
  assert.ok(worlds.filter(w=>!w.ready).every(w=>!w.href));
  assert.equal(new Set(worlds.map(w=>w.id)).size,worlds.length);
  assert.ok(winterIdeas.some(i=>i.kind==='Outdoors'));

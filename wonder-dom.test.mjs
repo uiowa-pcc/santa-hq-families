@@ -57,6 +57,7 @@ test('season rendering, real links, personalized style and winter destination',a
    assert.equal(root.dataset.style,'daydream');
  }
  assert.equal(byId('spotlight-action').href,'./love.html');
+ assert.equal(byId('next-action').href,'./spring.html');
  vm.runInContext('renderSeason(new Date(2027,0,15))',context);
  assert.equal(byId('spotlight-action').href,'./winter.html');
  assert.equal(byId('next-action').href,'./love.html');

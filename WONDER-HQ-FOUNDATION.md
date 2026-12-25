@@ -35,6 +35,11 @@ Working name: Wonder HQ. Christmas remains Santa HQ. One origin, one existing fa
 - An editable Love Note Studio with three stationery options and four starting templates, including a blank option; print one personalized note. Note text is not stored or transmitted.
 - Progress is device-local; cross-device family sync and existing calendar integration are intentionally pending.
 
+## Spring Magic experience
+- Dedicated spring world at /spring.html, with an annual Easter date calculated for the selected year, four-clue virtual Easter egg quest, and a four-discovery printable field journal.
+- Parent tools: multiple Easter basket lists with completed items, editable/reorderable clue trails, printable child-facing clue cards, and an editable official Bunny letter. Parent entry has a spoiler warning, not account authorization or a separate PIN.
+- Progress, basket labels/items and clue trails are stored on this device only, scoped to the spring year. Letter text is not persisted or transmitted. No shared calendar integration yet.
+
 ## Release approach
 This review branch is intentionally excluded from Worker deployment. Review name, landing page, and January direction. When approved, run full existing build and regression suite with real browser, then release additively before considering any change to the default launch route or installed PWA identity. Preserve deep links even after changing the homepage.
 
@@ -42,4 +47,4 @@ This review branch is intentionally excluded from Worker deployment. Review name
 Build shared year-round plans, birthdays, memories and adventure passport incrementally using the existing household authorization boundary and separate seasonal/year-specific records. Do not copy Christmas-specific data into another world or repurpose existing Christmas-only storage. Build each seasonal experience near its actual use period.
 
 ## Tests
-Run `node --test wonder-worlds.test.mjs wonder-dom.test.mjs winter-passport.test.mjs winter-dom.test.mjs love-club.test.mjs love-dom.test.mjs`. Browser and full Worker integration checks must be completed before production deployment.
+Run `node --test wonder-worlds.test.mjs wonder-dom.test.mjs winter-passport.test.mjs winter-dom.test.mjs love-club.test.mjs love-dom.test.mjs spring-data.test.mjs spring-dom.test.mjs`. Browser and full Worker integration checks must be completed before production deployment.
