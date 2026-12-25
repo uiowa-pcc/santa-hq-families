@@ -6,20 +6,20 @@
 <meta name="theme-color" content="#fbf8f1">
 <meta name="description" content="A home for your family's seasons, celebrations and little adventures.">
 <title>Wonder HQ · Your year of wonder</title>
-<link rel="stylesheet" href="./wonder.css?v=7">
-<link rel="stylesheet" href="./wonder-home.css?v=2">
-<link rel="stylesheet" href="./wonder-chrome.css?v=1">
+<link rel="stylesheet" href="./wonder.css?v=8">
+<link rel="stylesheet" href="./wonder-home.css?v=3">
+<link rel="stylesheet" href="./wonder-chrome.css?v=2">
 </head>
 <body class="wonder-app">
-<header class="wonder-chrome"><div class="chrome-edging" aria-hidden="true"></div><div class="chrome-inner"><a class="app-brand" href="./wonder.html" aria-label="Wonder HQ home"><span class="app-wordmark">wonder<span>HQ</span></span><span class="app-brand-star" aria-hidden="true">✦</span></a><nav class="app-nav" aria-label="Wonder HQ navigation"><a id="home-nav" href="#home" aria-current="page"><span class="app-nav-icon app-icon-home" aria-hidden="true"></span><span>Home</span></a><a id="calendar-nav" href="#calendar"><span class="app-nav-icon app-icon-calendar" aria-hidden="true"></span><span>Calendar</span></a><a id="seasons-nav" href="#worlds"><span class="app-nav-icon app-icon-seasons" aria-hidden="true"></span><span>Seasons</span></a></nav><div class="chrome-tools"><button class="app-style" id="open-style" type="button"><span class="app-style-swatches" aria-hidden="true"><i></i><i></i><i></i></span><span>My style</span></button></div></div></header>
+<header class="wonder-chrome"><div class="chrome-edging" aria-hidden="true"></div><div class="chrome-inner"><a class="app-brand" href="./wonder.html" aria-label="Wonder HQ home"><span class="app-wordmark">wonder<span>HQ</span></span><span class="app-brand-star" aria-hidden="true">✦</span></a><nav class="app-nav" aria-label="Wonder HQ navigation"><a id="home-nav" href="#home" aria-current="page"><span class="app-nav-icon app-icon-home" aria-hidden="true"></span><span>Home</span></a><a id="calendar-nav" href="#calendar"><span class="app-nav-icon app-icon-calendar" aria-hidden="true"></span><span>Calendar</span></a><a id="seasons-nav" href="#worlds"><span class="app-nav-icon app-icon-seasons" aria-hidden="true"></span><span>Seasons</span></a></nav><div class="chrome-tools"><button class="app-style" id="open-style" type="button"><span class="app-style-swatches" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span>My style</span></button></div></div></header>
 <main class="shell wonder-main" id="home">
   <div id="home-view">
     <section class="daybook" aria-labelledby="home-title">
-      <div class="daybook-top"><div class="daybook-date"><p id="home-date-label" class="home-kicker"></p><h1 id="home-title">Today<span class="daybook-period">.</span></h1></div><div class="daybook-date-art" aria-hidden="true"></div><button type="button" class="home-primary daybook-add" id="home-add-today"><span class="daybook-plus" aria-hidden="true">+</span> Make a plan</button></div>
+      <div class="daybook-top"><div class="daybook-date"><p id="home-date-label" class="home-kicker"></p><h1 id="home-title">Our day<span class="daybook-period">✳</span></h1></div><div class="daybook-date-art" aria-hidden="true"></div></div>
       <div class="daybook-week"><div class="home-week" id="home-week" aria-label="Next seven days"></div><a class="daybook-calendar-link" href="#calendar">Full calendar <span aria-hidden="true">→</span></a></div>
       <p id="home-storage-status" role="status" hidden></p>
       <div class="daybook-spread">
-        <section class="home-today" aria-labelledby="home-today-heading"><div class="home-section-heading"><h2 id="home-today-heading">Our day</h2><span id="home-today-count" class="home-count"></span></div><div id="home-today-plans" class="home-plan-list"></div><p id="home-today-empty" class="home-empty">Nothing planned yet.</p><button type="button" class="daybook-activity" id="home-idea-today"><span class="daybook-activity-art" aria-hidden="true"></span><span class="daybook-activity-copy"><strong>Find something to do</strong><small>Family activity ideas</small></span><span class="daybook-arrow" aria-hidden="true">→</span></button></section>
+        <section class="home-today" aria-labelledby="home-today-heading"><div class="home-section-heading"><h2 id="home-today-heading">Today’s plans</h2><span id="home-today-count" class="home-count"></span></div><div id="home-today-plans" class="home-plan-list"></div><p id="home-today-empty" class="home-empty">Nothing planned yet.</p><button type="button" class="home-primary daybook-add" id="home-add-today"><span class="daybook-plus" aria-hidden="true">+</span> Make a plan</button><button type="button" class="daybook-activity" id="home-idea-today"><span class="daybook-activity-art" aria-hidden="true"></span><span class="daybook-activity-copy"><strong>Find something to do</strong><small>Family activity ideas</small></span><span class="daybook-arrow" aria-hidden="true">→</span></button></section>
         <section class="home-upcoming" aria-labelledby="home-upcoming-heading"><div class="home-section-heading"><h2 id="home-upcoming-heading">Coming up</h2><a href="#calendar" class="home-text-button">All plans →</a></div><div id="home-upcoming-list" class="home-plan-list"></div><p class="home-empty" id="home-upcoming-empty" hidden>No plans in the next 30 days.</p></section>
       </div>
     </section>
@@ -88,7 +88,7 @@
 
 <dialog id="style-dialog" class="style-dialog" aria-labelledby="style-title">
   <div class="dialog-inner">
-    <div class="dialog-header"><div><h2 id="style-title">Your style.</h2><p>Find a palette that feels like you. The seasonal worlds keep their artwork.</p></div><button type="button" id="close-style" class="close-style" aria-label="Close appearance settings">×</button></div>
+    <div class="dialog-header"><div><h2 id="style-title">Your style.</h2><p>Choose your favorite look. Colors and patterns change instantly; seasonal illustrations stay magical.</p></div><button type="button" id="close-style" class="close-style" aria-label="Close appearance settings">×</button></div>
     <div id="style-grid" class="style-grid" role="group" aria-label="Choose your visual theme"></div>
     <div class="dialog-bottom"><p id="style-status" role="status">Your selection is saved on this device.</p><button type="button" id="done-style" class="primary">Done</button></div>
   </div>
@@ -108,7 +108,7 @@
     </form>
   </div>
 </dialog>
-<script type="module" src="./wonder.js?v=8"></script>
+<script type="module" src="./wonder.js?v=9"></script>
 <script type="module" src="./wonder-home.js?v=2"></script>
 </body>
 </html>

@@ -26,6 +26,15 @@ test('season rendering, real links, personalized style and winter destination',a
  vm.runInContext(source,context);
  assert.equal(root.dataset.style,'cozy');
  assert.equal(byId('style-grid').children.length,6);
+ assert.equal(styleOptions[0].name,'Wonder Original');
+ assert.equal(styleOptions[0].primary,'#104b39');
+ for(let i=0;i<styleOptions.length;i++){
+  byId('style-grid').children[i].handlers.click();
+  assert.equal(root.dataset.style,styleOptions[i].id);assert.equal(storage.getItem(styleStorageKey),styleOptions[i].id);
+  assert.equal(byId('style-grid').children.filter(el=>el.attrs['aria-pressed']==='true').length,1);
+  assert.equal(byId('style-grid').children[i].children[0].children.at(-1).children.length,4);
+ }
+ 
  byId('style-grid').children[3].handlers.click();
  assert.equal(root.dataset.style,'daydream');
  assert.equal(storage.getItem(styleStorageKey),'daydream');

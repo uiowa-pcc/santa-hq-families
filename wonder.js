@@ -1,5 +1,5 @@
 import {worlds, seasonalSpotlight} from './wonder-worlds.js?v=4';
-import {styleOptions,validStyle,getStyle,saveStyle} from './wonder-themes.js?v=2';
+import {styleOptions,validStyle,getStyle,saveStyle} from './wonder-themes.js?v=3';
 const byId=id=>document.getElementById(id);
 const make=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt)e.textContent=txt;return e};
 const artFor=world=>world.id;
@@ -12,17 +12,18 @@ function applyStyle(id,persist=false){
  let stored=true;
  if(persist){try{stored=saveStyle(window.localStorage,selected)}catch{stored=false}}
  for(const b of byId('style-grid').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.styleId===selected));
- if(persist)byId('style-status').textContent=stored?'Your style is saved on this device.':'Your style is set for this visit.';
+ if(persist)byId('style-status').textContent=stored?styleOptions.find(s=>s.id===selected).name+' · Saved on this device.':'Your style is set for this visit.';
 }
 function renderStyleOptions(){
  const host=byId('style-grid');
  for(const style of styleOptions){
   const choice=make('button','style-choice');choice.type='button';choice.dataset.styleId=style.id;choice.setAttribute('aria-pressed',String(selected===style.id));
   const sample=make('span','style-sample');
-  sample.style.setProperty('--sample-primary',style.primary);sample.style.setProperty('--sample-accent',style.accent);sample.style.setProperty('--sample-soft',style.soft);
+  sample.style.setProperty('--sample-primary',style.primary);sample.style.setProperty('--sample-accent',style.accent);sample.style.setProperty('--sample-soft',style.soft);sample.style.setProperty('--sample-pop',style.pop);
   const mini=make('span','sample-wordmark','wonder');mini.setAttribute('aria-hidden','true');
   const ribbon=make('span','sample-ribbon');ribbon.setAttribute('aria-hidden','true');
-  sample.append(mini,ribbon,make('span','sample-stamp','✳'),make('span','sample-line'));
+  const colors=make('span','sample-colors');colors.setAttribute('aria-hidden','true');for(let i=0;i<4;i++)colors.append(make('i'));
+  sample.append(mini,ribbon,make('span','sample-stamp','✳'),make('span','sample-line'),colors);
   choice.append(sample,make('strong','',style.name),make('small','',style.description));
   choice.addEventListener('click',()=>applyStyle(style.id,true));host.append(choice);
  }

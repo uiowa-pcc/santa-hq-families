@@ -39,3 +39,19 @@
 }
 @media(max-width:350px){.app-wordmark{font-size:34px}.app-wordmark>span{font-size:23px}.app-style{font-size:10px}.chrome-inner{width:calc(100% - 25px)}}
 @media print{.wonder-chrome{display:none!important}.wonder-app,.winter-page,.love-page,.spring-page{padding-bottom:0!important}}
+
+/* Boutique stationery system: the wordmark and geometric signature adapt together. */
+.wonder-chrome{display:flex;flex-direction:column;border-bottom:0;margin-bottom:12px;background:var(--paper)}
+.wonder-app,.winter-page,.love-page,.spring-page{--chrome-ink:var(--brand);--chrome-paper:var(--paper);--chrome-soft:var(--soft);--chrome-line:var(--line);--chrome-accent:var(--accent)}
+.chrome-edging,.winter-page .chrome-edging,.love-page .chrome-edging,.spring-page .chrome-edging{order:2;height:9px;width:min(1040px,calc(100% - 38px));margin-inline:auto;background:var(--pattern);background-size:24px 24px;border-radius:2px 2px 0 0}
+:root[data-style=cozy] .chrome-edging{height:13px;background:radial-gradient(ellipse 50% 100% at 50% 100%,var(--brand) 99%,transparent 100%) 0 0/80px 100%,radial-gradient(ellipse 50% 100% at 50% 100%,var(--soft) 99%,transparent 100%) 40px 0/80px 100%}
+.app-wordmark{position:relative;letter-spacing:-.065em;font-size:41px}
+.app-wordmark>span{font:700 29px/.95 var(--serif);margin-left:3px}
+.app-brand-star{color:var(--accent);font-size:23px;line-height:.8}
+.app-wordmark:after{content:'';position:absolute;right:1px;bottom:-5px;width:35%;height:4px;background:var(--pop);border-radius:100% 40% 80% 30%;transform:rotate(-4deg)}
+.app-style-swatches{display:grid;grid-template-columns:repeat(2,9px);grid-template-rows:repeat(2,9px);gap:2px;width:27px;height:27px;padding:3px;border-radius:50%;background:var(--brand-bg)}
+.app-style-swatches i{display:block;width:9px;height:9px;border:0;box-shadow:none;margin:0;background:var(--brand);border-radius:50%}
+.app-style-swatches i:nth-child(2){background:var(--soft)}.app-style-swatches i:nth-child(3){background:var(--accent)}.app-style-swatches i:nth-child(4){background:var(--pop)}
+.app-nav>a[aria-current=page]{background:var(--soft);box-shadow:none;color:var(--brand)}
+@media(max-width:760px){.chrome-inner{min-height:67px;width:min(580px,calc(100% - 32px));padding:10px 0}.app-wordmark{font-size:34px}.app-wordmark>span{font-size:24px}.app-brand-star{font-size:18px}.chrome-edging,.winter-page .chrome-edging,.love-page .chrome-edging,.spring-page .chrome-edging{width:min(580px,calc(100% - 32px));height:7px}.app-nav{background:var(--paper);border-radius:14px;box-shadow:0 4px 20px #332d251b}.app-nav>a[aria-current=page]{background:var(--brand-bg);border-bottom:3px solid var(--accent);border-radius:8px}}
+@media print{.wonder-chrome{display:none!important}}
