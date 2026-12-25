@@ -41,7 +41,7 @@ Working name: Wonder HQ. Christmas remains Santa HQ. One origin, one existing fa
 - Progress, basket labels/items and clue trails are stored on this device only, scoped to the spring year. Letter text is not persisted or transmitted. No shared calendar integration yet.
 
 ## Year-round home base
-- A redesigned neutral stationery dashboard with today, next seven days, upcoming plans and direct seasonal access. Appearance preferences remain device-local and season art is preserved.
+- An integrated illustrated daybook with today, next seven days, upcoming plans and direct seasonal access. Three persistent destinations (Home, Calendar, Seasons), consistent app navigation across the built seasonal experiences, responsive mobile dock, and a coordinated illustrated calendar. Appearance preferences remain device-local and season art is preserved.
 - One central monthly calendar with day agenda, recurring annual celebrations, editable custom activities/to-dos, category and date, completion/undo, and 30-day agenda filters. Feb 29 annual records occur Feb 28 in non-leap years. US holiday dates are reference markers, not family plans.
 - Source-owned Winter Wonders and Love & Kindness dates are projected into the same calendar, with direct move, completion, undo and date removal through the original record. No duplicate copying. Spring journal/baskets/clues are not calendar events.
 - This review does not connect family-account data, Santa HQ gift or Christmas calendar data, existing authorization or external calendars; those require separately tested shared backend integration. All new data remains device-local.

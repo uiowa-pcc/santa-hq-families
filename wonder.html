@@ -6,32 +6,27 @@
 <meta name="theme-color" content="#fbf8f1">
 <meta name="description" content="A home for your family's seasons, celebrations and little adventures.">
 <title>Wonder HQ · Your year of wonder</title>
-<link rel="stylesheet" href="./wonder.css?v=6">
-<link rel="stylesheet" href="./wonder-home.css?v=1">
+<link rel="stylesheet" href="./wonder.css?v=7">
+<link rel="stylesheet" href="./wonder-home.css?v=2">
+<link rel="stylesheet" href="./wonder-chrome.css?v=1">
 </head>
-<body>
-<header class="masthead">
-  <div class="brand-edging" aria-hidden="true"></div>
-  <div class="shell top">
-    <a class="brand" href="./wonder.html" aria-label="Wonder HQ home"><span class="wordmark">wonder<span class="brand-hq">HQ</span></span><span class="brand-spark" aria-hidden="true">✦</span></a>
-    <nav class="nav" aria-label="Main navigation">
-      <a href="#home" id="home-nav" aria-current="page">Home</a><a href="#calendar" id="calendar-nav">Calendar</a><a href="#worlds">Seasons</a><span class="nav-line" aria-hidden="true"></span>
-      <button class="personalize" id="open-style" type="button">My style <span class="style-swatches" aria-hidden="true"><i></i><i></i><i></i></span></button>
-    </nav>
-  </div>
-</header>
+<body class="wonder-app">
+<header class="wonder-chrome"><div class="chrome-edging" aria-hidden="true"></div><div class="chrome-inner"><a class="app-brand" href="./wonder.html" aria-label="Wonder HQ home"><span class="app-wordmark">wonder<span>HQ</span></span><span class="app-brand-star" aria-hidden="true">✦</span></a><nav class="app-nav" aria-label="Wonder HQ navigation"><a id="home-nav" href="#home" aria-current="page"><span class="app-nav-icon app-icon-home" aria-hidden="true"></span><span>Home</span></a><a id="calendar-nav" href="#calendar"><span class="app-nav-icon app-icon-calendar" aria-hidden="true"></span><span>Calendar</span></a><a id="seasons-nav" href="#worlds"><span class="app-nav-icon app-icon-seasons" aria-hidden="true"></span><span>Seasons</span></a></nav><div class="chrome-tools"><button class="app-style" id="open-style" type="button"><span class="app-style-swatches" aria-hidden="true"><i></i><i></i><i></i></span><span>My style</span></button></div></div></header>
 <main class="shell wonder-main" id="home">
   <div id="home-view">
-    <section class="home-desk" aria-labelledby="home-title">
-      <div class="home-desk-art" aria-hidden="true"></div>
-      <div class="home-desk-copy"><p class="home-kicker" id="home-date-label"></p><h1 id="home-title">Your family<br><i>home base.</i></h1><div class="home-desk-actions"><button type="button" class="home-primary" id="home-add-today">+ Make a plan</button><a href="#calendar" class="home-secondary">Our calendar <span aria-hidden="true">→</span></a></div></div>
+    <section class="daybook" aria-labelledby="home-title">
+      <div class="daybook-top"><div class="daybook-date"><p id="home-date-label" class="home-kicker"></p><h1 id="home-title">Today<span class="daybook-period">.</span></h1></div><div class="daybook-date-art" aria-hidden="true"></div><button type="button" class="home-primary daybook-add" id="home-add-today"><span class="daybook-plus" aria-hidden="true">+</span> Make a plan</button></div>
+      <div class="daybook-week"><div class="home-week" id="home-week" aria-label="Next seven days"></div><a class="daybook-calendar-link" href="#calendar">Full calendar <span aria-hidden="true">→</span></a></div>
+      <p id="home-storage-status" role="status" hidden></p>
+      <div class="daybook-spread">
+        <section class="home-today" aria-labelledby="home-today-heading"><div class="home-section-heading"><h2 id="home-today-heading">Our day</h2><span id="home-today-count" class="home-count"></span></div><div id="home-today-plans" class="home-plan-list"></div><p id="home-today-empty" class="home-empty">Nothing planned yet.</p><button type="button" class="daybook-activity" id="home-idea-today"><span class="daybook-activity-art" aria-hidden="true"></span><span class="daybook-activity-copy"><strong>Find something to do</strong><small>Family activity ideas</small></span><span class="daybook-arrow" aria-hidden="true">→</span></button></section>
+        <section class="home-upcoming" aria-labelledby="home-upcoming-heading"><div class="home-section-heading"><h2 id="home-upcoming-heading">Coming up</h2><a href="#calendar" class="home-text-button">All plans →</a></div><div id="home-upcoming-list" class="home-plan-list"></div><p class="home-empty" id="home-upcoming-empty" hidden>No plans in the next 30 days.</p></section>
+      </div>
     </section>
-    <p id="home-storage-status" role="status" hidden></p>
-    <div class="home-dashboard">
-      <section class="home-today" aria-labelledby="home-today-heading"><div class="home-section-heading"><div><p class="home-kicker">Today</p><h2 id="home-today-heading">What's happening</h2></div><span id="home-today-count" class="home-count"></span></div><div id="home-today-plans" class="home-plan-list"></div><p id="home-today-empty" class="home-empty">Nothing on the plan yet.</p><div class="home-week" id="home-week" aria-label="Next seven days"></div><button type="button" class="home-text-button" id="home-idea-today">Find a family activity →</button></section>
-      <section class="home-upcoming" aria-labelledby="home-upcoming-heading"><div class="home-section-heading"><div><p class="home-kicker">Coming up</p><h2 id="home-upcoming-heading">Days to look forward to</h2></div><a href="#calendar" class="home-text-button">View all →</a></div><div id="home-upcoming-list" class="home-plan-list"></div><p class="home-empty" id="home-upcoming-empty" hidden>No plans in the next 30 days.</p></section>
-    </div>
-    <div class="home-section-heading home-season-heading"><h2>Explore the seasons</h2><span class="home-section-line" aria-hidden="true"></span></div>
+    <section class="home-season-band" aria-labelledby="home-season-title" id="home-season-feature" data-theme="santa" data-art="santa"><div class="home-season-photo"><div class="season-art" aria-hidden="true"></div></div><div class="home-season-copy"><p id="home-season-label" class="home-kicker">In season</p><h2 id="home-season-title">Santa HQ</h2><p id="home-season-description">Christmas plans, gifts and traditions.</p><a id="home-season-action" href="./index.html" class="season-enter">Enter Santa HQ <span aria-hidden="true">→</span></a></div><a href="#worlds" class="home-season-all">All seasons <span aria-hidden="true">→</span></a></section>
+  </div>
+  <section id="seasons-view" class="seasons-view" aria-labelledby="season-view-title" hidden>
+    <header class="collection-title"><div><h1 id="season-view-title">The seasons<span>.</span></h1></div><div class="collection-art" aria-hidden="true"></div></header>
     <div class="feature-layout">
     <section class="current-world" aria-label="Current season">
       <p id="current-month" class="sr-only">December 2026</p>
@@ -73,9 +68,9 @@
       </aside>
     </div>
     </div>
-  </div>
+  </section>
   <section id="calendar-view" class="home-calendar-view" aria-labelledby="home-calendar-heading" hidden>
-    <div class="home-calendar-header"><div><p class="home-kicker">Family calendar</p><h1 id="home-calendar-heading">Our plans.</h1></div><button type="button" class="home-primary" id="calendar-add">+ Add a plan</button></div>
+    <div class="home-calendar-header"><div><h1 id="home-calendar-heading">Our calendar<span>.</span></h1></div><div class="calendar-title-art" aria-hidden="true"></div><button type="button" class="home-primary" id="calendar-add">+ Add a plan</button></div>
     <div class="home-calendar-layout">
       <section class="home-calendar-board" aria-label="Monthly calendar">
         <div class="home-month-bar"><button type="button" id="calendar-prev" class="home-month-arrow" aria-label="Previous month">‹</button><h2 id="calendar-month"></h2><button type="button" id="calendar-next" class="home-month-arrow" aria-label="Next month">›</button><button type="button" id="calendar-today" class="home-secondary home-today-button">Today</button></div>
@@ -83,14 +78,14 @@
         <div id="calendar-grid" class="home-calendar-grid" aria-label="Choose a day"></div>
         <div class="home-calendar-legend"><span><i class="legend-dot plan-dot"></i> Family plans</span><span><i class="legend-dot activity-dot"></i> Seasonal activity</span><span><i class="legend-dot holiday-dot"></i> Holiday</span></div>
       </section>
-      <section class="home-day-agenda" aria-labelledby="calendar-day-title"><div class="home-section-heading"><div><p class="home-kicker">Selected day</p><h2 id="calendar-day-title"></h2></div><button type="button" class="home-text-button" id="calendar-day-add">+ Add</button></div><div id="calendar-day-list" class="home-plan-list"></div><p id="calendar-day-empty" class="home-empty">Nothing planned for this day yet.</p><button type="button" class="home-secondary home-idea-button" id="calendar-day-ideas">Find an activity</button></section>
+      <section class="home-day-agenda" aria-labelledby="calendar-day-title"><div class="home-section-heading"><div><h2 id="calendar-day-title"></h2></div><button type="button" class="home-text-button" id="calendar-day-add">+ Add</button></div><div id="calendar-day-list" class="home-plan-list"></div><p id="calendar-day-empty" class="home-empty">Nothing planned for this day yet.</p><button type="button" class="home-secondary home-idea-button" id="calendar-day-ideas">Find an activity</button></section>
     </div>
-    <section class="home-calendar-upcoming" aria-labelledby="calendar-upcoming-heading"><div class="home-section-heading"><div><p class="home-kicker">From selected day</p><h2 id="calendar-upcoming-heading">The next 30 days</h2></div><label class="home-filter-label"><span class="sr-only">Filter upcoming plans</span><select id="calendar-filter"><option value="all">All plans</option><option value="home">Family plans</option><option value="seasonal">Seasonal activities</option><option value="holiday">Holidays</option><option value="unfinished">To do</option></select></label></div><div id="calendar-upcoming-list" class="home-plan-list"></div><p id="calendar-upcoming-empty" class="home-empty" hidden>No matching plans in this date range.</p></section>
+    <section class="home-calendar-upcoming" aria-labelledby="calendar-upcoming-heading"><div class="home-section-heading"><div><h2 id="calendar-upcoming-heading">The next 30 days</h2></div><label class="home-filter-label"><span class="sr-only">Filter upcoming plans</span><select id="calendar-filter"><option value="all">All plans</option><option value="home">Family plans</option><option value="seasonal">Seasonal activities</option><option value="holiday">Holidays</option><option value="unfinished">To do</option></select></label></div><div id="calendar-upcoming-list" class="home-plan-list"></div><p id="calendar-upcoming-empty" class="home-empty" hidden>No matching plans in this date range.</p></section>
     <p id="calendar-storage" class="home-storage-note" role="status">Calendar changes save on this device.</p>
   </section>
   <noscript><p>Santa HQ is available year-round. Enable JavaScript to explore the seasonal directory.</p></noscript>
 </main>
-<footer class="shell foot"><a class="foot-brand" href="#home">wonder<span>HQ</span></a><a href="#worlds">Explore the year <span aria-hidden="true">↑</span></a></footer>
+
 <dialog id="style-dialog" class="style-dialog" aria-labelledby="style-title">
   <div class="dialog-inner">
     <div class="dialog-header"><div><h2 id="style-title">Your style.</h2><p>Find a palette that feels like you. The seasonal worlds keep their artwork.</p></div><button type="button" id="close-style" class="close-style" aria-label="Close appearance settings">×</button></div>
@@ -113,7 +108,7 @@
     </form>
   </div>
 </dialog>
-<script type="module" src="./wonder.js?v=7"></script>
-<script type="module" src="./wonder-home.js?v=1"></script>
+<script type="module" src="./wonder.js?v=8"></script>
+<script type="module" src="./wonder-home.js?v=2"></script>
 </body>
 </html>

@@ -39,5 +39,7 @@ test('home dashboard and calendar CRUD, yearly option, seasonal source completio
  get('calendar-day-list').children[0].children[0].handlers.click();get('home-delete-plan').handlers.click();assert.equal(data.readHomePlans(storage).length,0);
  get('calendar-filter').value='seasonal';get('calendar-filter').handlers.change();assert.match(get('calendar-upcoming-list').children[0].children[1].children[0].textContent,/café/);
  get('calendar-next').handlers.click();assert.match(get('calendar-month').textContent,/February 2027/);
- location.hash='#home';events.hashchange();assert.equal(get('home-view').hidden,false);
+ location.hash='#worlds';events.hashchange();assert.equal(get('seasons-view').hidden,false);assert.equal(get('home-view').hidden,true);assert.equal(get('calendar-view').hidden,true);assert.equal(get('seasons-nav').attrs['aria-current'],'page');
+ location.hash='#calendar';events.hashchange();assert.equal(get('seasons-view').hidden,true);assert.equal(get('calendar-view').hidden,false);assert.equal(get('calendar-nav').attrs['aria-current'],'page');
+ location.hash='#home';events.hashchange();assert.equal(get('home-view').hidden,false);assert.equal(get('seasons-view').hidden,true);assert.equal(get('home-nav').attrs['aria-current'],'page');
 });

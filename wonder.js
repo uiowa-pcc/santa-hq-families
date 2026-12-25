@@ -48,6 +48,10 @@ function renderSeason(date=new Date()){
  activeWorld=seasonalSpotlight(date);
  const active=activeWorld,next=worlds[(worlds.indexOf(active)+1)%worlds.length];
  document.documentElement.dataset.season=active.theme;
+ const homeFeature=byId('home-season-feature');homeFeature.dataset.theme=active.theme;homeFeature.dataset.art=active.id;
+ byId('home-season-label').textContent=active.ready?'In season':active.season+' · Coming later';
+ byId('home-season-title').textContent=active.title;byId('home-season-description').textContent=active.description;
+ const homeAction=byId('home-season-action');homeAction.href=active.ready?active.href:'#worlds';homeAction.textContent=(active.ready?active.cta:'Explore seasons')+' →';
  byId('current-month').textContent=new Intl.DateTimeFormat('en-US',{month:'long',year:'numeric'}).format(date);
  const spotlight=byId('spotlight');spotlight.dataset.theme=active.theme;spotlight.dataset.art=artFor(active);
  byId('spotlight-season').textContent=active.season+' · '+(active.ready?'In season':'Planned world');
@@ -70,8 +74,8 @@ function renderSeason(date=new Date()){
   const stamp=make('span','stamp-frame');
   const art=make('span','stamp-art season-art');art.setAttribute('aria-hidden','true');
   stamp.append(art,make('span','stamp-month',shortMonths[world.id]));
-  card.append(stamp);
-  card.addEventListener('click',()=>showWorld(world));byId('world-grid').append(card);
+  card.append(stamp,make('span','world-stamp-name',world.title));card.dataset.ready=String(world.ready);
+  card.addEventListener('click',()=>{showWorld(world);byId('season-detail').scrollIntoView?.({block:'nearest'})});byId('world-grid').append(card);
  }
  showWorld(active,false);
 }

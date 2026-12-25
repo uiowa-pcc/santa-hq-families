@@ -37,6 +37,8 @@ test('season rendering, real links, personalized style and winter destination',a
  for(const [month,title,next] of [[11,'Santa HQ','Winter Wonders'],[0,'Winter Wonders','Love & Kindness'],[1,'Love & Kindness','Spring Magic']]){
    vm.runInContext('renderSeason(new Date(2027,'+month+',15))',context);
    assert.equal(byId('spotlight-title').textContent,title);
+   assert.equal(byId('home-season-title').textContent,title);
+   assert.equal(byId('home-season-action').href,byId('spotlight-action').href);
    assert.equal(byId('next-title').textContent,next);
    assert.equal(byId('world-grid').children.length,8);
    assert.equal(byId('world-grid').children.filter(el=>el.tag==='button').length,8);
@@ -51,6 +53,8 @@ test('season rendering, real links, personalized style and winter destination',a
    assert.equal(byId('detail-action').hidden,true);
    assert.equal(byId('detail-planned').hidden,false);
    assert.equal(halloween.attrs['aria-pressed'],'true');
+   assert.equal(halloween.dataset.ready,'false');
+   assert.equal(halloween.children[1].textContent,'Pumpkin Hollow');
    byId('back-today').handlers.click();
    assert.equal(byId('detail-title').textContent,title);
    assert.equal(byId('season-detail').hidden,true);

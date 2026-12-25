@@ -11,8 +11,8 @@ const storageMessage=msg=>{$h('calendar-storage').textContent=msg;const h=$h('ho
 function refreshRecords(){if(!homeUnsaved)homeRecords=readHomePlans(homeStorage)}
 function persistHome(){const ok=writeHomePlans(homeStorage,homeRecords);homeUnsaved=!ok;storageMessage(ok?'Calendar changes save on this device.':'Device storage is unavailable. Plans only last for this visit.');return ok}
 function entriesFrom(start,end,holidays=true){return homeCalendarEntries(homeRecords,homeStorage,start,end,holidays)}
-function navView(mode){homeMode=mode;$h('home-view').hidden=mode!=='home';$h('calendar-view').hidden=mode!=='calendar';if(mode==='calendar'){$h('calendar-nav').setAttribute('aria-current','page');$h('home-nav').removeAttribute('aria-current')}else{$h('home-nav').setAttribute('aria-current','page');$h('calendar-nav').removeAttribute('aria-current')}}
-function homeRoute(){refreshRecords();const hash=window.location?.hash||'';navView(hash==='#calendar'?'calendar':'home');renderHome();if(hash==='#calendar'||hash==='#home')window.scrollTo?.(0,0);if(hash==='#worlds')$h('worlds').scrollIntoView?.({block:'start'})}
+function navView(mode){homeMode=mode;for(const view of ['home','calendar','seasons']){$h(view+'-view').hidden=mode!==view;const nav=$h(view+'-nav');if(mode===view)nav.setAttribute('aria-current','page');else nav.removeAttribute('aria-current')}}
+function homeRoute(){refreshRecords();const hash=window.location?.hash||'';const mode=hash==='#calendar'?'calendar':(hash==='#worlds'||hash==='#seasons')?'seasons':'home';navView(mode);renderHome();if(['#calendar','#home','#worlds','#seasons','#wonder-home'].includes(hash))window.scrollTo?.(0,0)}
 function openHomeCalendar(date=currentHomeDate()){if(homeValidDate(date))homeSelected=date;navView('calendar');renderHome();if(window.location&&window.location.hash!=='#calendar')window.location.hash='#calendar'}
 function drawPlanRow(event,showDate=false){
  const row=hEl('div','home-plan-row');row.dataset.source=event.source;row.dataset.done=String(event.done);
