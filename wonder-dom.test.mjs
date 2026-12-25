@@ -25,9 +25,9 @@ test('season rendering, real links, personalized style and winter destination',a
  const source=(await readFile('wonder.js','utf8')).replace(/^import .*\n/gm,'');
  vm.runInContext(source,context);
  assert.equal(root.dataset.style,'cozy');
- assert.equal(byId('style-grid').children.length,6);
+ assert.equal(byId('style-grid').children.length,7);
  assert.equal(styleOptions[0].name,'Wonder Original');
- assert.equal(styleOptions[0].primary,'#104b39');
+ assert.equal(styleOptions[0].primary,'#173397');
  for(let i=0;i<styleOptions.length;i++){
   byId('style-grid').children[i].handlers.click();
   assert.equal(root.dataset.style,styleOptions[i].id);assert.equal(storage.getItem(styleStorageKey),styleOptions[i].id);

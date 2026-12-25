@@ -55,3 +55,22 @@
 .app-nav>a[aria-current=page]{background:var(--soft);box-shadow:none;color:var(--brand)}
 @media(max-width:760px){.chrome-inner{min-height:67px;width:min(580px,calc(100% - 32px));padding:10px 0}.app-wordmark{font-size:34px}.app-wordmark>span{font-size:24px}.app-brand-star{font-size:18px}.chrome-edging,.winter-page .chrome-edging,.love-page .chrome-edging,.spring-page .chrome-edging{width:min(580px,calc(100% - 32px));height:7px}.app-nav{background:var(--paper);border-radius:14px;box-shadow:0 4px 20px #332d251b}.app-nav>a[aria-current=page]{background:var(--brand-bg);border-bottom:3px solid var(--accent);border-radius:8px}}
 @media print{.wonder-chrome{display:none!important}}
+
+/* Editorial wordmark and flat native-style navigation. */
+.app-brand{align-items:center;gap:5px;color:var(--ink)}
+.app-wordmark{font:700 34px/1.05 var(--display);letter-spacing:-.045em;white-space:nowrap}
+.app-wordmark>span{font:inherit;margin-left:4px;letter-spacing:-.025em}
+.app-brand-star{color:var(--accent);font-size:21px;line-height:1;align-self:flex-start}
+.app-wordmark:after{display:none}
+.wonder-chrome{margin-bottom:8px}.chrome-inner{min-height:72px}
+:root[data-style=cozy] .chrome-edging{height:2px;background:linear-gradient(90deg,var(--brand) 0 86%,var(--accent) 86%);border-radius:0}
+:root[data-style=studio] .chrome-edging{height:12px;background:radial-gradient(ellipse 50% 100% at 50% 100%,var(--brand) 99%,transparent 100%) 0 0/80px 100%,radial-gradient(ellipse 50% 100% at 50% 100%,var(--soft) 99%,transparent 100%) 40px 0/80px 100%}
+.app-style{font:700 13px/1.2 'DM Sans',sans-serif;color:var(--ink)}
+.app-nav>a[aria-current=page]{color:var(--brand);background:var(--soft)}
+@media(max-width:760px){
+ .chrome-inner{min-height:62px;padding:8px 0;gap:10px}.app-wordmark{font-size:30px}.app-brand-star{font-size:18px}
+ .app-nav{bottom:0;left:0;right:0;transform:none;width:100%;max-width:none;border-radius:0;padding:5px max(12px,env(safe-area-inset-right)) calc(5px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));border:0;border-top:1px solid var(--line);box-shadow:0 -3px 12px #231e1710;background:var(--paper)}
+ .app-nav>a{min-height:49px;color:var(--ink);gap:4px;font-size:11px}
+ .app-nav>a[aria-current=page]{background:transparent;border-bottom:3px solid var(--brand);border-radius:0;color:var(--brand)}
+ .app-style{font-size:12px}
+}

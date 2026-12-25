@@ -1,5 +1,5 @@
 import {worlds, seasonalSpotlight} from './wonder-worlds.js?v=4';
-import {styleOptions,validStyle,getStyle,saveStyle} from './wonder-themes.js?v=3';
+import {styleOptions,validStyle,getStyle,saveStyle} from './wonder-themes.js?v=4';
 const byId=id=>document.getElementById(id);
 const make=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt)e.textContent=txt;return e};
 const artFor=world=>world.id;

@@ -25,7 +25,7 @@ function drawPlanRow(event,showDate=false){
 }
 function drawRows(hostId,emptyId,items,showDate=false){const host=$h(hostId);host.replaceChildren(...items.map(e=>drawPlanRow(e,showDate)));$h(emptyId).hidden=items.length>0}
 function drawDashboard(){
- const today=currentHomeDate();$h('home-date-label').textContent=formatHome(today,{weekday:'long',month:'long',day:'numeric'});
+ const today=currentHomeDate();$h('home-title').textContent=formatHome(today,{weekday:'long'});$h('home-date-label').textContent=formatHome(today,{month:'short',day:'numeric'});
  const todayItems=entriesFrom(today,today);drawRows('home-today-plans','home-today-empty',todayItems);
  const todayPlans=todayItems.filter(e=>e.source!=='holiday');$h('home-today-count').textContent=todayPlans.length?(todayPlans.filter(e=>!e.done).length+' to do'):'';
  const until=homeShift(today,6),week=entriesFrom(today,until),strip=$h('home-week');strip.replaceChildren();

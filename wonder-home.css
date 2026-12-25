@@ -215,3 +215,51 @@
  .home-season-all{grid-column:1;grid-row:2;padding:0 13px 14px;font-size:11px}
 }
 @media(max-width:350px){.wonder-main{width:calc(100% - 24px)}.home-season-copy{padding-left:10px}.home-season-copy h2{font-size:23px}.home-week-day strong{width:29px;height:29px}}
+
+/* The date is the headline; functional reading remains compact. */
+.daybook-date{display:flex;align-items:flex-end;gap:16px;min-width:0;flex-wrap:wrap}
+.daybook-date h1{font:700 clamp(55px,8vw,94px)/.98 var(--display);color:var(--ink);letter-spacing:-.045em}
+.daybook-date h1:after{display:none}
+.daybook-date .home-kicker{font:700 clamp(24px,3.5vw,36px)/1.05 var(--display);letter-spacing:.005em;color:var(--ink);margin:0 0 6px;white-space:nowrap}
+.daybook-date .home-kicker:after{content:'';display:block;background:var(--accent);height:4px;margin-top:6px;border-radius:100% 20% 80% 25%;transform:rotate(-4deg)}
+.daybook-top{padding:11px 0 9px}
+.home-week-day{font:700 12px/1.15 'DM Sans',sans-serif;color:var(--ink);min-height:58px;border-radius:5px}
+.home-week-day strong{font:700 23px/1 var(--display);color:var(--ink);width:auto;height:auto}
+.home-week-day[data-today=true]{background:var(--brand);color:var(--white)}
+.home-week-day[data-today=true] span,.home-week-day[data-today=true] strong{background:transparent;color:var(--white)}
+.home-week-day[data-today=true] .home-week-dot{background:var(--white)}
+.home-week-day:not([data-today=true]){border-left:1px solid var(--line);border-radius:0}
+.home-section-heading h2,.collection-title h1,.home-calendar-header h1,.home-month-bar h2,.home-dialog-header h2,.home-day-agenda .home-section-heading h2,.home-calendar-upcoming .home-section-heading h2{font-family:var(--display);color:var(--ink);letter-spacing:-.025em}
+.home-section-heading h2{font-size:clamp(26px,3.5vw,37px)}
+.home-count{color:var(--brand)}
+.home-plan-title{font-size:17px;line-height:1.28;font-weight:600}
+.home-plan-row{border-bottom-color:var(--line)}
+.home-primary{background:var(--action);border-color:var(--action);color:var(--action-ink);border-radius:6px;font:750 14px/1.2 'DM Sans',sans-serif}
+.daybook-plus{color:inherit}
+.home-plan-date{border-radius:4px}
+.home-plan-date strong,.home-day-number{font-family:var(--display);letter-spacing:0}
+.daybook-calendar-link,.home-text-button{color:var(--brand);font-weight:750}
+.home-season-band{background:var(--brand);border-radius:0 0 10px 10px;min-height:220px}
+.home-season-copy h2{font-family:var(--display);letter-spacing:-.02em;font-size:clamp(37px,5.1vw,56px)}
+.home-season-copy .home-kicker{color:var(--white)}
+.season-enter{background:var(--action);color:var(--action-ink);border-radius:5px;font-weight:800}
+.home-calendar-day[data-selected=true] .home-day-number{background:var(--brand);color:var(--white)}
+.home-calendar-day[data-selected=true]{background:var(--soft)}
+@media(max-width:760px){
+ .daybook-top{padding:12px 0 9px}.daybook-date{gap:11px;flex-wrap:wrap;align-items:flex-end}.daybook-date h1{font-size:clamp(42px,13.2vw,64px);line-height:1;letter-spacing:-.042em;min-width:0}.daybook-date .home-kicker{font-size:clamp(19px,5.5vw,26px);margin-bottom:3px;letter-spacing:0}
+ .daybook-week{margin-top:6px;padding-top:5px}.home-week-day{font-size:10px;min-height:55px}.home-week-day strong{font-size:20px}
+ .home-section-heading h2{font-size:28px}.home-plan-title{font-size:16px}
+ .home-season-band{min-height:185px;border-radius:0 0 8px 8px}.home-season-copy h2{font-size:clamp(28px,8.5vw,39px)}
+ .home-season-copy{padding-top:16px}.home-season-photo{border-radius:25% 0 0 25% / 24% 0 0 24%}
+}
+@media(max-width:350px){.daybook-date h1{font-size:clamp(36px,12.9vw,46px)}.daybook-date .home-kicker{font-size:19px}.home-season-copy h2{font-size:28px}}
+
+/* The signature palette gets its own integrated screenprinted cutouts.
+   Other palettes keep the cozy scenic artwork rather than tinting illustrations. */
+:root[data-style=cozy] .home-season-band:is([data-art=winter],[data-art=santa]){overflow:visible;position:relative;isolation:isolate;border-radius:24% 0 9px 9px / 12% 0 9px 9px;min-height:235px;margin-top:29px}
+:root[data-style=cozy] .home-season-band:is([data-art=winter],[data-art=santa]) .home-season-photo{align-self:stretch;overflow:visible;border-radius:0;background:transparent;position:relative;min-height:180px}
+:root[data-style=cozy] .home-season-band:is([data-art=winter],[data-art=santa]) .home-season-photo .season-art{background-color:transparent;background-size:contain;background-position:center bottom;position:absolute;inset:-20px 0 0 -1px;height:auto;min-height:100%;pointer-events:none}
+:root[data-style=cozy] .home-season-band[data-art=winter] .home-season-photo .season-art{background-image:url('./wonder-art/editorial-winter.webp')}
+:root[data-style=cozy] .home-season-band[data-art=santa] .home-season-photo .season-art{background-image:url('./wonder-art/editorial-santa.webp')}
+:root[data-style=cozy] .home-season-band:is([data-art=winter],[data-art=santa]) .home-season-copy{position:relative;z-index:1}
+@media(max-width:760px){:root[data-style=cozy] .home-season-band:is([data-art=winter],[data-art=santa]){min-height:190px;margin-top:21px;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}:root[data-style=cozy] .home-season-band:is([data-art=winter],[data-art=santa]) .home-season-photo .season-art{inset:-13px 0 0 0}}
