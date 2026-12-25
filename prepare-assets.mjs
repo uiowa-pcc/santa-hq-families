@@ -28,6 +28,7 @@ const exists = async path => { try { await access(path); return true; } catch { 
 await mkdir('public', { recursive: true });
 websiteFiles.push('kid-view-recording-fix.js', 'north-pole-adventure.js');
 websiteFiles.push('hunt-village.css', ...((await readdir('village-art')).filter(name => /^[a-z0-9-]+\.webp$/.test(name)).map(name => 'village-art/' + name)));
+websiteFiles.push('santa-seasonal-tools.js','santa-seasonal-tools.css','guide-fonts/caveat-regular.woff','guide-fonts/caveat-OFL.txt');
 websiteFiles.push('christmas-planner.css','hybrid-home.css','hybrid-home.js','other-gifts.js', ...['gingerbread','lights','skates','eve','morning','present'].map(name => 'planner-art/' + name + '.webp'));
 websiteFiles.push('item-thumbnails.js', ...(await readdir('thumbnail-art')).filter(name => /^[a-z-]+\.webp$/.test(name)).map(name => 'thumbnail-art/' + name));
 websiteFiles.push('family-guide-data.js', 'family-guide-view.js', 'family-guide.css', 'guide-fonts/outfit-latin-wght-normal.woff2', 'guide-fonts/dm-sans-latin-wght-normal.woff2');
@@ -114,3 +115,4 @@ for(const source of ['tesseract.js/dist/tesseract.min.js','tesseract.js/dist/wor
  '@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz']){
  await copyFile(join(process.env.HQ_REVIEW_MODULES||'node_modules',source),'public/scan/'+source.split('/').pop());
 }
+
