@@ -35,3 +35,15 @@ test('invalid and blocked storage recover safely',()=>{
  assert.deepEqual(readPassport(blocked,2027),{});
  assert.equal(writePassport(blocked,2027,{}),false);
 });
+
+test('New Year is a complete passport theme with separate progress and cross-year plans',()=>{
+ const season=2027;
+ assert.equal(filteredAdventures({},'all','all','winter').length,8);
+ assert.equal(filteredAdventures({},'all','all','new-year').length,5);
+ let p=updatePassport({},season,'new-year-countdown','plan','2026-12-31');
+ assert.equal(plannedAdventures(p)[0].id,'new-year-countdown');
+ p=updatePassport(p,season,'new-year-countdown','collect','2026-12-31');
+ assert.equal(progress(p),1);
+ assert.equal(filteredAdventures(p,'collected','all','new-year').length,1);
+ assert.equal(filteredAdventures(p,'collected','all','winter').length,0);
+});

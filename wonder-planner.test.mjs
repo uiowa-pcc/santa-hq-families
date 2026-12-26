@@ -61,3 +61,11 @@ test('optional event times normalize old records, persist, sort and clear safely
  const changed=changeHomePlan(plans,'edit','morning',{time:''});
  assert.equal(changed.find(p=>p.id==='morning').time,'');
 });
+
+test('New Year’s Eve and New Year’s Day plus passport plans cross the calendar year',()=>{
+ const s=memory();writePassport(s,2027,updatePassport({},2027,'new-year-countdown','plan','2026-12-31'));
+ const entries=homeCalendarEntries([],s,'2026-12-31','2027-01-01');
+ assert.deepEqual(entries.map(e=>e.title),['Noon Year’s Eve','New Year’s Eve','New Year’s Day']);
+ assert.equal(changeSeasonalPlan(s,entries[0],'toggle').ok,true);
+ assert.equal(readPassport(s,2027)['new-year-countdown'].collectedOn.length,10);
+});

@@ -4,24 +4,29 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#f8f4ea">
 <title>Winter Wonders · Wonder HQ</title>
-<meta name="description" content="Collect little winter memories in your family adventure passport.">
-<link rel="stylesheet" href="./wonder.css?v=9"><link rel="stylesheet" href="./winter.css?v=1">
+<meta name="description" content="Celebrate winter fun and the New Year in your family adventure passport.">
+<link rel="stylesheet" href="./wonder.css?v=9"><link rel="stylesheet" href="./winter.css?v=2">
 <link rel="stylesheet" href="./wonder-chrome.css?v=5"></head>
 <body class="winter-page">
 <header class="wonder-chrome"><div class="chrome-edging" aria-hidden="true"></div><div class="chrome-inner"><a class="app-brand" href="./wonder.html" aria-label="Wonder HQ home"><span class="app-wordmark">wonder<span>HQ</span></span><span class="app-brand-star" aria-hidden="true">✦</span></a><nav class="app-nav" aria-label="Wonder HQ navigation"><a href="./wonder.html"><span class="app-nav-icon app-icon-home" aria-hidden="true"></span><span>Home</span></a><a href="./wonder.html#calendar"><span class="app-nav-icon app-icon-calendar" aria-hidden="true"></span><span>Calendar</span></a><a href="./wonder.html#worlds" aria-current="page"><span class="app-nav-icon app-icon-seasons" aria-hidden="true"></span><span>Seasons</span></a></nav><div class="chrome-tools"><label class="app-year"><span class="sr-only">Season year</span><select id="winter-year"></select></label></div></div></header>
 <main class="winter-shell winter-main">
   <section class="winter-welcome" aria-labelledby="winter-title">
     <div class="winter-cover-art" aria-hidden="true"></div>
-    <div class="winter-welcome-copy"><p class="winter-issue" id="winter-issue">Winter 2027</p><h1 id="winter-title">Winter<br>Wonders</h1><p>Collect little memories, one adventure at a time.</p><a class="winter-hero-button" href="#winter-passport">Open my passport <span aria-hidden="true">→</span></a></div>
+    <div class="winter-welcome-copy"><p class="winter-issue" id="winter-issue">Winter 2027</p><h1 id="winter-title">Winter<br>Wonders</h1><p>Snow-day adventures, cozy moments and a new year of family memories.</p><a class="winter-hero-button" href="#winter-passport">Open my passport <span aria-hidden="true">→</span></a></div>
   </section>
   <section id="winter-passport" class="winter-passport" aria-labelledby="winter-passport-title">
     <div class="winter-passport-heading">
       <div class="winter-passport-badge" aria-hidden="true">✳</div>
       <div class="winter-passport-title-wrap"><p class="winter-issue" id="winter-passport-year">Winter 2027</p><h2 id="winter-passport-title">Adventure Passport</h2></div>
-      <span class="winter-count" id="winter-count" aria-live="polite">0 / 8</span>
+      <span class="winter-count" id="winter-count" aria-live="polite">0 / 13</span>
     </div>
-    <div class="winter-progress-track" id="winter-progress" role="progressbar" aria-label="Stamps collected" aria-valuemin="0" aria-valuemax="8" aria-valuenow="0"><span id="winter-progress-fill"></span></div>
+    <div class="winter-progress-track" id="winter-progress" role="progressbar" aria-label="Stamps collected" aria-valuemin="0" aria-valuemax="13" aria-valuenow="0"><span id="winter-progress-fill"></span></div>
     <p class="winter-progress-caption" id="winter-progress-caption">Pick an adventure and collect a stamp when you’ve done it.</p>
+    <div class="winter-topic-tabs" id="winter-topic-filter" role="group" aria-label="Adventure theme">
+      <button type="button" data-topic="all" aria-pressed="true">All adventures</button>
+      <button type="button" data-topic="winter" aria-pressed="false"><span aria-hidden="true">❄</span> Winter fun</button>
+      <button type="button" data-topic="new-year" aria-pressed="false"><span aria-hidden="true">✦</span> New Year</button>
+    </div>
     <div class="winter-tools">
       <div class="winter-segments" id="winter-status-filter" role="group" aria-label="Filter by collection status">
         <button type="button" data-state="all" aria-pressed="true">All</button><button type="button" data-state="needed" aria-pressed="false">To collect</button><button type="button" data-state="collected" aria-pressed="false">Collected</button>
@@ -57,6 +62,6 @@
     </div>
   </div>
 </dialog>
-<script type="module" src="./wonder-appearance.js?v=2"></script><script type="module" src="./winter.js?v=1"></script>
+<script type="module" src="./wonder-appearance.js?v=2"></script><script type="module" src="./winter.js?v=2"></script>
 </body>
 </html>

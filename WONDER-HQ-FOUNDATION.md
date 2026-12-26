@@ -60,3 +60,9 @@ Run `node --test wonder-worlds.test.mjs wonder-dom.test.mjs winter-passport.test
 - Optional local clock times for family plans, carried into yearly occurrences and sorted chronologically. Old records migrate transparently to untimed plans. Source-owned seasonal dates remain date-only, and their completion/move behavior is unchanged.
 - Category labels appear only when useful; a 44px completion target preserves a restrained visual checkbox. All seven palettes maintain the same composition and artwork.
 - Preview sample data and storage keys are isolated from actual Wonder HQ data. Production remains on its live date.
+
+## December 26 – January 31 spotlight and cultural flight review
+- Santa HQ remains accessible throughout the year. Starting December 26, Winter Wonders is the active Home/Seasons spotlight, explicitly presenting winter fun and the New Year until January 31.
+- Five new New Year passport adventures join the existing eight winter adventures. Theme and collection filters work independently; surprise suggestions honor both activity theme and type. The new activities use coordinated existing original artwork. Plan, collect, undo and print use existing device-local winter passport keys, and dated activities are reflected in the central calendar. New Year's Eve and New Year's Day are calendar observances; New Year suggestions appear when planning a late-December or January date.
+- Santa Tracker expands from 144 to 212 distinct fact entries across 16 illustrated stops. Country-specific celebrations and treats lead the rotation; ten-second automatic cycling, manual next, pause, reduced motion and non-repeating return visits are tested. Existing flight, landmarks and audio remain unchanged.
+- Review branch only; before deploying, run real browser and Worker regressions. No production household data is touched.

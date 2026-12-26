@@ -1,4 +1,4 @@
-import {homePlanTypes,homeIdeas,homePlanKey,homeValidDate,homeValidTime,homeDate,homeShift,homeMoveMonth,homeMonthGrid,homeCalendarEntries,changeHomePlan,readHomePlans,writeHomePlans,changeSeasonalPlan} from './wonder-planner.js?v=2';
+import {homePlanTypes,homeIdeas,homePlanKey,homeValidDate,homeValidTime,homeDate,homeShift,homeMoveMonth,homeMonthGrid,homeCalendarEntries,changeHomePlan,readHomePlans,writeHomePlans,changeSeasonalPlan} from './wonder-planner.js?v=3';
 const $h=id=>document.getElementById(id);
 const hEl=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt!==undefined)e.textContent=txt;return e};
 let homeStorage;try{homeStorage=window.localStorage}catch{}
@@ -87,14 +87,22 @@ function toggleHomeEvent(event){
 function notifySeason(key){try{window.dispatchEvent(new StorageEvent('storage',{key}))}catch{}}
 const homePlanDialog=$h('home-plan-dialog'),homeTitleInput=$h('home-plan-title'),homeDateInput=$h('home-plan-date'),homeTimeInput=$h('home-plan-time'),homeTypeInput=$h('home-plan-type'),homeNoteInput=$h('home-plan-note'),homeRepeatInput=$h('home-plan-repeat'),homeIdeaSelect=$h('home-plan-idea');
 for(const t of homePlanTypes){const option=hEl('option','',t);option.value=t;homeTypeInput.append(option)}
-for(const idea of homeIdeas){const option=hEl('option','',idea.title+' · '+idea.kind);option.value=idea.id;homeIdeaSelect.append(option)}
+function refreshHomeIdeas(date){
+ const existing=homeIdeaSelect.value;const month=Number(date.slice(5,7)),day=Number(date.slice(8,10)),winter=month===1||(month===12&&day>=26);
+ homeIdeaSelect.replaceChildren();const blank=hEl('option','','Choose an idea (optional)');blank.value='';homeIdeaSelect.append(blank);
+ const available=homeIdeas.filter(i=>!i.season||(i.season==='winter'&&winter));
+ for(const idea of available){const option=hEl('option','',idea.title+' · '+idea.kind);option.value=idea.id;homeIdeaSelect.append(option)}
+ homeIdeaSelect.value=available.some(i=>i.id===existing)?existing:'';
+}
+refreshHomeIdeas(currentHomeDate());
+homeDateInput.addEventListener('change',()=>refreshHomeIdeas(homeDateInput.value));
 function showPlanFields(isSeason){
  $h('home-plan-home-fields').hidden=isSeason;for(const field of [homeTitleInput,homeTypeInput,homeNoteInput,homeRepeatInput,homeTimeInput])field.disabled=isSeason;
  $h('home-season-detail').hidden=!isSeason;$h('home-season-link').hidden=!isSeason
 }
 function openAddHome(date,ideas=false){
  editingEvent=null;$h('home-dialog-source').textContent='Family plans';$h('home-dialog-title').textContent=ideas?'Find an activity':'Make a plan';$h('home-series-note').hidden=true;$h('home-plan-idea-field').hidden=false;showPlanFields(false);
- homeTitleInput.value='';homeTimeInput.value='';homeTypeInput.value=homePlanTypes[0];homeNoteInput.value='';homeRepeatInput.checked=false;homeIdeaSelect.value='';homeDateInput.min='1900-01-01';homeDateInput.max='2200-12-31';homeDateInput.value=homeValidDate(date)?date:currentHomeDate();
+ homeTitleInput.value='';homeTimeInput.value='';homeTypeInput.value=homePlanTypes[0];homeNoteInput.value='';homeRepeatInput.checked=false;homeIdeaSelect.value='';homeDateInput.min='1900-01-01';homeDateInput.max='2200-12-31';homeDateInput.value=homeValidDate(date)?date:currentHomeDate();refreshHomeIdeas(homeDateInput.value);homeIdeaSelect.value='';
  $h('home-edit-actions').hidden=true;$h('home-save-plan').textContent='Save plan';$h('home-dialog-status').textContent='';homePlanDialog.showModal();if(ideas)homeIdeaSelect.focus?.()
 }
 function openEditHome(event){

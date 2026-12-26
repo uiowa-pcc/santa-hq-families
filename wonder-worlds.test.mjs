@@ -6,7 +6,10 @@ test('each calendar month maps to exactly one seasonal spotlight',()=>{
   assert.equal(worlds.filter(w=>w.months.includes(month+1)).length,1);
   assert.ok(seasonalSpotlight(new Date(2027,month,15)));
  }
- assert.equal(seasonalSpotlight(new Date(2026,11,31,23,59)).id,'santa');
+ for(let d=1;d<=25;d++)assert.equal(seasonalSpotlight(new Date(2026,11,d)).id,'santa');
+ for(let d=26;d<=31;d++)assert.equal(seasonalSpotlight(new Date(2026,11,d)).id,'winter');
+ assert.equal(seasonalSpotlight(new Date(2027,0,31)).id,'winter');
+ assert.equal(seasonalSpotlight(new Date(2027,1,1)).id,'love');
  assert.equal(seasonalSpotlight(new Date(2027,0,1)).id,'winter');
 });
 test('only live destinations have links and Christmas always stays reachable',()=>{

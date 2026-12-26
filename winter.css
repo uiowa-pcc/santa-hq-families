@@ -14,3 +14,11 @@
 @media(max-width:350px){.winter-tools{flex-wrap:wrap}.winter-top{gap:4px}.winter-wordmark{font-size:25px}.winter-wordmark span{font-size:18px}.winter-welcome h1{font-size:36px}.winter-passport-heading h2{font-size:21px}.winter-count{font-size:18px}.winter-passport{padding:11px}}
 @media print{.winter-page,.winter-main{background:#fff!important;color:#244060!important}.winter-page .winter-masthead,.winter-page .winter-welcome,.winter-page .winter-passport,.winter-page .winter-plans,.winter-page .winter-footer,.winter-page .winter-dialog{display:none!important}.winter-page .winter-shell{width:100%;margin:0}.winter-print-sheet{display:block!important;padding:0 5mm}.winter-print-sheet>h1{font:700 28px/1.1 var(--serif);text-align:center;letter-spacing:-.04em;margin:0 0 6mm}.winter-print-gallery{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5mm}.winter-print-stamp{break-inside:avoid;text-align:center;border:1px solid #d5d5d5;padding:2mm}.winter-print-art{display:block;width:100%;aspect-ratio:1;object-fit:cover}.winter-print-stamp h2{font:700 13px/1.1 var(--serif);margin:2mm 0}.winter-print-stamp p{margin:0;font-size:11px}}
 @media(prefers-reduced-motion:reduce){.winter-progress-track span{transition:none}.winter-stamp:hover .winter-stamp-frame{transform:none}}
+
+/* Equal seasonal themes, with the same passport, plans and collector stamps. */
+.winter-topic-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;padding:0 0 14px;margin:0 0 14px;border-bottom:1px solid var(--winter-line)}
+.winter-topic-tabs button{border:1px solid var(--winter-line);border-radius:4px;background:transparent;color:var(--winter-blue);padding:11px 5px;font:800 13px/1.15 'DM Sans',sans-serif;min-height:43px;cursor:pointer}
+.winter-topic-tabs button[aria-pressed=true]{background:var(--winter-blue);border-color:var(--winter-blue);color:var(--winter-cream)}
+.winter-topic-tabs button span{margin-right:3px}
+.winter-stamp[data-topic="new-year"] .winter-stamp-frame{border-color:var(--winter-gold)}
+@media(max-width:510px){.winter-topic-tabs{padding-bottom:10px;margin-bottom:10px}.winter-topic-tabs button{font-size:11px;padding:8px 3px}}

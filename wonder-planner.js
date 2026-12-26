@@ -1,5 +1,5 @@
 // Shared local planning boundary; source-owned seasonal progress is never copied.
-import {adventures,passportKey,readPassport,writePassport,updatePassport,validPlanDate,localDate} from './winter-passport.js?v=1';
+import {adventures,passportKey,readPassport,writePassport,updatePassport,validPlanDate,localDate} from './winter-passport.js?v=2';
 import {loveMissions,loveKey,readLove,saveLove,updateLove,validLovePlan} from './love-club.js?v=1';
 import {easterDate} from './spring-data.js?v=1';
 export const homePlanKey='wonder-hq-family-plans-v1';
@@ -12,7 +12,12 @@ export const homeIdeas=Object.freeze([
  {id:'park',title:'A playground visit',type:'Family activity',detail:'Try a new park or revisit a favorite.',kind:'Going out'},
  {id:'game',title:'Family game night',type:'Family activity',detail:'Choose a game everyone can play.',kind:'At home'},
  {id:'craft',title:'Make a little masterpiece',type:'Family activity',detail:'Gather whatever art supplies you have and create something together.',kind:'At home'},
- {id:'picnic',title:'A little picnic',type:'Family activity',detail:'Pack a simple snack or make an indoor picnic if the weather is tricky.',kind:'Outdoors'}
+ {id:'picnic',title:'A little picnic',type:'Family activity',detail:'Pack a simple snack or make an indoor picnic if the weather is tricky.',kind:'Outdoors'},
+ ...[
+ {id:'noon-year',title:'Noon Year’s Eve',type:'Celebration',detail:'Count down together at noon or a family-friendly time.',kind:'At home',season:'winter'},
+ {id:'year-memories',title:'Our year in memories',type:'Tradition',detail:'Share favorite moments and record them in a family yearbook.',kind:'At home',season:'winter'},
+ {id:'first-day',title:'New Year family adventure',type:'Family activity',detail:'Choose a first adventure for the new year.',kind:'Outdoors',season:'winter'}
+ ]
 ].map(Object.freeze));
 const homeClean=(v,max)=>typeof v==='string'?v.trim().slice(0,max):'';
 const homeValidId=v=>typeof v==='string'&&/^[a-zA-Z0-9_-]{1,100}$/.test(v);
@@ -81,7 +86,7 @@ export function homeObservances(start,end){
  const result=[];
  for(let y=Number(start.slice(0,4));y<=Number(end.slice(0,4));y++){
   const nov1=new Date(y,10,1,12),thanksgiving=1+(4-nov1.getDay()+7)%7+21;
-  for(const [date,title] of [[y+'-01-01','New Year’s Day'],[y+'-02-14','Valentine’s Day'],[easterDate(y),'Easter'],[y+'-07-04','Fourth of July'],[y+'-10-31','Halloween'],[y+'-11-'+thanksgiving,'Thanksgiving'],[y+'-12-24','Christmas Eve'],[y+'-12-25','Christmas Day']])if(date>=start&&date<=end)result.push({key:'holiday:'+date,title,date,source:'holiday',type:'Holiday',done:false})
+  for(const [date,title] of [[y+'-01-01','New Year’s Day'],[y+'-02-14','Valentine’s Day'],[easterDate(y),'Easter'],[y+'-07-04','Fourth of July'],[y+'-10-31','Halloween'],[y+'-11-'+thanksgiving,'Thanksgiving'],[y+'-12-24','Christmas Eve'],[y+'-12-25','Christmas Day'],[y+'-12-31','New Year’s Eve']])if(date>=start&&date<=end)result.push({key:'holiday:'+date,title,date,source:'holiday',type:'Holiday',done:false})
  }
  return result
 }

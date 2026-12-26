@@ -61,11 +61,13 @@ function stopFactTimer(){clearTimeout(factTimer);factTimer=0}
 function syncFactTimer(){
  stopFactTimer();
  if(route!=='tracker'||cityIndex===null||factsShouldPause()||document.hidden||expandedMap)return;
- factTimer=setTimeout(()=>advanceFact(),12000);
+ factTimer=setTimeout(()=>advanceFact(),10000);
 }
 function displayFact(){
  if(cityIndex===null)return;
- put('cityFact',scenes[cityIndex].facts[factPositions.get(cityIndex)||0]);
+ const facts=scenes[cityIndex].facts,position=factPositions.get(cityIndex)||0;
+ put('cityFact',facts[position]);
+ put('factCount',(position+1)+' / '+facts.length);
  const toggle=$('factPause');
  toggle.textContent=factsShouldPause()?'Resume rotation':'Pause rotation';
 }
@@ -328,7 +330,7 @@ function journey(){
  '<div class="flight-trail" aria-hidden="true">✦ · ✧ ·</div><div class="flight-crew">'+image('flight','crew-santa','Santa and two reindeer flying together')+image('flight','crew-reindeer')+'</div><div class="landing-stars" aria-hidden="true">✧ ✦ ✧</div>'+
  '<div class="story-stage-actions"><button type="button" id="exploreNearby" class="cream" data-tracker="nearby-city" hidden></button><button type="button" id="replayJourney" class="cream" data-tracker="replay" hidden>Replay Flight</button></div><p id="flightArrival" class="flight-arrival" role="status" hidden></p></div>'+
  '<div id="cityScene" class="story-city" hidden><div id="cityArt" class="city-art"></div><div class="city-caption"><div><h3 id="cityName" tabindex="-1"></h3><p id="cityCountry"></p></div>'+button('Back to Santa','back-to-santa','cream')+'</div><button type="button" class="city-landmark" data-tracker="light-city" aria-pressed="false"><span aria-hidden="true"></span></button></div></div>'+
- '<section id="cityFacts" class="city-facts" aria-labelledby="factHeading" hidden><h4 id="factHeading"><span aria-hidden="true">✦</span> Did you know?</h4><p id="cityFact"></p>'+
+ '<section id="cityFacts" class="city-facts" aria-labelledby="factHeading" hidden><h4 id="factHeading"><span aria-hidden="true">✦</span> Holiday discoveries <span id="factCount" style="font-size:.72em;font-weight:500;margin-left:.45em"></span></h4><p id="cityFact"></p>'+
  '<div class="fact-controls">'+button('Another fun fact','another-fact','tool')+'<button type="button" id="factPause" class="tool" data-tracker="fact-pause">Pause rotation</button></div>'+
  '<span id="factAnnouncement" class="tracker-sr-only" role="status"></span></section>'+
  map()+'<div class="story-extras">'+reindeerLinks()+'<button type="button" class="tool" id="practiceFromLive" data-tracker="replay" hidden>Start Practice Flight</button><button class="tool" id="leavePractice" type="button" data-tracker="leave-practice" hidden>Return to Christmas Eve</button></div></section>';
@@ -500,9 +502,14 @@ app.addEventListener('error',async event=>{
   picture.src='data:image/webp;base64,'+btoa(binary);
  }catch{}
 },true);
+function selectCityFact(index){
+ if(cityIndex!==index&&factPositions.has(index))factPositions.set(index,(factPositions.get(index)+1)%scenes[index].facts.length);
+ else if(!factPositions.has(index))factPositions.set(index,0);
+}
 function openCity(index){
  const scene=scenes[index];
  if(!scene)return;
+ selectCityFact(index);
  cityIndex=index;
  trackerSound(true);
  const city=$('cityScene'),target=city.querySelector('[data-tracker="light-city"]');

@@ -76,6 +76,10 @@ test('season rendering, real links, personalized style and winter destination',a
  assert.equal(byId('next-action').href,'./love.html');
  vm.runInContext('renderSeason(new Date(2026,11,25))',context);
  assert.equal(byId('next-action').href,'./winter.html');
+ vm.runInContext('renderSeason(new Date(2026,11,26))',context);
+ assert.equal(byId('home-season-title').textContent,'Winter Wonders');
+ assert.match(byId('home-season-label').textContent,/New Year/);
+ assert.equal(byId('spotlight-fallback').hidden,false);
  byId('world-grid').children.find(el=>el.dataset.art==='winter').handlers.click();
  assert.equal(byId('detail-action').href,'./winter.html');
 });

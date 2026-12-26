@@ -1,9 +1,9 @@
-import {worlds, seasonalSpotlight} from './wonder-worlds.js?v=4';
+import {worlds, seasonalSpotlight} from './wonder-worlds.js?v=5';
 import {styleOptions,validStyle,getStyle,saveStyle} from './wonder-themes.js?v=4';
 const byId=id=>document.getElementById(id);
 const make=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt)e.textContent=txt;return e};
 const artFor=world=>world.id;
-const shortMonths={winter:'Jan',love:'Feb',spring:'Mar–Apr',summer:'May–Aug',autumn:'Sep',halloween:'Oct',gratitude:'Nov',santa:'Dec'};
+const shortMonths={winter:'Dec–Jan',love:'Feb',spring:'Mar–Apr',summer:'May–Aug',autumn:'Sep',halloween:'Oct',gratitude:'Nov',santa:'Dec'};
 let selected='cozy', activeWorld=seasonalSpotlight();
 try{selected=getStyle(window.localStorage)}catch{}
 function applyStyle(id,persist=false){
@@ -50,7 +50,7 @@ function renderSeason(date=new Date()){
  const active=activeWorld,next=worlds[(worlds.indexOf(active)+1)%worlds.length];
  document.documentElement.dataset.season=active.theme;
  const homeFeature=byId('home-season-feature');homeFeature.dataset.theme=active.theme;homeFeature.dataset.art=active.id;
- byId('home-season-label').textContent=active.ready?'In season':active.season+' · Coming later';
+ byId('home-season-label').textContent=active.id==='winter'?'Winter fun · New Year':active.ready?'In season':active.season+' · Coming later';
  byId('home-season-title').textContent=active.title;byId('home-season-description').textContent=active.description;
  const homeAction=byId('home-season-action');homeAction.href=active.ready?active.href:'#worlds';homeAction.textContent=(active.ready?'Explore':'Explore seasons')+' →';homeAction.setAttribute('aria-label',active.ready?'Explore '+active.title:'Explore all seasons');
  byId('current-month').textContent=new Intl.DateTimeFormat('en-US',{month:'long',year:'numeric'}).format(date);

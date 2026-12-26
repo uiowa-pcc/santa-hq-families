@@ -7,8 +7,13 @@ export const adventures=Object.freeze([
  {id:'winter-postcard',title:'A winter postcard',kind:'At home',time:'15–25 min',description:'Draw a favorite winter memory on a postcard, add a little message, and give or mail it to someone who would love a surprise.',supplies:'Paper, crayons or markers; optional envelope'},
  {id:'snowball-toss',title:'Indoor snowball toss',kind:'At home',time:'10–20 min',description:'Make soft pretend snowballs from rolled socks or paper and take turns tossing them into a basket. Move closer or farther apart for a family challenge.',supplies:'Rolled socks or paper, basket'},
  {id:'winter-ride',title:'Snowy adventure',kind:'Outdoors',time:'20–45 min',description:'Go for a winter walk or enjoy a safe, supervised sledding outing when conditions allow. Look for animal tracks and listen for winter sounds. No snow? Make it a nature walk.',supplies:'Warm layers; sled only if conditions are safe'},
- {id:'game-night',title:'Cozy game night',kind:'At home',time:'20–40 min',description:'Let the kids pick a favorite family game, put on cozy socks, and make time for one round together.',supplies:'A favorite game, cards, or a simple homemade game'}
-].map(Object.freeze));
+ {id:'game-night',title:'Cozy game night',kind:'At home',time:'20–40 min',description:'Let the kids pick a favorite family game, put on cozy socks, and make time for one round together.',supplies:'A favorite game, cards, or a simple homemade game'},
+ {id:'new-year-countdown',topic:'new-year',art:'daybook-activity',title:'Noon Year’s Eve',kind:'At home',time:'15–30 min',description:'Make your own countdown clock, pick a favorite song, count down to noon (or another time before bedtime), and celebrate with a dance party and a family toast.',supplies:'Paper, crayons, a clock or timer, favorite drinks'},
+ {id:'new-year-memory',topic:'new-year',art:'daybook-notebook',title:'Our year in memories',kind:'At home',time:'20–30 min',description:'Look back through family photos, ask everyone for a favorite moment from the year, then draw or write them in a little family yearbook.',supplies:'Paper or notebook, crayons, optional photos'},
+ {id:'new-year-wish',topic:'new-year',art:'daybook-envelope',title:'A letter to next year',kind:'At home',time:'15–20 min',description:'Write or draw hopes for the coming year, seal the letters in envelopes, and choose a day to open them together next December.',supplies:'Paper, crayons, envelopes'},
+ {id:'new-year-bucket',topic:'new-year',art:'daybook-postcards',title:'Family adventure wishlist',kind:'At home',time:'15–25 min',description:'Let everyone choose one place to visit or activity to try in the new year. Draw your ideas on little cards, then choose a first adventure and add it to your calendar.',supplies:'Paper, markers or crayons'},
+ {id:'new-year-first-walk',topic:'new-year',art:'winter-stamp-winter-ride',title:'First-day adventure',kind:'Outdoors',time:'20–40 min',description:'Begin the year with a family walk. Find something new, take one family picture if you like, and decide on a small adventure to look forward to.',supplies:'Warm layers; optional camera'}
+].map(a=>Object.freeze({...a,topic:a.topic||'winter'})));
 const ids=new Set(adventures.map(a=>a.id));
 export const passportKey=year=>'wonder-hq-winter-passport-v1:'+year;
 export function localDate(date=new Date()){return [date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-')}
@@ -45,6 +50,6 @@ export function updatePassport(state,year,id,action,value){
 }
 export function progress(state){return adventures.reduce((n,a)=>n+(state[a.id]?.collectedOn?1:0),0)}
 export function plannedAdventures(state){return adventures.filter(a=>state[a.id]?.planDate&&!state[a.id]?.collectedOn).sort((a,b)=>state[a.id].planDate.localeCompare(state[b.id].planDate)||a.title.localeCompare(b.title))}
-export function filteredAdventures(state,status='all',kind='all'){
- return adventures.filter(a=>(kind==='all'||a.kind===kind)&&(status==='all'||(status==='collected'?!!state[a.id]?.collectedOn:!state[a.id]?.collectedOn)));
+export function filteredAdventures(state,status='all',kind='all',topic='all'){
+ return adventures.filter(a=>(topic==='all'||a.topic===topic)&&(kind==='all'||a.kind===kind)&&(status==='all'||(status==='collected'?!!state[a.id]?.collectedOn:!state[a.id]?.collectedOn)));
 }
