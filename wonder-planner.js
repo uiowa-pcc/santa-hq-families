@@ -16,6 +16,7 @@ export const homeIdeas=Object.freeze([
 ].map(Object.freeze));
 const homeClean=(v,max)=>typeof v==='string'?v.trim().slice(0,max):'';
 const homeValidId=v=>typeof v==='string'&&/^[a-zA-Z0-9_-]{1,100}$/.test(v);
+export const homeValidTime=v=>typeof v==='string'&&/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(v);
 export function homeValidDate(v){if(typeof v!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(v))return false;const y=Number(v.slice(0,4));if(y<1900||y>2200)return false;const d=new Date(v+'T12:00:00Z');return !isNaN(d.getTime())&&d.toISOString().slice(0,10)===v}
 export function homeDate(d=new Date()){return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')}
 export function homeShift(date,days){const d=new Date(date+'T12:00:00');d.setDate(d.getDate()+days);return homeDate(d)}
@@ -26,7 +27,7 @@ export function normalizeHomePlans(raw){
  const seen=new Set(),out=[];
  for(const rawPlan of raw.slice(0,500)){
   if(!rawPlan||!homeValidId(rawPlan.id)||seen.has(rawPlan.id)||!homeClean(rawPlan.title,100)||!homeValidDate(rawPlan.date))continue;
-  seen.add(rawPlan.id);const p={id:rawPlan.id,title:homeClean(rawPlan.title,100),date:rawPlan.date,type:homePlanTypes.includes(rawPlan.type)?rawPlan.type:'Other',note:homeClean(rawPlan.note,500),repeat:rawPlan.repeat==='yearly'?'yearly':'none',done:[]};
+  seen.add(rawPlan.id);const p={id:rawPlan.id,title:homeClean(rawPlan.title,100),date:rawPlan.date,time:homeValidTime(rawPlan.time)?rawPlan.time:'',type:homePlanTypes.includes(rawPlan.type)?rawPlan.type:'Other',note:homeClean(rawPlan.note,500),repeat:rawPlan.repeat==='yearly'?'yearly':'none',done:[]};
   if(Array.isArray(rawPlan.done))p.done=[...new Set(rawPlan.done.filter(d=>homeIsOccurrence(p,d)))].slice(-301);
   out.push(p)
  }
@@ -47,7 +48,7 @@ export function homeOccurrences(plans,start,end){
  const items=[];
  for(const p of normalizeHomePlans(plans)){
   const dates=p.repeat==='yearly'?Array.from({length:Number(end.slice(0,4))-Number(start.slice(0,4))+1},(_,i)=>homeYearOccurrence(p.date,Number(start.slice(0,4))+i)):[p.date];
-  for(const date of dates)if(date&&date>=start&&date<=end)items.push({key:'home:'+p.id+':'+date,source:'home',id:p.id,title:p.title,date,type:p.type,note:p.note,repeat:p.repeat,done:p.done.includes(date),record:p})
+  for(const date of dates)if(date&&date>=start&&date<=end)items.push({key:'home:'+p.id+':'+date,source:'home',id:p.id,title:p.title,date,time:p.time,type:p.type,note:p.note,repeat:p.repeat,done:p.done.includes(date),record:p})
  }
  return items
 }
@@ -85,7 +86,7 @@ export function homeObservances(start,end){
  return result
 }
 export function homeCalendarEntries(plans,storage,start,end,includeHolidays=true){
- return [...homeOccurrences(plans,start,end),...seasonalOccurrences(storage,start,end),...(includeHolidays?homeObservances(start,end):[])].sort((a,b)=>a.date.localeCompare(b.date)||Number(a.source==='holiday')-Number(b.source==='holiday')||Number(a.done)-Number(b.done)||a.title.localeCompare(b.title))
+ return [...homeOccurrences(plans,start,end),...seasonalOccurrences(storage,start,end),...(includeHolidays?homeObservances(start,end):[])].sort((a,b)=>a.date.localeCompare(b.date)||Number(a.source==='holiday')-Number(b.source==='holiday')||(a.time||'99:99').localeCompare(b.time||'99:99')||Number(a.done)-Number(b.done)||a.title.localeCompare(b.title))
 }
 export function homeMonthGrid(date){const d=new Date(date+'T12:00:00'),month=d.getMonth(),first=new Date(d.getFullYear(),month,1,12),start=homeShift(homeDate(first),-first.getDay());return Array.from({length:42},(_,i)=>{const day=homeShift(start,i);return {date:day,inMonth:Number(day.slice(5,7))===month+1}})}
 export function homeMoveMonth(date,delta){const d=new Date(date+'T12:00:00'),month=new Date(d.getFullYear(),d.getMonth()+delta,1,12);month.setDate(Math.min(d.getDate(),new Date(month.getFullYear(),month.getMonth()+1,0).getDate()));return homeDate(month)}

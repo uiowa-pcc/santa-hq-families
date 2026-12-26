@@ -7,23 +7,23 @@
 <meta name="description" content="A home for your family's seasons, celebrations and little adventures.">
 <title>Wonder HQ · Your year of wonder</title>
 <link rel="stylesheet" href="./wonder.css?v=9">
-<link rel="stylesheet" href="./wonder-home.css?v=5">
-<link rel="stylesheet" href="./wonder-chrome.css?v=4">
+<link rel="stylesheet" href="./wonder-home.css?v=6">
+<link rel="stylesheet" href="./wonder-chrome.css?v=5">
 </head>
 <body class="wonder-app">
 <header class="wonder-chrome"><div class="chrome-edging" aria-hidden="true"></div><div class="chrome-inner"><a class="app-brand" href="./wonder.html" aria-label="Wonder HQ home"><span class="app-wordmark">wonder<span>HQ</span></span><span class="app-brand-star" aria-hidden="true">✦</span></a><nav class="app-nav" aria-label="Wonder HQ navigation"><a id="home-nav" href="#home" aria-current="page"><span class="app-nav-icon app-icon-home" aria-hidden="true"></span><span>Home</span></a><a id="calendar-nav" href="#calendar"><span class="app-nav-icon app-icon-calendar" aria-hidden="true"></span><span>Calendar</span></a><a id="seasons-nav" href="#worlds"><span class="app-nav-icon app-icon-seasons" aria-hidden="true"></span><span>Seasons</span></a></nav><div class="chrome-tools"><button class="app-style" id="open-style" type="button"><span class="app-style-swatches" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span>My style</span></button></div></div></header>
 <main class="shell wonder-main" id="home">
   <div id="home-view">
     <section class="daybook" aria-labelledby="home-title">
-      <div class="daybook-top"><div class="daybook-date"><h1 id="home-title">Today</h1><p id="home-date-label" class="home-kicker"></p></div><div class="daybook-date-art" aria-hidden="true"></div></div>
-      <div class="daybook-week"><div class="home-week" id="home-week" aria-label="Choose a day in the next week"></div><a class="daybook-calendar-link" href="#calendar">Full calendar <span aria-hidden="true">→</span></a></div>
+      <div class="daybook-top"><div class="daybook-date"><h1 id="home-title">Today</h1><p id="home-date-label" class="home-kicker"></p></div></div>
+      <div class="daybook-week"><div class="home-week" id="home-week" aria-label="Choose a day in the next week"></div></div>
       <p id="home-storage-status" role="status" hidden></p>
       <div class="daybook-spread">
-        <section class="home-today" aria-labelledby="home-today-heading"><div class="home-section-heading"><h2 id="home-today-heading">Today’s plans</h2><span id="home-today-count" class="home-count"></span></div><div id="home-today-plans" class="home-plan-list" aria-live="polite"></div><p id="home-today-empty" class="home-empty">Nothing planned for this day.</p><div class="daybook-actions"><button type="button" class="home-primary daybook-add" id="home-add-today"><span class="daybook-plus" aria-hidden="true">+</span> Make a plan</button><button type="button" class="daybook-activity" id="home-idea-today"><span class="daybook-activity-art" aria-hidden="true"></span><span class="daybook-activity-copy"><strong>Find an idea</strong></span><span class="daybook-arrow" aria-hidden="true">→</span></button></div></section>
-        <section class="home-upcoming" aria-labelledby="home-upcoming-heading"><div class="home-section-heading"><h2 id="home-upcoming-heading">Coming up</h2><a href="#calendar" class="home-text-button">All plans →</a></div><div id="home-upcoming-list" class="home-plan-list"></div><p class="home-empty" id="home-upcoming-empty" hidden>No upcoming plans yet.</p></section>
+        <section class="home-today" aria-labelledby="home-today-heading"><div class="home-section-heading"><h2 id="home-today-heading">Today’s plans</h2><span id="home-today-count" class="home-count"></span></div><div id="home-today-plans" class="home-plan-list" aria-live="polite"></div><p id="home-today-empty" class="home-empty">No plans yet.</p><div class="daybook-actions"><button type="button" class="home-primary daybook-add" id="home-add-today"><span class="daybook-plus" aria-hidden="true">+</span> Make a plan</button><button type="button" class="daybook-activity" id="home-idea-today"><span class="daybook-activity-art" aria-hidden="true"></span><span class="daybook-activity-copy"><strong>Find an idea</strong></span><span class="daybook-arrow" aria-hidden="true">→</span></button></div></section>
+        <section class="home-upcoming" aria-labelledby="home-upcoming-heading"><div class="home-section-heading"><h2 id="home-upcoming-heading">Coming up</h2></div><div id="home-upcoming-list" class="home-plan-list"></div><p class="home-empty" id="home-upcoming-empty" hidden>Nothing coming up yet.</p></section>
       </div>
     </section>
-    <section class="home-season-band" aria-labelledby="home-season-title" id="home-season-feature" data-theme="santa" data-art="santa"><div class="home-season-photo"><div class="season-art" aria-hidden="true"></div></div><div class="home-season-copy"><p id="home-season-label" class="home-kicker">In season</p><h2 id="home-season-title">Santa HQ</h2><p id="home-season-description">Christmas plans, gifts and traditions.</p><a id="home-season-action" href="./index.html" class="season-enter">Enter Santa HQ <span aria-hidden="true">→</span></a></div><a href="#worlds" class="home-season-all">All seasons <span aria-hidden="true">→</span></a></section>
+    <section class="home-season-band" aria-labelledby="home-season-title" id="home-season-feature" data-theme="santa" data-art="santa"><div class="home-season-photo"><div class="season-art" aria-hidden="true"></div></div><div class="home-season-copy"><p id="home-season-label" class="home-kicker">In season</p><h2 id="home-season-title">Santa HQ</h2><p id="home-season-description">Christmas plans, gifts and traditions.</p><a id="home-season-action" href="./index.html" class="season-enter">Enter Santa HQ <span aria-hidden="true">→</span></a></div></section>
   </div>
   <section id="seasons-view" class="seasons-view" aria-labelledby="season-view-title" hidden>
     <header class="collection-title"><div><h1 id="season-view-title">The seasons<span>.</span></h1></div><div class="collection-art" aria-hidden="true"></div></header>
@@ -98,7 +98,7 @@
     <p id="home-series-note" class="home-small" hidden>Changes apply to the entire yearly series. Completion is tracked separately each year.</p>
     <form id="home-plan-form" class="home-plan-form">
       <div id="home-plan-idea-field"><label>Start with an idea (optional)<select id="home-plan-idea"><option value="">Write my own</option></select></label></div>
-      <div id="home-plan-home-fields"><label>What are we planning?<input id="home-plan-title" maxlength="100" required placeholder="e.g. Family movie night"></label><label>Category<select id="home-plan-type"></select></label><label>Details (optional)<textarea id="home-plan-note" rows="3" maxlength="500" placeholder="What to bring, a reminder or a little note"></textarea></label><label class="home-repeat"><input id="home-plan-repeat" type="checkbox"> Repeat every year</label></div>
+      <div id="home-plan-home-fields"><label>What are we planning?<input id="home-plan-title" maxlength="100" required placeholder="e.g. Family movie night"></label><div class="home-plan-pair"><label>Time (optional)<input id="home-plan-time" type="time" step="60"></label><label>Category<select id="home-plan-type"></select></label></div><label>Details (optional)<textarea id="home-plan-note" rows="3" maxlength="500" placeholder="What to bring, a reminder or a little note"></textarea></label><label class="home-repeat"><input id="home-plan-repeat" type="checkbox"> Repeat every year</label></div>
       <p id="home-season-detail" class="home-small" hidden></p>
       <label id="home-date-field">Date<input id="home-plan-date" type="date" min="1900-01-01" max="2200-12-31" required></label>
       <button type="submit" class="home-primary" id="home-save-plan">Save plan</button>
@@ -108,7 +108,7 @@
     </form>
   </div>
 </dialog>
-<script type="module" src="./wonder.js?v=10"></script>
-<script type="module" src="./wonder-home.js?v=4"></script>
+<script type="module" src="./wonder.js?v=11"></script>
+<script type="module" src="./wonder-home.js?v=5"></script>
 </body>
 </html>

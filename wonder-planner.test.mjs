@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {homeDate,homeValidDate,homeShift,homeYearOccurrence,homeMonthGrid,homeMoveMonth,homeOccurrences,normalizeHomePlans,readHomePlans,writeHomePlans,changeHomePlan,seasonalOccurrences,changeSeasonalPlan,homeCalendarEntries,homeObservances} from './wonder-planner.js';
+import {homeDate,homeValidDate,homeValidTime,homeShift,homeYearOccurrence,homeMonthGrid,homeMoveMonth,homeOccurrences,normalizeHomePlans,readHomePlans,writeHomePlans,changeHomePlan,seasonalOccurrences,changeSeasonalPlan,homeCalendarEntries,homeObservances} from './wonder-planner.js';
 import {readPassport,writePassport,updatePassport,progress} from './winter-passport.js';
 import {readLove,saveLove,updateLove,loveProgress} from './love-club.js';
 const memory=()=>{const m=new Map();return {getItem:k=>m.get(k),setItem:(k,v)=>m.set(k,v)}};
@@ -42,4 +42,22 @@ test('holiday references and sorted combined agenda',()=>{
  const s=memory(),p=changeHomePlan([],'add','x',{title:'Family dinner',type:'Celebration',date:'2027-03-28'});
  const a=homeCalendarEntries(p,s,'2027-03-28','2027-03-28');assert.equal(a.length,2);assert.equal(a[0].title,'Family dinner');assert.equal(a[1].title,'Easter');assert.equal(a[1].source,'holiday');
  assert.equal(homeObservances('2027-11-01','2027-11-30')[0].date,'2027-11-25');
+});
+
+test('optional event times normalize old records, persist, sort and clear safely',()=>{
+ const storage=memory();
+ const plans=normalizeHomePlans([
+  {id:'old',title:'Untimed family event',date:'2027-01-09',type:'Family activity'},
+  {id:'evening',title:'Cocoa',date:'2027-01-09',time:'16:30',type:'Family activity',repeat:'yearly'},
+  {id:'morning',title:'Library',date:'2027-01-09',time:'10:00',type:'Family activity'},
+  {id:'invalid',title:'Invalid clock',date:'2027-01-10',time:'24:00',type:'Other'}
+ ]);
+ assert.equal(plans[0].time,'');assert.equal(plans[3].time,'');
+ assert.equal(homeValidTime('00:00'),true);assert.equal(homeValidTime('23:59'),true);assert.equal(homeValidTime('7:00'),false);
+ writeHomePlans(storage,plans);
+ const events=homeCalendarEntries(readHomePlans(storage),storage,'2027-01-09','2027-01-09',false);
+ assert.deepEqual(events.map(p=>p.id),['morning','evening','old']);
+ assert.equal(homeOccurrences(plans,'2028-01-09','2028-01-09')[0].time,'16:30');
+ const changed=changeHomePlan(plans,'edit','morning',{time:''});
+ assert.equal(changed.find(p=>p.id==='morning').time,'');
 });

@@ -52,7 +52,7 @@ function renderSeason(date=new Date()){
  const homeFeature=byId('home-season-feature');homeFeature.dataset.theme=active.theme;homeFeature.dataset.art=active.id;
  byId('home-season-label').textContent=active.ready?'In season':active.season+' · Coming later';
  byId('home-season-title').textContent=active.title;byId('home-season-description').textContent=active.description;
- const homeAction=byId('home-season-action');homeAction.href=active.ready?active.href:'#worlds';homeAction.textContent=(active.ready?active.cta:'Explore seasons')+' →';
+ const homeAction=byId('home-season-action');homeAction.href=active.ready?active.href:'#worlds';homeAction.textContent=(active.ready?'Explore':'Explore seasons')+' →';homeAction.setAttribute('aria-label',active.ready?'Explore '+active.title:'Explore all seasons');
  byId('current-month').textContent=new Intl.DateTimeFormat('en-US',{month:'long',year:'numeric'}).format(date);
  const spotlight=byId('spotlight');spotlight.dataset.theme=active.theme;spotlight.dataset.art=artFor(active);
  byId('spotlight-season').textContent=active.season+' · '+(active.ready?'In season':'Planned world');

@@ -80,3 +80,24 @@
 .chrome-edging,.winter-page .chrome-edging,.love-page .chrome-edging,.spring-page .chrome-edging{width:min(1040px,calc(100% - 48px))}
 :root[data-style=cozy] .chrome-edging{background:linear-gradient(90deg,var(--brand) 0 88%,var(--accent) 88%);height:3px}
 @media(max-width:760px){.chrome-inner,.chrome-edging,.winter-page .chrome-edging,.love-page .chrome-edging,.spring-page .chrome-edging{width:min(580px,calc(100% - 32px))}.chrome-inner{min-height:61px}.app-nav>a[aria-current=page]{border-bottom:0;box-shadow:inset 0 3px 0 var(--brand)}.app-nav>a{padding-top:9px}}
+
+/* Compact masthead, the same identity in every palette. */
+.wonder-chrome{margin-bottom:2px;background:var(--paper)}
+.chrome-inner{width:min(1040px,calc(100% - 56px));min-height:69px;padding:11px 0 7px}
+.chrome-edging,:root[data-style] .chrome-edging{display:none}
+.app-brand{gap:4px;align-items:flex-start}
+.app-wordmark{font-size:39px;letter-spacing:-.06em;line-height:.99}
+.app-wordmark>span{letter-spacing:-.035em;margin-left:3px}
+.app-brand-star{font-size:22px;line-height:1;color:var(--accent)}
+.app-nav>a[aria-current=page]{background:none;box-shadow:inset 0 -2px 0 var(--brand);border-radius:0}
+.app-style{min-height:44px}
+@media(max-width:760px){
+ .chrome-inner{width:min(580px,calc(100% - 36px));min-height:57px;padding:8px 0 4px}
+ .app-wordmark{font-size:34px;letter-spacing:-.055em}
+ .app-brand-star{font-size:19px}
+ .app-nav{box-shadow:none;background:var(--paper);border-top:1px solid color-mix(in srgb,var(--ink) 22%,var(--paper))}
+ .app-nav>a{font-size:12px;min-height:49px;padding:8px 4px 5px}
+ .app-nav>a[aria-current=page]{box-shadow:inset 0 3px 0 var(--brand);font-weight:800}
+ .app-nav>a[aria-current=page] .app-icon-home:before,.app-nav>a[aria-current=page] .app-icon-home:after{background:currentColor}
+}
+@media(max-width:350px){.chrome-inner{width:calc(100% - 26px)}.app-wordmark{font-size:31px}.app-style{font-size:11px}}

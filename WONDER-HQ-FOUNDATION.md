@@ -54,3 +54,9 @@ Build shared year-round plans, birthdays, memories and adventure passport increm
 
 ## Tests
 Run `node --test wonder-worlds.test.mjs wonder-dom.test.mjs winter-passport.test.mjs winter-dom.test.mjs love-club.test.mjs love-dom.test.mjs spring-data.test.mjs spring-dom.test.mjs wonder-planner.test.mjs wonder-home.test.mjs`. Browser and full Worker integration checks must be completed before production deployment.
+
+## Professional home-screen art direction
+- Fit-aware condensed weekday typography, a shared editorial grid, clearer weekly month/day labels, compact masthead, fewer redundant navigation links, and an immersive season cover with original cutout artwork.
+- Optional local clock times for family plans, carried into yearly occurrences and sorted chronologically. Old records migrate transparently to untimed plans. Source-owned seasonal dates remain date-only, and their completion/move behavior is unchanged.
+- Category labels appear only when useful; a 44px completion target preserves a restrained visual checkbox. All seven palettes maintain the same composition and artwork.
+- Preview sample data and storage keys are isolated from actual Wonder HQ data. Production remains on its live date.
