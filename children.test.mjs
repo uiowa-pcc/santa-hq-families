@@ -43,5 +43,10 @@ for(const n of [1,3,6]){
   assert.equal(publicList.data.list.children[n-1].name,child.name);
   assert(!JSON.stringify(publicList.data).includes('hidden'));
 }
-assert.equal((await api('/api/auth/register',{email:'invalid@example.org',password:'very-strong-family-pass-123',familyName:'Invalid',children:[]})).status,400);
+// Empty households are supported by the welcoming onboarding release.
+const empty=await api('/api/auth/register',{email:'empty@example.org',password:'very-strong-family-pass-123',familyName:'Empty household',children:[]});
+assert.equal(empty.status,201);
+assert.deepEqual(empty.data.profile.children,[]);
+assert.equal(empty.data.profile.child1,'');
+assert.equal(empty.data.profile.child2,'');
 console.log('PASS: 1, 3, 6 children signup, profile persistence, login, household gift recipients, public list names, privacy.');

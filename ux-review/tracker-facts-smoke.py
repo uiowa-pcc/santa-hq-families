@@ -94,10 +94,12 @@ with sync_playwright() as runtime:
         expect(hotspot).to_have_attribute('aria-pressed','false')
         fact=page.locator('#cityFact')
         shown=[fact.inner_text()]
-        for _ in range(8):
+        count=page.evaluate("trackerDestinations[document.querySelector('#cityScene').dataset.landmark].facts.length")
+        assert count>=10
+        for _ in range(count-1):
             button(page,'Another fun fact').tap()
             shown.append(fact.inner_text())
-        assert len(set(shown))==9, (city,shown)
+        assert len(set(shown))==count, (city,shown)
         button(page,'Another fun fact').tap()
         assert fact.inner_text()==shown[0]
     assert len(pictures)==16
@@ -176,4 +178,4 @@ with sync_playwright() as runtime:
     eve=open_tracker(time='2026-12-24T18:00:00Z')
     expect(eve.get_by_role('link',name='Track Santa Live!')).to_have_attribute('href','https://www.noradsanta.org/')
     expect(eve.locator('.map-window')).to_be_visible()
-    print('Passed mobile Web Audio lifecycle, city landmark cues, 144 facts, 16 illustrated landmarks and rotating carol openings, rotation and reduced motion, uninterrupted practice flight, and Christmas Eve NORAD link.')
+    print('Passed mobile Web Audio lifecycle, city landmark cues, expanded country facts, 16 illustrated landmarks and rotating carol openings, rotation and reduced motion, uninterrupted practice flight, and Christmas Eve NORAD link.')

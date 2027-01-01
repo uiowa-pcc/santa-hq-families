@@ -125,3 +125,5 @@
 
 .hv-street.hv-street-two{grid-template-columns:repeat(2,minmax(0,1fr));max-width:590px}
 .hv-tagline{margin:.35rem 0 0;font-weight:600}
+
+.hv-more .hv-world-link{display:flex;align-items:center;justify-content:space-between;text-decoration:none;font-weight:800;color:#325a48;background:#fff;border:1px solid #e4e6df;border-radius:12px;padding:13px 15px;min-height:44px}.hv-more .hv-world-link:hover{background:#f0f5ef}
