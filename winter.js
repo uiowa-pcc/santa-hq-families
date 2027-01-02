@@ -1,7 +1,7 @@
 import {adventures,defaultWinterYear,localDate,winterBounds,validPlanDate,passportKey,readPassport,writePassport,updatePassport,progress,plannedAdventures,filteredAdventures} from './winter-passport.js?v=2';
 const $w=id=>document.getElementById(id);
 const createW=(tag,cls,text)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(text!==undefined)el.textContent=text;return el};
-let storage;try{storage=window.localStorage}catch{}
+let storage;try{storage=window.WonderSync?.storage||window.localStorage}catch{}
 let winterYear=defaultWinterYear(),passport=readPassport(storage,winterYear),statusFilter='all',kindFilter='all',topicFilter='all',selectedAdventure=null;
 const stampSrc=a=>'./wonder-art/'+(a.art||'winter-stamp-'+a.id)+'.webp';
 const dateText=date=>new Intl.DateTimeFormat('en-US',{weekday:'short',month:'short',day:'numeric'}).format(new Date(date+'T12:00:00'));
@@ -14,10 +14,10 @@ function updateYear(){
  $w('winter-print-title').textContent='Winter '+winterYear+' Adventure Passport';
  drawWinter();
 }
-yearSelect.addEventListener('change',()=>{const year=Number(yearSelect.value);if(!Number.isInteger(year)||year<1900||year>2200)return;winterYear=year;passport=readPassport(storage,winterYear);statusFilter='all';kindFilter='all';topicFilter='all';$w('winter-kind').value='all';$w('winter-save-status').textContent='Passport progress saves on this device.';updateYear()});
+yearSelect.addEventListener('change',()=>{const year=Number(yearSelect.value);if(!Number.isInteger(year)||year<1900||year>2200)return;winterYear=year;passport=readPassport(storage,winterYear);statusFilter='all';kindFilter='all';topicFilter='all';$w('winter-kind').value='all';$w('winter-save-status').textContent=window.WonderSync?.status()||'Passport progress saves on this device.';updateYear()});
 function persist(){
  const ok=writePassport(storage,winterYear,passport);
- $w('winter-save-status').textContent=ok?'Passport progress saves on this device.':'Device storage unavailable. Changes last for this visit.';
+ $w('winter-save-status').textContent=ok?(window.WonderSync?.status()||'Passport progress saves on this device.'):'Device storage unavailable. Changes last for this visit.';
 }
 function drawWinter(){
  const count=progress(passport);
@@ -97,3 +97,5 @@ $w('winter-close').addEventListener('click',()=>winterDialog.close());
 winterDialog.addEventListener('click',e=>{if(e.target===winterDialog)winterDialog.close()});
 window.addEventListener('storage',e=>{if(e.key===passportKey(winterYear)){passport=readPassport(storage,winterYear);drawWinter();if(winterDialog.open)showAdventure()}});
 updateYear();
+
+window.addEventListener('wonder-sync-change',()=>{passport=readPassport(storage,winterYear);drawWinter();});

@@ -1,3 +1,4 @@
+import {wonderApi} from './wonder-sync-api.js';
 import {activityStats} from './mega-activity.js';
 import {fresh,presets,change,settle,visible} from './mega-rules.js';
 import {calendarApi} from './calendar-api.js';
@@ -1732,6 +1733,11 @@ function chooseThemeCards(cards,theme,seed,found=[],prior=[]){
   }
   if(!me)return error('Please sign in to your family.',401);
   const family=me.household_id;
+  if(path.startsWith('/api/wonder/')){
+    if(kids)return error('Return to family Home first.',403);
+    // The household is derived exclusively from the existing authenticated device/session.
+    return wonderApi({path,method,request,db,family,scope:await digest('wonder-family-v1:'+family),householdName:me.family_name,access:grant,profile:method==='GET'?await profile(db,family):{},json,error,bodyJSON});
+  }
   if(path==="/api/calendar"&&method==="POST")return calendarApi({request,db,path,family,verified:accessEnabled&&adult&&!kids});
   if(accessEnabled){
     const protectedPath=(path.startsWith('/api/private/')&&!['/api/private/state','/api/private/write'].includes(path))||path.startsWith('/api/family/');

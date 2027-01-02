@@ -73,3 +73,13 @@ Run `node --test wonder-worlds.test.mjs wonder-dom.test.mjs winter-passport.test
 - Keep Santa HQ as the default launch, preserve all deep links, and expose Wonder HQ at /wonder.html with a link back to Santa HQ. The Home notice explicitly describes device-only plans/progress. No migrations, binding changes, account sync, or production data writes are part of this candidate.
 - The release uses the existing production Worker and origins. Parent Easter tools still have a spoiler warning only. Do not store sensitive account information in device-only plans.
 - Correct the obsolete empty-household assertion in the legacy children regression test to match the already-released welcoming onboarding contract.
+
+## Family sync release candidate (January 2027)
+
+The existing Santa HQ sign-in and family-device cookies now also authenticate Wonder HQ. The shared Wonder calendar, winter and February passport plans/progress, and public Spring egg and nature progress use the new isolated `wonder_family_state` D1 table. Santa HQ family-visible calendar rows are shown read-only in Wonder; all existing Santa records remain owned by Santa HQ. Private Easter basket lists and editable clue trails remain device-local and, for signed-in households, behind the existing surprise PIN. Style preferences remain local. Guest plans stay device-only until the user explicitly chooses to import missing records into their household.
+
+The new `/api/wonder/state` endpoint derives ownership from the authenticated family device and applies record-level compare-and-swap updates. Conflicting simultaneous changes require explicit resolution. Offline pending records are retained locally under household-specific keys; accounts never share local caches. The endpoint is never cached by the service worker. Kids View cannot access family records.
+
+Review commands: `node --test *test.mjs ux-review/*.test.mjs`, `npm run build`, `python ux-review/wonder-live-smoke.py /path/to/chromium 390`, `python ux-review/wonder-sync-browser.py /path/to/chromium`, and `npx wrangler deploy --dry-run`. Browser tests use fictional accounts and disposable SQLite, not production.
+
+Release sequence after explicit approval: verify D1 recovery point and current live Worker/main; apply additive idempotent migration `0015_wonder_family_sync.sql` to the production database; promote the reviewed commit to main; verify Worker and assets, sign-in and shared calendar; do not import or change real household data without user action. A rollback can retain the isolated table to preserve any new Wonder records.

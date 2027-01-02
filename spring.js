@@ -2,20 +2,33 @@ import {springNature,springEggs,springClues,springLetters,springKey,springYear,e
 const $s=id=>document.getElementById(id);
 const elS=(tag,cls,txt)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(txt!==undefined)n.textContent=txt;return n};
 const springStampSrc=id=>'./wonder-art/spring-stamp-'+id+'.webp';
-let springStorage;try{springStorage=window.localStorage}catch{}
+let springStorage;try{springStorage=window.WonderSync?.storage||window.localStorage}catch{}
 let springIssue=springYear(), springState=readSpring(springStorage,springIssue), springPanel='bunny', parentTool='basket', editClueId=null, uidCount=0;
 const newSpringId=()=>globalThis.crypto?.randomUUID?.()||'spring-'+Date.now().toString(36)+'-'+(++uidCount);
 const formatSpringDate=d=>new Intl.DateTimeFormat('en-US',{month:'long',day:'numeric',year:'numeric'}).format(new Date(d+'T12:00:00'));
 const springYearSelect=$s('spring-year');
 for(let y=springIssue-1;y<=springIssue+1;y++){const o=elS('option','',String(y));o.value=String(y);springYearSelect.append(o)}
 springYearSelect.value=String(springIssue);
-function saveS(){const ok=saveSpring(springStorage,springIssue,springState);$s('spring-storage').textContent=ok?'Progress saves on this device.':'Device storage unavailable. Changes last for this visit.';$s('spring-parent-storage').textContent=ok?'Basket lists and clue trails save on this device.':'Device storage unavailable. Changes last for this visit.'}
+function saveS(){const ok=saveSpring(springStorage,springIssue,springState);$s('spring-storage').textContent=ok?(window.WonderSync?.status()||'Progress saves on this device.'):'Device storage unavailable. Changes last for this visit.';$s('spring-parent-storage').textContent=ok?'Basket lists and clue trails save on this device.':'Device storage unavailable. Changes last for this visit.'}
 function renderSpringYear(){$s('spring-issue').textContent='Spring '+springIssue;$s('spring-easter-date').textContent='Easter · '+formatSpringDate(easterDate(springIssue));$s('spring-letter-date').textContent=formatSpringDate(easterDate(springIssue));drawEggs();drawNature();drawBaskets();drawTrail();renderSpringLetter()}
-springYearSelect.addEventListener('change',()=>{const y=Number(springYearSelect.value);if(!Number.isInteger(y)||y<1900||y>2200)return;springIssue=y;springState=readSpring(springStorage,springIssue);$s('spring-egg-feedback').textContent='';$s('spring-storage').textContent='Progress saves on this device.';$s('spring-parent-storage').textContent='Basket lists and clue trails save on this device.';renderSpringYear()});
+springYearSelect.addEventListener('change',()=>{const y=Number(springYearSelect.value);if(!Number.isInteger(y)||y<1900||y>2200)return;springIssue=y;springState=readSpring(springStorage,springIssue);$s('spring-egg-feedback').textContent='';$s('spring-storage').textContent=window.WonderSync?.status()||'Progress saves on this device.';$s('spring-parent-storage').textContent='Basket lists and clue trails save on this device.';renderSpringYear()});
 function setSpringPanel(panel){if(!['bunny','journal','parents'].includes(panel))return;springPanel=panel;for(const p of ['bunny','journal','parents'])$s('spring-'+p).hidden=p!==panel;for(const b of $s('spring-nav').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.panel===panel))}
 const parentDialog=$s('spring-parent-dialog');
-$s('spring-nav').addEventListener('click',e=>{const b=e.target.closest('button[data-panel]');if(!b)return;if(b.dataset.panel==='parents'&&springPanel!=='parents')parentDialog.showModal();else setSpringPanel(b.dataset.panel)});
-$s('spring-parent-confirm').addEventListener('click',()=>{parentDialog.close();setSpringPanel('parents')});
+$s('spring-nav').addEventListener('click',e=>{const b=e.target.closest('button[data-panel]');if(!b)return;if(b.dataset.panel==='parents'&&springPanel!=='parents'){
+    const sync=window.WonderSync;
+    $s('spring-parent-pin-field').hidden=!sync||sync.mode==='guest'||sync.parentUnlocked;
+    $s('spring-parent-pin').value='';$s('spring-parent-error').textContent='';
+    parentDialog.showModal()
+  }else setSpringPanel(b.dataset.panel)});
+$s('spring-parent-confirm').addEventListener('click',async()=>{
+   const sync=window.WonderSync;
+   if(sync&&sync.mode!=='guest'){
+    const button=$s('spring-parent-confirm');button.disabled=true;
+    try{await sync.unlockParents($s('spring-parent-pin').value);springState=readSpring(springStorage,springIssue);drawBaskets();drawTrail()}
+    catch(e){$s('spring-parent-error').textContent=e.message;return}finally{button.disabled=false;$s('spring-parent-pin').value=''}
+   }
+   parentDialog.close();setSpringPanel('parents')
+  });
 $s('spring-parent-cancel').addEventListener('click',()=>parentDialog.close());
 parentDialog.addEventListener('click',e=>{if(e.target===parentDialog)parentDialog.close()});
 function setParentTool(tool){if(!['basket','trail','letter'].includes(tool))return;parentTool=tool;for(const t of ['basket','trail','letter'])$s('spring-'+t).hidden=t!==tool;for(const b of $s('spring-parent-tabs').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.tool===tool))}
@@ -64,3 +77,5 @@ for(const id of ['spring-letter-text','spring-letter-to'])$s(id).addEventListene
 $s('spring-letter-form').addEventListener('submit',e=>{e.preventDefault();const letter=$s('spring-letter-preview').cloneNode(true);for(const n of letter.querySelectorAll('[id]'))n.removeAttribute('id');letter.removeAttribute('id');printSpring('letter',[letter])});
 window.addEventListener('storage',e=>{if(e.key===springKey(springIssue)){springState=readSpring(springStorage,springIssue);drawEggs();drawNature();drawBaskets();drawTrail()}});
 renderSpringYear();setSpringPanel('bunny');setParentTool('basket');
+
+window.addEventListener('wonder-sync-change',()=>{springState=readSpring(springStorage,springIssue);if(window.WonderSync?.mode==='family'&&!window.WonderSync.parentUnlocked&&springPanel==='parents'){setSpringPanel('bunny');$s('spring-edit-dialog').close();$s('spring-parent-dialog').close();$s('spring-letter-text').value=springLetters[0].text;$s('spring-letter-to').value='';}renderSpringYear();});

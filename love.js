@@ -1,15 +1,15 @@
 import {loveMissions,loveTemplates,loveYear,loveBounds,loveDate,loveKey,validLovePlan,readLove,saveLove,updateLove,loveProgress,loveFiltered,lovePlans} from './love-club.js?v=1';
 const $l=id=>document.getElementById(id);
 const elL=(tag,cls,txt)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(txt!==undefined)el.textContent=txt;return el};
-let loveStorage;try{loveStorage=window.localStorage}catch{}
+let loveStorage;try{loveStorage=window.WonderSync?.storage||window.localStorage}catch{}
 let loveIssue=loveYear(), loveState=readLove(loveStorage,loveIssue),loveKind='all',loveStatus='all',featureId=null,openId=null,noteStyle='classic';
 const loveDateText=d=>new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',weekday:'short'}).format(new Date(d+'T12:00:00'));
 const selectYear=$l('love-year');
 for(let y=loveIssue-1;y<=loveIssue+1;y++){const o=elL('option','',String(y));o.value=String(y);selectYear.append(o)}
 selectYear.value=String(loveIssue);
 function refreshYear(){ $l('love-issue').textContent='February '+loveIssue;drawLove(); }
-selectYear.addEventListener('change',()=>{const y=Number(selectYear.value);if(!Number.isInteger(y)||y<1900||y>2200)return;loveIssue=y;loveState=readLove(loveStorage,loveIssue);loveKind='all';loveStatus='all';featureId=null;$l('love-status').value='all';$l('love-save-status').textContent='Mission progress saves on this device.';refreshYear()});
-function persistLove(){ $l('love-save-status').textContent=saveLove(loveStorage,loveIssue,loveState)?'Mission progress saves on this device.':'Device storage unavailable. Changes last for this visit.'}
+selectYear.addEventListener('change',()=>{const y=Number(selectYear.value);if(!Number.isInteger(y)||y<1900||y>2200)return;loveIssue=y;loveState=readLove(loveStorage,loveIssue);loveKind='all';loveStatus='all';featureId=null;$l('love-status').value='all';$l('love-save-status').textContent=window.WonderSync?.status()||'Mission progress saves on this device.';refreshYear()});
+function persistLove(){ $l('love-save-status').textContent=saveLove(loveStorage,loveIssue,loveState)?(window.WonderSync?.status()||'Mission progress saves on this device.'):'Device storage unavailable. Changes last for this visit.'}
 function drawFeature(){
  const todo=loveFiltered(loveState,'all','todo');
  const mission=todo.find(a=>a.id===featureId)||todo[0];
@@ -69,3 +69,5 @@ for(const id of ['love-to','love-from','love-message'])$l(id).addEventListener('
 $l('love-note-styles').addEventListener('click',e=>{const b=e.target.closest('button[data-style]');if(b&&['classic','pink','cherry'].includes(b.dataset.style)){noteStyle=b.dataset.style;renderLoveNote()}});
 $l('love-note-form').addEventListener('submit',e=>{e.preventDefault();const copy=$l('love-note-preview').cloneNode(true);for(const child of copy.querySelectorAll('[id]'))child.removeAttribute('id');copy.removeAttribute('id');$l('love-print-sheet').replaceChildren(copy);window.print()});
 renderLoveNote();refreshYear();
+
+window.addEventListener('wonder-sync-change',()=>{loveState=readLove(loveStorage,loveIssue);drawLove();});

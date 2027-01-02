@@ -43,7 +43,7 @@ with Server(('127.0.0.1',0),partial(Handler,directory=Path.cwd()/'public')) as s
             page.clock.set_fixed_time(__import__('datetime').datetime.fromisoformat('2027-01-01T18:00:00+00:00'))
             page.goto(origin+'/wonder.html')
             expect(page.locator('#home-season-title')).to_have_text('Winter Wonders')
-            expect(page.locator('#wonder-live-notice')).to_be_visible()
+            expect(page.locator('#wonder-account-state')).to_be_visible()
             page.locator('#home-add-today').click()
             page.locator('#home-plan-title').fill('Fictional live-test plan')
             page.locator('#home-plan-time').fill('10:30')
@@ -72,14 +72,14 @@ with Server(('127.0.0.1',0),partial(Handler,directory=Path.cwd()/'public')) as s
                 assert page.locator(selector).locator('button').count()>0
                 assert page.evaluate('document.documentElement.scrollWidth<=window.innerWidth+2')
             page.goto(origin+'/wonder.html')
-            page.locator('#wonder-live-notice a').click()
+            page.locator('.wonder-account-santa').click()
             expect(page).to_have_title(__import__('re').compile('Santa HQ'))
             expect(page.locator('#familyGate')).to_be_visible()
             # Both versions coexist in the cache; none of the APIs is stored.
             page.evaluate("navigator.serviceWorker.register('/sw.js')")
             wait_for_async(page,"async()=>{let r=await navigator.serviceWorker.getRegistration(); return r?.active?.state==='activated'}")
-            wait_for_async(page,"async()=>{let c=await caches.open('santa-hq-v220-wonder-live-test');let u=(await c.keys()).map(r=>r.url);return ['/wonder.html','/santa-seasonal-tools.js?v=1','/tracker-destinations.js?v=christmas-world-2'].every(p=>u.some(r=>r.endsWith(p)))}")
-            assert page.evaluate("async()=>{let c=await caches.open('santa-hq-v220-wonder-live-test'); return !(await c.keys()).some(r=>r.url.includes('/api/'))}")
+            wait_for_async(page,"async()=>{let c=await caches.open('santa-hq-v221-wonder-family-sync');let u=(await c.keys()).map(r=>r.url);return ['/wonder.html','/santa-seasonal-tools.js?v=1','/tracker-destinations.js?v=christmas-world-2'].every(p=>u.some(r=>r.endsWith(p)))}")
+            assert page.evaluate("async()=>{let c=await caches.open('santa-hq-v221-wonder-family-sync'); return !(await c.keys()).some(r=>r.url.includes('/api/'))}")
             wait_for_async(page,"async()=>{let r=await navigator.serviceWorker.getRegistration();return r?.active?.state==='activated'&&!r.installing&&!r.waiting}")
             assert not missing,missing
             assert not errors,errors

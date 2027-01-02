@@ -7,6 +7,7 @@ import {projectFamilyProfile} from './family-access.js';
 const activityNames={...names,...Object.fromEntries(globalThis.SantaTraditions.standalone
  .filter(a=>a.category!=='Memory-Making').map(a=>[a.key,a.name]))};
 const {rows,ics,hash,categories,category}=globalThis.HQCalendar;
+export const sharedCalendarRows=(profile,zone,year)=>rows(projectFamilyProfile(profile,false),activityNames,zone,year);
 export async function calendarApi({request,db,path,family,verified}){
  const headers={'Cache-Control':'private, no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff','X-Robots-Tag':'noindex, nofollow'};
  const reply=(body,status=200)=>Response.json(body,{status,headers});
