@@ -58,7 +58,7 @@ async function boot(){
  render(false);
  const page=document.body.dataset.wonderPage;
  // Dynamic imports use a single bootstrap so authenticated records are loaded before any planner can edit them.
- const entries={home:()=>import('./wonder-home.js?v=7'),winter:()=>import('./winter.js?v=3'),love:()=>import('./love.js?v=2'),spring:()=>import('./spring.js?v=2')};
+ const entries={home:()=>import('./wonder-home.js?v=8'),winter:()=>import('./winter.js?v=3'),love:()=>import('./love.js?v=2'),spring:()=>import('./spring.js?v=2')};
  await entries[page]?.();started=true;render(true);if(store.mode==='family')store.flush();
  const reconnect=async()=>{if(store.mode==='family')await store.refresh();else if(store.mode==='guest')try{const me=await request('/api/auth/me');if(me.authenticated||me.kidsMode||me.authorize)changed()}catch{}};
  window.addEventListener('focus',reconnect);window.addEventListener('online',reconnect);window.addEventListener('pageshow',e=>{if(e.persisted)reconnect()});

@@ -727,6 +727,13 @@ console.log('PASS: Team Profile preserves identity and finds, resumes via PIN, a
  assert.equal(sameFamily['spring:2027:eggs'],2);assert(sameFamily['winter:2027:cocoa-cafe']);assert.deepEqual(sameFamily['plan:b'],p2);
  assert.equal((await send(wonderOther,[patch('plan:b',p2,null)])).status,200);
  assert.equal((await get(device)).data.records['plan:b'],undefined);
+ const routine={title:'Home day',blocks:[{id:'one',title:'Independent play',part:'Morning',kind:'Play',who:'Kids',time:'',done:false}]};
+ assert.equal((await send(device,[patch('routine:2027-01-03',null,routine)])).status,200);
+ assert.deepEqual((await get(wonderOther)).data.records['routine:2027-01-03'],routine);
+ const checked={...routine,blocks:[{...routine.blocks[0],done:true}]};
+ assert.equal((await send(wonderOther,[patch('routine:2027-01-03',routine,checked)])).status,200);
+ assert.deepEqual((await get(device)).data.records['routine:2027-01-03'],checked);
+ assert.equal((await send(device,[patch('routine:2027-02-31',null,routine)])).status,400);
  const wonderBeta=jar();
  assert.equal((await accessApi(wonderBeta,'/api/auth/login',{email:'b@example.org',password:'recovered-without-email-2026'})).status,200);
  assert.notEqual((await get(wonderBeta)).data.scope,wonderScope);

@@ -9,7 +9,8 @@
 <link rel="stylesheet" href="./wonder.css?v=9">
 <link rel="stylesheet" href="./wonder-home.css?v=6">
 <link rel="stylesheet" href="./wonder-chrome.css?v=5">
-<link rel="stylesheet" href="./wonder-sync.css?v=1"></head>
+<link rel="stylesheet" href="./wonder-sync.css?v=1">
+<link rel="stylesheet" href="./home-day.css?v=1"></head>
 <body data-wonder-page="home" class="wonder-app">
 <header class="wonder-chrome"><div class="chrome-edging" aria-hidden="true"></div><div class="chrome-inner"><a class="app-brand" href="./wonder.html" aria-label="Wonder HQ home"><span class="app-wordmark">wonder<span>HQ</span></span><span class="app-brand-star" aria-hidden="true">✦</span></a><nav class="app-nav" aria-label="Wonder HQ navigation"><a id="home-nav" href="#home" aria-current="page"><span class="app-nav-icon app-icon-home" aria-hidden="true"></span><span>Home</span></a><a id="calendar-nav" href="#calendar"><span class="app-nav-icon app-icon-calendar" aria-hidden="true"></span><span>Calendar</span></a><a id="seasons-nav" href="#worlds"><span class="app-nav-icon app-icon-seasons" aria-hidden="true"></span><span>Seasons</span></a></nav><div class="chrome-tools"><button class="app-style" id="open-style" type="button"><span class="app-style-swatches" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span>My style</span></button></div></div></header>
 <main class="shell wonder-main" id="home">
@@ -19,7 +20,7 @@
       <div class="daybook-week"><div class="home-week" id="home-week" aria-label="Choose a day in the next week"></div></div>
       <p id="home-storage-status" role="status" hidden></p>
       <div class="daybook-spread">
-        <section class="home-today" aria-labelledby="home-today-heading"><div class="home-section-heading"><h2 id="home-today-heading">Today’s plans</h2><span id="home-today-count" class="home-count"></span></div><div id="home-today-plans" class="home-plan-list" aria-live="polite"></div><p id="home-today-empty" class="home-empty">No plans yet.</p><div class="daybook-actions"><button type="button" class="home-primary daybook-add" id="home-add-today"><span class="daybook-plus" aria-hidden="true">+</span> Make a plan</button><button type="button" class="daybook-activity" id="home-idea-today"><span class="daybook-activity-art" aria-hidden="true"></span><span class="daybook-activity-copy"><strong>Find an idea</strong></span><span class="daybook-arrow" aria-hidden="true">→</span></button></div></section>
+        <section class="home-today" aria-labelledby="home-today-heading"><div class="home-section-heading"><h2 id="home-today-heading">Today’s plans</h2><span id="home-today-count" class="home-count"></span></div><div id="home-today-plans" class="home-plan-list" aria-live="polite"></div><p id="home-today-empty" class="home-empty">No plans yet.</p><div class="daybook-actions"><button type="button" class="home-primary daybook-add" id="home-add-today"><span class="daybook-plus" aria-hidden="true">+</span> Make a plan</button><button type="button" class="daybook-activity" id="home-idea-today"><span class="daybook-activity-art" aria-hidden="true"></span><span class="daybook-activity-copy"><strong>Find an idea</strong></span><span class="daybook-arrow" aria-hidden="true">→</span></button></div><button type="button" class="home-day-launch" id="home-day-launch"><span class="home-day-launch-icon" aria-hidden="true">☼</span><span class="home-day-launch-copy"><strong class="home-day-launch-title">Plan a home day</strong><span class="home-day-launch-detail">Make a flexible routine for this date</span></span><span aria-hidden="true" class="home-day-launch-arrow">›</span></button></section>
         <section class="home-upcoming" aria-labelledby="home-upcoming-heading"><div class="home-section-heading"><h2 id="home-upcoming-heading">Coming up</h2></div><div id="home-upcoming-list" class="home-plan-list"></div><p class="home-empty" id="home-upcoming-empty" hidden>Nothing coming up yet.</p></section>
       </div>
     </section>
@@ -76,9 +77,9 @@
         <div class="home-month-bar"><button type="button" id="calendar-prev" class="home-month-arrow" aria-label="Previous month">‹</button><h2 id="calendar-month"></h2><button type="button" id="calendar-next" class="home-month-arrow" aria-label="Next month">›</button><button type="button" id="calendar-today" class="home-secondary home-today-button">Today</button></div>
         <div class="home-day-labels" aria-hidden="true"><span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span></div>
         <div id="calendar-grid" class="home-calendar-grid" aria-label="Choose a day"></div>
-        <div class="home-calendar-legend"><span><i class="legend-dot plan-dot"></i> Family plans</span><span><i class="legend-dot activity-dot"></i> Seasonal & Christmas plans</span><span><i class="legend-dot holiday-dot"></i> Holiday</span></div>
+        <div class="home-calendar-legend"><span><i class="legend-dot plan-dot"></i> Family plans</span><span><i class="legend-dot activity-dot"></i> Seasonal & Christmas plans</span><span><i class="legend-dot holiday-dot"></i> Holiday</span><span><i class="legend-dot home-day-dot"></i> Home day</span></div>
       </section>
-      <section class="home-day-agenda" aria-labelledby="calendar-day-title"><div class="home-section-heading"><div><h2 id="calendar-day-title"></h2></div><button type="button" class="home-text-button" id="calendar-day-add">+ Add</button></div><div id="calendar-day-list" class="home-plan-list"></div><p id="calendar-day-empty" class="home-empty">Nothing planned for this day yet.</p><button type="button" class="home-secondary home-idea-button" id="calendar-day-ideas">Find an activity</button></section>
+      <section class="home-day-agenda" aria-labelledby="calendar-day-title"><div class="home-section-heading"><div><h2 id="calendar-day-title"></h2></div><button type="button" class="home-text-button" id="calendar-day-add">+ Add</button></div><div id="calendar-day-list" class="home-plan-list"></div><p id="calendar-day-empty" class="home-empty">Nothing planned for this day yet.</p><button type="button" class="home-secondary home-idea-button" id="calendar-day-ideas">Find an activity</button><button type="button" class="home-day-launch" id="calendar-home-day-launch"><span class="home-day-launch-icon" aria-hidden="true">☼</span><span class="home-day-launch-copy"><strong class="home-day-launch-title">Plan a home day</strong><span class="home-day-launch-detail">Make a flexible routine for this date</span></span><span aria-hidden="true" class="home-day-launch-arrow">›</span></button></section>
     </div>
     <section class="home-calendar-upcoming" aria-labelledby="calendar-upcoming-heading"><div class="home-section-heading"><div><h2 id="calendar-upcoming-heading">The next 30 days</h2></div><label class="home-filter-label"><span class="sr-only">Filter upcoming plans</span><select id="calendar-filter"><option value="all">All plans</option><option value="home">Family plans</option><option value="seasonal">Seasonal activities</option><option value="santa">Santa HQ plans</option><option value="holiday">Holidays</option><option value="unfinished">To do</option></select></label></div><div id="calendar-upcoming-list" class="home-plan-list"></div><p id="calendar-upcoming-empty" class="home-empty" hidden>No matching plans in this date range.</p></section>
     <p id="calendar-storage" class="home-storage-note" role="status">Checking family sync…</p>
@@ -92,6 +93,11 @@
     <div id="style-grid" class="style-grid" role="group" aria-label="Choose your visual theme"></div>
     <div class="dialog-bottom"><p id="style-status" role="status">Your selection is saved on this device.</p><button type="button" id="done-style" class="primary">Done</button></div>
   </div>
+</dialog>
+<dialog id="home-day-dialog" class="home-day-dialog" aria-labelledby="home-day-heading">
+  <header class="home-day-dialog-header"><div><h2 id="home-day-heading">Home day</h2><p id="home-day-date"></p></div><button type="button" class="home-close" id="home-day-close" aria-label="Close routine">×</button></header>
+  <div id="home-day-content"></div>
+  <footer class="home-day-dialog-footer"><p id="home-day-status" role="status"></p><div id="home-day-actions"></div></footer>
 </dialog>
 <dialog class="home-plan-dialog" id="home-plan-dialog" aria-labelledby="home-dialog-title">
   <div class="home-plan-inner"><div class="home-dialog-header"><div><p class="home-kicker" id="home-dialog-source">Family plans</p><h2 id="home-dialog-title">Make a plan</h2></div><button type="button" id="home-close-plan" class="home-close" aria-label="Close plan">×</button></div>
@@ -109,6 +115,6 @@
   </div>
 </dialog>
 <script type="module" src="./wonder.js?v=12"></script>
-<script type="module" src="./wonder-sync-bootstrap.js?v=1"></script>
+<script type="module" src="./wonder-sync-bootstrap.js?v=2"></script>
 </body>
 </html>

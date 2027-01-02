@@ -1,4 +1,5 @@
 // Public protocol shared by the browser and the Worker. No credentials or persistence.
+import {homeDayPrefix,validHomeDaySlot,normalizeHomeDay} from './home-day-core.js';
 import {homePlanKey,normalizeHomePlans} from './wonder-planner.js';
 import {passportKey,normalizePassport} from './winter-passport.js';
 import {loveKey,normalizeLove} from './love-club.js';
@@ -9,6 +10,7 @@ const obj=v=>v&&typeof v==='object'&&!Array.isArray(v);
 const safeId=/^[a-zA-Z0-9_-]{1,100}$/;
 export function wonderGroup(key){
  if(key===homePlanKey)return {kind:'plan'};
+ if(typeof key==='string'&&key.startsWith(homeDayPrefix)){const slot=key.slice(homeDayPrefix.length);return validHomeDaySlot(slot)?{kind:'routine',slot}:null;}
  const match=/^wonder-hq-(winter-passport|love-club|spring)-v1:(\d{4})$/.exec(key);
  if(!match||!yearOK(Number(match[2])))return null;
  return {kind:{'winter-passport':'winter','love-club':'love',spring:'spring'}[match[1]],year:Number(match[2])};
@@ -22,6 +24,7 @@ export function cleanWonderRecord(key,value){
   if(!obj(value)||value.id!==y)return undefined;
   return normalizeHomePlans([value])[0];
  }
+ if(kind==='routine'&&id===undefined&&validHomeDaySlot(y)){if(value===null)return null;return normalizeHomeDay(value,y)||undefined;}
  const year=Number(y);if(!yearOK(year)||String(year)!==y||!safeId.test(id||''))return undefined;
  if(kind==='winter'||kind==='love'){
   const normal=kind==='winter'?normalizePassport:normalizeLove;
@@ -49,6 +52,7 @@ export function cleanWonderState(raw){
 export function flattenWonderGroup(key,raw){
  const group=wonderGroup(key);if(!group)return {};
  const {kind,year}=group,out={};
+ if(kind==='routine'){const day=normalizeHomeDay(raw,group.slot);if(day)out['routine:'+group.slot]=day;return out}
  if(kind==='plan'){for(const p of normalizeHomePlans(raw))out['plan:'+p.id]=p;return out}
  if(kind==='winter'||kind==='love'){
   const entries=(kind==='winter'?normalizePassport:normalizeLove)(raw,year);
@@ -62,6 +66,7 @@ export function flattenWonderGroup(key,raw){
 }
 export function inflateWonderGroup(key,records){
  const g=wonderGroup(key);if(!g)return null;
+ if(g.kind==='routine')return normalizeHomeDay(records['routine:'+g.slot],g.slot);
  if(g.kind==='plan')return normalizeHomePlans(Object.entries(records).filter(([k])=>k.startsWith('plan:')).map(([,v])=>v));
  const prefix=g.kind+':'+g.year+':',out={};
  if(g.kind==='spring'){

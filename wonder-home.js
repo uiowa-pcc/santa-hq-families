@@ -1,8 +1,10 @@
+import {initHomeDay} from "./home-day-ui.js?v=1";
 import {homePlanTypes,homeIdeas,homePlanKey,homeValidDate,homeValidTime,homeDate,homeShift,homeMoveMonth,homeMonthGrid,homeCalendarEntries,changeHomePlan,readHomePlans,writeHomePlans,changeSeasonalPlan} from './wonder-planner.js?v=3';
 const $h=id=>document.getElementById(id);
 const hEl=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt!==undefined)e.textContent=txt;return e};
 let homeStorage;try{homeStorage=window.WonderSync?.storage||window.localStorage}catch{}
 let homeRecords=readHomePlans(homeStorage),homeUnsaved=false,homeSelected=homeDate(),homeFocus=homeDate(),homeMode='home', editingEvent=null,homeUid=0;
+const homeDay=typeof initHomeDay==='function'?initHomeDay({storage:homeStorage,onUpdate:()=>renderHome()}):null;
 const newHomeId=()=>globalThis.crypto?.randomUUID?.()||'plan-'+Date.now().toString(36)+'-'+(++homeUid);
 const asHomeDate=d=>new Date(d+'T12:00:00');
 const formatHome=(d,options)=>new Intl.DateTimeFormat('en-US',options).format(asHomeDate(d));
@@ -61,26 +63,26 @@ function drawDashboard(){
  for(let i=0;i<7;i++){
   const date=homeShift(today,i),items=week.filter(e=>e.date===date),button=hEl('button','home-week-day');
   button.type='button';button.dataset.date=date;button.dataset.today=String(date===today);button.dataset.active=String(date===active);
-  button.setAttribute('aria-pressed',String(date===active));button.setAttribute('aria-label',formatHome(date,{weekday:'long',month:'long',day:'numeric'})+', '+items.filter(e=>e.source!=='holiday').length+' plans');
-  button.append(hEl('span','',formatHome(date,{weekday:'short'})),hEl('strong','',formatHome(date,{month:'short',day:'numeric'})),hEl('i',items.length?'home-week-dot':'home-week-empty'));
+  button.setAttribute('aria-pressed',String(date===active));button.setAttribute('aria-label',formatHome(date,{weekday:'long',month:'long',day:'numeric'})+', '+items.filter(e=>e.source!=='holiday').length+' plans'+(homeDay?.has(date)?', home day routine':''));
+  button.append(hEl('span','',formatHome(date,{weekday:'short'})),hEl('strong','',formatHome(date,{month:'short',day:'numeric'})),hEl('i',(items.length||homeDay?.has(date))?'home-week-dot':'home-week-empty'));
   button.addEventListener('click',()=>{homeFocus=date;homeSelected=date;drawDashboard();drawCalendar();$h('home-week').children[i]?.focus?.()});strip.append(button)
  }
  const next=entriesFrom(homeShift(active,1),homeShift(active,30)).filter(e=>!e.done).slice(0,3);
- drawRows('home-upcoming-list','home-upcoming-empty',next,true)
+ drawRows('home-upcoming-list','home-upcoming-empty',next,true);homeDay?.updateSummaries(homeFocus,homeSelected)
 }
 function drawCalendar(){
  const grid=homeMonthGrid(homeSelected),events=entriesFrom(grid[0].date<'1900-01-01'?'1900-01-01':grid[0].date,grid.at(-1).date>'2200-12-31'?'2200-12-31':grid.at(-1).date),host=$h('calendar-grid');host.replaceChildren();
  $h('calendar-month').textContent=formatHome(homeSelected,{month:'long',year:'numeric'});$h('calendar-day-title').textContent=formatHome(homeSelected,{weekday:'short',month:'long',day:'numeric'});
  const today=currentHomeDate();
  for(const d of grid){const items=events.filter(e=>e.date===d.date),button=hEl('button','home-calendar-day');button.type='button';button.dataset.date=d.date;button.dataset.inMonth=String(d.inMonth);button.dataset.selected=String(d.date===homeSelected);button.dataset.today=String(d.date===today);button.disabled=!homeValidDate(d.date);
-  button.setAttribute('aria-label',formatHome(d.date,{weekday:'long',month:'long',day:'numeric',year:'numeric'})+', '+items.filter(e=>e.source!=='holiday').length+' plans'+(items.some(e=>e.source==='holiday')?', holiday':''));button.setAttribute('aria-pressed',String(d.date===homeSelected));
+  button.setAttribute('aria-label',formatHome(d.date,{weekday:'long',month:'long',day:'numeric',year:'numeric'})+', '+items.filter(e=>e.source!=='holiday').length+' plans'+(items.some(e=>e.source==='holiday')?', holiday':'')+(homeDay?.has(d.date)?', home day routine':''));button.setAttribute('aria-pressed',String(d.date===homeSelected));
   button.append(hEl('span','home-day-number',String(Number(d.date.slice(-2)))));const dots=hEl('span','home-day-dots');
-  if(items.some(e=>e.source==='home'))dots.append(hEl('i','legend-dot plan-dot'));if(items.some(e=>['winter','love','santa'].includes(e.source)))dots.append(hEl('i','legend-dot activity-dot'));if(items.some(e=>e.source==='holiday'))dots.append(hEl('i','legend-dot holiday-dot'));button.append(dots);
+  if(items.some(e=>e.source==='home'))dots.append(hEl('i','legend-dot plan-dot'));if(items.some(e=>['winter','love','santa'].includes(e.source)))dots.append(hEl('i','legend-dot activity-dot'));if(items.some(e=>e.source==='holiday'))dots.append(hEl('i','legend-dot holiday-dot'));if(homeDay?.has(d.date))dots.append(hEl('i','legend-dot home-day-dot'));button.append(dots);
   button.addEventListener('click',()=>{if(homeValidDate(d.date)){homeSelected=d.date;drawCalendar()}});host.append(button)
  }
  drawRows('calendar-day-list','calendar-day-empty',entriesFrom(homeSelected,homeSelected));
  const mode=$h('calendar-filter').value||'all',upcoming=entriesFrom(homeSelected,homeShift(homeSelected,29)).filter(e=>mode==='all'||(mode==='home'?e.source==='home':mode==='seasonal'?['winter','love'].includes(e.source):mode==='santa'?e.source==='santa':mode==='holiday'?e.source==='holiday':!['holiday','santa'].includes(e.source)&&!e.done));
- drawRows('calendar-upcoming-list','calendar-upcoming-empty',upcoming,true)
+ drawRows('calendar-upcoming-list','calendar-upcoming-empty',upcoming,true);homeDay?.updateSummaries(homeFocus,homeSelected)
 }
 function renderHome(){drawDashboard();drawCalendar()}
 function freshEvent(event){
@@ -151,6 +153,6 @@ $h('home-close-plan').addEventListener('click',()=>homePlanDialog.close());homeP
 $h('home-add-today').addEventListener('click',()=>openAddHome(homeFocus));$h('home-idea-today').addEventListener('click',()=>openAddHome(homeFocus,true));
 for(const id of ['calendar-add','calendar-day-add'])$h(id).addEventListener('click',()=>openAddHome(homeSelected));$h('calendar-day-ideas').addEventListener('click',()=>openAddHome(homeSelected,true));
 $h('calendar-prev').addEventListener('click',()=>{const d=homeMoveMonth(homeSelected,-1);if(homeValidDate(d)){homeSelected=d;drawCalendar()}});$h('calendar-next').addEventListener('click',()=>{const d=homeMoveMonth(homeSelected,1);if(homeValidDate(d)){homeSelected=d;drawCalendar()}});$h('calendar-today').addEventListener('click',()=>openHomeCalendar(currentHomeDate()));$h('calendar-filter').addEventListener('change',drawCalendar);
-window.addEventListener('wonder-sync-change',()=>{homeUnsaved=false;refreshRecords();renderHome();});
-window.addEventListener('hashchange',homeRoute);window.addEventListener('focus',()=>{refreshRecords();renderHome()});window.addEventListener('storage',e=>{if(!e.key||e.key===homePlanKey||e.key.startsWith('wonder-hq-winter-passport-v1:')||e.key.startsWith('wonder-hq-love-club-v1:')){refreshRecords();renderHome()}});
+window.addEventListener('wonder-sync-change',()=>{homeUnsaved=false;refreshRecords();renderHome();homeDay?.refresh();});
+window.addEventListener('hashchange',homeRoute);window.addEventListener('focus',()=>{refreshRecords();renderHome()});window.addEventListener('storage',e=>{if(!e.key||e.key===homePlanKey||e.key.startsWith('wonder-hq-winter-passport-v1:')||e.key.startsWith('wonder-hq-love-club-v1:')||e.key.startsWith('wonder-hq-home-day-v1:')){refreshRecords();renderHome()}});
 homeRoute();

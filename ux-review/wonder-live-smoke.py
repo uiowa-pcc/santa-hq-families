@@ -78,8 +78,8 @@ with Server(('127.0.0.1',0),partial(Handler,directory=Path.cwd()/'public')) as s
             # Both versions coexist in the cache; none of the APIs is stored.
             page.evaluate("navigator.serviceWorker.register('/sw.js')")
             wait_for_async(page,"async()=>{let r=await navigator.serviceWorker.getRegistration(); return r?.active?.state==='activated'}")
-            wait_for_async(page,"async()=>{let c=await caches.open('santa-hq-v221-wonder-family-sync');let u=(await c.keys()).map(r=>r.url);return ['/wonder.html','/santa-seasonal-tools.js?v=1','/tracker-destinations.js?v=christmas-world-2'].every(p=>u.some(r=>r.endsWith(p)))}")
-            assert page.evaluate("async()=>{let c=await caches.open('santa-hq-v221-wonder-family-sync'); return !(await c.keys()).some(r=>r.url.includes('/api/'))}")
+            wait_for_async(page,"async()=>{let c=await caches.open('santa-hq-v222-home-day');let u=(await c.keys()).map(r=>r.url);return ['/wonder.html','/santa-seasonal-tools.js?v=1','/tracker-destinations.js?v=christmas-world-2'].every(p=>u.some(r=>r.endsWith(p)))}")
+            assert page.evaluate("async()=>{let c=await caches.open('santa-hq-v222-home-day'); return !(await c.keys()).some(r=>r.url.includes('/api/'))}")
             wait_for_async(page,"async()=>{let r=await navigator.serviceWorker.getRegistration();return r?.active?.state==='activated'&&!r.installing&&!r.waiting}")
             assert not missing,missing
             assert not errors,errors
