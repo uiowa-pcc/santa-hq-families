@@ -17,10 +17,64 @@ export const homeDayTypes={
   ['Morning','Breakfast & get ready','Meals & care','Everyone',''],['Morning','Independent play basket','Play','Kids',''],['Morning','Grown-up priority time','Grown-up time','Grown-ups',''],['Morning','Snack & move together','Move & explore','Everyone',''],['Midday','Lunch','Meals & care','Everyone',''],['Midday','Quiet books or rest','Quiet time','Kids',''],['Afternoon','Grown-up priority time','Grown-up time','Grown-ups',''],['Afternoon','Make something or play outside','Learn & create','Kids',''],['Afternoon','Tidy together','Home care','Everyone',''],['Evening','Dinner & wind down','Together time','Everyone','']
  ]}
 };
-export const dayIdeas=[
- ['Play','Build a LEGO creation','Kids'],['Play','Pretend-play invitation','Kids'],['Learn & create','Art cart creation','Kids'],['Learn & create','Read together','Everyone'],['Learn & create','Kitchen science','Everyone'],
- ['Move & explore','Backyard scavenger hunt','Everyone'],['Move & explore','Dance party','Everyone'],['Move & explore','Family walk','Everyone'],['Quiet time','Books, puzzles or audiobooks','Kids'],['Quiet time','Cozy quiet play','Kids'],['Home care','Ten-minute tidy','Everyone'],['Home care','Help prepare a meal','Everyone'],['Grown-up time','One priority task','Grown-ups'],['Grown-up time','Time for me','Grown-ups'],['Together time','Family game','Everyone'],['Together time','Movie and popcorn','Everyone'],['Meals & care','Snack & water break','Everyone']
-];
+// Ideas are tailored to the rhythm of each part of the day. Each includes
+// an editable suggested start time and an estimate, not a fixed appointment.
+export const dayIdeasByPart={
+ Morning:[
+  ['Learn & create','Build a LEGO creation','Kids','09:00','20–30 min'],
+  ['Move & explore','Indoor obstacle course','Everyone','09:30','15–20 min'],
+  ['Learn & create','Art cart creation','Kids','10:00','20–30 min'],
+  ['Meals & care','Breakfast helpers','Everyone','08:00','15–20 min'],
+  ['Play','Pretend-play invitation','Kids','09:00','20–30 min'],
+  ['Learn & create','Letter or number treasure hunt','Everyone','10:00','10–15 min'],
+  ['Move & explore','Backyard scavenger hunt','Everyone','10:30','15–30 min'],
+  ['Meals & care','Snack & water break','Everyone','10:30','10 min'],
+  ['Grown-up time','One priority task','Grown-ups','09:30','20–30 min'],
+  ['Home care','Little laundry helpers','Everyone','11:00','10 min']
+ ],
+ Midday:[
+  ['Meals & care','Make a snack plate or lunch','Everyone','11:45','15–20 min'],
+  ['Quiet time','Books, puzzles or audiobooks','Kids','12:45','20–30 min'],
+  ['Quiet time','Rest or cozy quiet play','Everyone','13:00','30–60 min'],
+  ['Together time','Indoor picnic','Everyone','12:00','20–30 min'],
+  ['Quiet time','Sticker books or coloring','Kids','13:00','15–25 min'],
+  ['Learn & create','Read together','Everyone','12:30','10–15 min'],
+  ['Quiet time','Build a cozy reading nest','Kids','12:45','15–20 min'],
+  ['Home care','Clear lunch & wipe the table','Everyone','12:30','5–10 min'],
+  ['Grown-up time','Time for me','Grown-ups','13:00','20–30 min']
+ ],
+ Afternoon:[
+  ['Move & explore','Family walk','Everyone','14:30','20–30 min'],
+  ['Learn & create','Kitchen science','Everyone','15:00','20–30 min'],
+  ['Play','Build a fort or play village','Kids','15:30','30–45 min'],
+  ['Learn & create','Paint, collage or craft','Kids','14:00','20–30 min'],
+  ['Move & explore','Dance party','Everyone','14:30','10–15 min'],
+  ['Meals & care','Snack & water break','Everyone','15:00','10 min'],
+  ['Together time','Family game','Everyone','15:30','15–30 min'],
+  ['Move & explore','Neighborhood color hunt','Everyone','16:00','15–25 min'],
+  ['Home care','Ten-minute tidy','Everyone','16:30','10 min'],
+  ['Grown-up time','Grown-up priority or recharge','Grown-ups','15:30','20–30 min']
+ ],
+ Evening:[
+  ['Home care','Help prepare a meal','Everyone','17:00','15–20 min'],
+  ['Together time','Family game or puzzle','Everyone','18:00','15–25 min'],
+  ['Quiet time','Read together & wind down','Everyone','19:00','15–20 min'],
+  ['Together time','Dinner table conversation','Everyone','17:30','20–30 min'],
+  ['Together time','Movie and popcorn','Everyone','18:00','30–60 min'],
+  ['Home care','Put toys away together','Everyone','18:30','10 min'],
+  ['Meals & care','Bath, pajamas & teeth','Kids','18:45','20–30 min'],
+  ['Quiet time','Calm drawing or story basket','Kids','19:00','10–15 min'],
+  ['Grown-up time','Reset & time for me','Grown-ups','20:00','15–30 min']
+ ]
+};
+export const dayIdeasForPart=part=>dayIdeasByPart[part]||[];
+export function blockFromIdea(part,idea,blocks=[],id=()=>globalThis.crypto.randomUUID()){
+ const [kind,title,who,suggestedTime]=idea||['Other','','Everyone',''];
+ // Don't create two items at the same clock time. The suggestion remains
+ // selectable as a flexible activity if that time is already occupied.
+ const time=suggestedTime&&!blocks.some(b=>b.time===suggestedTime)?suggestedTime:'';
+ return {id:id(),part,kind,title,who,time,done:false};
+}
 const clean=(v,max)=>typeof v==='string'?v.trim().slice(0,max):'';
 const validId=v=>typeof v==='string'&&/^[a-zA-Z0-9_-]{1,100}$/.test(v);
 export const validHomeDaySlot=slot=>slot==='usual'||homeValidDate(slot);

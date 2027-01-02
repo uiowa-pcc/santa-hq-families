@@ -8,3 +8,10 @@
 .home-day-dialog-footer{position:sticky;bottom:0;z-index:2;background:var(--white);border-top:1px solid var(--line);padding:10px 22px 14px}.home-day-dialog-footer #home-day-status{font-size:12px;color:var(--brand);margin:0 0 6px;min-height:0}.home-day-dialog-footer #home-day-status:empty{display:none}#home-day-actions{display:flex;gap:9px;justify-content:flex-end;align-items:center;flex-wrap:wrap}#home-day-actions:empty{display:none}.home-day-dialog-footer:has(#home-day-status:empty):has(#home-day-actions:empty){display:none}
 .home-day-dot{background:var(--brand);border-radius:2px!important}.home-calendar-legend .home-day-dot{width:7px;height:7px}.home-day-launch:focus-visible,.home-day-choice:focus-visible,.home-day-check:focus-visible,.home-day-dialog button:focus-visible{outline:2px solid var(--brand);outline-offset:3px}
 @media(max-width:600px){.home-day-dialog-header{padding:15px 14px 11px}.home-day-dialog-header h2{font-size:27px}#home-day-content{padding:12px 14px 18px}.home-day-dialog-footer{padding:10px 14px 14px}.home-day-block-top{grid-template-columns:1fr auto}.home-day-follow-head h3{font-size:21px}.home-day-launch{margin-top:14px}}
+
+.home-day-suggestions-label{margin:13px 0 6px;color:var(--muted);font:700 12px/1.35 'DM Sans',sans-serif;scroll-margin-top:105px}
+.home-day-idea-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:6px;padding:0}
+.home-day-idea{display:grid;gap:4px;padding:9px 10px;min-height:55px;font:inherit;text-align:left;align-content:center}
+.home-day-idea strong{font-size:12px;line-height:1.2}.home-day-idea span{font-size:10px;line-height:1.3;color:var(--muted);font-weight:500}.home-day-idea:hover{border-color:var(--brand)}
+.home-day-follow-part .home-day-part-heading{margin-bottom:0}.home-day-follow-part .home-day-part-heading .home-day-small{min-height:36px}
+@media(max-width:360px){.home-day-idea-list{grid-template-columns:1fr}}

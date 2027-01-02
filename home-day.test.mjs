@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newHomeDay,copyHomeDay,normalizeHomeDay,homeDayKey,readHomeDay,saveHomeDay,homeDayProgress,dayParts} from './home-day-core.js';
+import {newHomeDay,copyHomeDay,normalizeHomeDay,homeDayKey,readHomeDay,saveHomeDay,homeDayProgress,dayParts,dayIdeasForPart,blockFromIdea,dayKinds,dayWho} from './home-day-core.js';
 import {cleanWonderRecord,flattenWonderGroup,inflateWonderGroup,parseWonderPatches,applyWonderPatches,diffWonderGroup} from './wonder-sync-core.js';
 import {WonderStore} from './wonder-sync-client.js';
 const date='2027-01-03',key=homeDayKey(date),scope='b'.repeat(64);
@@ -42,4 +42,20 @@ test('Family storage syncs routine and fresh usual copies, separates signed-out 
  const altered=readHomeDay(b.storage,date);altered.blocks[0].done=true;saveHomeDay(b.storage,date,altered);while(b.busy)await new Promise(r=>setTimeout(r,1));await a.refresh();assert(readHomeDay(a.storage,date).blocks[0].done);
  saveHomeDay(a.storage,'usual',altered);while(a.busy)await new Promise(r=>setTimeout(r,1));await b.refresh();assert.equal(readHomeDay(b.storage,'usual').blocks[0].done,false);
  a.mode='guest';assert.equal(readHomeDay(a.storage,date).title,'A slow home day');
+});
+
+test('Activity recommendations are time-specific, editable and avoid exact duplicate times',()=>{
+ const windows={Morning:[7*60,11*60+30],Midday:[11*60+30,14*60],Afternoon:[14*60,17*60],Evening:[17*60,21*60]};
+ const names=new Set();
+ for(const part of dayParts){
+  const ideas=dayIdeasForPart(part);assert(ideas.length>=9);
+  for(const [kind,title,who,time,duration] of ideas){
+   assert(dayKinds.includes(kind)&&dayWho.includes(who)&&duration);
+   const [h,m]=time.split(':').map(Number),minutes=h*60+m;assert(minutes>=windows[part][0]&&minutes<=windows[part][1]);
+   names.add(title);
+  }
+  const idea=ideas[0],block=blockFromIdea(part,idea,[],getId);assert.equal(block.time,idea[3]);assert.equal(block.title,idea[1]);assert.equal(block.done,false);
+  assert.equal(blockFromIdea(part,idea,[block],getId).time,'');
+ }
+ assert(names.size>=35);assert.equal(blockFromIdea('Morning',null,[],getId).time,'');
 });

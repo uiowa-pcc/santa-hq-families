@@ -1,4 +1,4 @@
-import {dayParts,dayKinds,dayWho,dayIdeas,homeDayTypes,newHomeDay,copyHomeDay,readHomeDay,saveHomeDay,homeDayProgress,homeDayPrefix} from './home-day-core.js';
+import {dayParts,dayKinds,dayWho,dayIdeasForPart,blockFromIdea,homeDayTypes,newHomeDay,copyHomeDay,readHomeDay,saveHomeDay,homeDayProgress,homeDayPrefix} from './home-day-core.js';
 const $=id=>document.getElementById(id);
 const el=(tag,cls='',text)=>{const node=document.createElement(tag);if(cls)node.className=cls;if(text!==undefined)node.textContent=text;return node};
 const button=(label,cls,fn)=>{const b=el('button',cls,label);b.type='button';b.addEventListener('click',fn);return b};
@@ -40,11 +40,11 @@ export function initHomeDay({storage,onUpdate}){
  }
  function labeled(label,control){const wrap=el('label','home-day-field');wrap.append(el('span','',label),control);return wrap}
  function select(values,value,onChange){const node=el('select');for(const v of values){const option=el('option','',v);option.value=v;node.append(option)}node.value=value;node.onchange=()=>onChange(node.value);return node}
- function addBlock(part,idea){if(draft.blocks.length>=40){say('This routine can include up to 40 moments.');return}const [kind,title,who]=idea||['Other','','Everyone'];draft.blocks.push({id:uid(),part,kind,title,who,time:'',done:false});show('edit');const field=body.querySelector('[data-block-id="'+draft.blocks.at(-1).id+'"] .home-day-block-title');field?.focus()}
+ function addBlock(part,idea){if(draft.blocks.length>=40){say('This routine can include up to 40 moments.');return}const block=blockFromIdea(part,idea,draft.blocks,uid);draft.blocks.push(block);show('edit');const field=body.querySelector('[data-block-id="'+block.id+'"] .home-day-block-title');field?.focus();if(idea&&idea[3]&&!block.time)say('That suggested time is already used. This activity is flexible; add a different time in Options.')}
  function move(id,direction){const b=draft.blocks.find(x=>x.id===id);if(!b)return;const list=draft.blocks.filter(x=>x.part===b.part),at=list.indexOf(b),other=list[at+direction];if(other){const a=draft.blocks.indexOf(b),c=draft.blocks.indexOf(other);[draft.blocks[a],draft.blocks[c]]=[draft.blocks[c],draft.blocks[a]];show('edit')}}
  function showEditor(){
   const title=el('input');title.maxLength=80;title.value=draft.title;title.oninput=()=>draft.title=title.value;
-  body.append(labeled('Routine name',title),el('p','home-day-intro','Use the flow of the day or add times where helpful. Blank times stay flexible.'));
+  body.append(labeled('Routine name',title),el('p','home-day-intro','Choose ideas for each part of the day. Suggested times can be changed or cleared; blank times stay flexible.'));
   for(const part of dayParts){
    const section=el('section','home-day-part');section.dataset.part=part;const heading=el('div','home-day-part-heading');heading.append(el('h3','',part),button('+ Add','home-day-small',()=>addBlock(part)));section.append(heading);
    const blocks=draft.blocks.filter(b=>b.part===part);
@@ -58,9 +58,16 @@ export function initHomeDay({storage,onUpdate}){
     const reorder=el('div','home-day-reorder'),up=button('↑','home-day-small',()=>move(b.id,-1)),down=button('↓','home-day-small',()=>move(b.id,1)),remove=button('Remove','home-day-remove',()=>{draft.blocks=draft.blocks.filter(x=>x.id!==b.id);show('edit')});
     up.disabled=i===0;down.disabled=i===blocks.length-1;up.setAttribute('aria-label','Move '+(b.title||'moment')+' up');down.setAttribute('aria-label','Move '+(b.title||'moment')+' down');reorder.append(up,down,remove);more.append(reorder);top.append(input,more);item.append(top);section.append(item);
    });
-   const ideas=el('details','home-day-ideas');ideas.append(el('summary','','Need an idea?'));const picker=el('div','home-day-idea-list');
-   for(const idea of dayIdeas)picker.append(button(idea[1],'home-day-idea',()=>addBlock(part,idea)));
+   const suggested=dayIdeasForPart(part),suggestion=(idea)=>{
+    const b=button('','home-day-idea',()=>addBlock(part,idea));
+    b.append(el('strong','',idea[1]),el('span','',fmtTime(idea[3])+' · '+idea[4]+' · '+idea[2]));return b
+   };
+   const suggestedLabel=el('p','home-day-suggestions-label','Suggested for '+part.toLowerCase());section.append(suggestedLabel);
+   const featured=el('div','home-day-idea-list');for(const idea of suggested.slice(0,3))featured.append(suggestion(idea));section.append(featured);
+   const ideas=el('details','home-day-ideas');ideas.append(el('summary','','More '+part.toLowerCase()+' ideas'));const picker=el('div','home-day-idea-list');
+   for(const idea of suggested.slice(3))picker.append(suggestion(idea));
    ideas.append(picker);section.append(ideas);body.append(section);
+
   }
   actions.append(button('Cancel','home-secondary',()=>{if(!equal(base,draft)&&!window.confirm('Discard unsaved changes?'))return;show(read(date)?'follow':'start')}),button('Save routine','home-primary',()=>{
    if(!fresh())return;if(!draft.blocks.length||draft.blocks.some(x=>!x.title.trim())){say('Add a name to every moment, or remove the empty ones.');return}
@@ -74,8 +81,8 @@ export function initHomeDay({storage,onUpdate}){
   const progress=el('progress','home-day-progress');progress.max=total;progress.value=done;progress.setAttribute('aria-label','Routine progress');body.append(progress);
   const next=day.blocks.find(x=>!x.done);if(next)body.append(el('p','home-day-next','Up next · '+next.title));else body.append(el('p','home-day-next','All done — enjoy the rest of your day.'));
   for(const part of dayParts){
-   const blocks=day.blocks.filter(x=>x.part===part);if(!blocks.length)continue;
-   const partNode=el('section','home-day-follow-part');partNode.append(el('h3','',part));
+   const blocks=day.blocks.filter(x=>x.part===part);
+   const partNode=el('section','home-day-follow-part'),heading=el('div','home-day-part-heading');heading.append(el('h3','',part),button('+ Activity','home-day-small',()=>{startEdit(day);body.querySelector('[data-part="'+part+'"] .home-day-suggestions-label')?.scrollIntoView({block:'start'});body.querySelector('[data-part="'+part+'"] .home-day-idea')?.focus({preventScroll:true})}));partNode.append(heading);if(!blocks.length)partNode.append(el('p','home-day-empty','Open for whatever feels right.'));
    for(const b of blocks){
     const row=el('div','home-day-follow-row');row.dataset.done=String(b.done);const check=button(b.done?'✓':'','home-day-check',()=>{
      const latest=read(date);if(!equal(day,latest)){say(busyMessage);return}const updated=clone(latest);updated.blocks.find(x=>x.id===b.id).done=!b.done;if(saved(updated))show('follow')
